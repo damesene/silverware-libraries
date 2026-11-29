@@ -119,7 +119,7 @@ for (const [version, why] of [
 test("with the toolbar alone refused, the plugins taking its actions start without it", async ({ page, space, libraryFiles }) => {
   const problem = "Silverware Toolbar needs Silverware Core 1.1 or later (installed 1.0.0): run Library: Update All, then reload the page";
   await libraryFiles("silverware-toolbar-api.md", (text) => {
-    const needing = text.replace("(major == 1 and minor < 0)", "(major == 1 and minor < 1)").replaceAll("Silverware Core 1.0 or later", "Silverware Core 1.1 or later");
+    const needing = text!.replace("(major == 1 and minor < 0)", "(major == 1 and minor < 1)").replaceAll("Silverware Core 1.0 or later", "Silverware Core 1.1 or later");
     expect(needing, "the toolbar's gate as scripts/coregate.mjs writes it").toContain("(major == 1 and minor < 1)");
     return needing;
   });

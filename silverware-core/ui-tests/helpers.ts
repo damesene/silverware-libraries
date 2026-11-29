@@ -23,7 +23,7 @@ const CORE_FILES = ["silverware-core.md", "silverware-core-api.md", "silverware-
 export const test = base.extend<{
   space: Space;
   coreAs: (version: string | undefined) => Promise<void>;
-  libraryFiles: (name: string, change: (text: string) => string | undefined) => Promise<void>;
+  libraryFiles: (name: string, change: (text: string | undefined) => string | undefined) => Promise<void>;
 }>({
   // (On `libraryFiles`: its files put back once the page is closed, never while a client has the space open)
   page: async ({ page, libraryFiles }, use) => {
@@ -45,27 +45,28 @@ export const test = base.extend<{
   coreAs: async ({ libraryFiles }, use) =>
     use(async (version) => {
       if (version === undefined) for (const name of CORE_FILES) await libraryFiles(name, () => undefined);
-      else await libraryFiles("silverware-core.js", (text) => text.replace(/"\d+\.\d+\.\d+"/, JSON.stringify(version)));
+      else await libraryFiles("silverware-core.js", (text) => text!.replace(/"\d+\.\d+\.\d+"/, JSON.stringify(version)));
     }),
   /**
-   * A file of the worker's space's `Library/damesene/` changed for the rest of the test (`change` given its text, giving
-   * the new, `undefined` to remove it); put back as the test ends, on a timeout too. Called before the test's page is
+   * A file of the worker's space's `Library/damesene/` changed for the rest of the test (`change` given its text,
+   * undefined where there is none, giving the new, `undefined` to remove it); put back as the test ends, on a timeout too. Called before the test's page is
    * opened: written on disk, which no client has open then (CLAUDE.md: a space's pages are not written while SilverBullet
    * has them open). The worker's server is this test's alone meanwhile (each worker has its own), and each test's
    * browser starts without the files of before
    */
   libraryFiles: async ({}, use, info) => {
     const folder = join(silverbulletServer(info.parallelIndex, process.env.SW_SB_SPACE ?? "").space, "Library", "damesene");
-    const kept = new Map<string, string>();
+    // (Each file as it was: its text, or undefined where there was none, removed after)
+    const kept = new Map<string, string | undefined>();
     try {
       await use(async (name, change) => {
-        if (!kept.has(name)) kept.set(name, await readFile(join(folder, name), "utf8"));
-        const text = change(kept.get(name)!);
+        if (!kept.has(name)) kept.set(name, await readFile(join(folder, name), "utf8").catch(() => undefined));
+        const text = change(kept.get(name));
         if (text === undefined) await rm(join(folder, name), { force: true });
         else await writeFile(join(folder, name), text);
       });
     } finally {
-      for (const [name, text] of kept) await writeFile(join(folder, name), text);
+      for (const [name, text] of kept) await (text === undefined ? rm(join(folder, name), { force: true }) : writeFile(join(folder, name), text));
     }
   },
 });

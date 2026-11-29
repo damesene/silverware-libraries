@@ -101,38 +101,80 @@ export function withGate(page, block) {
   return `${page.slice(0, first.index)}${block}\n\n${page.slice(first.index)}`;
 }
 
-/** A line of Lua less its strings and its comment (what the checks read: a comment or a text naming a function is no use) */
-const codeOf = (line) =>
-  line
-    .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""')
-    .replace(/--.*$/, "")
-    .trimEnd();
+/**
+ * A line of Lua less its strings and its comment (what the checks read: a comment or a text naming a function, or a
+ * word as `end`, is no code), each string `""`; `open`, carried from line to line, the closing of a long string or
+ * comment (`]]`, `]==]`) still open
+ */
+function codeOf(line, open) {
+  let code = "";
+  let i = 0;
+  while (i < line.length) {
+    if (open.close) {
+      const end = line.indexOf(open.close, i);
+      if (end === -1) return code.trimEnd();
+      if (!open.comment) code += '""';
+      i = end + open.close.length;
+      open.close = undefined;
+      continue;
+    }
+    const rest = line.slice(i);
+    const long = /^(--)?\[(=*)\[/.exec(rest);
+    if (long) {
+      open.close = `]${long[2]}]`;
+      open.comment = Boolean(long[1]);
+      i += long[0].length;
+      continue;
+    }
+    if (rest.startsWith("--")) break;
+    const quoted = /^"(?:[^"\\]|\\.)*"|^'(?:[^'\\]|\\.)*'/.exec(rest);
+    if (quoted) {
+      code += '""';
+      i += quoted[0].length;
+      continue;
+    }
+    code += line[i];
+    i++;
+  }
+  return code.trimEnd();
+}
+
+/** An `if`'s or an `elseif`'s condition: its line's code up to its `then` (what follows is its body) */
+const conditionOf = (code) => {
+  const then = /\bthen\b/.exec(code);
+  return then ? code.slice(0, then.index + "then".length) : code;
+};
 
 /**
  * Each line of a block's code given with the blocks open around it (`if`, `for`, `while`, `do`, `function`, each closed
  * by its `end`), innermost last: an `if`'s `then` part, an `elseif`'s or an `else`'s, each a frame of its own condition
- * (`condition`, the line's code; none for an `else` and what is no `if`). Read line by line: a block's code is
+ * (`condition`, up to its `then`; none for an `else` and what is no `if`). Read line by line: a block's code is
  * formatted, one statement opening a block per line
  */
 function walk(block, visit) {
   const frames = [];
+  const open = {};
   for (const line of block.split("\n")) {
-    const code = codeOf(line);
+    const code = codeOf(line, open);
     const branch = /^\s*(elseif|else)\b/.exec(code)?.[1];
-    if (branch && frames.length) frames[frames.length - 1] = { condition: branch === "elseif" ? code : undefined };
+    if (branch && frames.length) frames[frames.length - 1] = { condition: branch === "elseif" ? conditionOf(code) : undefined };
     visit(code, frames, line);
-    const ifs = (code.match(/(?<!else)\bif\b/g) ?? []).length;
+    const ifs = (code.match(/\bif\b/g) ?? []).length;
     const opened = ifs + (code.match(/\bfunction\b/g) ?? []).length + (code.match(/\bdo\b/g) ?? []).length;
     const closed = (code.match(/\bend\b/g) ?? []).length;
     // (One `if` opening and staying open: its frame its condition)
-    if (opened === closed + 1 && ifs === 1 && /^\s*if\b/.test(code)) frames.push({ condition: code });
+    if (opened === closed + 1 && ifs === 1 && /^\s*if\b/.test(code)) frames.push({ condition: conditionOf(code) });
     else for (let i = 0; i < opened - closed; i++) frames.push({});
     for (let i = 0; i < closed - opened; i++) frames.pop();
   }
 }
 
-/** Whether a condition holds only where `guard` does: the guard joined by `and`, no `or` beside it */
-const holdsOnly = (condition, guard) => condition !== undefined && !/\bor\b/.test(condition) && new RegExp(`(?:^\\s*(?:if|elseif)|\\band)\\s+${guard}(?=\\s+(?:and|then)\\b)`).test(condition);
+/** Whether a condition (up to its `then`) holds only where `guard` does: the guard joined by `and`, no `or` beside it */
+const holdsOnly = (condition, guard) => {
+  if (condition === undefined) return false;
+  const own = conditionOf(condition);
+  return !/\bor\b/.test(own) && new RegExp(`(?:^\\s*(?:if|elseif)|\\band)\\s+${guard}(?=\\s+(?:and|then)\\b)`).test(own);
+};
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -174,8 +216,8 @@ export function validateOthersTaken(page, key, stubs) {
         if (problem || other === key || !stubs[other]?.includes(name)) continue;
         const text = `not (silverware_internal.${other} and silverware_internal.${other}.refused)`;
         const guard = escaped(text);
-        // (In the if's own condition: the guard before any call of the function, which would run the stub first)
-        const own = /^\s*(if|elseif)\b/.test(code) && holdsOnly(code, guard) && !new RegExp(`silverware\\.${other}\\.${name}\\s*\\(`).test(code.slice(0, code.search(guard)));
+        // (In the if's own condition: the guard before any call of the function, `f(…)`, `f{…}`, `f"…"`, which would run the stub first)
+        const own = /^\s*(if|elseif)\b/.test(code) && holdsOnly(code, guard) && !new RegExp(`silverware\\.${other}\\.${name}\\s*[({"]`).test(code.slice(0, code.search(guard)));
         if (!own && !frames.some((frame) => holdsOnly(frame.condition, guard))) problem = `takes ${other}'s ${name} where its gate may have refused it: "${line.trim()}" is in no if saying "and ${text}"`;
       }
     });

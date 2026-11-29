@@ -85,6 +85,13 @@ describe("the plugin's blocks guarded", () => {
     expect(guarded(`local c = ${define}`)).toContain("outside an if");
     expect(guarded('syntax.define({ name = "X" })')).toContain("outside an if");
     expect(guarded('view.define({ name = "X" })')).toContain("outside an if");
+    // A long string or a long comment, over lines or on one, is no code: its words open and close nothing
+    expect(guarded(`if js and js.window and not silverware_internal.tags.refused then\n  local help = [[\n    Press it to do this\n  ]]\nend\n${define}`)).toContain("outside an if");
+    expect(guarded(`if js and js.window and not silverware_internal.tags.refused then\n  local q = query[[from p where p.x do]]\nend\n${define}`)).toContain("outside an if");
+    expect(guarded(`if js and js.window and not silverware_internal.tags.refused then\n  --[==[ if so\n  do this ]==]\nend\n${define}`)).toContain("outside an if");
+    // The condition is what comes before its then: a guard in the body, or in an elseif on its line, is none
+    expect(guarded(`if js and js.window then local ok = a and not silverware_internal.tags.refused and b\n  ${define}\nend`)).toBeDefined();
+    expect(guarded(`if js and js.window then f() elseif x and not silverware_internal.tags.refused then\n  ${define}\nend`)).toBeDefined();
     // A comment or a text naming `end` or `if` changes nothing
     expect(guarded(`if js and js.window and not silverware_internal.tags.refused then -- the end\n  f("end")\n  ${define}\nend`)).toBeUndefined();
   });
@@ -103,6 +110,8 @@ describe("another plugin's functions taken", () => {
   it("the guard joined by and, the function within its if alone, a comment naming it left alone", () => {
     const taken = (body: string) => validateOthersTaken(`\`\`\`space-lua\n${body}\n\`\`\`\n`, "assets", stubs);
     expect(taken(`if silverware.toolbar.defineActions(x) and ${guard} then\nend`)).toContain("in no if saying");
+    expect(taken(`if silverware.toolbar.defineActions{ x } and ${guard} then\nend`)).toContain("in no if saying");
+    expect(taken(`if silverware.toolbar.defineActions "x" and ${guard} then\nend`)).toContain("in no if saying");
     expect(taken(`if x or ${guard} then\n  silverware.toolbar.defineActions(x)\nend`)).toBeDefined();
     expect(taken(`if silverware.toolbar and ${guard} then\n  silverware.toolbar.defineActions(x)\nend\nsilverware.toolbar.defineActions(y)`)).toContain("in no if saying");
     expect(taken(`if silverware.toolbar and ${guard} then\n  f()\nelse\n  silverware.toolbar.defineActions(x)\nend`)).toBeDefined();

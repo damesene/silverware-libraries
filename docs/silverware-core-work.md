@@ -110,8 +110,8 @@ where the work is, what to do next and what done means. **What** is built and
 | 0 | The plans | done (2026-11-25) |
 | S | The safety net: tests against today's code | done (2026-11-28; the lists left of items 2 to 4: *Next* 3; item 6's numbers in item 6) |
 | 1 | The core's skeleton, the gate, `requires:`, build and tests | done (2026-11-29): the core 1.0.0 confirmed by the user, its changelog's first entry with it; pushed; Library: Install checked by the user (*Where the work stands*) |
-| 2 | Preact in the core, `.tsx` everywhere | not started |
-| A | Checkpoint A | |
+| 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
+| A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | not started |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | not started |
 | 5 | Geometry and editing surfaces (D, E) | not started |
@@ -134,6 +134,22 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 2 (2026-11-29)**: its whole *Scope* done. Preact 11.2.0 and @preact/signals 2.11.4 pinned (exact, in
+  devDependencies), every value of `preact`, `preact/hooks`, `preact/jsx-runtime`, `@preact/signals` re-exported by
+  silverware-core/src/api.ts `@since 1.0`; a plugin writes Preact's own imports, its bundle takes them from
+  `./silverware-core.js` and any other module of Preact is refused (scripts/coreexternal.mjs, the build's and the
+  playground's); `.tsx` in tsconfig, vitest, Playwright, the CI groups and every scanner of sources; the layers that
+  draw nothing checked to import no Preact (scripts/preactlayers.ts, each isolation test, shared/imports.test.ts);
+  the core's component `src/ui/chain.tsx` with its `act` test proving the chain; the rule *Two ways to make DOM* in
+  the root CLAUDE.md. Bundles measured (step 2's section). The full `test:ui:sb` (938 passed, 1 flaky:
+  `ERR_NETWORK_CHANGED` on the machine's network, the database's calendar test passing on its retry) and `test:ui`
+  (324 passed) green; the core's `ui-tests/` 10 runs green (60). Two reviews by fresh agents, their findings fixed;
+  kept as they are: the table's isolation patterns naming its own `.ts` files (a `.tsx` target already fails the
+  lookahead that allows only those). **For the user**: the core is still 1.0.0, unreleased (never on `main`) and its
+  bundle grew from 36 B to 26.9 kB: a test space that installed the 1.0.0 of step 1 keeps the old bundle until the
+  core is installed anew (Library: Install of it, or its files deleted and Library: Update All). Not bumped.
+  **Next**: Checkpoint A, then step 3.
+
 - **Step 1 (2026-11-28)**: its whole *Scope* done and pushed (commits `feat(core)`, `test`, `test(core)` of that day).
   Every plugin starts through its gate (silverware-core/ui-tests/gate.spec.ts: with the core; no core, 0.9.0, 2.0.0,
   each plugin's message told once, its API's stubs refusing alike, no command, no table drawn; the toolbar alone
@@ -147,8 +163,9 @@ Read this first; the dated entries below are the record of what each item did an
     the user: **checked by the user, 2026-11-29** (the core's files deleted: the Library Manager showed the
     requirement missing; Library: Update All put the core back).
   - The bundle's external `./silverware-core.js` (scripts/build.mjs) being the same module instance as the gate's
-    `js.importFromSpace("Library/damesene/silverware-core.js")`: nothing imports the core's code yet, so step 2's
-    first import checks it (one instance per window, docs/silverware-core.md).
+    `js.importFromSpace("Library/damesene/silverware-core.js")`: **verified in step 2** (2026-11-29,
+    silverware-core/ui-tests/module.spec.ts: a module beside the core importing `./silverware-core.js` gets the
+    gate's module; a mutant importing `./silverware-core.js?x` shows two).
   - With no core, the twelve plugins' notifications stack (one each), and each load of Space Lua while refused tells
     them again (the gate runs anew): seen, left as it is (the user's to decide, at release).
   - check-build's gate checks (scripts/coregate.mjs `validateGuarded`, `validateOthersTaken`) read each line of the
@@ -778,6 +795,12 @@ Editor 3). The rest of the plan leans on this step.
   (`act`), proving the chain.
 - **Done when**: bundles measured before and after (written here); verify and
   UI tests green.
+- **Measured (2026-11-29, minified bytes / gzip, before at `f5a0aee8`)**: the core 36 / 75 before, 26 938 / 10 297
+  after (Preact, its hooks and signals; the plan's estimate was about 21 kB / 8.3 kB). Every plugin's bundle is
+  unchanged to the byte (none imports Preact yet): assets 270 468 / 90 635, chart 78 865 / 26 905, database
+  579 542 / 191 579, editor 34 204 / 12 476, icons 14 545 / 5 855, layout 287 916 / 95 231, table 841 350 / 273 332,
+  tags 184 554 / 62 526, toolbar 155 222 / 50 172, assets-docx 13 626 / 5 921, assets-pdf 5 888 / 2 677,
+  assets-xlsx 20 819 / 8 941.
 - **Checkpoint A**: every plugin runs on the core, nothing changed for a user.
   Stop for the user.
 

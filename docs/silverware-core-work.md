@@ -179,8 +179,8 @@ Read this first; the dated entries below are the record of what each item did an
     now naming `silverware.formulas.defineSource`: written anew on purpose, one line each. The 2 flaky (layout's
     guides, the table's System: Reload) both met `net::ERR_NETWORK_CHANGED` on the same server at once, the
     machine's network, not the code. The database's press beside the block passed this time.
-  - **Next**: the user approves the changed baseline group (the table's settings, desktop and phone: the sources'
-    hint text alone), then step 4.
+  - **The changed baseline group approved by the user** (2026-11-29): the table's settings, desktop and phone, the
+    sources' hint text alone. **Next**: step 4.
 
 - **Step 2 (2026-11-29)**: its whole *Scope* done. Preact 11.2.0 and @preact/signals 2.11.4 pinned (exact, in
   devDependencies), every value of `preact`, `preact/hooks`, `preact/jsx-runtime`, `@preact/signals` re-exported by
@@ -899,6 +899,26 @@ Editor 3). The rest of the plan leans on this step.
   editors' fields) and Silverware Tags' UI (step 10); a chart's block written while the page is
   edited elsewhere, and two charts' blocks written alike, each a UI test;
   every plugin's UI tests green, on `test:ui:sb` and `test:ui:sb:edge` too.
+- **Its units** (planned 2026-11-29, as it started), each a commit or a few, pushed as the others:
+  1. **The core's binding**: `silverware-core/src/host/silverbullet/`, imported by the entry alone. The core's API
+     page hands SilverBullet's API once each load (`host`, the union of what the init pages hand today, each kept by
+     the last load) and listens to the shared events (`editor:pageLoaded`, `editor:pageModified`, `page:index`,
+     `page:deleted`, `mq:emptyQueue:indexQueue`, `system:ready`), told to the core in JS. The core makes one
+     `Platform` of them (Silverware Database's binding moved: its settled index, the editor's and the index's
+     events, settings saved into a block named by the caller) and the few beyond it (a widget's place, the
+     commands, markdown rendered), its public API naming no SilverBullet concept. The per-window services of
+     shared/silverbullet/ move into the core's binding with it (widgetmenu, navpanels, editorsample, position,
+     platform, editorarea) and shared/configpage.ts; what stays there (keptkeys, links, embedimage, commands) is
+     read by the plugins' bindings. Its unit tests, and a UI test of the platform in SilverBullet.
+  2. **The plugins onto it, one a unit**: Database, Table, Layout, Assets (with its viewers), Chart, Tags, Toolbar,
+     Editor, Icons. Each: its Lua hands only what is its own (settings' definitions, commands, widgets, its own
+     events), its SilverBullet code into its `src/host/silverbullet/`, its entry only composing, its settings
+     through `Platform.settings`; its entries leave scripts/hostisolation.test.ts and scripts/pagewrites.test.ts.
+     The plugins' APIs handed through Lua (`silverware.icons.api`, …) stay until step 8.
+  3. **Page writes by type** (I7): `DocumentWriter` apart from `Editor` and `Space`; Silverware Chart's block by the
+     `codeBlocks` part (its two UI tests), Layout's `/grid` by the `grids` part, Database's conversion and Table's
+     insertions through the page writer.
+  4. **The suites on edge too**: `test:ui:sb:edge` beside `test:ui:sb` and `test:ui`.
 
 ### 5. Geometry and editing surfaces (1 week)
 

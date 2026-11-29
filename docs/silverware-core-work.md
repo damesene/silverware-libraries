@@ -130,7 +130,7 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 ## Notes for the next session
 
-### Where the work stands and what is next (2026-11-28)
+### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
 
@@ -139,7 +139,8 @@ Read this first; the dated entries below are the record of what each item did an
   silverware-core/src/api.ts `@since 1.0`; a plugin writes Preact's own imports, its bundle takes them from
   `./silverware-core.js` and any other module of Preact is refused (scripts/coreexternal.mjs, the build's and the
   playground's); `.tsx` in tsconfig, vitest, Playwright, the CI groups and every scanner of sources; the layers that
-  draw nothing checked to import no Preact (scripts/preactlayers.ts, each isolation test, shared/imports.test.ts);
+  draw nothing checked to import no Preact (scripts/preactlayers.ts, in the isolation test of each plugin having
+  such a layer, all but Assets DOCX, Assets PDF and the core, and shared/imports.test.ts);
   the core's component `src/ui/chain.tsx` with its `act` test proving the chain; the rule *Two ways to make DOM* in
   the root CLAUDE.md. Bundles measured (step 2's section). The full `test:ui:sb` (938 passed, 1 flaky:
   `ERR_NETWORK_CHANGED` on the machine's network, the database's calendar test passing on its retry) and `test:ui`
@@ -147,7 +148,9 @@ Read this first; the dated entries below are the record of what each item did an
   kept as they are: the table's isolation patterns naming its own `.ts` files (a `.tsx` target already fails the
   lookahead that allows only those). **For the user**: the core is still 1.0.0, unreleased (never on `main`) and its
   bundle grew from 36 B to 26.9 kB: a test space that installed the 1.0.0 of step 1 keeps the old bundle until the
-  core is installed anew (Library: Install of it, or its files deleted and Library: Update All). **Decided by the user (2026-11-29)**: the core stays 1.0.0 through the work, released once with everything at step 11; no bump before.
+  core is installed anew (Library: Install of it, or its files deleted and Library: Update All). **Decided by the
+  user (2026-11-29)**: the core stays 1.0.0 through the work, released once with everything at step 11; no bump
+  before.
   **Next**: Checkpoint A, then step 3.
 
 - **Step 1 (2026-11-28)**: its whole *Scope* done and pushed (commits `feat(core)`, `test`, `test(core)` of that day).
@@ -165,7 +168,7 @@ Read this first; the dated entries below are the record of what each item did an
   - The bundle's external `./silverware-core.js` (scripts/build.mjs) being the same module instance as the gate's
     `js.importFromSpace("Library/damesene/silverware-core.js")`: **verified in step 2** (2026-11-29,
     silverware-core/ui-tests/module.spec.ts: a module beside the core importing `./silverware-core.js` gets the
-    gate's module; a mutant importing `./silverware-core.js?x` shows two).
+    gate's module; a mutant of the spec importing `./silverware-core.js?x`, run once and not kept, showed two).
   - With no core, the twelve plugins' notifications stack (one each), and each load of Space Lua while refused tells
     them again (the gate runs anew): seen, left as it is (the user's to decide, at release).
   - check-build's gate checks (scripts/coregate.mjs `validateGuarded`, `validateOthersTaken`) read each line of the

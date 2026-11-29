@@ -143,10 +143,9 @@ Read this first; the dated entries below are the record of what each item did an
   requirement (step 1's *Done when*): **checked by the user, 2026-11-29**, in a clean SilverBullet 3.0.0 (no library;
   a repository page listing Silverware Table from the branch): installing Silverware Table installed Silverware Core
   beside it in `Library/damesene/`. Step 1 done. Found, not verified:
-  - Whether Library: Update All installs a core **not installed** (a plugin installed before the core existed): the
-    gate's message and the core's library page tell the user so. Not checked yet (asked of the user with the hand
-    check, 2026-11-29: the core's files deleted, Library: Update All, reloaded); where it does not, the message is
-    changed (in scripts/coregate.mjs) before any release.
+  - Library: Update All installs a core **not installed**, as the gate's message and the core's library page tell
+    the user: **checked by the user, 2026-11-29** (the core's files deleted: the Library Manager showed the
+    requirement missing; Library: Update All put the core back).
   - The bundle's external `./silverware-core.js` (scripts/build.mjs) being the same module instance as the gate's
     `js.importFromSpace("Library/damesene/silverware-core.js")`: nothing imports the core's code yet, so step 2's
     first import checks it (one instance per window, docs/silverware-core.md).

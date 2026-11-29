@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
 
@@ -12,7 +13,7 @@ function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return files(path);
-    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -38,5 +39,12 @@ describe("isolation", () => {
   });
   it("keeps the modules off each other and SilverBullet", () => {
     for (const [file, list] of of("modules")) expect(list.filter((path) => path.startsWith("modules/") || path === "bridge.ts"), file).toEqual([]);
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-chart/src/types", "silverware-chart/src/sources", "silverware-chart/src/formats"])).toEqual([]);
   });
 });

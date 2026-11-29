@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
 
@@ -24,7 +25,7 @@ function files(dir: string, deep = true): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return deep ? files(path) : [];
-    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -91,7 +92,7 @@ describe("isolation", () => {
   });
 
   it("leaves SilverBullet's names of its index and pages to its binding: the stores ask the platform", () => {
-    for (const file of files(join(SRC, "store")).filter((one) => !/(\.test|testing)\.ts$/.test(one))) {
+    for (const file of files(join(SRC, "store")).filter((one) => !/(\.test|testing)\.tsx?$/.test(one))) {
       const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       expect(code.match(/\b(lastModified|itags|displayName|pageDecoration|isValidName|PAGE_KEYS)\b|["']task["']/g) ?? [], relative(SRC, file)).toEqual([]);
     }
@@ -105,5 +106,12 @@ describe("isolation", () => {
         expect(/\b(frontmatter|silverbullet)\b/i.test(code), relative(SRC, file)).toBe(false);
       }
     }
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-database/src/model", "silverware-database/src/domain", "silverware-database/src/converters", "silverware-database/src/store"])).toEqual([]);
   });
 });

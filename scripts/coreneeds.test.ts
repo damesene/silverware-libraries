@@ -6,31 +6,47 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PREACT_MODULES } from "./coreexternal.mjs";
 import { NEEDS } from "./coregate.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const API = readFileSync(join(ROOT, "silverware-core/src/api.ts"), "utf8");
 
-/** Each export of a module's text with its `@since` (undefined where its doc comment has none) */
+/** Each export of a module's text with its `@since` (undefined where its doc comment has none), a list `export { … }` each name with its comment's */
 export function exportsOf(text: string): Map<string, string | undefined> {
   const found = new Map<string, string | undefined>();
-  for (const m of text.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:declare )?(?:const|let|function\*?|async function|class|type|interface|enum) (\w+)/gm))
-    found.set(m[2]!, /@since (\d+\.\d+)\b/.exec(m[1] ?? "")?.[1]);
-  for (const m of text.matchAll(/^export \{([^}]*)\}/gm)) for (const name of m[1]!.split(",").map((n) => n.trim().split(/\s+as\s+/).at(-1)!).filter(Boolean)) found.set(name, undefined);
+  const sinceIn = (comment: string | undefined) => /@since (\d+\.\d+)\b/.exec(comment ?? "")?.[1];
+  for (const m of text.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:declare )?(?:const|let|function\*?|async function|class|type|interface|enum) (\w+)/gm)) found.set(m[2]!, sinceIn(m[1]));
+  for (const m of text.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:type )?\{([^}]*)\}/gm))
+    for (const name of m[2]!.split(",").map((n) => n.trim().split(/\s+as\s+/).at(-1)!).filter(Boolean)) found.set(name, sinceIn(m[1]));
   return found;
 }
 
-/** What a text imports (or exports again) of `silverware-core`, by name; `*` for the whole module (a default import, `* as`, `import()`) */
-export function coreImportsOf(text: string): string[] {
-  const named = [...text.matchAll(/^(?:import|export)\s+(?:type\s+)?(?:\w+\s*,\s*)?\{([^}]*)\}\s+from\s+["']silverware-core["']/gm)].flatMap(([, names]) =>
-    names!
+/** The modules a plugin imports that are the core's in its bundle: the core, and Preact's it re-exports */
+const CORE_MODULES = ["silverware-core", ...PREACT_MODULES];
+const fromCore = `["'](?:${CORE_MODULES.map((m) => m.replace(/[./]/g, "\\$&")).join("|")})["']`;
+
+/**
+ * What a text imports (or exports again) of the core, by name; `*` for the whole module (a default import, `* as`,
+ * `import()`). Of Preact's modules, values alone (a type is erased from the bundle, the package's own); a `.tsx` file
+ * (`tsx`) imports what JSX compiles to
+ */
+export function coreImportsOf(text: string, tsx = false): string[] {
+  const named = [...text.matchAll(new RegExp(`^(import|export)\\s+(type\\s+)?(?:\\w+\\s*,\\s*)?\\{([^}]*)\\}\\s+from\\s+(${fromCore})`, "gm"))].flatMap(([, , typeOnly, names, module]) => {
+    const preact = !/silverware-core/.test(module!);
+    if (preact && typeOnly) return [];
+    return names!
       .split(",")
-      .map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!)
-      .filter(Boolean),
-  );
+      .map((n) => n.trim())
+      .filter((n) => n && !(preact && /^type\s/.test(n)))
+      .map((n) => n.replace(/^type\s+/, "").split(/\s+as\s+/)[0]!);
+  });
   const whole =
-    /^(?:import|export)\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\w+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+))?)\s+from\s+["']silverware-core["']/m.test(text) || /\bimport\(\s*["']silverware-core["']\s*\)/.test(text) ? ["*"] : [];
-  return [...named, ...whole];
+    new RegExp(`^(?:import|export)\\s+(?:type\\s+)?(?:\\*(?:\\s+as\\s+\\w+)?|\\w+(?:\\s*,\\s*(?:\\{[^}]*\\}|\\*\\s+as\\s+\\w+))?)\\s+from\\s+${fromCore}`, "m").test(text) ||
+    new RegExp(`\\bimport\\(\\s*${fromCore}\\s*\\)`).test(text)
+      ? ["*"]
+      : [];
+  return [...named, ...whole, ...(tsx ? ["jsx", "jsxs", "Fragment"] : [])];
 }
 
 const before = (a: string, b: string) => {
@@ -77,7 +93,7 @@ describe("the core's exports", () => {
   const sinceOf = (name: string) => (name === "*" ? newest : exported.get(name)!);
   const check = (dir: string, need: string, needed: string) => {
     for (const file of files(join(ROOT, dir)))
-      for (const name of coreImportsOf(readFileSync(file, "utf8"))) {
+      for (const name of coreImportsOf(readFileSync(file, "utf8"), file.endsWith(".tsx"))) {
         const where = relative(ROOT, file).replace(/\\/g, "/");
         expect(name === "*" || exported.has(name), `${where} imports ${name}, which silverware-core/src/api.ts does not export`).toBe(true);
         expect(before(need, sinceOf(name)), `${where} imports ${name} (@since ${sinceOf(name)}): ${needed} ${need}`).toBe(false);
@@ -94,13 +110,63 @@ describe("the core's exports", () => {
   });
 });
 
+describe("Preact, re-exported", () => {
+  const quoted = (module: string) => module.replace(/[./]/g, "\\$&");
+  // (Each list of a module's names the core re-exports, with its `@since`)
+  const listsOf = (module: string) =>
+    [...API.matchAll(new RegExp(`(\\/\\*\\*(?:(?!\\*\\/)[\\s\\S])*\\*\\/\\s*)?^export \\{([^}]*)\\} from "${quoted(module)}";`, "gm"))].map(([, comment, names]) => ({
+      since: /@since (\d+\.\d+)\b/.exec(comment ?? "")?.[1],
+      names: names!.split(",").map((n) => n.trim()).filter(Boolean),
+    }));
+  const preactNames = new Set(PREACT_MODULES.flatMap((module) => listsOf(module).flatMap((list) => list.names)));
+
+  it("is imported by its own modules' names, never of `silverware-core` (so the layers' check sees each use)", () => {
+    expect(preactNames.size).toBeGreaterThan(30);
+    for (const dir of [...Object.keys(NEEDS).map((library) => join(library, "src")), "shared"])
+      for (const file of files(join(ROOT, dir))) {
+        const text = readFileSync(file, "utf8");
+        const named = [...text.matchAll(/^(?:import|export)\s+(?:type\s+)?(?:\w+\s*,\s*)?\{([^}]*)\}\s+from\s+["']silverware-core["']/gm)].flatMap(([, names]) => names!.split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!));
+        expect(
+          named.filter((name) => preactNames.has(name)),
+          `${relative(ROOT, file)} imports Preact of silverware-core: write ${PREACT_MODULES.join(", ")}`,
+        ).toEqual([]);
+        // (The whole module, `core.useState`, would hide a use of Preact alike: each name is imported by name)
+        expect(coreImportsOf(text.replace(new RegExp(`["'](?:${PREACT_MODULES.map(quoted).join("|")})["']`, "g"), '"x"')).includes("*"), `${relative(ROOT, file)} imports silverware-core whole: import its names`).toBe(false);
+      }
+  });
+
+  // The names each module had as the core 1.0 was released: a name a later pin adds goes in a list of its own, of a
+  // newer `@since`, so a plugin using it needs that core (a core 1.0 lacks it: its bundle would not link)
+  const AT_1_0: Record<string, string[]> = {
+    preact: ["Component", "Fragment", "cloneElement", "createContext", "createElement", "createPortal", "createRef", "h", "hydrate", "isValidElement", "options", "render", "toChildArray"],
+    "preact/hooks": ["useCallback", "useContext", "useDebugValue", "useEffect", "useErrorBoundary", "useId", "useImperativeHandle", "useLayoutEffect", "useMemo", "useReducer", "useRef", "useState"],
+    "preact/jsx-runtime": ["jsx", "jsxAttr", "jsxDEV", "jsxEscape", "jsxs", "jsxTemplate"],
+    "@preact/signals": ["Signal", "action", "batch", "computed", "createModel", "effect", "signal", "untracked", "useComputed", "useModel", "useSignal", "useSignalEffect"],
+  };
+
+  it("each value of its modules the core re-exports, from that module, each list with its @since", async () => {
+    for (const module of PREACT_MODULES) {
+      const lists = listsOf(module);
+      expect(lists.length, `src/api.ts re-exports ${module}`).toBeGreaterThan(0);
+      for (const list of lists) expect(list.since, `${module}'s list ${list.names.join(", ")} has no @since`).toBeDefined();
+      // (`preact/jsx-runtime`'s Fragment is preact's, re-exported once)
+      const values = Object.keys(await import(module)).filter((name) => !(module === "preact/jsx-runtime" && name === "Fragment"));
+      expect(lists.flatMap((list) => list.names).sort(), module).toEqual(values.sort());
+      expect(lists.filter((list) => list.since === "1.0").flatMap((list) => list.names).sort(), `${module} @since 1.0: a name added later is @since its core`).toEqual([...AT_1_0[module]!].sort());
+    }
+  });
+});
+
 describe("reading", () => {
   it("an export's @since, from its doc comment alone", () => {
-    const read = exportsOf('/**\n * A.\n * @since 1.2\n */\nexport const A = 1;\n\n/** B */\nexport function b() {}\n/** @since 2.0 */\nexport type C = 1;\n');
+    const read = exportsOf('/**\n * A.\n * @since 1.2\n */\nexport const A = 1;\n\n/** B */\nexport function b() {}\n/** @since 2.0 */\nexport type C = 1;\n/** @since 1.1 */\nexport {\n  d,\n  e as f,\n} from "x";\nexport { g } from "y";\n');
     expect([...read]).toEqual([
       ["A", "1.2"],
       ["b", undefined],
       ["C", "2.0"],
+      ["d", "1.1"],
+      ["f", "1.1"],
+      ["g", undefined],
     ]);
   });
 
@@ -109,5 +175,7 @@ describe("reading", () => {
     expect(coreImportsOf('import * as core from "silverware-core";\n')).toEqual(["*"]);
     expect(coreImportsOf('import core, { A } from "silverware-core";\n')).toEqual(["A", "*"]);
     expect(coreImportsOf('const core = await import("silverware-core");\n')).toEqual(["*"]);
+    // Preact's modules are the core's: values alone, JSX's in a .tsx file
+    expect(coreImportsOf('import { useState, type Ref } from "preact/hooks";\nimport type { VNode } from "preact";\nimport { signal } from "@preact/signals";\n', true)).toEqual(["useState", "signal", "jsx", "jsxs", "Fragment"]);
   });
 });

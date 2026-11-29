@@ -8,3 +8,45 @@
  * @since 1.0
  */
 export const VERSION = "1.0.0";
+
+// Preact, one copy per window for every plugin (docs/silverware-preact.md, *Choice*): a plugin writes Preact's own
+// imports, which its bundle takes from here (scripts/coreexternal.mjs), each name of them exported below. Types are a
+// plugin's own import of the packages (erased from its bundle). Pinned in package.json: a new version is the core's
+// release, every plugin with it.
+
+/**
+ * `preact`
+ * @since 1.0
+ */
+export { Component, Fragment, cloneElement, createContext, createElement, createPortal, createRef, h, hydrate, isValidElement, options, render, toChildArray } from "preact";
+
+/**
+ * `preact/hooks`
+ * @since 1.0
+ */
+export {
+  useCallback,
+  useContext,
+  useDebugValue,
+  useEffect,
+  useErrorBoundary,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+/**
+ * `preact/jsx-runtime`, what JSX compiles to (its `Fragment` is preact's, above)
+ * @since 1.0
+ */
+export { jsx, jsxAttr, jsxDEV, jsxEscape, jsxs, jsxTemplate } from "preact/jsx-runtime";
+
+/**
+ * `@preact/signals`
+ * @since 1.0
+ */
+export { Signal, action, batch, computed, createModel, effect, signal, untracked, useComputed, useModel, useSignal, useSignalEffect } from "@preact/signals";

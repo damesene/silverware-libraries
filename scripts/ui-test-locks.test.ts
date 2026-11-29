@@ -21,7 +21,7 @@ function uiTestFiles(): string[] {
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) return walk(path);
-      return entry.name.endsWith(".ts") ? [path] : [];
+      return /\.tsx?$/.test(entry.name) ? [path] : [];
     });
   return readdirSync(ROOT, { withFileTypes: true })
     // (Every folder holding one, as the CI's groups take them: scripts/ui-test-groups.mjs; a folder without one, as

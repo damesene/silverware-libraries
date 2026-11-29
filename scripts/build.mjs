@@ -4,6 +4,7 @@
 // --check where a plugin's gate of Silverware Core is not as scripts/coregate.mjs writes it.
 import * as esbuild from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
+import { coreBeside } from "./coreexternal.mjs";
 import { coreGates } from "./coregate.mjs";
 import { iconFiles } from "./icons/index.mjs";
 import { LIBRARIES } from "./libraries.mjs";
@@ -25,12 +26,6 @@ const copied = [
   { from: "node_modules/pdfjs-dist/build/pdf.min.mjs", to: "silverware-assets-pdf/silverware-assets-pdf-pdfjs.js" },
   { from: "node_modules/pdfjs-dist/build/pdf.worker.min.mjs", to: "silverware-assets-pdf/silverware-assets-pdf-pdfjs-worker.js" },
 ];
-// The plugins import Silverware Core as `silverware-core` (its src/api.ts for tsc, vitest and the playground): in a
-// bundle, the core's beside it, left out of the bundle
-const coreBeside = {
-  name: "silverware-core",
-  setup: (build) => build.onResolve({ filter: /^silverware-core$/ }, () => ({ path: "./silverware-core.js", external: true })),
-};
 const watch = process.argv.includes("--watch");
 const check = process.argv.includes("--check");
 
@@ -46,7 +41,8 @@ for (const { entry, outfile, name } of [...libraries.map((name) => ({ entry: `${
     minify: true,
     legalComments: "inline",
     logLevel: check ? "warning" : "info",
-    // A plugin's `silverware-core` is the core's bundle beside its own, imported as it is (one module per window)
+    // A plugin's `silverware-core` and Preact are the core's bundle beside its own, imported as it is (one module per
+    // window: scripts/coreexternal.mjs)
     plugins: name === "silverware-core" ? [] : [coreBeside],
   };
   if (watch) {

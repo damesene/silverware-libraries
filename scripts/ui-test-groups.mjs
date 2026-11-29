@@ -9,7 +9,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const specs = (folder) => readdirSync(folder).filter((file) => file.endsWith(".spec.ts"));
+const specs = (folder) => readdirSync(folder).filter((file) => /\.spec\.tsx?$/.test(file));
 const groups = [];
 for (const plugin of readdirSync(".", { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
   const tests = join(plugin, "ui-tests");
@@ -19,7 +19,7 @@ for (const plugin of readdirSync(".", { withFileTypes: true }).filter((e) => e.i
   } catch {
     continue;
   }
-  if (specs(tests).length) groups.push({ name: plugin, id: plugin, filter: `${plugin}/ui-tests/[^/]+\\.spec\\.ts$` });
+  if (specs(tests).length) groups.push({ name: plugin, id: plugin, filter: `${plugin}/ui-tests/[^/]+\\.spec\\.tsx?$` });
   for (const area of entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
     if (specs(join(tests, area)).length) groups.push({ name: `${plugin} ${area}`, id: `${plugin}-${area}`, filter: `${plugin}/ui-tests/${area}/` });
   }

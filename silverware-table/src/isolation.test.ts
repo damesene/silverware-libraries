@@ -3,25 +3,26 @@
 // the adapter name no module. The compiler holds most of it (ModelHost,
 // TableInfo); this holds what types cannot: imports and selectors.
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 // (Vite reads the options as written: a literal each time)
-const features = import.meta.glob(["./features/*.ts", "!./features/*.test.ts"], { query: "?raw", import: "default", eager: true });
-const core = import.meta.glob(["./controller.ts", "./core/**/*.ts", "!./core/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const features = import.meta.glob(["./features/*.{ts,tsx}", "!./features/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
+const core = import.meta.glob(["./controller.ts", "./core/**/*.{ts,tsx}", "!./core/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // SilverBullet's binding (host/silverbullet/): its adapter's modules, and the rest of it but its composition (binding.ts,
 // which names the modules in their order by design)
-const adapterModules = import.meta.glob(["./host/silverbullet/modules/*.ts", "!./host/silverbullet/modules/*.test.ts"], { query: "?raw", import: "default", eager: true });
-const adapter = import.meta.glob(["./host/silverbullet/*.ts", "!./host/silverbullet/*.test.ts", "!./host/silverbullet/binding.ts"], { query: "?raw", import: "default", eager: true });
+const adapterModules = import.meta.glob(["./host/silverbullet/modules/*.{ts,tsx}", "!./host/silverbullet/modules/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
+const adapter = import.meta.glob(["./host/silverbullet/*.{ts,tsx}", "!./host/silverbullet/*.test.{ts,tsx}", "!./host/silverbullet/binding.ts"], { query: "?raw", import: "default", eager: true });
 // The stores (the markdown store writes through the page writer)
-const stores = import.meta.glob(["./store/**/*.ts", "!./store/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const stores = import.meta.glob(["./store/**/*.{ts,tsx}", "!./store/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // The domains the modules hand data to: their own pure code
 const domains = import.meta.glob(
-  ["../../shared/formulas/**/*.ts", "!../../shared/formulas/**/*.test.ts","./calculated/**/*.ts", "./pivot/**/*.ts", "./sheet/**/*.ts", "./excel/**/*.ts", "./export/**/*.ts", "./columntypes/**/*.ts", "./conditions/**/*.ts", "./autofill/**/*.ts", "!./**/*.test.ts"],
+  ["../../shared/formulas/**/*.{ts,tsx}", "!../../shared/formulas/**/*.test.{ts,tsx}","./calculated/**/*.{ts,tsx}", "./pivot/**/*.{ts,tsx}", "./sheet/**/*.{ts,tsx}", "./excel/**/*.{ts,tsx}", "./export/**/*.{ts,tsx}", "./columntypes/**/*.{ts,tsx}", "./conditions/**/*.{ts,tsx}", "./autofill/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"],
   { query: "?raw", import: "default", eager: true },
 );
 // The model: what a table is, kept by no store in particular (shared: docs/silverware-formulas-shared.md)
-const model = import.meta.glob(["../../shared/table/**/*.ts", "!../../shared/table/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const model = import.meta.glob(["../../shared/table/**/*.{ts,tsx}", "!../../shared/table/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // The pivot module's domain, and what it shares with views (calculated tables)
-const pivot = import.meta.glob(["./pivot/**/*.ts", "./calculated/**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const pivot = import.meta.glob(["./pivot/**/*.{ts,tsx}", "./calculated/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 
 /** The lines of each file that match, as `file:line: text` */
 function matches(files: Record<string, string>, pattern: RegExp): string[] {
@@ -117,7 +118,7 @@ describe("isolation", () => {
     // handed its binding, core/binding.ts)
     expect(Object.keys(adapterModules)).toContain("./host/silverbullet/modules/sheet.ts");
     expect(Object.keys(adapter)).toContain("./host/silverbullet/adapter.ts");
-    const all = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./index.ts", "!./host/**", "!./testing/**"], { query: "?raw", import: "default", eager: true });
+    const all = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./index.ts", "!./host/**", "!./testing/**"], { query: "?raw", import: "default", eager: true });
     expect(Object.keys(all)).toContain("./features/sources.ts");
     expect(matches(all, /from "[./]*host\//)).toEqual([]);
     // (The domains get tables, never the provider nor the offer)
@@ -139,5 +140,12 @@ describe("isolation", () => {
     const named = { ...core, ...adapter, ...adapterModules };
     expect(matches(named, /from "[./]*features\//)).toEqual([]);
     expect(matches(named, /moduleOn\("/)).toEqual([]);
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-table/src/store", "silverware-table/src/formulas", "silverware-table/src/columntypes", "silverware-table/src/conditions", "silverware-table/src/calculated", "silverware-table/src/autofill", "silverware-table/src/excel", "silverware-table/src/export", "silverware-table/src/pivot", "silverware-table/src/sheet", ...["markdown", "meta", "metanames", "names", "tagvalues", "columns", "filter"].map((name) => `silverware-table/src/${name}.ts`)])).toEqual([]);
   });
 });

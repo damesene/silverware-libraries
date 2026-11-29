@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../scripts/preactlayers.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const shared = join(root, "shared");
@@ -13,7 +14,7 @@ function importsOf(dir: string): { readonly file: string; readonly imports: read
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return importsOf(path);
-    if (!name.endsWith(".ts") || name.endsWith(".test.ts")) return [];
+    if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) return [];
     const text = readFileSync(path, "utf8");
     // (Statements, and types written in place: `import("./x.ts").Name`)
     const imports = Array.from(text.matchAll(/(?:(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+|\bimport\(\s*)"(\.[^"]+)"/g), (m) =>
@@ -41,5 +42,12 @@ describe("what shared/ imports", () => {
   it("the formulas import the model and the filter's number reading only, beside their own files", () => {
     expect(files.some((f) => f.file === "shared/formulas/evaluate.ts")).toBe(true);
     expect(offending("shared/formulas/", (target) => target.startsWith("shared/formulas/") || target.startsWith("shared/table/") || target === "shared/filter.ts")).toEqual([]);
+  });
+});
+
+// Preact only where something is drawn (scripts/preactlayers.ts): shared/'s pure folders none
+describe("Preact", () => {
+  it("is in none of shared/'s pure folders", () => {
+    expect(preactIn(["shared/formulas", "shared/markdown", "shared/pages", "shared/table", "shared/yaml", "shared/store.ts", "shared/placed.ts", "shared/keys.ts", "shared/filter.ts"])).toEqual([]);
   });
 });

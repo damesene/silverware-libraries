@@ -41,7 +41,7 @@ const reporter: ReporterDescription[] = process.env.CI ? [["list"], ["github"], 
 
 export default defineConfig({
   // Each plugin's interaction tests, in its own folder (<plugin>/ui-tests/)
-  testMatch: "*/ui-tests/**/*.spec.ts",
+  testMatch: "*/ui-tests/**/*.spec.{ts,tsx}",
   outputDir: `test-results/${target}`,
   // Every test in parallel with the others. One that cannot be (a `lock` of Playwright's, `-exclusive-` alone with
   // nothing else running) only where the user allowed it, said by its comment (root CLAUDE.md, *Interaction tests run
@@ -66,8 +66,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "mouse", testIgnore: /touch\.spec\.ts/ },
-    { name: "touch", testMatch: /touch\.spec\.ts/, use: { ...devices["Pixel 7"] } },
+    { name: "mouse", testIgnore: /touch\.spec\.tsx?$/ },
+    { name: "touch", testMatch: /touch\.spec\.tsx?$/, use: { ...devices["Pixel 7"] } },
   ],
   webServer: silverbullet
     ? {

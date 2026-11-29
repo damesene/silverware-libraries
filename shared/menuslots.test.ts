@@ -37,7 +37,7 @@ describe("a menu's slots", () => {
   const root = join(import.meta.dirname, "..");
   const plugins = readdirSync(root).filter((name) => name.startsWith("silverware-"));
   const sources = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(dir, entry.name)) : entry.name.endsWith(".ts") ? [join(dir, entry.name)] : []));
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []));
   it("is a contract of several plugins", () => expect(plugins.length).toBeGreaterThan(1));
   it.each(plugins)("is reached by no plugin through another's code: %s imports its own and shared/ alone", (plugin) => {
     const crossing = sources(join(root, plugin, "src")).flatMap((file) =>

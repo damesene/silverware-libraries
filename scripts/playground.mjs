@@ -2,6 +2,7 @@
 //   npm run playground
 import * as esbuild from "esbuild";
 import { writeFileSync } from "node:fs";
+import { preactOfCore } from "./coreexternal.mjs";
 import { iconFiles } from "./icons/index.mjs";
 
 // Silverware Icons' sets beside the icons playground's bundle (the manifest is src/'s, committed)
@@ -22,6 +23,7 @@ const ctx = await esbuild.context({
   loader: { ".md": "text" },
   // Silverware Core from its source, bundled into each page (one per page, as one per window in SilverBullet)
   alias: { "silverware-core": "./silverware-core/src/api.ts" },
+  plugins: [preactOfCore],
   logLevel: "info",
 });
 await ctx.watch();

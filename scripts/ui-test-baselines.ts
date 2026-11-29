@@ -209,7 +209,7 @@ function same(a: unknown, b: unknown): boolean {
  */
 export async function expectBaseline(name: string, value: unknown): Promise<void> {
   const spec = test.info().file;
-  const folder = join(dirname(spec), `${basename(spec, ".spec.ts")}.baselines`);
+  const folder = join(dirname(spec), `${basename(spec).replace(/\.spec\.tsx?$/, "")}.baselines`);
   const file = join(folder, `${name.replace(/[^\w.-]+/g, "-")}.json`);
   const kept = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as unknown) : undefined;
   if (process.env.SW_BASELINES === "update") {

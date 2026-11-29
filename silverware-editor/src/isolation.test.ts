@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
 
@@ -44,5 +45,12 @@ describe("isolation", () => {
     for (const file of files(SRC).filter((one) => !one.endsWith("vendor.ts"))) {
       expect(imports(file).filter((path) => path.startsWith("@codemirror") || path.startsWith("@lezer") || path === "vendor.ts"), relative(SRC, file)).toEqual([]);
     }
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-editor/src/listenter.ts"])).toEqual([]);
   });
 });

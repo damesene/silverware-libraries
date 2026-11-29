@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
 
@@ -54,5 +55,12 @@ describe("isolation", () => {
       const names = [...text.replace(/^\s*\/\/.*$/gm, "").matchAll(/(?<![A-Za-z0-9-])-{0,2}(?:data-)?swa-[a-z]+/g)].map(([found]) => found.replace(/^-+|^data-/g, ""));
       expect(names.filter((found) => found !== "swa-xlsx"), name).toEqual([]);
     }
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-assets-xlsx/src/model.ts", "silverware-assets-xlsx/src/format.ts", "silverware-assets-xlsx/src/workbook.ts", "silverware-assets-xlsx/src/load.ts"])).toEqual([]);
   });
 });

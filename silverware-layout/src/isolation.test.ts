@@ -92,6 +92,6 @@ describe("isolation", () => {
 // Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
 describe("Preact", () => {
   it("is in no layer that draws nothing", () => {
-    expect(preactIn(["silverware-layout/src/model", "silverware-layout/src/core"])).toEqual([]);
+    expect(preactIn(["silverware-layout/src/model", "silverware-layout/src/core", "silverware-layout/src/grid/model", "silverware-layout/src/grid/core"])).toEqual([]);
   });
 });

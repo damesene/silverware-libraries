@@ -29,6 +29,9 @@ const PAGE = [
   "",
   "Core: ${silverware.core and silverware.core.version or 'none'}",
   "",
+  // (The core's own API: silverware.formulas, stubbed by the gates where the core is missing)
+  'Formulas: ${(function() local ok, problem = pcall(silverware.formulas.defineFunctions, {}) return ok and "ran" or tostring(problem) end)()}',
+  "",
   // (A line each, no blank between: the page whole in the window, where CodeMirror draws its lines)
   ...PLUGINS.map(({ key, stub }) =>
     [`${key} gate: \${silverware_internal.${key}.refused or "started"}`, ...(stub ? [`${key} stub: \${(function() local ok, problem = pcall(silverware.${key}.${stub}) return ok and "ran" or tostring(problem) end)()}`] : [])].join(" "),
@@ -81,7 +84,8 @@ const commandsDefined = (page: Page) =>
 test("with the core, every plugin starts through its gate", async ({ page, space }) => {
   await space.open({ Page: PAGE }, "Page");
   for (const command of COMMANDS) await expect.poll(() => commandsDefined(page).then((names) => names.includes(command))).toBe(true);
-  await shows(page, ["Core: 1.0.0", ...PLUGINS.flatMap(({ key, stub }) => [`${key} gate: started`, ...(stub ? [`${key} stub: `] : [])])]);
+  // (Formulas: called by the core's own function, whatever it answers to an empty table; not the gates' message, below)
+  await shows(page, ["Core: 1.0.0", "Formulas: ", ...PLUGINS.flatMap(({ key, stub }) => [`${key} gate: started`, ...(stub ? [`${key} stub: `] : [])])]);
   // (A function called with nothing ran or refused by its own check, not the gate's: every line drawn above)
   await expect(page.locator("#sb-editor")).not.toContainText("Silverware Core");
   // (Silverware Table drew its table)
@@ -99,6 +103,9 @@ for (const [version, why] of [
     await space.open({ Page: PAGE }, "Page");
     await shows(page, [
       `Core: ${version ?? "none"}`,
+      // (A core of another version: its own function, the engine not loaded with every plugin refused, so nothing read; no
+      // core: the first gate's message, whichever gate ran first)
+      version ? "Formulas: ran" : /Formulas: Silverware \w+( \w+)? needs Silverware Core 1\.0 or later \(not installed\)/,
       ...PLUGINS.flatMap(({ library, key, title, stub }) => {
         const problem = why(title, NEEDS[library]!);
         return [`${key} gate: ${problem}`, ...(stub ? [new RegExp(`${key} stub: .*?${escaped(problem)}`)] : [])];

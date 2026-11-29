@@ -26,15 +26,15 @@ async function bundle(contents: string, plugin = coreBeside) {
 describe("a plugin's bundle", () => {
   it("imports JSX, hooks, signals and the core from the core's bundle, and bundles none of Preact", async () => {
     const built = await bundle(
-      'import { VERSION } from "silverware-core";\nimport { useState } from "preact/hooks";\nimport { signal } from "@preact/signals";\nimport { render } from "preact";\nconst s = signal(VERSION);\nfunction A() { const [n] = useState(1); return <><b>{n}</b>{s}</>; }\nrender(<A />, document.body);\n',
+      'import { VERSION } from "silverware-core";\nimport { FormulaError } from "silverware-core/formulas";\nconsole.log(FormulaError);\nimport { useState } from "preact/hooks";\nimport { signal } from "@preact/signals";\nimport { render } from "preact";\nconst s = signal(VERSION);\nfunction A() { const [n] = useState(1); return <><b>{n}</b>{s}</>; }\nrender(<A />, document.body);\n',
     );
     const imported = [...built.matchAll(/import\{([^}]*)\}from"([^"]+)"/g)];
     // (A statement per module written, each the one module: evaluated once)
-    expect(new Set(imported.map(([, , from]) => from))).toEqual(new Set(["./silverware-core.js"]));
+    expect(new Set(imported.map(([, , from]) => from))).toEqual(new Set(["./silverware-core.js", "./silverware-core-formulas.js"]));
     const names = imported.flatMap(([, list]) => list!.split(",").map((one) => one.split(" as ")[0]!.trim()));
-    expect(names.sort()).toEqual(["Fragment", "VERSION", "jsx", "jsxs", "render", "signal", "useState"].sort());
+    expect(names.sort()).toEqual(["FormulaError", "Fragment", "VERSION", "jsx", "jsxs", "render", "signal", "useState"].sort());
     // (Nothing of Preact's own code: the bundle is the component alone)
-    expect(built.length).toBeLessThan(400);
+    expect(built.length).toBeLessThan(500);
   });
 
   it("refuses a module of Preact the core does not re-export: bundled, it would be a second Preact", async () => {

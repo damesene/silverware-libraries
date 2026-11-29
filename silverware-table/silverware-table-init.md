@@ -158,7 +158,7 @@ config.define("silverware.table", {
             enabled = {
               type = "boolean",
               default = true,
-              description = "Sources of the space: tables a Space Lua script gives (silverware.table.defineSource), which formulas, views and pivots read as @name (@tasks[due]). Off: no source is read; formulas, views and pivots reading one keep what they show.",
+              description = "Sources of the space: tables a Space Lua script gives (silverware.formulas.defineSource), which formulas, views and pivots read as @name (@tasks[due]). Off: no source is read; formulas, views and pivots reading one keep what they show.",
               ui = { category = "Silverware Table: Modules", label = "Sources of the space", priority = 10.5 },
             },
           },

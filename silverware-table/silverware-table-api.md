@@ -3,7 +3,7 @@ tags: meta
 ---
 # Silverware Table API
 
-The Space Lua API of [Silverware Table](silverware-table.md): `silverware.table.defineFunctions`, `defineTypes`, `defineSeries`, `defineConditions` and `defineFormats` (your own functions, column types, AutoFill series, and conditions and formats of conditional formatting), `silverware.table.defineSource` (a table of the space formulas read as \@name, from a query), `silverware.table.evaluate` and `evaluateText` (a formula calculated from Space Lua: its values for a script, its text for a page), with `silverware.table.evaluateAlias` and `evaluateTextAlias` giving them shorter names, `silverware.table.errors` and `errorsText` (the formula errors of a page or the space), and for other plugins `silverware.table.tables` (a text's tables as data) and `silverware.table.onWrite` (edits of the page written with the tables' writes). It is loaded before your scripts, so they can call it. It is installed with the library; see its page for how each is used, and [silverware-table-init](silverware-table-init.md) for what starts Silverware Table.
+The Space Lua API of [Silverware Table](silverware-table.md): `silverware.table.defineFunctions`, `defineTypes`, `defineSeries`, `defineConditions` and `defineFormats` (your own functions, column types, AutoFill series, and conditions and formats of conditional formatting), `silverware.table.defineSource` (a table of the space formulas read as \@name, from a query; it and `defineFunctions` deprecated, `silverware.formulas.defineFunctions` and `defineSource` of [Silverware Core](silverware-core-api.md) in their place), `silverware.table.evaluate` and `evaluateText` (a formula calculated from Space Lua: its values for a script, its text for a page), with `silverware.table.evaluateAlias` and `evaluateTextAlias` giving them shorter names, `silverware.table.errors` and `errorsText` (the formula errors of a page or the space), and for other plugins `silverware.table.tables` (a text's tables as data) and `silverware.table.onWrite` (edits of the page written with the tables' writes). It is loaded before your scripts, so they can call it. It is installed with the library; see its page for how each is used, and [silverware-table-init](silverware-table-init.md) for what starts Silverware Table.
 
 ```space-lua
 -- Silverware Core's gate (written by scripts/coregate.mjs: edit it there, never here), before the plugin's own blocks (priority
@@ -50,6 +50,10 @@ if js and js.window then
     silverware.table.onWrite = refused
     silverware.table.evaluateAlias = refused
     silverware.table.evaluateTextAlias = refused
+    -- The core missing, its own API with it: silverware.formulas' functions refuse alike (the first gate's message)
+    if not installed and not silverware.formulas then
+      silverware.formulas = { defineFunctions = refused, defineSource = refused }
+    end
   end
 end
 ```
@@ -57,10 +61,11 @@ end
 ```space-lua
 -- priority: 50
 -- Silverware Table's Space Lua API, loaded before your scripts (they have priority 0
--- unless they say otherwise): silverware.table.defineFunctions, silverware.table.defineTypes and
+-- unless they say otherwise): silverware.table.defineFunctions (deprecated: silverware.formulas.defineFunctions,
+-- Silverware Core's), silverware.table.defineTypes and
 -- silverware.table.defineSeries, see "Custom functions", "Custom column types" and "Custom series";
 -- silverware.table.defineMenuEntries, see "Custom menu entries";
--- silverware.table.defineSource, see "Sources of the space";
+-- silverware.table.defineSource (deprecated: silverware.formulas.defineSource), see "Sources of the space";
 -- silverware.table.defineConditions and silverware.table.defineFormats, see "Custom conditions and formats";
 -- silverware.table.evaluate, evaluateText, evaluateAlias, evaluateTextAlias, errors and errorsText, see
 -- "Formulas from Space Lua";
@@ -121,7 +126,7 @@ if js and js.window and not silverware_internal.table.refused then
       editor.flashNotification(problem, "error", { timeout = 0, actions = actions })
     end
   end
-  --- Your own functions for formulas, written in JavaScript in your space; they replace those defined before.
+  --- Deprecated: silverware.formulas.defineFunctions (Silverware Core's), which this calls. Your own functions for formulas.
   --- A mistake in one is shown in a notification, the others are defined.
   --- @param definitions table a JS module's functions, e.g. js.importFromSpace("Library/me/functions.js")
   --- @see Library/damesene/silverware-table#Custom functions
@@ -164,6 +169,7 @@ if js and js.window and not silverware_internal.table.refused then
   function silverware.table.defineMenuEntries(definitions)
     shown(silverwareTableJs.defineMenuEntries(definitions), "defineMenuEntries")
   end
+  --- Deprecated: silverware.formulas.defineSource (Silverware Core's), which this calls.
   --- A source of the space: a table formulas, views and pivots read as @name (@tasks[due], @tasks[#Data]).
   --- Its data function gives its rows (a query's, usually); it runs now and again a moment after SilverBullet
   --- indexes a page. A mistake is shown, the source keeping the rows it had.

@@ -1,7 +1,7 @@
 # Formulas in Silverware Table: in its cells, its module (`features/formulas.ts`), views calculated by them, formulas from Space Lua
 
-The formulas themselves (their language, references, functions, the engine) are `shared/formulas/` (its CLAUDE.md,
-docs/silverware-formulas-shared.md). Here: how a table keeps them, its module, its edits and pages, its tests of
+The formulas themselves (their language, references, functions, the engine) are Silverware Core's,
+`silverware-core/formulas` (silverware-core/src/formulas/, its CLAUDE.md; docs/silverware-formulas-shared.md). Here: how a table keeps them, its module, its edits and pages, its tests of
 formulas in tables (`index`, `custom`, `grids`, `sources`, `views`; `builtin/index.test.ts` checks each function's row
 on the library page) and what its modules offer each other about them (`offers.ts`).
 

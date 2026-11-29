@@ -3,7 +3,7 @@
 // page, a page, a source of the space come after the first release). Checked as the property's params are, so such a
 // formula is never kept through Properties; one written into the root page by hand is calculated as its error, saying
 // so (model.ts), never read as something else.
-import { FormulaError, formulaPages, formulaSources, formulaTableNames, parseFormula, withEquals } from "../../../../shared/formulas/index.ts";
+import { FormulaError, formulaPages, formulaSources, formulaTableNames, parseFormula, withEquals } from "silverware-core/formulas";
 
 const LATER = "a database's formulas read only its own items for now";
 

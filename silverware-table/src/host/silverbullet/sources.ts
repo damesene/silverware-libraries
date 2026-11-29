@@ -1,6 +1,8 @@
 // The host's side of the sources of the space, apart from the rest of
-// Silverware Table, which knows nothing of Lua: `silverware.table.defineSource`
-// (the API page) gives a Space Lua function by a name; it is called (a Lua
+// Silverware Table, which knows nothing of Lua: `silverware.formulas.defineSource`
+// (Silverware Core's API page, kept there and handed here: `readSources`; the
+// table's `silverware.table.defineSource` a deprecated alias) gives a Space Lua
+// function by a name; it is called (a Lua
 // function called from JS gives a Promise: it may await SilverBullet) as it is
 // defined, and again REFRESH_MS after the last page SilverBullet indexed (the
 // index it reads may have changed), all side by side. What it gives, a Lua
@@ -114,7 +116,7 @@ export class LuaSources implements SourceProvider {
   }
 
   /**
-   * `silverware.table.defineSource({ name, data, columns })`: a source by its
+   * `silverware.formulas.defineSource({ name, data, columns })`: a source by its
    * name, its rows what the function `data` gives, `columns` (optional) its
    * columns; why not, else undefined (`query` would not do: Space Lua reads
    * `query = …` as its query syntax, a syntax error)

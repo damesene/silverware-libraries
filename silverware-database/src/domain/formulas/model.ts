@@ -9,8 +9,8 @@
 // checkbox a logical value; its text is only what a cell would show.
 import { attributeIn, CORE, type ModelCell, type ModelColumn, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../../../../shared/table/model.ts";
 import { LINE_NAME_KEY, modelCellNames, modelRowNames } from "../../../../shared/table/names.ts";
-import { type FormulaCells, FormulaError, type Scalar, scalarText } from "../../../../shared/formulas/index.ts";
-import { formatLuaNumber } from "../../../../shared/formulas/format.ts";
+import { type FormulaCells, FormulaError, type Scalar, scalarText } from "silverware-core/formulas";
+import { formatLuaNumber } from "silverware-core/formulas";
 import { type Database, type Item, NAME_KEY, type Params, type Property, type Value } from "../../model/database.ts";
 import { FORMULA_TYPE } from "../types/builtin/formula.ts";
 import { outsideReading } from "./validate.ts";

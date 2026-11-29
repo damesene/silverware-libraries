@@ -22,7 +22,7 @@ const ctx = await esbuild.context({
   write: false,
   loader: { ".md": "text" },
   // Silverware Core from its source, bundled into each page (one per page, as one per window in SilverBullet)
-  alias: { "silverware-core": "./silverware-core/src/api.ts" },
+  alias: { "silverware-core": "./silverware-core/src/api.ts", "silverware-core/formulas": "./silverware-core/src/formulas.ts" },
   plugins: [preactOfCore],
   logLevel: "info",
 });

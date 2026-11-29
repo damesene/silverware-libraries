@@ -35,7 +35,7 @@ import {
   type StoredRule,
   styleLook,
 } from "../conditions/index.ts";
-import { FormulaError, isErrorText, type Scalar, scalarText } from "../../../shared/formulas/index.ts";
+import { FormulaError, isErrorText, type Scalar, scalarText } from "silverware-core/formulas";
 import { type FormulasOffer } from "../formulas/offers.ts";
 import { ICONS } from "../icons.ts";
 import type { TableModel } from "../../../shared/table/model.ts";

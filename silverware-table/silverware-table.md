@@ -31,7 +31,7 @@ Makes the markdown tables in your pages interactive: edit cells in place, sort, 
 * **Arrays in formulas**: `FILTER`, `SORT`, `UNIQUE`, `HSTACK`, `SEQUENCE` and more, as in Excel 365: `=COUNTA(UNIQUE([assignee]))`. See [[#Arrays]].
 * **Views**: a table made by one formula (`=FILTER(tasks![#Data], tasks![done] = FALSE)`), written anew as what it reads changes; *Insert view…* in a table's ⋯ menu, or `/view`. See [[#Views]].
 * **Pivot tables**: a table's rows grouped and summed, kept up to date; *Insert pivot table…* in its ⋯ menu, or `/pivot`. See [[#Pivot tables]].
-* **Tables from Space Lua**: a query of your space as a table formulas, views and pivots read as `@tasks`, given by `silverware.table.defineSource`; a `#choice` column can take its list from one too. See [[#Sources of the space]].
+* **Tables from Space Lua**: a query of your space as a table formulas, views and pivots read as `@tasks`, given by `silverware.formulas.defineSource`; a `#choice` column can take its list from one too. See [[#Sources of the space]].
 * **The table's names**: the title of a table's ⋯ menu is its name (the pencil after it names it); under *Full screen* and *Sheet view*, the row *Sheet* says the sheet it is on (*Sheet: Budget*), its pencil to type another sheet's name, its × to take the table off it. Hold Shift and the toolbar shows both names too, left of its icons (above them where both do not fit); the *Names in the toolbar* setting shows them always, or never.
 * **Sheet view** (in a table's ⋯ menu) shows the table like a spreadsheet over the whole window, with empty rows and columns around it; type into one to grow the table. See [[#Sheet view]].
 * **Pin rows and columns** to the edges, where they stay in view (needs *Store table metadata*). See [[#Pinning]].
@@ -395,14 +395,14 @@ The page's name in double brackets goes before the table's name: `[[Prices]]frui
 
 ### Sources of the space
 
-A script can give formulas a table of the space, built from a query: `silverware.table.defineSource({ name, data, columns })` in a `space-lua` block of yours names it and the function that gives its rows, and formulas read it as `@name`:
+A script can give formulas a table of the space, built from a query: `silverware.formulas.defineSource({ name, data, columns })` (Silverware Core's, installed with Silverware Table) in a `space-lua` block of yours names it and the function that gives its rows, and formulas read it as `@name`:
 
 ```lua
 local function tasks()
   return query[[from t = index.tag "task" select { name = t.name, page = t.page, due = t.due, done = t.done }]]
 end
 
-silverware.table.defineSource({
+silverware.formulas.defineSource({
   name = "tasks",
   columns = { "name", "page", "due", "done" },
   data = tasks,
@@ -417,6 +417,7 @@ silverware.table.defineSource({
 * While a source has not run yet (or with the `sources` module off), formulas reading it keep the results they have; a source no script defines is `#REF!`.
 * `@` typed in a formula offers the sources, and `@tasks[` their columns. In an Excel file a formula reading a source is written as its value.
 * A `#choice` column can take its values from a source: see [[#Choices]].
+* `silverware.table.defineSource` is its old name: it still works, but is deprecated and will be removed in a later major version; use `silverware.formulas.defineSource`.
 * `silverware.table.evaluate` reads sources too, but a `${…}` is not shown anew as a source changes (it follows the pages it read): it shows the source as it was when it was rendered.
 
 ### Operators and values
@@ -544,7 +545,7 @@ An optional argument can be left out between others: `XLOOKUP([@score], [min], [
 
 ### Custom functions
 
-Custom functions, your own, are written in JavaScript, in a file of your space, the way the built-in ones are, and given to Silverware Table from Space Lua. For example `Library/me/functions.js`:
+Custom functions, your own, are written in JavaScript, in a file of your space, the way the built-in ones are, and given to the formulas from Space Lua by `silverware.formulas.defineFunctions` (Silverware Core's, installed with Silverware Table), so they work in Silverware Database's formula properties too. For example `Library/me/functions.js`:
 
 ```js
 export default ({ toNumber, isError }) => [
@@ -568,12 +569,12 @@ export default ({ toNumber, isError }) => [
 and in a `space-lua` block on a page under `Library/` (your configuration page, say; a block with a priority of its own must have one below 50, Silverware Table's own):
 
 ```lua
-silverware.table.defineFunctions(js.importFromSpace("Library/me/functions.js"))
+silverware.formulas.defineFunctions(js.importFromSpace("Library/me/functions.js"))
 ```
 
 Then `=VAT([@price])` works in every table, and typing it shows its syntax and description.
 
-* The file's default export is the list of functions, or a function that gets Silverware Table's helpers (below) and returns the list. Each function has a `name` (letters, digits, `_` and `.`, starting with a letter, not one that reads as a cell such as `LOG2`; formulas may write it in any case), a `call`, and optionally `syntax` and `description` (shown while typing a formula), `category` (its group in the *Functions* dialog: `math`, `logic`, `text`, `date` or `lookup`; none: *Custom*), `example` (a formula using it, shown there), `minArgs` (default 0) and `maxArgs` (default: any number).
+* The file's default export is the list of functions, or a function that gets the formulas' helpers (below) and returns the list. Each function has a `name` (letters, digits, `_` and `.`, starting with a letter, not one that reads as a cell such as `LOG2`; formulas may write it in any case), a `call`, and optionally `syntax` and `description` (shown while typing a formula), `category` (its group in the *Functions* dialog: `math`, `logic`, `text`, `date` or `lookup`; none: *Custom*), `example` (a formula using it, shown there), `minArgs` (default 0) and `maxArgs` (default: any number).
 * **A function reading a range says so** with `argument`: `argument: "range"` (every argument read whole: a sum, a count, a join of your own), or, where its arguments differ, a function giving each one's kind by its place, `argument: (at) => (at === 0 ? "range" : "value")` (`at` from 0, of `count` given: `(at, count)`). Without it, a function given a range is called once for each of its values, its result a list, as a built-in one is (*Functions* above), so `flatten` or `numbers` see one value at a time: `=VAT([price])` gives each price with VAT, and `=SUM(VAT([price]))` adds them. The kinds: `"value"`, one value (every argument, when `argument` is left out); `"range"`, a range read whole (a list it sums, joins, looks up in); `"branch"`, one it chooses among (as `IF`'s). A function given a range in a row's formula is called once for each value in each row, so one calculating much is slow over a large column. An `argument` that is none of the three nor a function, or a function that throws or whose answer for the first argument is none of the three, is a mistake of the definition; a wrong answer for a later argument is taken as `"value"`.
 * `call(args, place)` gets the arguments' values: a number, a text, `true` or `false`, `null` for an empty cell, a time (`TimeValue`) or an error (`FormulaError`); a reference (`A1`, `[@price]`, `A1:A5`, `[qty]`) is the list of its cells' values, one for one cell, as the built-in functions get them (so `SUM(A1)` skips a text there as in a range). `toNumber`, `toText` and `single` take a one-cell list as its value. `place` is where the formula is: `{ row, column }`, 1 the first row under the header and the first column. It returns one value: a number, a text, `true` or `false`, `null` (empty), a time or an error.
 * It must give its result at once, from its arguments only: it is called whenever the table is calculated, and its result is written into the cell. It cannot wait for anything (a query, another page): a function that returns a promise gives `#VALUE!`. For data from SilverBullet, a cell with a Lua expression (`${…}`) shows it.
@@ -581,7 +582,8 @@ Then `=VAT([@price])` works in every table, and typing it shows its syntax and d
 * A function with a built-in function's name replaces it.
 * The helpers are the conversions the built-in functions use: `toNumber`, `toText`, `toBoolean` (an error for a value that is none), `numbers` (the numbers of all the arguments, ranges skipping empty cells and text), `flatten` (all the values of the arguments, ranges taken apart), `single` (a one-cell list's value, an error for more), `firstError`, `isError`, `isRange`, `toDate` / `parseDate` (a date as `{ ms, time }`), `formatDate` (written back), and `FormulaError` (`new FormulaError("#N/A", "why")`) and `TimeValue` (`new TimeValue(seconds)`). An error given to them comes back, so a function passes errors in its arguments on by returning it.
 * Functions are defined again whenever SilverBullet loads Space Lua again: a change of the file shows after reloading the page (the browser keeps a module it loaded). A formula calling a function that is not defined (its file missing, or not loaded) keeps the result written, and *Recalculate* in the toolbar is highlighted: an edit of that table writes `#NAME?` there.
-* A mistake in a definition (no `call`, a name formulas cannot write) is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineFunctions` and a button opening each; the other functions are defined.
+* A mistake in a definition (no `call`, a name formulas cannot write) is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.formulas.defineFunctions` and a button opening each; the other functions are defined.
+* `silverware.table.defineFunctions` is its old name: it still works, but is deprecated and will be removed in a later major version; use `silverware.formulas.defineFunctions`.
 
 ### Formulas from Space Lua
 
@@ -1282,7 +1284,7 @@ Each module can be turned off with `enabled = false`, e.g. `config.set("silverwa
 | `formulas` | Formulas can be typed into cells, with their help and references; *Recalculate* in the toolbar; every edit recalculates the table and the tables referring to it, and references follow moved rows and columns. Off: nothing is recalculated, results stay as written, and references do not follow moves. A typed formula is saved as text; a formula cell edited, pasted over or emptied keeps its formula (hidden), which is used again once formulas are on. See [[#Formulas]]. |
 | `names` | Tables, columns, rows and cells can be named: the pencil in the title of a table's ⋯ menu, a column's, a row's or a cell's menu; named headers and cells show a mark. Off: none of these, and no marks; names already in tables are kept and formulas still use them, but a duplicated row copies them too. See [[#Table names]]. |
 | `pageLinks` | Formulas can refer to tables and named cells on other pages (`[[Prices]]fruit!B2`), which Silverware Table reads for them. Off: it reads no other page; formulas that refer to one keep the results they have (the formulas using them too), a new one shows `#REF!`. It needs the `formulas` module. See [[#Tables on other pages]]. |
-| `sources` | Formulas, views, pivots and choice lists read the sources of the space a script gives (`silverware.table.defineSource`, read as `@tasks`). Off: no source is read; formulas, views and pivots reading one keep what they show, a choice list of one checks nothing. See [[#Sources of the space]]. |
+| `sources` | Formulas, views, pivots and choice lists read the sources of the space a script gives (`silverware.formulas.defineSource`, read as `@tasks`). Off: no source is read; formulas, views and pivots reading one keep what they show, a choice list of one checks nothing. See [[#Sources of the space]]. |
 | `filters` | Rows can be filtered: the toolbar's filter icon shows a filter field under each header, *Filter* in a column menu opens that column's filter, *Filter: = value* in the cell menu filters by a cell's value; with *Store table metadata* the filters are stored in the table. Its setting `smart` (default `true`): fields understand `>10`, `/pattern/`, `=text`, `a\|b` and `!filter`; `false`: everything typed is text to find. Off: no filtering; filters stored in a table are kept but not used. See [[#Filtering]]. |
 | `columnTypes` | A header's type hashtag formats its column, the cell editor offers the type's values, and the column menu has *Type*. Off: cells show as written. See [[#Column types]]. |
 | `conditions` | Conditional formatting: rules that color cells by their values, from a column's menu and the table's ⋯ menu; a table with rules shows their icon in its toolbar. Off: cells look as they are; rules stored in tables are kept but not used. See [[#Conditional formatting]]. |

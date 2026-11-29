@@ -39,6 +39,10 @@ if js and js.window then
     silverware.database.defineViews = refused
     silverware.database.defineTypes = refused
     silverware.database.defineConverters = refused
+    -- The core missing, its own API with it: silverware.formulas' functions refuse alike (the first gate's message)
+    if not installed and not silverware.formulas then
+      silverware.formulas = { defineFunctions = refused, defineSource = refused }
+    end
   end
 end
 ```

@@ -175,7 +175,7 @@
   "          label.swt-settings-row",
   "            span.swt-settings-label",
   "              span.swt-settings-name \"Sources of the space\"",
-  "              span.swt-settings-hint \"Formulas, views, pivots and choice lists can read tables a Space Lua script gives (silverware.table.defineSource: @tasks)\"",
+  "              span.swt-settings-hint \"Formulas, views, pivots and choice lists can read tables a Space Lua script gives (silverware.formulas.defineSource: @tasks)\"",
   "            span.swt-settings-switch",
   "              input [data-swt-module=\"sources\" role=\"switch\" type=\"checkbox\" :checked=true]",
   "              span.swt-settings-knob",

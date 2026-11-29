@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearCustomFunctions, defineCustomFunctions, functionNamed, functionNames, customFunctionsAnew } from "../../../shared/formulas/registry.ts";
-import { BUILT_IN_FUNCTIONS } from "../../../shared/formulas/builtin/index.ts";
-import { HELPERS, customFunctions } from "../../../shared/formulas/custom.ts";
-import { argumentKind } from "../../../shared/formulas/function.ts";
-import { findFunctions, formulaChoices, formulaHelp } from "../../../shared/formulas/index.ts";
+import { clearCustomFunctions, defineCustomFunctions, functionNamed, functionNames, customFunctionsAnew } from "../../../silverware-core/src/formulas/registry.ts";
+import { BUILT_IN_FUNCTIONS } from "../../../silverware-core/src/formulas/builtin/index.ts";
+import { HELPERS, customFunctions } from "../../../silverware-core/src/formulas/custom.ts";
+import { argumentKind } from "../../../silverware-core/src/formulas/function.ts";
+import { findFunctions, formulaChoices, formulaHelp } from "../../../silverware-core/src/formulas/index.ts";
 import { recalculate } from "../testing/formulas.ts";
 import { parseTable } from "../markdown.ts";
-import { FormulaError, TimeValue, toNumber, type Value } from "../../../shared/formulas/values.ts";
+import { FormulaError, TimeValue, toNumber, type Value } from "../../../silverware-core/src/formulas/values.ts";
 
 const PLACE = { row: 1, column: 1 };
 const only = (definitions: unknown) => {

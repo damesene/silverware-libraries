@@ -7,7 +7,7 @@
 // Excel has no form of) makes the formula its cell's value, with the reason.
 import { modelHeads } from "../../../shared/table/columns.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
-import { argumentKind, columnLetters, type FormulaNode, FormulaError, functionNamed, isCustomFunction, parseFormula, referencedColumn, totalRows, cellsByName, type FormulaCells, rowsByName, takesGrids } from "../../../shared/formulas/index.ts";
+import { argumentKind, columnLetters, type FormulaNode, FormulaError, functionNamed, isCustomFunction, parseFormula, referencedColumn, totalRows, cellsByName, type FormulaCells, rowsByName, takesGrids } from "silverware-core/formulas";
 import { type ExcelTemplates, excelCall, hasTemplate } from "./functions.ts";
 
 // The error values Excel has (ours #CYCLE! and #ERROR! are not among them)

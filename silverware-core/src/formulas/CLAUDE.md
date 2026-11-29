@@ -1,9 +1,14 @@
-# Formulas: their language and engine (`shared/formulas/`)
+# Formulas: their language and engine (`silverware-core/src/formulas/`)
 
-Shared by the plugins (docs/silverware-formulas-shared.md): what a formula says and how it is calculated, on tables of
-the model (`shared/table/`), whoever's rows they are. `index.ts` is the API. The engine is pure: how a cell holds a
-formula and its names is given (`FormulaCells`), and so is what else a formula reads (`TableSource`: other tables,
-pages, sources). It imports nothing of a plugin (`shared/imports.test.ts`); Silverware Table keeps its formulas in its
+Silverware Core's (docs/silverware-core.md, *Services* G; in shared/ until step 3 of docs/silverware-core-work.md),
+one per window: what a formula says and how it is calculated, on tables of the model (`shared/table/`), whoever's rows
+they are (docs/silverware-formulas-shared.md). Built into `silverware-core-formulas.js` beside the core's bundle, which
+Silverware Table and Database import as `silverware-core/formulas` (`../formulas.ts`, the plugins' API: every name they
+take, `@since`); `index.ts` is the engine's own API. One copy, so a function defined once is every plugin's and the
+values' classes (`FormulaError`, `TimeValue`, `Grid`, told by `instanceof`) are the same for each. The engine is pure:
+how a cell holds a formula and its names is given (`FormulaCells`), and so is what else a formula reads
+(`TableSource`: other tables, pages, sources). It imports its own files, `shared/table/` and `shared/filter.ts` alone,
+and nothing of the core's main file but as `silverware-core` (`../isolation.test.ts`). `shared/table/` is bundled twice in a window, into this file and into each plugin's: the engine changes no cell's attribute itself (a plugin's `FormulaCells` does), so what `shared/table/model.ts` keeps of a model it made (`madeFrom`, read by Silverware Table's codec) is always the plugin's copy's; keep it so; Silverware Table keeps its formulas in its
 cells and calculates them in its module (silverware-table/src/formulas/CLAUDE.md), `outside.test.ts` shows another
 plugin's rows calculated.
 
@@ -40,6 +45,6 @@ plugin's rows calculated.
 
 ## Custom functions (a plugin's, from Space Lua)
 
-- **JS, not Lua**: a space module (`export default [ … ]`, or a function given HELPERS returning the list), given with `silverware.table.defineFunctions(js.importFromSpace(…))`. A Lua function called from JS returns a Promise as soon as it uses SilverBullet's standard library (`ipairs`, `table.insert`, `table.concat`, verified), and formulas are calculated synchronously (every view, the write step). Verified: JS objects passed through Lua come back the same objects; `js.importFromSpace` gives the same module for the same path and unwraps a sole default export.
-- Definitions are replaced each time Space Lua loads; the old ones stay until the first new call (a function no script defines any more stays until a reload). A mistake is a notification, not Lua's `error` (no level: it would point at the library page and stop the user's script).
+- **JS, not Lua**: a space module (`export default [ … ]`, or a function given HELPERS returning the list), given with `silverware.formulas.defineFunctions(js.importFromSpace(…))` (the core's API page; Silverware Table's `silverware.table.defineFunctions` a deprecated alias): kept as given in the core's main file (`../definitions.ts`), read by `given.ts` as this file loads and as they come, which tells them (`onFunctionsDefined`: Silverware Table checks its tables, Silverware Database its places) and counts them (`functionsVersion`, what a database's kept values are told by). A Lua function called from JS returns a Promise as soon as it uses SilverBullet's standard library (`ipairs`, `table.insert`, `table.concat`, verified), and formulas are calculated synchronously (every view, the write step). Verified: JS objects passed through Lua come back the same objects; `js.importFromSpace` gives the same module for the same path and unwraps a sole default export.
+- Definitions are replaced each time Space Lua loads (the core's API page, `formulasAnew`; no plugin resets them, `../definitions.test.ts`); the old ones stay until the first new call (a function no script defines any more stays until a reload). A mistake is a notification, not Lua's `error` (no level: it would point at the library page and stop the user's script).
 - On a change of definitions (`tablesChanged`, not on render) tables calling custom or unknown functions are checked again (`callsCustomFunctions`): one not defined keeps its result, Recalculate highlighted. A throw or a wrong result is the formula's error. Names that read as a cell (`LOG2`, `CELL_RE`) or TRUE/FALSE are refused.

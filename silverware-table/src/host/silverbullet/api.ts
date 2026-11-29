@@ -11,13 +11,13 @@ import { Controller } from "../../controller.ts";
 import { customTypes } from "../../columntypes/custom.ts";
 import { customTypesAnew, defineCustomTypes } from "../../columntypes/registry.ts";
 import { checkedConditions, checkedFormats, customDefinitionsAnew, defineCustomConditions, defineCustomFormats } from "../../conditions/index.ts";
-import { customFunctions } from "../../../../shared/formulas/custom.ts";
-import { cellResult, choiceText, functionNamed, givesList, scalarText, withEquals } from "../../../../shared/formulas/index.ts";
+import { cellResult, choiceText, functionNamed, givesList, scalarText, withEquals } from "silverware-core/formulas";
 import { type FormulasOffer } from "../../formulas/offers.ts";
 import type { KeyedModel } from "../../../../shared/table/model.ts";
 import { defineFormulaPlaces as defineFormulaPlacesIn, type FormulaPlaces } from "../../store/markdown/pageformulas.ts";
-import { isError, isRange, type Scalar, single, TimeValue, type Value } from "../../../../shared/formulas/values.ts";
-import { customFunctionsAnew, defineCustomFunctions } from "../../../../shared/formulas/registry.ts";
+import { isError, isRange, type Scalar, single, TimeValue, type Value } from "silverware-core/formulas";
+import { onFunctionsDefined } from "silverware-core/formulas";
+import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, readSources } from "silverware-core";
 import { addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
 import { cellSourceOffset, findTables, pageTablesOf } from "../../markdown.ts";
 import { decode, decodeCell } from "../../store/markdown/codec.ts";
@@ -34,8 +34,16 @@ export const version = "0.1.0";
 // One controller per window, even if the module is loaded again (e.g. after an update)
 const GLOBAL_KEY = "__silverwareTable";
 
-// The sources Space Lua defines (silverware.table.defineSource), SilverBullet's provider of them
+// The sources Space Lua defines (silverware.formulas.defineSource, kept by the core: silverware.table.defineSource too),
+// SilverBullet's provider of them
 const spaceSources = new LuaSources();
+readSources(spaceSources);
+// Tables are checked again as custom functions are defined (silverware.formulas.defineFunctions, the table's alias too);
+// subscribed once per window: a module evaluated again (an update) stops the listener of before
+const FUNCTIONS_KEY = "__silverwareTableFunctions";
+const functionsHeld = globalThis as unknown as Record<string, (() => void) | undefined>;
+functionsHeld[FUNCTIONS_KEY]?.();
+functionsHeld[FUNCTIONS_KEY] = onFunctionsDefined(() => definitionsChanged());
 
 /** Called by the init page on SilverBullet's `page:index` event */
 export function pageIndexed(name: string): void {
@@ -314,17 +322,12 @@ function notDefined(what: string, problems: readonly string[]): string | undefin
 }
 
 /**
- * `silverware.table.defineFunctions` (the API page's Space Lua): custom functions
- * for formulas, a list (or a function given the helpers that
- * returns one), usually a JS module of the space. The others defined, what is
- * wrong with any of them, which the API page shows as a notification (an
- * error there would stop the rest of the user's script).
+ * `silverware.table.defineFunctions` (the API page's Space Lua), deprecated: `silverware.formulas.defineFunctions`, the
+ * core's, which it calls (custom functions every plugin's formulas call). What is wrong with any of them, which the API
+ * page shows as a notification (an error there would stop the rest of the user's script)
  */
 export function defineFunctions(definitions: unknown): string | undefined {
-  const { functions, problems } = customFunctions(definitions);
-  defineCustomFunctions(functions);
-  definitionsChanged();
-  return notDefined("custom functions", problems);
+  return defineFormulasFunctions(definitions);
 }
 
 /**
@@ -383,19 +386,21 @@ export function defineMenuEntries(definitions: unknown): string | undefined {
 }
 
 /**
- * `silverware.table.defineSource({ name, data, columns })`: a source of the space, its rows what the Lua function `data`
+ * `silverware.table.defineSource({ name, data, columns })`, deprecated: `silverware.formulas.defineSource`, the core's,
+ * which it calls (read by `spaceSources`). A source of the space, its rows what the Lua function `data`
  * gives (a query's), read now and again as SilverBullet indexes pages; formulas read it as `@name`. Why not,
  * for a notification
  */
 export function defineSource(definition: unknown): string | undefined {
-  return spaceSources.define(definition);
+  return defineFormulasSource(definition);
 }
 
-/** Space Lua is loaded (again): the custom definitions are made anew, replacing those of before */
+/**
+ * Space Lua is loaded (again): the custom definitions are made anew, replacing those of before (the formulas' functions
+ * and sources by the core's API page)
+ */
 export function resetDefinitions(): void {
-  spaceSources.anew();
   customMenuEntriesAnew();
-  customFunctionsAnew();
   customTypesAnew();
   customSeriesAnew();
   customDefinitionsAnew();

@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bridge, buttonLabel, cell, cellMenuItem, clickOn, controller, cursorMoves, edits, editor, flashes, flush, key, menuButtons, nameInMenu, pointInsert, press, renderPage, setup as setupPage, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "../testing/page.ts";
 import { FORMULAS_NEED_METADATA } from "./formulas.ts";
 import { insertRowWith } from "../core/structure.ts";
-import { clearCustomFunctions, defineCustomFunctions, functionNamed } from "../../../shared/formulas/registry.ts";
-import { toNumber, type Value } from "../../../shared/formulas/values.ts";
+import { clearCustomFunctions, defineCustomFunctions, functionNamed } from "../../../silverware-core/src/formulas/registry.ts";
+import { toNumber, type Value } from "../../../silverware-core/src/formulas/values.ts";
 import { defineFunctions, resetDefinitions } from "../index.ts";
+import { defineFunctions as defineFormulasFunctions, formulasAnew } from "silverware-core";
 
 describe("Formulas", () => {
   useTablePage();
@@ -509,12 +510,14 @@ describe("Formulas", () => {
       await type("=VAT([@price])");
       expect(text).toContain(`| Pear | 4 | 6 <meta formulas.f='=VAT([@price])'> |`);
       expect(attention()).toBe(false);
-      // Space Lua loaded again: the function is kept until the scripts define theirs
+      // Space Lua loaded again (the core's API page, then the table's): the function is kept until the scripts define theirs
+      formulasAnew();
       resetDefinitions();
       await checked();
       expect(attention()).toBe(false);
-      // Another version: viewing writes nothing, Recalculate is highlighted and writes the new result
-      defineFunctions([vat(2)]);
+      // Another version, by the core's silverware.formulas.defineFunctions: viewing writes nothing, Recalculate is
+      // highlighted and writes the new result
+      defineFormulasFunctions([vat(2)]);
       await checked();
       expect(attention()).toBe(true);
       expect(text).toContain(`| Pear | 4 | 6 <meta formulas.f='=VAT([@price])'> |`);
@@ -524,6 +527,7 @@ describe("Formulas", () => {
       expect(text).toContain(`| Pear | 4 | 8 <meta formulas.f='=VAT([@price])'> |`);
       expect(attention()).toBe(false);
       // Loaded again, defined no more (its file gone): the result stays as written, Recalculate highlighted
+      formulasAnew();
       resetDefinitions();
       defineFunctions([{ name: "OTHER", call: () => 1 }]);
       await checked();
@@ -533,7 +537,7 @@ describe("Formulas", () => {
 
     it("says what is wrong with definitions, and defines the others", () => {
       expect(defineFunctions([{ name: "OK", call: () => 1 }, { name: "NOCALL" }])).toBe(
-        "Silverware Table: custom functions not defined: function 2: NOCALL has no call function.",
+        "Silverware Core: custom functions not defined: function 2: NOCALL has no call function.",
       );
       expect(defineFunctions([{ name: "OKAY", call: () => 1 }])).toBeUndefined();
       expect(functionNamed("OK")).toBeDefined();

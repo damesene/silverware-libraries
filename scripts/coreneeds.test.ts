@@ -11,6 +11,8 @@ import { NEEDS } from "./coregate.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const API = readFileSync(join(ROOT, "silverware-core/src/api.ts"), "utf8");
+// The core's second public module, its formulas (a file of their own, docs/silverware-core.md *Services* G)
+const FORMULAS = readFileSync(join(ROOT, "silverware-core/src/formulas.ts"), "utf8");
 
 /** Each export of a module's text with its `@since` (undefined where its doc comment has none), a list `export { … }` each name with its comment's */
 export function exportsOf(text: string): Map<string, string | undefined> {
@@ -18,20 +20,21 @@ export function exportsOf(text: string): Map<string, string | undefined> {
   const sinceIn = (comment: string | undefined) => /@since (\d+\.\d+)\b/.exec(comment ?? "")?.[1];
   for (const m of text.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:declare )?(?:const|let|function\*?|async function|class|type|interface|enum) (\w+)/gm)) found.set(m[2]!, sinceIn(m[1]));
   for (const m of text.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:type )?\{([^}]*)\}/gm))
-    for (const name of m[2]!.split(",").map((n) => n.trim().split(/\s+as\s+/).at(-1)!).filter(Boolean)) found.set(name, sinceIn(m[1]));
+    for (const name of m[2]!.split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/).at(-1)!).filter(Boolean)) found.set(name, sinceIn(m[1]));
   return found;
 }
 
-/** The modules a plugin imports that are the core's in its bundle: the core, and Preact's it re-exports */
+/** The modules a plugin imports that are the core's main file in its bundle: the core, and Preact's it re-exports */
 const CORE_MODULES = ["silverware-core", ...PREACT_MODULES];
-const fromCore = `["'](?:${CORE_MODULES.map((m) => m.replace(/[./]/g, "\\$&")).join("|")})["']`;
+const fromModules = (modules: readonly string[]) => `["'](?:${modules.map((m) => m.replace(/[./]/g, "\\$&")).join("|")})["']`;
 
 /**
  * What a text imports (or exports again) of the core, by name; `*` for the whole module (a default import, `* as`,
  * `import()`). Of Preact's modules, values alone (a type is erased from the bundle, the package's own); a `.tsx` file
- * (`tsx`) imports what JSX compiles to
+ * (`tsx`) imports what JSX compiles to. `modules`: the core's main file's (the core and Preact), or its formulas'
  */
-export function coreImportsOf(text: string, tsx = false): string[] {
+export function coreImportsOf(text: string, tsx = false, modules: readonly string[] = CORE_MODULES): string[] {
+  const fromCore = fromModules(modules);
   const named = [...text.matchAll(new RegExp(`^(import|export)\\s+(type\\s+)?(?:\\w+\\s*,\\s*)?\\{([^}]*)\\}\\s+from\\s+(${fromCore})`, "gm"))].flatMap(([, , typeOnly, names, module]) => {
     const preact = !/silverware-core/.test(module!);
     if (preact && typeOnly) return [];
@@ -46,7 +49,7 @@ export function coreImportsOf(text: string, tsx = false): string[] {
     new RegExp(`\\bimport\\(\\s*${fromCore}\\s*\\)`).test(text)
       ? ["*"]
       : [];
-  return [...named, ...whole, ...(tsx ? ["jsx", "jsxs", "Fragment"] : [])];
+  return [...named, ...whole, ...(tsx && modules === CORE_MODULES ? ["jsx", "jsxs", "Fragment"] : [])];
 }
 
 const before = (a: string, b: string) => {
@@ -65,11 +68,13 @@ function files(dir: string): string[] {
 
 describe("the core's exports", () => {
   const exported = exportsOf(API);
+  const formulasExported = exportsOf(FORMULAS);
   const core = /^export const VERSION = "(\d+\.\d+)\.\d+";$/m.exec(API)![1]!;
 
-  it("each carries `@since`, none newer than the core", () => {
+  it("each carries `@since`, none newer than the core, its formulas' alike", () => {
     expect(exported.size).toBeGreaterThan(0);
-    for (const [name, since] of exported) {
+    expect(formulasExported.size).toBeGreaterThan(100);
+    for (const [name, since] of [...exported, ...formulasExported]) {
       expect(since, `${name} has no @since X.Y`).toBeDefined();
       expect(before(core, since!), `${name} is @since ${since}, the core is ${core}`).toBe(false);
     }
@@ -79,25 +84,30 @@ describe("the core's exports", () => {
     for (const [library, need] of Object.entries(NEEDS)) expect(before(core, need), `${library} needs ${need}, the core is ${core}`).toBe(false);
   });
 
-  it("the plugins and shared/ import the core as `silverware-core` alone (its src/api.ts), never a file of it", () => {
+  it("the plugins and shared/ import the core as `silverware-core` (its src/api.ts) and `silverware-core/formulas` (its src/formulas.ts) alone, never a file of it", () => {
     for (const dir of [...Object.keys(NEEDS).map((library) => join(library, "src")), "shared"])
       for (const file of files(join(ROOT, dir)))
         expect(
-          [...readFileSync(file, "utf8").matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/g)].map((m) => m[1] ?? m[2]!).filter((spec) => /silverware-core\//.test(spec)),
+          [...readFileSync(file, "utf8").matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/g)].map((m) => m[1] ?? m[2]!).filter((spec) => /silverware-core\//.test(spec) && spec !== "silverware-core/formulas"),
           relative(ROOT, file),
         ).toEqual([]);
   });
 
   // (The whole module, `*`, as its newest export)
-  const newest = [...exported.values()].reduce<string>((a, b) => (b && before(a, b) ? b : a), "0.0");
-  const sinceOf = (name: string) => (name === "*" ? newest : exported.get(name)!);
+  const newestOf = (exports: Map<string, string | undefined>) => [...exports.values()].reduce<string>((a, b) => (b && before(a, b) ? b : a), "0.0");
+  const modules = [
+    { modules: CORE_MODULES, exports: exported, source: "silverware-core/src/api.ts" },
+    { modules: ["silverware-core/formulas"], exports: formulasExported, source: "silverware-core/src/formulas.ts" },
+  ];
   const check = (dir: string, need: string, needed: string) => {
     for (const file of files(join(ROOT, dir)))
-      for (const name of coreImportsOf(readFileSync(file, "utf8"), file.endsWith(".tsx"))) {
-        const where = relative(ROOT, file).replace(/\\/g, "/");
-        expect(name === "*" || exported.has(name), `${where} imports ${name}, which silverware-core/src/api.ts does not export`).toBe(true);
-        expect(before(need, sinceOf(name)), `${where} imports ${name} (@since ${sinceOf(name)}): ${needed} ${need}`).toBe(false);
-      }
+      for (const { modules: names, exports, source } of modules)
+        for (const name of coreImportsOf(readFileSync(file, "utf8"), file.endsWith(".tsx"), names)) {
+          const where = relative(ROOT, file).replace(/\\/g, "/");
+          const since = name === "*" ? newestOf(exports) : exports.get(name)!;
+          expect(name === "*" || exports.has(name), `${where} imports ${name}, which ${source} does not export`).toBe(true);
+          expect(before(need, since), `${where} imports ${name} (@since ${since}): ${needed} ${need}`).toBe(false);
+        }
   };
 
   it("no plugin imports an export newer than its need", () => {
@@ -176,6 +186,9 @@ describe("reading", () => {
     expect(coreImportsOf('import core, { A } from "silverware-core";\n')).toEqual(["A", "*"]);
     expect(coreImportsOf('const core = await import("silverware-core");\n')).toEqual(["*"]);
     // Preact's modules are the core's: values alone, JSX's in a .tsx file
+    // The core's formulas alike, a module of their own: each read apart
+    expect(coreImportsOf('import { FormulaError, type Grid } from "silverware-core/formulas";\nimport { VERSION } from "silverware-core";\n', false, ["silverware-core/formulas"])).toEqual(["FormulaError", "Grid"]);
+    expect(coreImportsOf('import { FormulaError } from "silverware-core/formulas";\n')).toEqual([]);
     expect(coreImportsOf('import { useState, type Ref } from "preact/hooks";\nimport type { VNode } from "preact";\nimport { signal } from "@preact/signals";\n', true)).toEqual(["useState", "signal", "jsx", "jsxs", "Fragment"]);
   });
 });

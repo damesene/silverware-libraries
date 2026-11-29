@@ -2,7 +2,7 @@
 // multi-select's, a person's `optionsFormula`, calculated over the database's items as its formulas are (its own items
 // alone for now). Never kept: the schema as kept has the formula, a schema with its list as `options` is what shows
 // the database (the calculating store's), never what a write is made from.
-import { FormulaError, listResult } from "../../../../shared/formulas/index.ts";
+import { FormulaError, listResult } from "silverware-core/formulas";
 import type { Database, Item, Params } from "../../model/database.ts";
 import { databaseTable, type FormulaProblem } from "./model.ts";
 

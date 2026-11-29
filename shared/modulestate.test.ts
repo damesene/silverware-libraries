@@ -17,9 +17,6 @@ const SHARED = import.meta.dirname;
  */
 const ALLOWED: Readonly<Record<string, string>> = {
   // One per window, to the core
-  "formulas/registry.ts: custom": "until step 3: the custom functions' registry, one for Table and Database",
-  "formulas/registry.ts: anew": "until step 3: the registry's reset on a load of Space Lua, with it",
-  "formulas/parser.ts: parsed": "until step 3: the formulas' parse cache, with the engine",
   "silverbullet/widgetmenu.ts: watched": "until step 4: SilverBullet's widget menu's watcher of the document, the core's binding's",
   "menu.ts: problemIds": "until step 6: the menus' counter of ids, with the menus",
   // Each plugin's own

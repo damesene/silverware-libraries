@@ -31,12 +31,12 @@ import type {
   KeyedTable,
   StoredTable,
 } from "../core/feature.ts";
-import { type Area, areaText, asGrid, autofixFormula, cellWholeResult, errorCodeIn, callsCustomFunctions, columnRangeText, columnRefText, cycleFixed, evaluateFormula, rowValues, listResult, filledFormula, type FormulaCells, formulaCount, formulaErrors, formulaHelp, type Fixed, formulasAfterEdit, followFormula, followOwnFormula, followTable, choiceText, formulaChoices, sourceChoices, nameTyped, needsOperator, type FormulaChoice, type FormulaChoices, type FormulaHelp, isErrorText, isFormulaInput, type PointedSpan, qualifyCellNames, recalculate, type Reference, referencedColumn, referredPages, referredSources, referredTableNames, references, referenceSlot, rowsByName, REF_ERROR, type TableSource, type Value, viewResult, calculatedNow, withAreasWritten, withColumnKeys, writtenArea } from "../../../shared/formulas/index.ts";
+import { type Area, areaText, asGrid, autofixFormula, cellWholeResult, errorCodeIn, callsCustomFunctions, columnRangeText, columnRefText, cycleFixed, evaluateFormula, rowValues, listResult, filledFormula, type FormulaCells, formulaCount, formulaErrors, formulaHelp, type Fixed, formulasAfterEdit, followFormula, followOwnFormula, followTable, choiceText, formulaChoices, sourceChoices, nameTyped, needsOperator, type FormulaChoice, type FormulaChoices, type FormulaHelp, isErrorText, isFormulaInput, type PointedSpan, qualifyCellNames, recalculate, type Reference, referencedColumn, referredPages, referredSources, referredTableNames, references, referenceSlot, rowsByName, REF_ERROR, type TableSource, type Value, viewResult, calculatedNow, withAreasWritten, withColumnKeys, writtenArea } from "silverware-core/formulas";
 import { type FormulasOffer, type PageLinksOffer, type CalculatedOffer, type HeldFormulasOffer } from "../formulas/offers.ts";
-import { cellName, columnChoicesOf, columnIdText, FormulaError, functionHelp, type Grid, parseFormula, withEquals } from "../../../shared/formulas/index.ts";
+import { cellName, columnChoicesOf, columnIdText, FormulaError, functionHelp, type Grid, parseFormula, withEquals } from "silverware-core/formulas";
 import { type FormulaErrorAt } from "../formulas/offers.ts";
-import { addAffected, affectedBy, type Elsewhere, isAffected, type NamedPageTable, ownNameChoices, pageNameChoices, pageTables, referredBy } from "../../../shared/formulas/page.ts";
-import { functionNamed } from "../../../shared/formulas/registry.ts";
+import { addAffected, affectedBy, type Elsewhere, isAffected, type NamedPageTable, ownNameChoices, pageNameChoices, pageTables, referredBy } from "silverware-core/formulas";
+import { functionNamed } from "silverware-core/formulas";
 import type { FormulaHelpers } from "../../../shared/formulafield.ts";
 import { FunctionDialog } from "./functiondialog.ts";
 import { ResultView } from "./resultview.ts";
@@ -567,7 +567,7 @@ export class Formulas implements Feature {
   }
 
   /** The whole result of a cell's formula, calculated now as a grid; an error said (its result is one) */
-  private resultOf(info: TableInfo, ref: CellRef): import("../../../shared/formulas/index.ts").Grid | undefined {
+  private resultOf(info: TableInfo, ref: CellRef): import("silverware-core/formulas").Grid | undefined {
     const table = this.modelOf(info, true);
     const result = cellWholeResult(table, ref.row, ref.column, { cells: this.cells, tables: this.tableSource(), name: this.nameOf(table) });
     if (result === undefined) return undefined;

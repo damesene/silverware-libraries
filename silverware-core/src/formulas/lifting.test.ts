@@ -1,8 +1,8 @@
 // A function of one value given a range (docs/silverware-formulas-lifting.md): called for each of its values, as Excel
 // 365 calls it, its result a list (a cell's #SPILL!, a list where a function or a list's formula takes it)
 import { afterEach, describe, expect, it } from "vitest";
-import { attributeIn, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../table/model.ts";
-import { modelCellNames, modelRowNames } from "../table/names.ts";
+import { attributeIn, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../../../shared/table/model.ts";
+import { modelCellNames, modelRowNames } from "../../../shared/table/names.ts";
 import { cellWholeResult, type FormulaCells, FormulaError, formulaResults, givesList, listResult, type Result } from "./index.ts";
 import { clearCustomFunctions, defineCustomFunctions } from "./registry.ts";
 

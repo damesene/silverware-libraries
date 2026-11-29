@@ -16,7 +16,7 @@ const adapter = import.meta.glob(["./host/silverbullet/*.{ts,tsx}", "!./host/sil
 const stores = import.meta.glob(["./store/**/*.{ts,tsx}", "!./store/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // The domains the modules hand data to: their own pure code
 const domains = import.meta.glob(
-  ["../../shared/formulas/**/*.{ts,tsx}", "!../../shared/formulas/**/*.test.{ts,tsx}","./calculated/**/*.{ts,tsx}", "./pivot/**/*.{ts,tsx}", "./sheet/**/*.{ts,tsx}", "./excel/**/*.{ts,tsx}", "./export/**/*.{ts,tsx}", "./columntypes/**/*.{ts,tsx}", "./conditions/**/*.{ts,tsx}", "./autofill/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"],
+  ["./calculated/**/*.{ts,tsx}", "./pivot/**/*.{ts,tsx}", "./sheet/**/*.{ts,tsx}", "./excel/**/*.{ts,tsx}", "./export/**/*.{ts,tsx}", "./columntypes/**/*.{ts,tsx}", "./conditions/**/*.{ts,tsx}", "./autofill/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"],
   { query: "?raw", import: "default", eager: true },
 );
 // The model: what a table is, kept by no store in particular (shared: docs/silverware-formulas-shared.md)
@@ -82,7 +82,7 @@ describe("isolation", () => {
   });
 
   it("the domains and the model work on the model too: nothing of the markdown's form, no cell escaped or unescaped", () => {
-    expect(Object.keys(domains)).toEqual(expect.arrayContaining(["../../shared/formulas/help.ts", "./columntypes/registry.ts", "./conditions/rule.ts", "./autofill/series.ts", "./pivot/pivot.ts"]));
+    expect(Object.keys(domains)).toEqual(expect.arrayContaining(["./columntypes/registry.ts", "./conditions/rule.ts", "./autofill/series.ts", "./pivot/pivot.ts"]));
     expect(Object.keys(model)).toContain("../../shared/table/rules.ts");
     // (The markdown's files are the folder above: the model has an ops.ts of its own)
     expect(matches({ ...domains, ...model }, /from "(\.\.\/)+(markdown|tags|ops)\.ts"|\b(escapeCell|unescapeCell)\b/)).toEqual([]);
@@ -103,14 +103,14 @@ describe("isolation", () => {
     expect(matches(pivot, /from "[./]*(features|core)\//)).toEqual([]);
   });
 
-  it("the modules and the pivot's domain use the formulas through their API (shared/formulas/index.ts), not their files", () => {
+  it("the modules and the pivot's domain use the formulas through their API (Silverware Core's, silverware-core/formulas), not their files", () => {
     // (The formulas module is theirs: it uses their parts)
     const users = Object.fromEntries(Object.entries({ ...features, ...pivot }).filter(([path]) => path !== "./features/formulas.ts"));
     expect(Object.keys(users)).toContain("./pivot/definition.ts");
     // (And what the table's modules offer each other about them, formulas/offers.ts)
     expect(matches(users, /from "[./]*(shared\/)?formulas\/(?!index\.ts"|offers\.ts")/)).toEqual([]);
     // (Where they use them at all: the rule reaches the formulas where they are)
-    expect(matches(users, /from "[./]*shared\/formulas\/index\.ts"/)).not.toEqual([]);
+    expect(matches(users, /from "silverware-core\/formulas"/)).not.toEqual([]);
   });
 
   it("SilverBullet's side (its platform, its binding, the sources of the space) is the entry's only: no other file imports host/, no domain the sources", () => {

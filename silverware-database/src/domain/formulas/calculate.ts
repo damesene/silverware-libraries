@@ -2,7 +2,7 @@
 // withSystemValues gives the system's: every formula property's key of every item set to its result, or taken off
 // where it has none, so no value an item keeps under such a key is ever shown or written back. Pure: what else formulas
 // read is given (`tables`; none yet: a database's formulas read only its own items).
-import { callsPureFunctionsOnly, formulaResults, type TableSource } from "../../../../shared/formulas/index.ts";
+import { callsPureFunctionsOnly, formulaResults, type TableSource } from "silverware-core/formulas";
 import type { Database, Item, ItemKey, Value } from "../../model/database.ts";
 import { databaseTable, type FormulaProblem, formulaOf, isFormula, resultValue } from "./model.ts";
 

@@ -38,6 +38,10 @@ describe("the gate's block", () => {
     expect(block).toContain("    silverware.table.defineFunctions = refused\n    silverware.table.tables = refused\n");
   });
 
+  it("with the core missing, its silverware.formulas refusing alike where no gate before stubbed it", () => {
+    expect(block).toContain("    if not installed and not silverware.formulas then\n      silverware.formulas = { defineFunctions = refused, defineSource = refused }\n    end\n");
+  });
+
   it("has no stubs where the plugin has no API", () => {
     expect(gateBlock({ key: "assets_pdf", title: "Silverware Assets PDF", need: "1.0", stubs: [] })).not.toContain("refused()");
   });

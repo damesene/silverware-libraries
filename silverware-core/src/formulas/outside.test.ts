@@ -3,8 +3,8 @@
 // a formula is kept: the plugin says (`FormulaCells`), and what else formulas read (another plugin's table, a
 // source) is given (`TableSource`).
 import { describe, expect, it } from "vitest";
-import { attributeIn, CORE, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../table/model.ts";
-import { LINE_NAME_KEY, modelCellNames, modelRowNames } from "../table/names.ts";
+import { attributeIn, CORE, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../../../shared/table/model.ts";
+import { LINE_NAME_KEY, modelCellNames, modelRowNames } from "../../../shared/table/names.ts";
 import { evaluateFormula, type FormulaCells, FormulaError, formulaResults, recalculate, scalarText, type TableSource, type Value } from "./index.ts";
 
 // The plugin's own attribute for a formula (a database's property calculated, say), not the table's `formulas.f`

@@ -47,6 +47,7 @@ import { layoutEntries, withLayout } from "./host/silverbullet/layout.ts";
 import { type Bridge, editorArea, editorLook, fieldLook, listOf as luaList, silverBulletPlatform, watchEditorArea } from "./host/silverbullet/platform.ts";
 import { LOOK_SAMPLE } from "../../shared/editorlook.ts";
 import { calculatingStore, type CalculatingStore } from "./core/calculating.ts";
+import { onFunctionsDefined } from "silverware-core/formulas";
 import { inRankOrder } from "./domain/rank.ts";
 import { PagesStore } from "./store/pages/store.ts";
 import { BUILT_IN_MODULES } from "./modules/builtin.ts";
@@ -98,6 +99,22 @@ type App = {
 };
 
 let app: App | undefined;
+
+// Custom functions defined from Space Lua (silverware.formulas.defineFunctions): the places shown read their items again,
+// calculated by them, once for the definitions of one go (a script's calls one after another). Subscribed once per window:
+// a module evaluated again (an update) stops the listener of before
+const FUNCTIONS_KEY = "__silverwareDatabaseFunctions";
+let functionsQueued = false;
+const functionsHeld = globalThis as unknown as Record<string, (() => void) | undefined>;
+functionsHeld[FUNCTIONS_KEY]?.();
+functionsHeld[FUNCTIONS_KEY] = onFunctionsDefined(() => {
+  if (functionsQueued) return;
+  functionsQueued = true;
+  setTimeout(() => {
+    functionsQueued = false;
+    for (const shown of app?.shown.values() ?? []) void shown.place?.refresh();
+  });
+});
 let timer: ReturnType<typeof setInterval> | undefined;
 // The page watched (elements back after writing, presses beside a block): stopped as Silverware Database starts again
 let watching: (() => void) | undefined;

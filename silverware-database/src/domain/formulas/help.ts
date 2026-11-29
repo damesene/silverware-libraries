@@ -2,7 +2,7 @@
 // the functions and the database's properties offered as a name is typed, the function the caret is in, why the
 // formula cannot be; and its result for one item, calculated over the whole database as the views calculate it. Pure:
 // the field (shared/formulafield.ts) is drawn by the properties' module.
-import { choiceText, type FormulaChoice, formulaChoices, functionHelp, type FormulaHelp, nameTyped, tokenize, withEquals } from "../../../../shared/formulas/index.ts";
+import { choiceText, type FormulaChoice, formulaChoices, functionHelp, type FormulaHelp, nameTyped, tokenize, withEquals } from "silverware-core/formulas";
 import { type Database, type Item, NAME_KEY, type Params, type Property, type Value } from "../../model/database.ts";
 import { FORMULA_TYPE } from "../types/builtin/formula.ts";
 import { withFormulaValues } from "./calculate.ts";

@@ -13,8 +13,11 @@ import { checkVersions } from "./versions.mjs";
 
 const libraries = LIBRARIES;
 // Files bundled beside a library's, loaded by it when needed: Chart.js beside the chart's (src/chartjs.ts), docx-preview
-// and JSZip beside Silverware Assets DOCX's, ExcelJS beside Silverware Assets XLSX's (each src/vendor.ts)
+// and JSZip beside Silverware Assets DOCX's, ExcelJS beside Silverware Assets XLSX's (each src/vendor.ts); the formulas'
+// engine beside the core's (silverware-core/src/formulas.ts: Silverware Table and Database import it, its `silverware-core`
+// the core's bundle as a plugin's)
 const beside = [
+  { entry: "silverware-core/src/formulas.ts", outfile: "silverware-core/silverware-core-formulas.js" },
   { entry: "silverware-chart/src/chartjs.ts", outfile: "silverware-chart/silverware-chart-chartjs.js" },
   { entry: "silverware-assets-docx/src/vendor.ts", outfile: "silverware-assets-docx/silverware-assets-docx-docxpreview.js" },
   { entry: "silverware-assets-xlsx/src/vendor.ts", outfile: "silverware-assets-xlsx/silverware-assets-xlsx-exceljs.js" },

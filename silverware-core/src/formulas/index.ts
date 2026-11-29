@@ -25,4 +25,4 @@ export { calculatedFormula, filledFormula, followFormula, followOwnFormula, foll
 export { argumentSpan, type ColumnChoice, columnChoicesOf, type FormulaChoice, type FormulaChoices, choiceText, cycleFixed, findFunctions, type FormulaHelp, formulaChoices, formulaHelp, functionHelp, nameTyped, needsOperator, type PointedSpan, REFERENCE_HELP, referenceSlot, sourceChoices } from "./help.ts";
 export { argumentKind, type ArgumentKind, FUNCTION_CATEGORIES, type AnyFunction, type FormulaFunction, type FunctionCategory, takesGrids } from "./function.ts";
 export { functionNamed, isCustomFunction } from "./registry.ts";
-export type { IndexMap } from "../table/ops.ts";
+export type { IndexMap } from "../../../shared/table/ops.ts";

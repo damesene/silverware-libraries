@@ -3,19 +3,85 @@ tags: meta
 ---
 # Silverware Core API
 
-The Space Lua API of [Silverware Core](silverware-core.md): `silverware.core.version`, the version installed. It is loaded before the Silverware plugins' own API pages, which check it before they start. It is installed with the library.
+The Space Lua API of [Silverware Core](silverware-core.md): `silverware.core.version`, the version installed, and `silverware.formulas.defineFunctions` and `defineSource` (your own functions and sources for the formulas of Silverware Table and Silverware Database). It is loaded before the Silverware plugins' own API pages, which check it before they start. It is installed with the library; see its page for how each is used.
 
 ```space-lua
 -- priority: 60
 -- Silverware Core's Space Lua API, loaded before the plugins' API pages (priority 50), whose gates check its version
--- (docs/silverware-core.md, *Loading and the version gate*): silverware.core.version
+-- (docs/silverware-core.md, *Loading and the version gate*): silverware.core.version; silverware.formulas.defineFunctions
+-- and silverware.formulas.defineSource, see "Your own functions and sources"
 silverware = silverware or {}
 silverware.core = silverware.core or {}
+silverware.formulas = silverware.formulas or {}
 if js and js.window then
   local silverwareCoreJs = js.importFromSpace("Library/damesene/silverware-core.js")
   silverware.core.version = silverwareCoreJs.VERSION
+  -- Space Lua is loaded (again): the scripts' definitions replace those of before (kept until then)
+  silverwareCoreJs.formulasAnew()
+  -- The pages whose space-lua blocks call silverware.formulas.<api> (the definitions do not say where they come from),
+  -- each with its first such block's ref (Page@123)
+  local function callers(api)
+    local pages = {}
+    local seen = {}
+    for _, block in ipairs(query[[from index.tag "space-lua"]]) do
+      local calls = string.find(block.script, "silverware.formulas." .. api .. "(", 1, true)
+      local defines = string.find(block.script, "function silverware.formulas." .. api, 1, true)
+      -- Its ref is the page and where the block starts (Page@123)
+      local page = block.ref
+      local at = string.find(page, "@", 1, true)
+      while at do
+        local next = string.find(page, "@", at + 1, true)
+        if not next then break end
+        at = next
+      end
+      if at then page = string.sub(page, 1, at - 1) end
+      if calls and not defines and not seen[page] then
+        seen[page] = true
+        pages[#pages + 1] = { name = page, ref = block.ref }
+      end
+    end
+    return pages
+  end
+  -- The others are defined; a mistake is shown until it is closed, with where it may come from and a way there,
+  -- the rest of the script goes on
+  local function shown(problem, api)
+    if problem then
+      local pages = callers(api)
+      local names = {}
+      local actions = {}
+      for i, page in ipairs(pages) do
+        names[i] = page.name
+        if i <= 3 then
+          actions[#actions + 1] = { name = "Open " .. page.name, run = function() editor.navigate(page.ref) end }
+        end
+      end
+      if #pages > 0 then
+        problem = problem .. " Called on " .. table.concat(names, ", ") .. "."
+      else
+        problem = problem .. " Search the space for silverware.formulas." .. api .. " to find the script."
+      end
+      editor.flashNotification(problem, "error", { timeout = 0, actions = actions })
+    end
+  end
+  --- Your own functions for formulas (Silverware Table's and Silverware Database's), written in JavaScript in your
+  --- space; they replace those defined before. A mistake in one is shown in a notification, the others are defined.
+  --- @param definitions table a JS module's functions, e.g. js.importFromSpace("Library/me/functions.js")
+  --- @see Library/damesene/silverware-core#Your own functions and sources
+  function silverware.formulas.defineFunctions(definitions)
+    shown(silverwareCoreJs.defineFunctions(definitions), "defineFunctions")
+  end
+  --- A source of the space: a table formulas, views and pivots of Silverware Table read as @name (@tasks[due]).
+  --- Its data function gives its rows (a query's, usually); it runs now and again a moment after SilverBullet
+  --- indexes a page. A mistake is shown, the source keeping the rows it had.
+  --- @param definition table { name = "tasks", data = function() … end, columns = { "name", "due" } }
+  --- @see Library/damesene/silverware-core#Your own functions and sources
+  function silverware.formulas.defineSource(definition)
+    shown(silverwareCoreJs.defineSource(definition), "defineSource")
+  end
 else
-  -- Space Lua without a window (no plugin starts)
+  -- Space Lua without a window (no plugin starts): nothing to define
   silverware.core.version = nil
+  function silverware.formulas.defineFunctions() end
+  function silverware.formulas.defineSource() end
 end
 ```

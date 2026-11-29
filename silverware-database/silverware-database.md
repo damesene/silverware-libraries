@@ -113,6 +113,7 @@ A **Formula** property (in **Properties**, the last of the types, under *Calcula
 * An empty value counts as 0 where a number is expected (`[@qty] * 2` of an item without a qty is 0), as in a spreadsheet.
 * One value an item: a formula giving several is `#SPILL!` (`=[qty]`, `=UPPER([name])`). A function given a whole property where it takes one value is calculated for each item's, for a function taking them: `=TEXTJOIN(", ", TRUE, UPPER([name]))`.
 * A property turned into a formula keeps the values its items have in their pages, unseen; turned back into another type, they show again.
+* **Functions of your own**: those given by `silverware.formulas.defineFunctions` (Silverware Core's: see its page, *Your own functions and sources*) work here as in a table, the same function for both.
 * `TODAY()`, `NOW()` and functions of your own are calculated anew each time the database is shown again (a change, the page opened again), not kept from one minute to the next.
 
 ### Options by a formula

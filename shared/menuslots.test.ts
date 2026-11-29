@@ -44,6 +44,9 @@ describe("a menu's slots", () => {
       [...readFileSync(file, "utf8").matchAll(/(?:\bfrom\s+|^import\s+|\bimport\(\s*)["']([^"']+)["']/gm)]
         .map((m) => relative(root, join(file, "..", m[1]!)).replace(/\\/g, "/"))
         .filter((path) => path.startsWith("silverware-") && !path.startsWith(`${plugin}/`))
+        // (A test may reach Silverware Core's source, the formulas' engine past its public module: no plugin's code, and
+        // the plugin's own code imports the core by its public modules alone, scripts/coreneeds.test.ts)
+        .filter((path) => !(/\.test\.tsx?$/.test(file) && path.startsWith("silverware-core/src/")))
         .map((path) => `${relative(root, file)} → ${path}`),
     );
     expect(crossing).toEqual([]);

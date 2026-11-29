@@ -50,3 +50,11 @@ export { jsx, jsxAttr, jsxDEV, jsxEscape, jsxs, jsxTemplate } from "preact/jsx-r
  * @since 1.0
  */
 export { Signal, action, batch, computed, createModel, effect, signal, untracked, useComputed, useModel, useSignal, useSignalEffect } from "@preact/signals";
+
+/**
+ * The formulas' definitions from Space Lua, kept as given (src/definitions.ts): `silverware.formulas.defineFunctions` and
+ * `defineSource` (the core's API page; Silverware Table's names call them), their reset once per load, and what reads them
+ * (the formulas' file its functions, Silverware Table its sources)
+ * @since 1.0
+ */
+export { defineFunctions, defineSource, type DefinitionsReader, formulasAnew, readFunctions, readSources } from "./definitions.ts";

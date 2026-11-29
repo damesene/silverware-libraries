@@ -1,6 +1,6 @@
 // What shared/ may import (docs/silverware-formulas-shared.md, *Decided* 3): it is bundled into each plugin, so it
-// imports no plugin's code; the table model imports nothing of the formulas, and the formulas only the model and the
-// filter's number reading beside their own files.
+// imports no plugin's code; the table model imports nothing of the formulas (Silverware Core's since step 3 of
+// docs/silverware-core-work.md: what they import, silverware-core/src/isolation.test.ts).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -38,16 +38,11 @@ describe("what shared/ imports", () => {
     expect(files.some((f) => f.file === "shared/table/model.ts")).toBe(true);
     expect(offending("shared/table/", (target) => target.startsWith("shared/table/"))).toEqual([]);
   });
-
-  it("the formulas import the model and the filter's number reading only, beside their own files", () => {
-    expect(files.some((f) => f.file === "shared/formulas/evaluate.ts")).toBe(true);
-    expect(offending("shared/formulas/", (target) => target.startsWith("shared/formulas/") || target.startsWith("shared/table/") || target === "shared/filter.ts")).toEqual([]);
-  });
 });
 
 // Preact only where something is drawn (scripts/preactlayers.ts): shared/'s pure folders none
 describe("Preact", () => {
   it("is in none of shared/'s pure folders", () => {
-    expect(preactIn(["shared/formulas", "shared/markdown", "shared/pages", "shared/table", "shared/yaml", "shared/store.ts", "shared/placed.ts", "shared/keys.ts", "shared/filter.ts"])).toEqual([]);
+    expect(preactIn(["shared/markdown", "shared/pages", "shared/table", "shared/yaml", "shared/store.ts", "shared/placed.ts", "shared/keys.ts", "shared/filter.ts"])).toEqual([]);
   });
 });

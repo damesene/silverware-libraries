@@ -1,5 +1,6 @@
 // What a plugin's bundle takes from Silverware Core's beside it, left out of its own (one module per window): the core
-// itself (`silverware-core`, its src/api.ts for tsc, vitest and the playground) and Preact, which the core re-exports
+// itself (`silverware-core`, its src/api.ts for tsc, vitest and the playground), its formulas (`silverware-core/formulas`,
+// its src/formulas.ts, a file of its own: `./silverware-core-formulas.js`) and Preact, which the core re-exports
 // (docs/silverware-preact.md, *Choice*: one copy per window, pinned). A plugin writes Preact's own imports (`preact`,
 // `preact/hooks`, JSX's `preact/jsx-runtime`, `@preact/signals`); each is the core's in its bundle. Any other module of
 // Preact is refused: bundled, it would be a second copy of Preact, its hooks and signals blind to the core's.
@@ -8,6 +9,8 @@
 export const PREACT_MODULES = ["preact", "preact/hooks", "preact/jsx-runtime", "@preact/signals"];
 
 const CORE = "./silverware-core.js";
+// The core's formulas, a file of their own beside it (silverware-core/src/formulas.ts): loaded by a plugin importing them alone
+const FORMULAS = "./silverware-core-formulas.js";
 const PREACT = /^(preact|@preact\/[^/]+)(\/.*)?$/;
 
 const refused = (path) => ({ errors: [{ text: `${path} is not re-exported by Silverware Core (${PREACT_MODULES.join(", ")}): bundled, it would be a second Preact` }] });
@@ -17,6 +20,7 @@ export const coreBeside = {
   name: "silverware-core",
   setup(build) {
     build.onResolve({ filter: /^silverware-core$/ }, () => ({ path: CORE, external: true }));
+    build.onResolve({ filter: /^silverware-core\/formulas$/ }, () => ({ path: FORMULAS, external: true }));
     build.onResolve({ filter: PREACT }, ({ path }) => (PREACT_MODULES.includes(path) ? { path: CORE, external: true } : refused(path)));
   },
 };

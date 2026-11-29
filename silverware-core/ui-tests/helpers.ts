@@ -14,7 +14,7 @@ export { expect, type Space };
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 
 /** The core's files as a space has them installed (its library page's `files:` and the page itself) */
-const CORE_FILES = ["silverware-core.md", "silverware-core-api.md", "silverware-core-style.md", "silverware-core.js"];
+const CORE_FILES = ["silverware-core.md", "silverware-core-api.md", "silverware-core-style.md", "silverware-core.js", "silverware-core-formulas.js"];
 
 /**
  * Tests get `page`, `space` (a test's pages opened, no plugin's command waited for: a test refusing the core starts

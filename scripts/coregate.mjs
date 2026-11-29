@@ -83,6 +83,10 @@ export function gateBlock({ key, title, need, stubs }) {
           "    local function refused() error(problem) end",
           `    silverware.${key} = {}`,
           ...stubs.map((name) => `    silverware.${key}.${name} = refused`),
+          "    -- The core missing, its own API with it: silverware.formulas' functions refuse alike (the first gate's message)",
+          "    if not installed and not silverware.formulas then",
+          "      silverware.formulas = { defineFunctions = refused, defineSource = refused }",
+          "    end",
         ]
       : []),
     "  end",

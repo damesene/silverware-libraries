@@ -1,5 +1,5 @@
 // Custom functions: the user's own, defined in a JS file of the space and given
-// to a plugin from Space Lua (Silverware Table's silverware.table.defineFunctions).
+// from Space Lua (silverware.formulas.defineFunctions, read by given.ts).
 // They have the built-in functions' form (function.ts) and get the conversions
 // those use (HELPERS); what one gives or throws is checked here, so a mistake
 // in it shows as the formula's error, never breaks the calculation.
@@ -19,7 +19,7 @@ import {
   toNumber,
   toText,
 } from "./values.ts";
-import { CELL_RE } from "../table/namerules.ts";
+import { CELL_RE } from "../../../shared/table/namerules.ts";
 import { type ArgumentKind, FUNCTION_CATEGORIES, type FormulaFunction, type FunctionCategory } from "./function.ts";
 
 const ARGUMENT_KINDS: readonly ArgumentKind[] = ["value", "range", "branch"];

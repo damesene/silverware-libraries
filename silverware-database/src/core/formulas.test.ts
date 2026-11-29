@@ -1,5 +1,7 @@
 // Formula properties through the core and the calculating store (docs/silverware-database-formulas.md, step 3)
 import { describe, expect, it, vi } from "vitest";
+import { defineFunctions, formulasAnew } from "silverware-core";
+import { clearCustomFunctions } from "../../../silverware-core/src/formulas/registry.ts";
 import { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database, Item, Property } from "../model/database.ts";
 import { MemoryStore } from "../store/memory.ts";
@@ -238,5 +240,21 @@ describe("a property's options by a formula", () => {
     expect(select.validateParams!({ optionsFormula: "=[name" })).toMatch(/^its options' formula/);
     expect(select.validateParams!({ optionsFormula: "=prices![name]" })).toMatch(/only its own items/);
     expect(select.validateParams!({ optionsFormula: "=UNIQUE([qty])" })).toBeUndefined();
+  });
+});
+
+describe("the calculating store and functions defined from Space Lua", () => {
+  it("calculates anew once functions are defined, in the same minute too, not keeping values of the functions of before", async () => {
+    const { valuesOf } = setup([...ORDERS.properties, { key: "gross", label: "Gross", type: "formula", params: { formula: "=MINE([@price])" }, readonly: true }]);
+    try {
+      expect((await valuesOf("gross")).map(String)).toEqual(["#NAME?", "#NAME?"]);
+      defineFunctions([{ name: "MINE", minArgs: 1, maxArgs: 1, call: ([price]: unknown[]) => Number(price) * 10 }]);
+      expect(await valuesOf("gross")).toEqual([20, 10]);
+      defineFunctions([{ name: "MINE", minArgs: 1, maxArgs: 1, call: () => 0 }]);
+      expect(await valuesOf("gross")).toEqual([0, 0]);
+    } finally {
+      formulasAnew();
+      clearCustomFunctions();
+    }
   });
 });

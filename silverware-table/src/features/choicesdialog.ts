@@ -26,7 +26,7 @@ import {
 import type { Dialog, ModelHost, TableInfo } from "../core/feature.ts";
 import { formulaField } from "../../../shared/formulafield.ts";
 import { type FormulasOffer } from "../formulas/offers.ts";
-import { withEquals } from "../../../shared/formulas/index.ts";
+import { withEquals } from "silverware-core/formulas";
 import { ICONS } from "../icons.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import { withContentAt } from "../../../shared/table/ops.ts";

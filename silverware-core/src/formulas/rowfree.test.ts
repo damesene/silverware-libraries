@@ -1,8 +1,8 @@
 // The parts of a formula that read nothing of the row they are calculated in, calculated once in a calculation, not
 // once a row (evaluate.ts, Sheet.rowFree): what they give is what calculating them in every row gives
 import { afterEach, describe, expect, it } from "vitest";
-import { attributeIn, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../table/model.ts";
-import { modelCellNames, modelRowNames } from "../table/names.ts";
+import { attributeIn, type ModelCell, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../../../shared/table/model.ts";
+import { modelCellNames, modelRowNames } from "../../../shared/table/names.ts";
 import { type FormulaCells, formulaResults, type Scalar } from "./index.ts";
 import { clearCustomFunctions, defineCustomFunctions } from "./registry.ts";
 

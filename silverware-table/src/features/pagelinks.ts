@@ -9,7 +9,7 @@
 // Turned off, no page is read, and formulas referring to one keep their
 // results (formula/page.ts: pages not read are `unread`).
 import type { Feature, ModelHost, OtherPages, StoredTable, TableTarget, TableInfo, WriteDocument } from "../core/feature.ts";
-import { type FormulaCells, formulaPages, referredPages, tablesWritten } from "../../../shared/formulas/index.ts";
+import { type FormulaCells, formulaPages, referredPages, tablesWritten } from "silverware-core/formulas";
 import { type FormulasOffer, type PageLinksOffer } from "../formulas/offers.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 

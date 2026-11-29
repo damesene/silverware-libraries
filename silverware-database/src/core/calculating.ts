@@ -10,6 +10,7 @@ import { withFormulaOptions } from "../domain/formulas/options.ts";
 import type { Database, Item, Revised } from "../model/database.ts";
 import type { TypeRegistry } from "../domain/types/registry.ts";
 import type { DatabaseStore } from "./store.ts";
+import { functionsVersion } from "silverware-core/formulas";
 
 /** A formula's errors among a database's items, by item and property key */
 export type FormulaProblems = FormulaValues["problems"];
@@ -44,8 +45,9 @@ export function calculatingStore(store: DatabaseStore, types?: Pick<TypeRegistry
       return { key: "", items, problems: new Map(), database: undefined };
     }
     // (A formula giving another value as time goes, TODAY(), NOW(), or as functions defined from Space Lua change: kept
-    // for its minute only, its values and their errors one calculation)
-    const moment = changesByItself(database.value) ? new Date().toISOString().slice(0, 16) : "";
+    // for its minute only, and while the functions are those it was calculated with; its values and their errors one
+    // calculation)
+    const moment = changesByItself(database.value) ? `${new Date().toISOString().slice(0, 16)}#${functionsVersion()}` : "";
     const key = JSON.stringify([database.revision, items.revision, moment]);
     const last = kept.get(id);
     if (last?.key === key) return last;

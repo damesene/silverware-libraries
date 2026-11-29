@@ -147,7 +147,7 @@ Read this first; the dated entries below are the record of what each item did an
   kept as they are: the table's isolation patterns naming its own `.ts` files (a `.tsx` target already fails the
   lookahead that allows only those). **For the user**: the core is still 1.0.0, unreleased (never on `main`) and its
   bundle grew from 36 B to 26.9 kB: a test space that installed the 1.0.0 of step 1 keeps the old bundle until the
-  core is installed anew (Library: Install of it, or its files deleted and Library: Update All). Not bumped.
+  core is installed anew (Library: Install of it, or its files deleted and Library: Update All). **Decided by the user (2026-11-29)**: the core stays 1.0.0 through the work, released once with everything at step 11; no bump before.
   **Next**: Checkpoint A, then step 3.
 
 - **Step 1 (2026-11-28)**: its whole *Scope* done and pushed (commits `feat(core)`, `test`, `test(core)` of that day).

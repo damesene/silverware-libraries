@@ -477,7 +477,7 @@ One stack of what is laid over the page and closed again, across plugins:
   and in the formulas' file; the isolation tests forbid importing
   shared/formulas once it moved.
 - **Definitions anew once per load**: the core's API page resets the
-  formulas' definitions as Space Lua loads (`customFunctionsAnew`), before the
+  formulas' definitions as Space Lua loads (`formulasAnew`, built in step 3), before the
   plugins' pages; a plugin's `resetDefinitions` (six API pages call one) keeps
   resetting its own definitions (views, types, conditions) and no longer the
   formulas'.

@@ -1,5 +1,7 @@
 # Formulas: a function of one value given a range
 
+Since step 3 of docs/silverware-core-work.md (2026-11-29) the formulas' engine is Silverware Core's, `silverware-core/src/formulas/` (imported as `silverware-core/formulas`): read `shared/formulas` below as that, the record kept as written.
+
 **Status: built (2026-11-22, three commits: the declarations, the lifting, the docs).** Asked by the user after `=UNIQUE(UPPER([status] & "-aa"))` in a
 database's options by a formula gave `#VALUE!: a range where one value is expected`.
 

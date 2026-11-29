@@ -1,5 +1,7 @@
 # Silverware Table: modules isolated from the rendering
 
+Since step 3 of docs/silverware-core-work.md (2026-11-29) the formulas' engine is Silverware Core's, `silverware-core/src/formulas/` (imported as `silverware-core/formulas`): read `shared/formulas` below as that, the record kept as written.
+
 Status (2026-10-22, branch `core-view-isolation`): steps 1 to 6 done but the
 second renderer. The modules in `src/features/` are typed against `ModelHost`
 and `TableInfo` (no element of the rendering); the rendering modules are the

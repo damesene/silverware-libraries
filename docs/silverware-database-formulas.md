@@ -1,5 +1,7 @@
 # Silverware Database: formula properties (plan)
 
+Since step 3 of docs/silverware-core-work.md (2026-11-29) the formulas' engine is Silverware Core's, `silverware-core/src/formulas/` (imported as `silverware-core/formulas`): read `shared/formulas` below as that, the record kept as written.
+
 Status (2026-11-22): built, steps 1 to 7, released in Silverware Database 1.4.0 (PR #49). Its scope decided with the
 user the same day (*Decided*), reviewed against the code (its findings are in *Decided* and *How it fits*); what was
 built otherwise than decided is said in each step; references outside the database come after its release (*Later*).
@@ -244,8 +246,9 @@ Ordered by the code (each step's tests passing before the next; UI tests where a
   named in formulas apart from the space's sources (`@tasks` is a source of the space today; a database whose id is
   `tasks` would collide). Nothing of steps 1 to 7 depends on it: references outside the database are refused until
   then.
-- **Custom functions**: each plugin's bundle has its own registry (`shared/formulas/registry.ts`), so a function
-  Silverware Table's `defineFunctions` defines is `#NAME?` in a database until the database offers the same API.
+- **Custom functions**: done by step 3 of docs/silverware-core-work.md (2026-11-29): one registry, Silverware Core's,
+  so a function `silverware.formulas.defineFunctions` defines (Silverware Table's `defineFunctions` its deprecated alias)
+  is calculated in a database's formulas too, the places read again as it is defined.
 - Calculated values kept in the items (for SilverBullet's queries; a change then writes many pages and moves
   `modifiedAt`), formulas per item, completions while typing a formula (Silverware Table's `completions`).
 

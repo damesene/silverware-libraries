@@ -112,7 +112,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 1 | The core's skeleton, the gate, `requires:`, build and tests | done (2026-11-29): the core 1.0.0 confirmed by the user, its changelog's first entry with it; pushed; Library: Install checked by the user (*Where the work stands*) |
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
-| 3 | The formulas' registries (G), P1 | not started |
+| 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | not started |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
@@ -134,13 +134,59 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 3 (2026-11-29)**: its *Scope* done in one commit (part 1, the engine's move, and part 2, the definitions,
+  were written in one working tree before part 1 was committed: one `feat(core)` commit, its bundles its own).
+  - **The engine**: shared/formulas moved to silverware-core/src/formulas (`git mv`), built as
+    `silverware-core-formulas.js` beside the core's bundle, its public module `src/formulas.ts` (`silverware-core/formulas`,
+    every export `@since 1.0`); Silverware Table and Database import it, their bundles taking it as
+    `./silverware-core-formulas.js` (scripts/coreexternal.mjs); the isolation tests: nothing of the core's main file
+    imports it (by file or by name), the engine imports its own files, `shared/table/`, `shared/filter.ts` and
+    `silverware-core` alone, no Preact in it; no plugin imports shared/formulas (it is gone). Bundles, bytes / gzip -9:
+    `silverware-core-formulas.js` 102,013 / 33,008 (new); the table's 841,350 / 273,332 before, 746,913 / 243,524 after;
+    the database's 579,542 / 191,579 before, 498,182 / 166,089 after; the core's main file 26.9 kB as before (part 1's
+    measure; part 2 adds the definitions' holder to it and a few lines to the engine). `shared/table/` is bundled into
+    the formulas' file and each plugin's: the engine changes no cell's attribute itself, so `madeFrom` is always the
+    plugin's copy's (silverware-core/src/formulas/CLAUDE.md).
+  - **The definitions** (P1): `silverware.formulas.defineFunctions` and `defineSource` on the core's API page (priority
+    60, which also makes them anew once per load, `formulasAnew`), kept as given in the main file
+    (src/definitions.ts), read by the engine as it loads (src/formulas/given.ts: `onFunctionsDefined`,
+    `functionsVersion`) and by Silverware Table's sources (`readSources`); `silverware.table.defineFunctions` and
+    `defineSource` call them, said deprecated in the table's pages; no plugin's `resetDefinitions` resets them
+    (silverware-core/src/definitions.test.ts reads every plugin's pages and code). A mistake's prefix is now
+    "Silverware Core: custom functions not defined" (the table's test of it changed for that, and for
+    `formulasAnew()` before `resetDefinitions()`, as Space Lua loads them; no other test of the engine changed). The
+    database's places read their items again as functions are defined, its kept values told by `functionsVersion`
+    (they were kept for the minute before). With the core missing, the gates stub `silverware.formulas` too.
+  - **Done when**, as tested: a function defined once is calculated in a table and in a database
+    (cross-plugin/ui-tests/formulas/formulas.spec.ts, by `silverware.formulas.defineFunctions`; units: the database's
+    calculate.test.ts and core/formulas.test.ts, the table's features/formulas.test.ts, each defining through the
+    core); the classes one copy (the same test: a `FormulaError` the helpers make taken by IFERROR in both); a space
+    without Silverware Table and Database loads no `silverware-core-formulas.js`, one with them does
+    (silverware-core/ui-tests/formulas.spec.ts, the context's script requests); no plugin's API page resets them
+    (definitions.test.ts); the engine synchronous, its tests unchanged. New and changed UI tests 10 runs each green
+    (formulas 30, the gate 50). One review by a fresh agent of each part, the findings fixed; left: a definition given
+    while no reader is there says nothing of a mistake (noted in src/definitions.ts; none comes before the user's
+    scripts in practice).
+  - **Found under load, open**: silverware-database/ui-tests/database.spec.ts "a press beside the block, on its lines"
+    failed in the full `test:ui:sb` of part 1 (and on its retry) and once in 40 runs of its file (4 at once): its
+    step "the closing fence", the press landing in the editor, the block's markdown shown (trace: the press 400 ms
+    after the step before). The same 40 runs on the commit before (a worktree of HEAD) passed it, and showed another
+    test flaky (the item's icon picked in the peek, database.spec.ts:1091). Alone, 10 runs green. Not fixed here: a
+    race of the press beside a block (the database's `pressBeside`) or of the test's wait, to be found with the
+    database's known bugs (step K) unless it shows again.
+  - **The full suites on both parts** (2026-11-29, 20:06 to 21:18 CET): `test:ui:sb` 938 passed, 2 flaky, 2 failed;
+    `test:ui` 324 passed. The 2 failed were the table's settings baselines (desktop and phone), its sources' hint
+    now naming `silverware.formulas.defineSource`: written anew on purpose, one line each. The 2 flaky (layout's
+    guides, the table's System: Reload) both met `net::ERR_NETWORK_CHANGED` on the same server at once, the
+    machine's network, not the code. The database's press beside the block passed this time.
+
 - **Step 2 (2026-11-29)**: its whole *Scope* done. Preact 11.2.0 and @preact/signals 2.11.4 pinned (exact, in
   devDependencies), every value of `preact`, `preact/hooks`, `preact/jsx-runtime`, `@preact/signals` re-exported by
   silverware-core/src/api.ts `@since 1.0`; a plugin writes Preact's own imports, its bundle takes them from
   `./silverware-core.js` and any other module of Preact is refused (scripts/coreexternal.mjs, the build's and the
   playground's); `.tsx` in tsconfig, vitest, Playwright, the CI groups and every scanner of sources; the layers that
   draw nothing checked to import no Preact (scripts/preactlayers.ts, in the isolation test of each plugin having
-  such a layer, all but Assets DOCX, Assets PDF and the core, and shared/imports.test.ts);
+  such a layer, all but Assets DOCX and Assets PDF (and the core's formulas since step 3), and shared/imports.test.ts);
   the core's component `src/ui/chain.tsx` with its `act` test proving the chain; the rule *Two ways to make DOM* in
   the root CLAUDE.md. Bundles measured (step 2's section). The full `test:ui:sb` (938 passed, 1 flaky:
   `ERR_NETWORK_CHANGED` on the machine's network, the database's calendar test passing on its retry) and `test:ui`

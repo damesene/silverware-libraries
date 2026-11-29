@@ -1,5 +1,7 @@
 # Formulas apart from Silverware Table: the model and the formulas in `shared/`
 
+Since step 3 of docs/silverware-core-work.md (2026-11-29) the formulas' engine is Silverware Core's, `silverware-core/src/formulas/` (imported as `silverware-core/formulas`): read `shared/formulas` below as that, the record kept as written.
+
 Status (2026-11-21): done (its *Progress*), a step of the store plan
 (docs/silverware-table-store-plan.md, *Order*: after step 6's leftovers, before
 step 8), on branch `refactor/table-store`.

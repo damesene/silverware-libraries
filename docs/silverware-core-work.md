@@ -109,7 +109,7 @@ where the work is, what to do next and what done means. **What** is built and
 | --- | --- | --- |
 | 0 | The plans | done (2026-11-25) |
 | S | The safety net: tests against today's code | done (2026-11-28; the lists left of items 2 to 4: *Next* 3; item 6's numbers in item 6) |
-| 1 | The core's skeleton, the gate, `requires:`, build and tests | done but the hand check (2026-11-28): the core 1.0.0 confirmed by the user, its changelog's first entry with it; pushed; Library: Install by hand is the user's (*Where the work stands*) |
+| 1 | The core's skeleton, the gate, `requires:`, build and tests | done (2026-11-29): the core 1.0.0 confirmed by the user, its changelog's first entry with it; pushed; Library: Install checked by the user (*Where the work stands*) |
 | 2 | Preact in the core, `.tsx` everywhere | not started |
 | A | Checkpoint A | |
 | 3 | The formulas' registries (G), P1 | not started |
@@ -140,10 +140,13 @@ Read this first; the dated entries below are the record of what each item did an
   refused, Assets and Layout starting without its `defineActions`), 10 runs each green; the full `test:ui:sb` (937
   passed) and `test:ui` (324 passed) green with it; two reviews by fresh agents, their findings fixed. **Left, the
   user's**: Library: Install of a plugin from the pushed branch's GitHub URI installs the core by its `../`
-  requirement (step 1's *Done when*); asked of the user, then step 1 done in *Progress*. Found, not verified:
+  requirement (step 1's *Done when*): **checked by the user, 2026-11-29**, in a clean SilverBullet 3.0.0 (no library;
+  a repository page listing Silverware Table from the branch): installing Silverware Table installed Silverware Core
+  beside it in `Library/damesene/`. Step 1 done. Found, not verified:
   - Whether Library: Update All installs a core **not installed** (a plugin installed before the core existed): the
-    gate's message and the core's library page tell the user so. Checked with the hand check above; where it does
-    not, the message is changed (in scripts/coregate.mjs) before any release.
+    gate's message and the core's library page tell the user so. Not checked yet (asked of the user with the hand
+    check, 2026-11-29: the core's files deleted, Library: Update All, reloaded); where it does not, the message is
+    changed (in scripts/coregate.mjs) before any release.
   - The bundle's external `./silverware-core.js` (scripts/build.mjs) being the same module instance as the gate's
     `js.importFromSpace("Library/damesene/silverware-core.js")`: nothing imports the core's code yet, so step 2's
     first import checks it (one instance per window, docs/silverware-core.md).

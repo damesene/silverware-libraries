@@ -179,6 +179,8 @@ Read this first; the dated entries below are the record of what each item did an
     now naming `silverware.formulas.defineSource`: written anew on purpose, one line each. The 2 flaky (layout's
     guides, the table's System: Reload) both met `net::ERR_NETWORK_CHANGED` on the same server at once, the
     machine's network, not the code. The database's press beside the block passed this time.
+  - **Next**: the user approves the changed baseline group (the table's settings, desktop and phone: the sources'
+    hint text alone), then step 4.
 
 - **Step 2 (2026-11-29)**: its whole *Scope* done. Preact 11.2.0 and @preact/signals 2.11.4 pinned (exact, in
   devDependencies), every value of `preact`, `preact/hooks`, `preact/jsx-runtime`, `@preact/signals` re-exported by

@@ -6,6 +6,12 @@
 import type { Platform, Settings } from "../../shared/platform.ts";
 import type { PositionOf } from "../../shared/placed.ts";
 
+/** The host's own documents (SilverBullet's library pages): one of them told by its name, and where they are as the user is told (a text) */
+export type OwnDocuments = {
+  is(name: string): boolean;
+  readonly where: string;
+};
+
 /** What the host offers every plugin, one per window; each member calls the host's API as the last load handed it over */
 export type Host = {
   /** The document open, the space, the index (its changes told early: `onIndexSettled` says when it is whole), the user, the settings (the host's settings manager's) */
@@ -14,6 +20,10 @@ export type Host = {
   settingsIn(marker: string): Settings;
   /** Settings saved into several blocks at once, one write (each `marker` a block of the plugin's own; none the settings manager's) */
   saveSettingsIn(parts: readonly { readonly values: Readonly<Record<string, unknown>>; readonly marker?: string }[]): Promise<void>;
+  /** The document the settings are saved in, by its name (a text the user reads: SilverBullet's configuration page) */
+  readonly settingsDocument: string;
+  /** The host's own documents, which a plugin changing the space may leave alone and out of what it shows */
+  readonly ownDocuments: OwnDocuments;
   /** Where an element of the editor is in the open document's text: which of blocks written alike a widget shows */
   readonly positionOf: PositionOf;
   /** The host's commands as it lists them, with their keys (each plugin's binding reads them) */

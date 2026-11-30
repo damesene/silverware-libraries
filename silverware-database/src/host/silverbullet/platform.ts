@@ -51,7 +51,7 @@ export function databasePlatform(host: Host, bridge: () => Bridge): Platform {
       reservedKeys: PAGE_KEYS,
       documentDates: pageDates,
       tasks: async (pages) => tasksOfPages(await index.objects("task"), pages),
-      referableDocuments: async () => referablePages(await index.objects("page")),
+      referableDocuments: async () => referablePages(await index.objects("page"), host.ownDocuments.is),
       onChanged: (listener) => {
         listeners.add(listener);
         return () => void listeners.delete(listener);

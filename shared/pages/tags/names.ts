@@ -30,15 +30,6 @@ export function isMetaTag(tag: string): boolean {
   return tag === "meta" || tag.startsWith("meta/");
 }
 
-/**
- * A page SilverBullet keeps for itself by where it is: a library page, under
- * `Library/` (its `isLibraryPage`, plug-api/lib/library_pages.ts, from its 3.0).
- * `Library` alone and `LibraryNotes/x` are not.
- */
-export function isLibraryPage(name: string): boolean {
-  return name.startsWith("Library/");
-}
-
 /** The tag `tag` is directly under (none at the top) */
 export function parentOf(tag: string): string | undefined {
   const at = tag.lastIndexOf("/");

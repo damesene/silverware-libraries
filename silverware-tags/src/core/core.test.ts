@@ -18,6 +18,9 @@ const pages = () =>
 
 afterEach(() => vi.useRealTimers());
 
+// SilverBullet's own pages as its host tells them (the core's host: under Library/)
+const hostPages = { is: (page: string) => page.startsWith("Library/"), where: "under Library/" };
+
 describe("catalog", () => {
   it("reads the tags of the space by page and context", async () => {
     const catalog = await readCatalog(pages());
@@ -31,7 +34,7 @@ describe("catalog", () => {
 
 describe("meta", () => {
   it("tells SilverBullet's own pages by their place: a page under Library/ without a tag, not a template or a meta tag outside it", async () => {
-    const space = memorySpace({ "Library/Config": "Settings", "Library/Std/Thing": "#auto", Car: "#auto", "Templates/Note": "#meta/template", Mine: "#meta-notes\n\n#metal" });
+    const space = memorySpace({ "Library/Config": "Settings", "Library/Std/Thing": "#auto", Car: "#auto", "Templates/Note": "#meta/template", Mine: "#meta-notes\n\n#metal" }, { hostPages });
     expect([...metaPages(await readCatalog(space))].sort()).toEqual(["Library/Config", "Library/Std/Thing"]);
     const catalog = await readCatalog(space, { hideMeta: true });
     expect(catalog.pages).toEqual(["Car", "Mine", "Templates/Note"]);
@@ -140,7 +143,7 @@ describe("operations", () => {
 
 describe("meta pages protected", () => {
   it("leaves library pages out of the catalog, and a plan's guard leaves one alone", async () => {
-    const space = memorySpace({ "Library/Lib": "---\ntags: meta/library\n---\nWrites #auto.", Car: "#auto" });
+    const space = memorySpace({ "Library/Lib": "---\ntags: meta/library\n---\nWrites #auto.", Car: "#auto" }, { hostPages });
     const catalog = await readCatalog(space, { hideMeta: true });
     expect([...catalog.tags.keys()]).toEqual(["auto"]);
     expect(catalog.pages).toEqual(["Car"]);

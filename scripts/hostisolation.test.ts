@@ -22,12 +22,8 @@ const LEAKS: Readonly<Record<string, string>> = {
   // silverware-layout
   // silverware-table
   // silverware-tags
-  "silverware-tags/src/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // silverware-toolbar
-  "silverware-toolbar/src/index.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // shared
-  "shared/configpage.ts: \"Library/\"": "until step 4: into the core's binding",
-  "shared/pages/tags/names.ts: \"Library/\"": "until step 4: SilverBullet's library pages, given by the binding",
 };
 
 const EVENTS = ["editor:pageLoaded", "editor:pageModified", "editor:pageSaved", "page:index", "page:deleted", "mq:emptyQueue", "system:ready", "editor:complete", "slash:complete"];

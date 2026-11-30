@@ -21,6 +21,6 @@ describe("what SilverBullet says of a page, in the platform's terms", () => {
 describe("the pages a reference may name", () => {
   it("are the index's pages by name, SilverBullet's own (under Library/) left out, a template elsewhere content", () => {
     const pages = [{ name: "Zeta" }, { name: "Library/Config" }, { name: "Library/Std/Index" }, { name: "Templates/Note", tags: ["meta/template"] }, { name: "Alpha", tags: ["project", "metal"] }, { tags: ["x"] }];
-    expect(referablePages(pages)).toEqual(["Alpha", "Templates/Note", "Zeta"]);
+    expect(referablePages(pages, (name) => name.startsWith("Library/"))).toEqual(["Alpha", "Templates/Note", "Zeta"]);
   });
 });

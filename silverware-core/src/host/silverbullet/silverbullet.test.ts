@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { type SilverBulletApi, silverBulletHost, validatePageName } from "./silverbullet.ts";
+import { MANAGED_MARKER } from "./configpage.ts";
+import { isLibraryPage, type SilverBulletApi, silverBulletHost, validatePageName } from "./silverbullet.ts";
 
 /** SilverBullet's API over pages in memory, `Page` open; what it was asked kept in order */
 function apiOf(pages: Record<string, string> = { Page: "text" }) {
@@ -119,6 +120,25 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(asked).toHaveLength(3);
     expect(pages["Library/Config"]).toContain('config.set("silverware.c", 1)');
     expect(pages["Library/Config"]).toContain('-- managed-by: silverware-x\nconfig.set("silverware.b", 2)\nconfig.set("silverware.d", { 1 })');
+  });
+
+  it("saves nothing where the configuration page cannot be read or holds a sync conflict, and says why", async () => {
+    const { host, handed } = silverBulletHost();
+    const { api, asked } = apiOf();
+    handed({ ...api, readPage: async () => Promise.reject(new Error("network error")) });
+    await expect(host.platform.settings.save!({ "silverware.a": true })).rejects.toThrow("network error");
+    const conflicted = ["```space-lua", MANAGED_MARKER, "<<<<<<< SB sha256:1", 'config.set("silverware.a", true)', "=======", 'config.set("silverware.a", false)', ">>>>>>> SB sha256:2", "```", ""].join("\n");
+    handed({ ...api, readPage: async () => conflicted });
+    await expect(host.platform.settings.save!({ "silverware.a": true })).rejects.toThrow("the Library/Config page has a sync conflict");
+    expect(asked).toEqual([]);
+  });
+
+  it("names the configuration page, and tells SilverBullet's own pages by their place", () => {
+    const { host } = silverBulletHost();
+    expect(host.settingsDocument).toBe("Library/Config");
+    expect(host.ownDocuments.where).toBe("under Library/");
+    expect(["Library/Config", "Library/Std/Pages/Index", "Library", "LibraryNotes/x", "Templates/Note"].map(host.ownDocuments.is)).toEqual([true, true, false, false, false]);
+    expect(host.ownDocuments.is).toBe(isLibraryPage);
   });
 
   it("gives a widget's place, the files, the commands and markdown rendered where SilverBullet does; none where it does not", async () => {

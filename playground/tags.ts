@@ -39,6 +39,8 @@ const text = document.getElementById("page-text") as HTMLTextAreaElement;
 let redraw = 0;
 const space = memorySpace(load() ?? SAMPLE_PAGES, {
   current: "index",
+  // SilverBullet's own pages as the core's host tells them there
+  hostPages: { is: (page) => page.startsWith("Library/"), where: "under Library/" },
   changed: (page) => {
     if (page === space.current) text.value = space.pages.get(page) ?? "";
     // Once a frame however many pages a change writes (hundreds: the lists drawn and the store written each time cost more than the change)

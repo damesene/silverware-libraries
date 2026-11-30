@@ -249,9 +249,9 @@ plugin's few own pieces.
   the plugins' bindings.
 - **shared/**: what knows SilverBullet is in shared/silverbullet/ only, imported
   by bindings only. Most of it moves into the core's binding with its service
-  (navpanels, widgetmenu, editorsample, platform, position), and so does
+  (navpanels, widgetmenu, editorsample, platform, position), and so did
   shared/configpage.ts (`Library/Config`: the settings are the core's binding's,
-  *Storage*); what stays (keptkeys, links, embedimage, commands) is read by the
+  *Storage*; moved 2026-11-30); what stays (keptkeys, links, embedimage, commands) is read by the
   plugins' bindings.
 - **The test** (scripts/hostisolation.test.ts, in `verify`): every plugin's and
   the core's src/ outside `host/`, entry files included, and shared/ outside
@@ -319,8 +319,8 @@ in the surface being edited, as the user would; so are a field's own edits
   composes page changes itself.
 - **Settings through `Platform.settings`** (shared/platform.ts: `get`, `save`),
   made by the core's binding (B); a plugin's settings that are tables (the toolbar's
-  favourites), kept in its own block of the configuration page today
-  (shared/configpage.ts), go through it too (a `save` of the plugin's own
+  favourites), kept in its own block of the configuration page
+  (the core's binding's configpage.ts), go through it too (a `save` of the plugin's own
   block). No plugin reads or writes `Library/Config` itself: where settings
   are kept is the host's.
 - **The formulas** read through `TableSource` and `FormulaCells`
@@ -345,7 +345,8 @@ in the surface being edited, as the user would; so are a field's own edits
   through the `codeBlocks` part (an insertion).
 - **Settings**: every plugin reads them through its bridge and writes its block
   of `Library/Config` through shared/configpage.ts; Silverware Database alone
-  through `Platform.settings`.
+  through `Platform.settings`. (Since step 4, 2026-11-30: every plugin through the
+  core's host, configpage.ts in its binding.)
 - Silverware Table and Assets keep to the rules already.
 
 **The checks**: the `DocumentWriter` split (tsc) for what goes through

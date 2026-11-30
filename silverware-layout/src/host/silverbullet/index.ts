@@ -38,7 +38,7 @@ const LAYOUT_SETTINGS = "Silverware Layout: Settings";
 const WRAP_IN_GRID = "Silverware Layout: Wrap in grid";
 const MOVE_TO_GRID = "Silverware Layout: Move to grid";
 // Silverware Layout's own block of Library/Config: the guides, a list, which the Configuration Manager's block would lose
-// (shared/configpage.ts)
+// (the core's binding: configpage.ts)
 const OWN_MARKER = "-- managed-by: silverware-layout";
 
 // One registry per window: the module is imported once, so `api` is the same object as Space Lua loads again, and a

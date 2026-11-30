@@ -12,7 +12,7 @@
 // (`parseLuaLiteral`), and on any save it writes its block anew from what it
 // read, so a table in its block would be lost. It leaves other blocks alone.
 
-/** The configuration page, where SilverBullet keeps the space's settings (the init pages name it alike) */
+/** The configuration page, where SilverBullet keeps the space's settings (the core's API page names it alike) */
 export const CONFIG_PAGE = "Library/Config";
 export const MANAGED_MARKER = "-- managed-by: configuration-manager";
 

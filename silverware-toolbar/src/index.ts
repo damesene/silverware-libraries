@@ -136,7 +136,7 @@ function queued<T>(write: () => Promise<T>): Promise<T> {
   return done;
 }
 
-// The migrated settings being written (init may be called again meanwhile: Space Lua loaded twice, Library/Config saved)
+// The migrated settings being written (init may be called again meanwhile: Space Lua loaded twice, the configuration page saved)
 let migrating = false;
 
 /**
@@ -149,7 +149,7 @@ async function writeMigrated(bridge: Bridge, values: Readonly<Record<string, unk
   migrating = true;
   try {
     await queued(() => saveSettings(bridge, values));
-    void bridge.flash(`Silverware Toolbar: your settings were updated to its version ${String(values[PATHS.version])} (Library/Config)`, "info");
+    void bridge.flash(`Silverware Toolbar: your settings were updated to its version ${String(values[PATHS.version])}${bridge.settingsDocument ? ` (${bridge.settingsDocument})` : ""}`, "info");
   } catch (e) {
     console.error("Silverware Toolbar: the settings migrated could not be written", e);
   } finally {

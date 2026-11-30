@@ -22,4 +22,8 @@ describe("Silverware Toolbar's bridge, of the core's host", () => {
     const startCompletion = () => {};
     expect(bridgeOf(silverBulletHost().host, { startCompletion, icons: "icons" })).toMatchObject({ startCompletion, icons: "icons" });
   });
+
+  it("names the document the settings are saved in, as the host does (the migration's notification says it)", () => {
+    expect(bridgeOf(silverBulletHost().host, {}).settingsDocument).toBe("Library/Config");
+  });
 });

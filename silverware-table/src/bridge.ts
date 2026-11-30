@@ -28,12 +28,8 @@ export type Bridge = {
   readonly listPages?: () => unknown;
   // Optional: writes a page's markdown (with readPage), e.g. edits held for a page no longer in the editor
   readonly writePage?: (name: string, text: string) => unknown;
-  // Optional, for the settings dialog: writes the space's configuration page
-  // (Library/Config) and loads the configuration again (as SilverBullet's
-  // Configuration Manager does); with readPage. Without it (and without
-  // saveSettings) the dialog only shows the settings.
-  readonly saveConfigPage?: (text: string) => unknown;
-  // Optional: saves settings by path where there is no configuration page (the playground); undefined: back to the default
+  // Optional: saves settings by path (the playground's store, a test's; in SilverBullet the core's host saves them);
+  // undefined: back to the default. Without it the dialog only shows the settings.
   readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
   // Optional: reloads the page, for modules turned on or off (else the browser reloads it)
   readonly reloadUI?: () => unknown;

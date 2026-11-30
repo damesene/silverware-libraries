@@ -6,7 +6,7 @@ import { breather } from "../../../shared/pages/batch.ts";
 import { tagUses } from "../../../shared/pages/tags/edit.ts";
 import type { TagContext } from "../../../shared/pages/tags/scan.ts";
 import { pageWriter, type PageWriter } from "../../../shared/pages/writer.ts";
-import type { Space, TagRecord, WritingPlatform } from "./space.ts";
+import type { HostPages, Space, TagRecord, WritingPlatform } from "./space.ts";
 
 const PARENT: Readonly<Record<TagContext, string>> = { page: "page", paragraph: "page", item: "item", task: "task", table: "table", heading: "header" };
 
@@ -26,11 +26,12 @@ export function writerOf(space: MemorySpace): PageWriter {
   return writer;
 }
 
-export function memorySpace(pages: Readonly<Record<string, string>>, options: { readonly current?: string; readonly changed?: (page: string, text: string) => void; readonly navigated?: (page: string) => void } = {}): MemorySpace {
+export function memorySpace(pages: Readonly<Record<string, string>>, options: { readonly current?: string; readonly changed?: (page: string, text: string) => void; readonly navigated?: (page: string) => void; readonly hostPages?: HostPages } = {}): MemorySpace {
   const map = new Map(Object.entries(pages));
   const space: MemorySpace = {
     pages: map,
     current: options.current,
+    ...(options.hostPages ? { hostPages: options.hostPages } : {}),
     pageNames: async () => [...map.keys()].sort(),
     tagRecords: async () => {
       const records: TagRecord[] = [];

@@ -42,6 +42,8 @@ export class SettingsDialog {
   constructor(
     private readonly doc: Document,
     private readonly store: SettingsStore,
+    // Where the host's own pages are, as the user is told (SilverBullet's library pages: under Library/); none where none are
+    private readonly hostPagesWhere?: string,
   ) {
     this.dialogs = new Dialogs(doc, { base: BASE, closeIcon: ICONS.close });
   }
@@ -91,7 +93,7 @@ export class SettingsDialog {
       doc,
       BASE,
       "Hide and protect library pages",
-      "SilverBullet's own pages (under Library/: libraries, the configuration, its API) are left out: their tags show nowhere, and no change touches them (a rename of a tag they use too renames it everywhere else); tags meta and under it (what SilverBullet tells templates and libraries by) are left out of the view too. Off: they show, the meta tags apart (Meta), and changes reach them.",
+      `SilverBullet's own pages (${this.hostPagesWhere ? `${this.hostPagesWhere}: ` : ""}libraries, the configuration, its API) are left out: their tags show nowhere, and no change touches them (a rename of a tag they use too renames it everywhere else); tags meta and under it (what SilverBullet tells templates and libraries by) are left out of the view too. Off: they show, the meta tags apart (Meta), and changes reach them.`,
       protect,
     );
     protectRow.dataset.swgSetting = PATHS.protectMeta;

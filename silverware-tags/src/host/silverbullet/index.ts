@@ -28,6 +28,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     // The settings dialog: saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)
     saveSettings: (values) => settings.save!(values),
     reloadUI: () => ui.reload!(),
+    hostPages: given.ownDocuments,
     ...own,
   };
 }

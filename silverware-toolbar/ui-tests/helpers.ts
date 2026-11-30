@@ -19,7 +19,7 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { SETTINGS_STORE } from "../../playground/toolbar-store.ts";
-import { withConfigSettings } from "../../shared/configpage.ts";
+import { withConfigSettings } from "../../silverware-core/src/host/silverbullet/configpage.ts";
 import { OWN_MARKER } from "../src/bridge.ts";
 import type { Favorites } from "../src/core/favorites.ts";
 import { SETTINGS_VERSION } from "../src/migrations/index.ts";

@@ -26,6 +26,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     // The settings dialog: saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)
     saveSettingsIn: (parts) => given.saveSettingsIn(parts),
     reloadUI: () => ui.reload!(),
+    settingsDocument: given.settingsDocument,
     // The commands module: SilverBullet's commands, run on the editor's selection
     listCommands: () => given.commands(),
     invokeCommand: (name) => given.runCommand(name),

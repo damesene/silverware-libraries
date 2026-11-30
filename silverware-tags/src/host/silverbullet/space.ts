@@ -68,6 +68,7 @@ export function silverBulletSpace(bridge: Bridge): Space {
         // (A release without the queue: what the index has is read as it is)
       }
     },
+    ...(bridge.hostPages ? { hostPages: bridge.hostPages } : {}),
   };
 }
 

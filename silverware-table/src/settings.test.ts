@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { FEATURE_NAMES, SETTINGS } from "./bridge.ts";
-import { MANAGED_MARKER } from "../../shared/configpage.ts";
 import { dialogKeys, moduleTabs } from "./settings.ts";
 import { cell, controller, editor, flashes, flush, key, PAGE, setup, useTablePage } from "./testing/page.ts";
 
@@ -109,50 +108,18 @@ describe("The settings dialog", () => {
     expect(reloaded).toBe(1);
   });
 
-  it("writes nothing where the configuration page cannot be read (it would replace it)", async () => {
-    const pages: string[] = [];
+  it("says why a save failed and keeps the dialog open (the configuration page's own checks: the core's host)", async () => {
     await setup(PAGE, {}, {
-      readPage: () => {
-        throw new Error("network error");
+      saveSettings: () => {
+        throw new Error("the configuration page has a sync conflict: resolve it there first");
       },
-      saveConfigPage: (text) => void pages.push(text),
     });
     await controller.openSettings();
     tick(box("silverware.table.metadata"), true);
     button("swt-settings-save").click();
     for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual([]);
-    expect(dialog()).not.toBeNull();
-  });
-
-  it("writes nothing over a sync conflict left in the configuration page", async () => {
-    const pages: string[] = [];
-    const conflicted = ["```space-lua", MANAGED_MARKER, "<<<<<<< SB sha256:1", 'config.set("silverware.table.metadata", true)', "=======", 'config.set("silverware.table.metadata", false)', ">>>>>>> SB sha256:2", "```", ""].join("\n");
-    await setup(PAGE, {}, { readPage: () => conflicted, saveConfigPage: (text) => void pages.push(text) });
-    await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
-    button("swt-settings-save").click();
-    for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual([]);
     expect(flashes.at(-1)).toContain("sync conflict");
     expect(dialog()).not.toBeNull();
-  });
-
-  it("saves in SilverBullet's configuration page, in the Configuration Manager's block, other lines kept", async () => {
-    let page = "# Configuration\n\n```space-lua\n" + MANAGED_MARKER + '\nconfig.set("theme", "dark")\n```\n';
-    const pages: string[] = [];
-    await setup(PAGE, {}, {
-      readPage: (name) => (name === "Library/Config" ? page : ""),
-      saveConfigPage: (text) => {
-        pages.push(text);
-        page = text;
-      },
-    });
-    await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
-    button("swt-settings-save").click();
-    for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual(["# Configuration\n\n```space-lua\n" + MANAGED_MARKER + '\nconfig.set("theme", "dark")\nconfig.set("silverware.table.metadata", true)\n```\n']);
   });
 
   it("shows every setting, each with what it does", async () => {

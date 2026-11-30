@@ -31,6 +31,8 @@ export type Bridge = {
   readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
   // Optional: the page loaded anew, as a module turned on or off and the key need (else the window reloaded)
   readonly reloadUI?: () => unknown;
+  // Optional: the document the settings are saved in, by its name as the user knows it (the core's host's: SilverBullet's configuration page)
+  readonly settingsDocument?: string;
   // Optional, for the commands module: SilverBullet's commands (system.listCommands: definitions by name) and running one
   readonly listCommands?: () => unknown;
   readonly invokeCommand?: (name: string) => unknown;
@@ -75,7 +77,7 @@ export const DEFAULT_SHORTCUT = "Ctrl-Shift-q";
 
 
 // The toolbar's own block of the configuration page, for tables (the favourites): the Configuration Manager's block
-// would lose them on its next save (shared/configpage.ts)
+// would lose them on its next save (the core's binding: silverware-core/src/host/silverbullet/configpage.ts)
 export const OWN_MARKER = "-- managed-by: silverware-toolbar";
 
 /** Where each setting is in SilverBullet's configuration */

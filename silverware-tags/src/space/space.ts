@@ -26,7 +26,12 @@ export interface Space {
   navigate(page: string): Promise<void>;
   /** Waits until the index has caught up with what was written */
   settled(): Promise<void>;
+  /** The host's own pages (in SilverBullet its library pages): one told by its name, and where they are as the user is told; none where the space has none */
+  readonly hostPages?: HostPages;
 }
+
+/** The host's own pages, which a change leaves alone and the catalog leaves out where the setting says */
+export type HostPages = { is(page: string): boolean; readonly where: string };
 
 /** What tells the user: SilverBullet's notifications, a question asked */
 export interface Notifier {

@@ -3,6 +3,7 @@
 // host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are
 // needed. Only host/silverbullet/space.ts reads it, making the Space the rest
 // works with.
+import type { HostPages } from "./space/space.ts";
 
 export type Bridge = {
   // Every page (space.listPages: page objects with their name, or names)
@@ -29,6 +30,8 @@ export type Bridge = {
   readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
   // Optional: the page loaded anew, as a module turned on or off needs (else the window reloaded)
   readonly reloadUI?: () => unknown;
+  // Optional: the host's own pages (SilverBullet's library pages, the core's host's): none where not given
+  readonly hostPages?: HostPages;
 };
 
 /** The bridge's functions it cannot work without, missing from what the init page gave */
@@ -62,7 +65,7 @@ export const PATHS = {
 /** Silverware Tags' settings, read as it starts (the settings dialog starts it anew; modules apply on reload) */
 export type Settings = {
   readonly modules: ReadonlySet<ModuleName>;
-  // SilverBullet's own pages (under Library/) left out of everything and never changed
+  // The host's own pages (SilverBullet's library pages) left out of everything and never changed
   readonly protectMeta: boolean;
   // The Tags panel: the page open's tags first (else as SilverBullet's tree sorts: by name, folders first)
   readonly pageFirst: boolean;

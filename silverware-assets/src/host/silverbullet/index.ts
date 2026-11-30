@@ -33,7 +33,7 @@ import { showUploadProgress } from "../../ui/uploadprogress.ts";
 
 const SETTINGS = "Silverware Assets: Settings";
 const CLEAN_UP = "Silverware Assets: Clean up previews";
-// Silverware Assets' own block of Library/Config: its tables, which the Configuration Manager's block would lose (shared/configpage.ts)
+// Silverware Assets' own block of Library/Config: its tables, which the Configuration Manager's block would lose (the core's binding: configpage.ts)
 const OWN_MARKER = "-- managed-by: silverware-assets";
 
 // The bridge handed over last (a problem told through it)

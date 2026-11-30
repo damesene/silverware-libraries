@@ -3,7 +3,7 @@
 // (src/host.ts) for every plugin's binding. The one place that knows what SilverBullet's API is called and what it
 // answers; each member calls what the last load handed over (each load of Space Lua starts from an empty configuration:
 // its functions are made anew).
-import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
+import { CONFIG_PAGE, saveConfigPage, withConfigSettings } from "./configpage.ts";
 import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../../../../shared/platform.ts";
 import { positionOf } from "./position.ts";
 import { keepFromWidgetMenu } from "./widgetmenu.ts";
@@ -105,6 +105,14 @@ export function validatePageName(name: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A page SilverBullet keeps for itself by where it is: a library page, under `Library/` (its `isLibraryPage`,
+ * plug-api/lib/library_pages.ts, from its 3.0). `Library` alone and `LibraryNotes/x` are not.
+ */
+export function isLibraryPage(name: string): boolean {
+  return name.startsWith("Library/");
+}
+
 /** The events the core's API page tells: SilverBullet's names, each with the page it is of where it has one */
 export type SilverBulletEvent = "editor:pageLoaded" | "editor:pageModified" | "page:index" | "page:deleted" | "mq:emptyQueue:indexQueue" | "system:ready";
 
@@ -156,7 +164,7 @@ export function silverBulletHost(): {
     const now = new Set(await names());
     return now.has(to) && !now.has(from) ? {} : { problem: `"${from}" was not renamed to "${to}" (a name taken, or one a page cannot have)` };
   };
-  // Settings saved into a block of the configuration page (shared/configpage.ts); `reload` false: the values set in
+  // Settings saved into a block of the configuration page (configpage.ts); `reload` false: the values set in
   // SilverBullet's configuration as it is, not loaded again (which starts every plugin anew)
   const settingsIn = (marker?: string): Settings => ({
     get: (path, fallback) => api.getConfig(path, fallback),
@@ -232,6 +240,8 @@ export function silverBulletHost(): {
     // (One write, each block changed in turn: the configuration loaded again once)
     saveSettingsIn: (parts) =>
       saveConfigPage({ readPage: (name) => api.readPage(name), saveConfigPage: (text) => api.saveConfigPage(text) }, (text) => parts.reduce((written, part) => withConfigSettings(written, part.values, part.marker), text)),
+    settingsDocument: CONFIG_PAGE,
+    ownDocuments: { is: isLibraryPage, where: "under Library/" },
     positionOf: async (element) => (latest?.posAtDOM ? positionOf(latest.posAtDOM)!(element) : undefined),
     commands: async () => (latest?.listCommands ? latest.listCommands() : []),
     renderMarkdown: async (text) => {

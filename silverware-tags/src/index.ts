@@ -38,7 +38,7 @@ export async function init(bridge: Bridge): Promise<void> {
   const store: SettingsStore = {
     read: () => readSettings(bridge),
     canSave: !!bridge.saveSettings,
-    // In the Configuration Manager's block of Library/Config (it shows them, Ctrl-,), as the other plugins save theirs
+    // Where the host keeps them (SilverBullet's Configuration Manager's block, Ctrl-,), as the other plugins save theirs
     save: async (values) => void (await bridge.saveSettings!(values)),
     reload: async () => {
       if (bridge.reloadUI) await bridge.reloadUI();
@@ -57,7 +57,7 @@ export async function init(bridge: Bridge): Promise<void> {
 export async function startOn(space: Space, platform: WritingPlatform, notifier: Notifier, settings: Settings, store?: SettingsStore): Promise<Controller> {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
-  const dialog = store ? new SettingsDialog(document, store) : undefined;
+  const dialog = store ? new SettingsDialog(document, store, space.hostPages?.where) : undefined;
   const controller = new Controller(document, space, platform, notifier, { protectMeta: settings.protectMeta, newTagsForm: settings.newTagsForm, settings: dialog ? () => dialog.open() : undefined });
   setNewTagsForm(settings.newTagsForm);
   controller.setModules(createModules(settings, (name) => controller.hostFor(name)));

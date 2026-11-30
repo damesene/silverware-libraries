@@ -32,7 +32,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-table/src/features/pivot.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/features/views.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/store/markdown/store.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
-  "shared/configpage.ts: CONFIG_PAGE": "until step 4: settings through the core's Platform.settings",
   // The editing tools, for good: the user's text changed in the surface edited, as the user would
   "silverware-editor/src/codemirror.ts: replaceRange": "editing tool: the editor's own text",
   "silverware-layout/src/grid/drag.ts: replaceRange": "editing tool: a text dragged out of a field",

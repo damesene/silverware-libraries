@@ -2,7 +2,6 @@
 // and what the init page hands over of the table's own (`hostTablePlatform`), elsewhere made of a bridge (the
 // playground's, a test's: `tablePlatform`, each member calling the bridge as it is used, so a member the bridge has is
 // what the platform offers).
-import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
 import type { Settings, Space } from "../../../../shared/platform.ts";
 import { type Bridge, listOf } from "../../bridge.ts";
 import type { TablePlatform } from "../../core/platform.ts";
@@ -73,18 +72,12 @@ function spaceOf(bridge: Bridge): Space {
   };
 }
 
-/** Settings read by path; saved into the configuration page's managed block (shared/configpage.ts), or the bridge's own store */
+/** Settings read by path, saved by the bridge's store where it has one */
 function settingsOf(bridge: Bridge): Settings {
-  const { saveSettings, saveConfigPage: saveConfig, readPage } = bridge;
-  const save = saveSettings
-    ? async (values: Readonly<Record<string, unknown>>) => void (await saveSettings(values))
-    : saveConfig && readPage
-      ? (values: Readonly<Record<string, unknown>>) =>
-          saveConfigPage({ readPage: (name) => readPage(name), saveConfigPage: (text) => saveConfig(text) }, (text) => withConfigSettings(text, values))
-      : undefined;
+  const { saveSettings } = bridge;
   return {
     // Without getConfig every setting keeps its default
     get: (path, fallback) => (bridge.getConfig ? bridge.getConfig(path, fallback) : fallback),
-    ...(save ? { save } : {}),
+    ...(saveSettings ? { save: async (values: Readonly<Record<string, unknown>>) => void (await saveSettings(values)) } : {}),
   };
 }

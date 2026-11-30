@@ -449,6 +449,15 @@ One stack of what is laid over the page and closed again, across plugins:
   docked at an edge takes (room.ts), the content's zoom (contentscale.ts), the
   editor's area and the sheet's (editorarea.ts, sheetarea.ts). One watcher,
   signals read by every plugin; the CSS variables stay for CSS that reads them.
+- Built (2026-11-30, step 5, unit 3): the core's `page` (src/page.ts), its
+  SilverBullet side (navpanels.ts, editorarea.ts) in the core's binding. What
+  is measured is measured when asked, a `changed` signal telling only that it
+  may have changed; the panels' and the area's watchers run from their
+  signal's first subscriber to its last. The room and the zoom are signals
+  with setters, the variables written on the root as before and followed by
+  one observer of its `style`, kept for the window's life. The
+  variables' names and the pure helpers (`scaledPx`, `SheetArea`, `sheetRect`)
+  stay in shared/.
 
 ### E. Editing surfaces
 

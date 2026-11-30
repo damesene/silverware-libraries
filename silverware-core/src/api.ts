@@ -71,3 +71,11 @@ export { host, type Host, type OwnDocuments, type RenderOptions } from "./host.t
  * @since 1.0
  */
 export { ownWidget, OWN_WIDGET_ATTRIBUTE } from "./widgets.ts";
+
+/**
+ * The page's geometry (src/page.ts), one watcher of the document each for every plugin: the host's panels over the page
+ * (`beside`, `overPage`, `changed`), the editor's area (`rect`, `changed`, `sheetArea`), the room a bar docked at an
+ * edge takes (`room`, `setRoom`) and the content's zoom (`contentScale`, `setContentScale`)
+ * @since 1.0
+ */
+export { page, type RoomEdge, type ScreenRect } from "./page.ts";

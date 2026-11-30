@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (every plugin onto the core's host, 2026-11-30); next unit 3, page writes by type |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: unit 1 done; unit 2 half done (every plugin's SilverBullet API from the core's host, 2026-11-30): its bindings' moves left (52 leaks of scripts/hostisolation.test.ts), then unit 3 (23 page writes of scripts/pagewrites.test.ts) |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,16 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2, where it stands (2026-11-30)**: every plugin's init page hands only what is its own, SilverBullet's
+  API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
+  done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
+  entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
+  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2: an entry importing several of its
+  binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
+  `posAtDOM` in the bridges). Also left: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding
+  (every plugin now marks its widgets by `ownWidget` but Table, whose binding still calls `keepFromWidgetMenu`), and
+  shared/configpage.ts (still Table's `tablePlatform` and the core's binding's). **Next**: those moves, plugin by
+  plugin, then unit 3.
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's
   pages: `init(bridge, host)` lists them by the core's host where the bridge lists none (its isolation test lets it
   import `silverware-core`; the import is in its main file alone, not its CodeMirror's). Icons' pages hand nothing

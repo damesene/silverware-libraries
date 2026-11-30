@@ -45,7 +45,8 @@ const DRAG_MOVE = 6;
 const NARROW = 720;
 // What a press there is not beside the panel: a dialog over the page (a question asked), a notification, what acts on the
 // field being edited (another plugin's companion of an editor: Silverware Toolbar's bar, popup and panel, shared/editor.ts)
-const NOT_BESIDE = `dialog, [role="dialog"], [role="alertdialog"], .sb-modal-box, .sb-notifications, .sb-notification, .swd-settings-backdrop, [${COMPANION_ATTRIBUTE}]`;
+// (and the host's own laid over the page: its dialog, its notifications, `ModuleHost.overPage`)
+const NOT_BESIDE = `dialog, [role="dialog"], [role="alertdialog"], .swd-settings-backdrop, [${COMPANION_ATTRIBUTE}]`;
 // A grip: six dots, what a property's row is dragged by
 const GRIP = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></svg>';
 
@@ -354,7 +355,7 @@ export class PeekPanel {
     // to its place, its item's rank written: the panel stays as it is)
     const beside = (event: PointerEvent) => {
       const target = event.target;
-      if (!this.element || this.asking || !(target instanceof Element) || this.element.contains(target) || target.closest(NOT_BESIDE)) return;
+      if (!this.element || this.asking || !(target instanceof Element) || this.element.contains(target) || target.closest(this.host.overPage ? `${NOT_BESIDE}, ${this.host.overPage}` : NOT_BESIDE)) return;
       // What is being edited in it written at once, before the press does anything (as closing it would have)
       const active = doc.activeElement;
       if (active instanceof HTMLElement && this.element.contains(active)) active.blur();

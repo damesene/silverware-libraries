@@ -21,17 +21,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   // silverware-assets-xlsx
   // silverware-chart
   // silverware-database
-  "silverware-database/src/index.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ../../shared/silverbullet/embedimage.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ../../shared/silverbullet/links.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ./host/silverbullet/block.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ./host/silverbullet/places.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ./host/silverbullet/media.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ./host/silverbullet/layout.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ./host/silverbullet/platform.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: \"sb-fenced-code-hide\"": "until step 4: into the plugin's binding",
-  "silverware-database/src/index.ts: \"sb-line-table-outside\"": "until step 4: into the plugin's binding",
-  "silverware-database/src/modules/peek/panel.ts: \".sb-modal-box\"": "until step 4: into the plugin's binding",
   // silverware-editor
   "silverware-editor/src/codemirror.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
   "silverware-editor/src/livepreview.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",

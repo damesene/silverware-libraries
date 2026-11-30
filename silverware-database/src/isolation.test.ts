@@ -48,7 +48,9 @@ function imports(file: string): Import[] {
 const layerIndex = (layer: Layer) => (layer === "root" ? LAYERS.length : LAYERS.indexOf(layer));
 
 /** Why an import breaks the layering, undefined where it does not */
-function wrong(layer: Layer, file: string, one: Import): string | undefined {
+function wrong(given: Layer, file: string, one: Import): string | undefined {
+  // (The binding composes the layers as the entry did: what the entry may import, it may)
+  const layer: Layer = given === "host" && file === "host/silverbullet/index.ts" ? "root" : given;
   // (Formulas are calculated in the domain, pure; the core and the entry hand them over, nothing below calculates)
   if (one.path === "silverware-core/formulas") return ["domain", "core", "root"].includes(layer) ? undefined : `${one.path}: formulas are the domain's (the core and the entry hand them over)`;
   // A package (npm): the layer's own choice

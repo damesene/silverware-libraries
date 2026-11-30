@@ -235,10 +235,11 @@ plugin's few own pieces.
   `bridge.ts`, `dom.ts`, and Tags in `space/silverbullet.ts`, since step 4
   `host/silverbullet/space.ts`). The entry
   composes the binding with the rest and holds no SilverBullet code itself.
-  Leaks today, to move into bindings: the peek's `NOT_BESIDE` with
-  SilverBullet's classes (Database, modules/peek/panel.ts), the database's
-  entry reading SilverBullet's line classes (src/index.ts `blockLine`:
-  `sb-fenced-code-hide`), the toolbar's commands module (modules/commands.ts),
+  Leaks today (2026-11-25), to move into bindings: the peek's `NOT_BESIDE` with
+  SilverBullet's classes (Database, modules/peek/panel.ts; since step 4 the
+  binding's `ModuleHost.overPage`), the database's entry reading SilverBullet's
+  line classes (src/index.ts `blockLine`: `sb-fenced-code-hide`; since step 4
+  in its binding), the toolbar's commands module (modules/commands.ts),
   the table's and toolbar's `dom.ts` (`sb-root`, `sb-viewport-tracked`).
 - **Two homes, one rule**: SilverBullet's knowledge that must be one per
   window (the bridge, events, watchers of its DOM, settings) is the core's
@@ -429,8 +430,9 @@ One stack of what is laid over the page and closed again, across plugins:
   asks of an element (Silverware Chart, Table, Toolbar), and users' styles may
   select them. What changes: a plugin wanting to know whether something is
   open reads the core's signal instead of a MutationObserver
-  (shared/watchmark.ts goes). `NOT_BESIDE` keeps SilverBullet's own elements
-  only (its modal, notifications, `dialog` elements).
+  (shared/watchmark.ts goes). `NOT_BESIDE` keeps the host's own elements
+  only (its modal, notifications: the binding's `ModuleHost.overPage` since
+  step 4; `dialog` elements).
 
 ### D. The page's geometry
 

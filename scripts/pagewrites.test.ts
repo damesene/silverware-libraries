@@ -27,7 +27,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-chart/src/core/module.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
   "silverware-chart/src/modules/insert.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
   "silverware-chart/src/modules/insert.ts: insertAtCursor": "until step 4: a chart's block inserted by the page writer's codeBlocks part",
-  "silverware-database/src/index.ts: insertAtCursor": "until step 4: the conversion's block inserted by the page writer's codeBlocks part",
   "silverware-table/src/controller.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/core/store.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/features/pivot.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",

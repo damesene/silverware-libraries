@@ -102,6 +102,24 @@ where the work is, what to do next and what done means. **What** is built and
   changelogs, none of which such a commit touches; a commit with any code or test runs it, as the root CLAUDE.md says.
 - **At the end of a session**: *Progress* and *Notes for the next session*
   updated and committed (a `docs:` commit where the step is not done).
+- **No own way where the core or shared/ has one** (the user, 2026-11-30): at the end of the refactoring a plugin
+  reads, writes or does nothing on its own that belongs to the core or shared/ (a page's text, a block read, a page
+  writer, SilverBullet's API, a layer, an overlay); it uses the core instead. Each such place met while working, and
+  each other place that would make the code cleaner and fit the concept better, goes into *Own ways found* below at
+  once; it is refactored at the end (step 11), or right away within the plugin's change where that is fitting and
+  cheaper. Most need no compromise: the core's way in place of the plugin's own.
+
+## Own ways found
+
+What a plugin does its own way where the core or shared/ has one, or what else would make the code cleaner (the rule
+above). Each with where, what the core's way is, and when it goes: *now* (within the current step), a step, or 11.
+
+| Where | Own way | The core's way | When |
+| --- | --- | --- | --- |
+| silverware-chart/src/core/blocks.ts | its own reader of fenced blocks beside shared/pages/blocks.ts (their CRLF bodies differed: a write found no block, fixed by reading the shared one in `writeBlock`) | `codeBlocksOf` | now: step 4, unit 3 |
+| silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | now: step 4, unit 3 |
+| silverware-table/src/controller.ts, core/binding.ts, store/markdown/store.ts | the page writer made inside the markdown store, its `DocumentWriter` carried through the controller and the store's context | the binding making the page writer and handing it to the store | 11, or with Table's insertions (step 4, unit 3) where cheaper |
+| every plugin's `bridge.ts` and binding's `bridgeOf` (Assets, Chart, Layout, Table, Tags, Toolbar, Editor) | a `Bridge` type of its own, made of the core's host member by member: the same layer in each plugin | the plugin's code taking the core's host (and what is its own) itself | 11, or within a plugin's change where cheaper |
 
 ## Progress
 
@@ -1217,6 +1235,9 @@ Editor 3). The rest of the plan leans on this step.
   playground's pages show the overlays of two plugins together; the core's
   library page tells a user what the gate's message means; the releases
   drafted (docs/silverware-core.md, *Releases*) and proposed to the user.
+  Every row of *Own ways found* refactored, and every plugin's interfaces and its use of the core's API looked at
+  whole and judged (what a new plugin would need, what is still a plugin's own that is the core's), the findings
+  given to the user.
 - **Done when**: the four tests' lists hold only entries marked "by design"
   (each plugin's own state, decorations of SilverBullet's DOM, editing tools);
   nothing imports a removed module; no deprecated alias left without its

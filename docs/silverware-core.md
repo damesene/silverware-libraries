@@ -232,7 +232,8 @@ plugin's few own pieces.
 - **Each plugin**: `src/host/silverbullet/` its binding (Silverware Assets,
   Database, Layout and Table have one today; Chart, Toolbar, Tags, Icons,
   Editor and the viewers keep SilverBullet in their entry files, `index.ts`,
-  `bridge.ts`, `dom.ts`, and Tags in `space/silverbullet.ts`). The entry
+  `bridge.ts`, `dom.ts`, and Tags in `space/silverbullet.ts`, since step 4
+  `host/silverbullet/space.ts`). The entry
   composes the binding with the rest and holds no SilverBullet code itself.
   Leaks today, to move into bindings: the peek's `NOT_BESIDE` with
   SilverBullet's classes (Database, modules/peek/panel.ts), the database's

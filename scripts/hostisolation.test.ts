@@ -64,8 +64,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-table/src/dom.ts: \".sb-task-state\"": "until step 4: into the plugin's binding",
   // silverware-tags
   "silverware-tags/src/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
-  "silverware-tags/src/space/silverbullet.ts: \".sb-nav-root\"": "until step 4: into the plugin's binding",
-  "silverware-tags/src/space/silverbullet.ts: \".sb-nav-input\"": "until step 4: into the plugin's binding",
   // silverware-toolbar
   "silverware-toolbar/src/dom.ts: imports ../../shared/silverbullet/navpanels.ts": "until step 4: into the plugin's binding",
   "silverware-toolbar/src/dom.ts: \".sb-modal-box\"": "until step 4: into the plugin's binding",

@@ -59,6 +59,8 @@ export type SilverBulletApi = {
   queryTag(tag: string): Promise<unknown>;
   // Whether no page is queued or being indexed (`mq.getQueueStats("indexQueue")`)
   indexIdle?(): Promise<boolean>;
+  // Done once no page is queued or being indexed (mq.awaitEmptyQueue("indexQueue"))
+  awaitIndex?(): Promise<void>;
   // `actions`: buttons on the notification (its Lua makes each a Lua function calling `run`)
   flash(message: string, type: "info" | "error", options?: { readonly timeout?: number; readonly actions?: Actions }): void;
   // `destructive`: its button says something is lost (SilverBullet's editor.confirm)
@@ -209,7 +211,8 @@ export function silverBulletHost(): {
         void Promise.resolve(api.flash(message, options?.type ?? "info", Object.keys(more).length ? more : undefined)).catch(() => {});
       },
       ask: (message, options) => api.confirm(message, options?.destructive ? { destructive: true } : undefined),
-      reload: async () => void (await latest?.reloadUI?.()),
+      // (The window reloaded where SilverBullet's own is not handed over)
+      reload: async () => void (latest?.reloadUI ? await latest.reloadUI() : globalThis.location?.reload()),
       // The filter box gives back the option picked, found by the index it was given
       pick: async <T extends Choice>(label: string, choices: readonly T[], options?: { readonly hint?: string }) => {
         if (!latest?.filterBox) return undefined;
@@ -248,6 +251,8 @@ export function silverBulletHost(): {
     invokeFunction: (name, ...args) => api.invokeFunction!(name, ...args),
     reloadDocument: async () => void (await api.reloadPage!()),
     indexIdle: async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
+    // (None handed over: said, not taken for an index caught up)
+    whenIndexed: async () => void (await api.awaitIndex!()),
     onIndexSettled: (listener) => settled.add(listener),
     onReady: (listener) => ready.add(listener),
     runCommand: async (name) => {

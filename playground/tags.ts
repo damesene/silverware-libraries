@@ -5,7 +5,7 @@
 // style page's space-style block is applied as SilverBullet would, and its
 // commands are the header's buttons.
 import { readSettings } from "../silverware-tags/src/bridge.ts";
-import { defineOperations, panelActionList, panelClicked, panelMove, panelPageFirst, panelRows, panelRun, start } from "../silverware-tags/src/index.ts";
+import { defineOperations, panelActionList, panelClicked, panelMove, panelPageFirst, panelRows, panelRun, startOn as start } from "../silverware-tags/src/index.ts";
 import type { SettingsStore } from "../silverware-tags/src/settings.ts";
 import { memorySpace } from "../silverware-tags/src/space/memory.ts";
 import stylePage from "../silverware-tags/silverware-tags-style.md";

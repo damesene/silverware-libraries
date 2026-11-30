@@ -3,7 +3,7 @@ import type { Bridge } from "../bridge.ts";
 import { MODULE_NAMES, missingBridgeFunctions, readSettings } from "../bridge.ts";
 import { pageChanges } from "../../../shared/pages/changes.ts";
 import { pageWriter } from "../../../shared/pages/writer.ts";
-import { silverBulletPlatform, silverBulletSpace, tagRecordsOf } from "./silverbullet.ts";
+import { silverBulletPlatform, silverBulletSpace, tagRecordsOf } from "../host/silverbullet/space.ts";
 
 function bridge(pages: Record<string, string>, current: string) {
   let editor = pages[current] ?? "";

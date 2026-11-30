@@ -3,12 +3,9 @@ tags: meta
 ---
 # Silverware Tags init
 
-What starts [Silverware Tags](silverware-tags.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's space and editor API, its commands and the Tags panel. It is installed with the library; its Space Lua API is [silverware-tags-api](silverware-tags-api.md).
+What starts [Silverware Tags](silverware-tags.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), its commands and the Tags panel. It is installed with the library; its Space Lua API is [silverware-tags-api](silverware-tags-api.md).
 
 ```space-lua
--- The configuration page, where SilverBullet keeps the space's settings (shared/configpage.ts names it alike)
-local configPage = "Library/Config"
-
 -- Settings, shown in the Configuration Manager (Configuration: Open)
 config.defineCategory {
   name = "Silverware Tags",
@@ -54,17 +51,12 @@ config.define("silverware.tags", {
   },
 })
 
--- Silverware Tags only uses the public space, editor, index and config API, handed over here
+-- Silverware Tags takes SilverBullet's API from Silverware Core; here the index's tags, queried in Lua
 if js and js.window and not silverware_internal.tags.refused then
   local silverwareTagsJs = js.importFromSpace("Library/damesene/silverware-tags.js")
-  silverwareTagsJs.init({
-    listPages = function()
-      local names = {}
-      for _, page in ipairs(space.listPages()) do
-        table.insert(names, page.name)
-      end
-      return names
-    end,
+  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page; here what
+  -- is Silverware Tags' own
+  silverwareTagsJs.start({
     -- The index's tags: one object per tag, page and context (the collection also holds objects tagged #tag)
     queryTags = function()
       local records = {}
@@ -82,37 +74,6 @@ if js and js.window and not silverware_internal.tags.refused then
       end
       return records
     end,
-    readPage = space.readPage,
-    writePage = space.writePage,
-    getCurrentPage = editor.getCurrentPage,
-    getText = editor.getText,
-    replaceRange = editor.replaceRange,
-    navigate = editor.navigate,
-    flash = function(message, type, options)
-      editor.flashNotification(message, type, options)
-    end,
-    -- Written pages indexed before the tags are read again
-    awaitIndex = function()
-      mq.awaitEmptyQueue("indexQueue")
-    end,
-    getConfig = config.get,
-    confirm = editor.confirm,
-    -- The settings dialog: saved as SilverBullet's Configuration Manager saves
-    -- (the configuration page, indexed, the configuration loaded again)
-    saveConfigPage = function(text)
-      space.writePage(configPage, text)
-      -- Written: the rest only loads it; a failure there says so, the page is saved
-      local ok, err = pcall(function()
-        sync.performFileSync(configPage .. ".md")
-        mq.send("indexQueue", configPage .. ".md")
-        mq.awaitEmptyQueue("indexQueue")
-        editor.reloadConfigAndCommands()
-      end)
-      if not ok then
-        editor.flashNotification("Silverware Tags: the settings are saved in " .. configPage .. ", but loading them failed (" .. tostring(err) .. "): reload the page", "error")
-      end
-    end,
-    reloadUI = editor.reloadUI,
   })
   -- The commands of the core and of the modules turned on
   for _, name in ipairs(silverwareTagsJs.commandNames()) do

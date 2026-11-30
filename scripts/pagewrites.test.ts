@@ -20,8 +20,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-table/src/bridge.ts: writePage": "until step 4: the bridge, into the binding",
   "silverware-tags/src/bridge.ts: replaceRange": "until step 4: the bridge, into the binding",
   "silverware-tags/src/bridge.ts: writePage": "until step 4: the bridge, into the binding",
-  "silverware-tags/src/space/silverbullet.ts: replaceRange": "until step 4: Silverware Tags' space of SilverBullet, into the binding",
-  "silverware-tags/src/space/silverbullet.ts: writePage": "until step 4: Silverware Tags' space of SilverBullet, into the binding",
   "silverware-toolbar/src/bridge.ts: replaceRange": "until step 4: the bridge, into the binding",
   // Pages written past the page writer: through it
   "silverware-chart/src/index.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",

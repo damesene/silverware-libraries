@@ -128,6 +128,8 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(await host.indexIdle()).toBe(true);
     expect(await host.uiOption("markdownSyntaxRendering")).toBeUndefined();
     await expect(host.runCommand("x")).rejects.toThrow();
+    // (No wait for the index handed over: refused, not taken for an index caught up)
+    await expect(host.whenIndexed()).rejects.toThrow();
     const ran: string[] = [];
     handed({
       ...api,
@@ -137,10 +139,12 @@ describe("SilverBullet's API handed over once, one host of it", () => {
       renderMarkdown: async () => "<b>a</b>",
       indexIdle: async () => false,
       invokeCommand: async (name) => void ran.push(name),
+      awaitIndex: async () => void ran.push("indexed"),
       getUiOption: async (name) => (name === "markdownSyntaxRendering" ? true : undefined),
     });
     await host.runCommand("Editor: Zoom");
-    expect(ran).toEqual(["Editor: Zoom"]);
+    await host.whenIndexed();
+    expect(ran).toEqual(["Editor: Zoom", "indexed"]);
     expect(await host.uiOption("markdownSyntaxRendering")).toBe(true);
     expect(await host.positionOf(element)).toBe(12);
     expect(await host.positionOf(document.createElement("p"))).toBeUndefined();

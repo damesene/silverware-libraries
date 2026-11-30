@@ -3,8 +3,8 @@
 // editor; the page writer writes it through the editor too (one replaceRange:
 // an undo step there), never its file, which SilverBullet would take for a
 // change made elsewhere and answer with a sync conflict.
-import { type Bridge, listOf } from "../bridge.ts";
-import type { Notifier, Space, TagRecord, WritingPlatform } from "./space.ts";
+import { type Bridge, listOf } from "../../bridge.ts";
+import type { Notifier, Space, TagRecord, WritingPlatform } from "../../space/space.ts";
 
 /**
  * The tags' records as the init page reads them (the index's `tag` objects, and its tables' tags): a paragraph's

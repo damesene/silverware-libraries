@@ -42,6 +42,8 @@ export type Host = {
   onModified(listener: () => void): () => void;
   /** Whether the index has no document queued nor half indexed: whole, as a query reads it */
   indexIdle(): Promise<boolean>;
+  /** Done once the index has no document queued nor half indexed (now, or when it is so) */
+  whenIndexed(): Promise<void>;
   /** Told as the index has no document queued nor half indexed any more; the function given back stops it */
   onIndexSettled(listener: () => void): () => void;
   /** Told as the host is ready, its first load done; the function given back stops it */

@@ -71,6 +71,9 @@ if js and js.window then
     queryTag = function(tag)
       return query[[from index.tag(tag)]]
     end,
+    awaitIndex = function()
+      mq.awaitEmptyQueue("indexQueue")
+    end,
     indexIdle = function()
       local stats = mq.getQueueStats("indexQueue")
       return stats.queued == 0 and stats.processing == 0

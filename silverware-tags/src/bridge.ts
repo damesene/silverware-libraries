@@ -1,7 +1,8 @@
-// The SilverBullet API Silverware Tags uses, handed over by the init page's
-// Space Lua (`editor.*`, `space.*`, `config.get`, the index queried there), so
-// no SilverBullet internals are needed. Only space/silverbullet.ts reads it,
-// making the Space the rest works with.
+// The SilverBullet API Silverware Tags uses: in SilverBullet the core's host and
+// what the init page hands over of its own (the index's tags queried there:
+// host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are
+// needed. Only host/silverbullet/space.ts reads it, making the Space the rest
+// works with.
 
 export type Bridge = {
   // Every page (space.listPages: page objects with their name, or names)
@@ -23,8 +24,9 @@ export type Bridge = {
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Optional, for the settings dialog: asks before closing it with changes (else the browser's confirm)
   readonly confirm?: (message: string) => boolean | Promise<boolean>;
-  // Optional, for the settings dialog: the configuration page saved as SilverBullet's Configuration Manager saves it (readPage reads it)
-  readonly saveConfigPage?: (text: string) => unknown;
+  // Optional, for the settings dialog: saved where the user keeps them (in SilverBullet the configuration page, as its
+  // Configuration Manager saves it, the configuration loaded again); undefined: back to the default
+  readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
   // Optional: the page loaded anew, as a module turned on or off needs (else the window reloaded)
   readonly reloadUI?: () => unknown;
 };

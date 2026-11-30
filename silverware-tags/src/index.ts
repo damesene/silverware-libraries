@@ -1,14 +1,15 @@
 // Silverware Tags entry point, loaded by the init page's Space Lua:
-//   js.importFromSpace("Library/damesene/silverware-tags.js").init({ ... the bridge ... })
+//   js.importFromSpace("Library/damesene/silverware-tags.js").start({ ... its own: the index's tags ... })
+// (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
 // then its commands defined by `commandNames()`, each running `runCommand(name)`.
 import { applyLayers } from "../../shared/layers.ts";
-import { saveConfigPage, withConfigSettings } from "../../shared/configpage.ts";
+import { host as coreHost, type Host } from "silverware-core";
 import { type Bridge, missingBridgeFunctions, readSettings, type Settings } from "./bridge.ts";
 import { Controller } from "./core/controller.ts";
 import { PANEL_OFFER, type PanelActionInfo, type PanelOffer, type PanelRow } from "./core/offers.ts";
 import { createModules } from "./modules.ts";
 import type { Notifier, Space, WritingPlatform } from "./space/space.ts";
-import { refocusNavigator, silverBulletNotifier, silverBulletPlatform, silverBulletSpace, watchNavigatorPresses } from "./space/silverbullet.ts";
+import { bridgeOf, type OwnBridge, refocusNavigator, silverBulletNotifier, silverBulletPlatform, silverBulletSpace, watchNavigatorPresses } from "./host/silverbullet/index.ts";
 import { SettingsDialog, type SettingsStore } from "./settings.ts";
 import { customOperationsAnew, defineCustomOperations, operationsOf, setNewTagsForm } from "./custom.ts";
 
@@ -18,10 +19,17 @@ export const version = "0.1.0";
 const GLOBAL_KEY = "__silverwareTags";
 const slot = globalThis as unknown as Record<string, Controller | undefined>;
 
+/** Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the index's tags queried in Lua (`own`) */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+  if (!given) throw new Error("Silverware Tags: Silverware Core gave no host (its API page did not run)");
+  return init(bridgeOf(given, own));
+}
+
+/** Started on a bridge (SilverBullet's through `start`, a test's own) */
 export async function init(bridge: Bridge): Promise<void> {
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
-    console.error(`Silverware Tags: the init page did not hand over ${missing.join(", ")}`);
+    console.error(`Silverware Tags: its bridge lacks ${missing.join(", ")}`);
     return;
   }
   const space = silverBulletSpace(bridge);
@@ -29,9 +37,9 @@ export async function init(bridge: Bridge): Promise<void> {
   const notifier = silverBulletNotifier(bridge);
   const store: SettingsStore = {
     read: () => readSettings(bridge),
-    canSave: !!bridge.saveConfigPage,
+    canSave: !!bridge.saveSettings,
     // In the Configuration Manager's block of Library/Config (it shows them, Ctrl-,), as the other plugins save theirs
-    save: (values) => saveConfigPage({ readPage: (name) => bridge.readPage(name), saveConfigPage: (text) => bridge.saveConfigPage!(text) }, (text) => withConfigSettings(text, values)),
+    save: async (values) => void (await bridge.saveSettings!(values)),
     reload: async () => {
       if (bridge.reloadUI) await bridge.reloadUI();
       else globalThis.location?.reload();
@@ -39,14 +47,14 @@ export async function init(bridge: Bridge): Promise<void> {
     confirm: async (question) => (bridge.confirm ? !!(await bridge.confirm(question)) : globalThis.confirm(question)),
     flash: (message, type) => notifier.flash(message, type),
   };
-  await start(space, silverBulletPlatform(bridge), notifier, await readSettings(bridge), store);
+  await startOn(space, silverBulletPlatform(bridge), notifier, await readSettings(bridge), store);
 }
 
 /**
  * The core and the modules on, over a space (SilverBullet's, or the playground's); the settings dialog where a store is
  * given
  */
-export async function start(space: Space, platform: WritingPlatform, notifier: Notifier, settings: Settings, store?: SettingsStore): Promise<Controller> {
+export async function startOn(space: Space, platform: WritingPlatform, notifier: Notifier, settings: Settings, store?: SettingsStore): Promise<Controller> {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   const dialog = store ? new SettingsDialog(document, store) : undefined;

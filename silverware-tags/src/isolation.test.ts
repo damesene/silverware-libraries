@@ -1,7 +1,7 @@
 // The parts kept apart, by what they import (a guard against a slip, as the
 // table's isolation test is): the domain imports nothing outside it; the core
 // and the dialogs no module; the modules nothing of how SilverBullet is
-// reached (the bridge, space/silverbullet.ts); only index.ts makes that Space;
+// reached (the bridge, host/silverbullet/space.ts); only index.ts makes that Space;
 // no part writes a page's text itself: the page writer (shared/pages/) does,
 // given changes (custom.ts alone hands a user's script the text's edits).
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,7 +35,7 @@ describe("isolation", () => {
     for (const [file, list] of of("tags")) expect(list.filter((path) => !path.startsWith("tags/")), file).toEqual([]);
   });
   it("keeps the core and the dialogs off the modules and SilverBullet", () => {
-    for (const [file, list] of [...of("core"), ...of("ui")]) expect(list.filter((path) => path.startsWith("modules") || path === "bridge.ts" || path === "space/silverbullet.ts"), file).toEqual([]);
+    for (const [file, list] of [...of("core"), ...of("ui")]) expect(list.filter((path) => path.startsWith("modules") || path === "bridge.ts" || path.startsWith("host/")), file).toEqual([]);
   });
   it("keeps the modules off each other and SilverBullet", () => {
     for (const [file, list] of of("modules")) expect(list.filter((path) => path.startsWith("modules/") || path === "bridge.ts" || path.startsWith("space/")), file).toEqual([]);

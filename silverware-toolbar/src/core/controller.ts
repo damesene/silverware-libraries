@@ -21,7 +21,7 @@ import { keyMatches } from "../../../shared/keys.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
 import { type Bridge, readShortcut, type Settings } from "../bridge.ts";
-import { CONTENT_SELECTOR, inEditor, navPanelOverPage, pageContentOf, viewTopOf, watchNavPanels } from "../dom.ts";
+import { pageDom } from "./page.ts";
 import { ICONS } from "../icons.ts";
 import { type Action, type ActionEditor, type Change, type Context, NO_ARGS, withArgs } from "./action.ts";
 import { Bar, type Dock, type Shown } from "./bar.ts";
@@ -167,9 +167,9 @@ export class Controller {
     this.stopWatchingWindow = watchOverWindow(this.doc, this.windowChanged);
     // (A panel of SilverBullet's over the page stands it back as what shows over the window does: told as that changes,
     // not on every move in the panel, a transition of its items' hover among them)
-    let panelOver = navPanelOverPage(this.doc);
-    this.stopWatchingPanels = watchNavPanels(this.doc, () => {
-      const over = navPanelOverPage(this.doc);
+    let panelOver = pageDom().navPanelOverPage(this.doc);
+    this.stopWatchingPanels = pageDom().watchNavPanels(this.doc, () => {
+      const over = pageDom().navPanelOverPage(this.doc);
       if (over === panelOver) return;
       panelOver = over;
       this.windowChanged(over || overWindowShown(this.doc));
@@ -226,7 +226,7 @@ export class Controller {
       state: (action) => this.state(action, context),
       rect: this.bar.shown ? this.bar.rect() : undefined,
       above: this.bar.docked && !this.bar.dockedTop,
-      viewTop: viewTopOf(range?.startContainer ?? this.doc.querySelector(CONTENT_SELECTOR)),
+      viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
       run: (action) => void this.run(action),
       tools: this.openSettings ? [SETTINGS_ACTION] : [],
       closed: () => this.focusEditor(),
@@ -333,7 +333,7 @@ export class Controller {
    * space tree on a phone, whose items the toolbar docked at the bottom lay over)
    */
   private standsBack(): boolean {
-    if (navPanelOverPage(this.doc)) return true;
+    if (pageDom().navPanelOverPage(this.doc)) return true;
     const over = overWindowShown(this.doc);
     let inside = false;
     if (over) {
@@ -357,7 +357,7 @@ export class Controller {
 
   /** Whether a node is in text the toolbar acts on: the page's, or an editing surface's */
   private inText(node: Node | null): boolean {
-    return !!pageContentOf(node) || !!this.surfaceAt(node);
+    return !!pageDom().pageContentOf(node) || !!this.surfaceAt(node);
   }
 
   /**
@@ -472,7 +472,7 @@ export class Controller {
       // editor would jump with each)
       this.bar.dock(rows, this.dockAt(), more, this.persistent());
       this.docking.follow(true);
-    } else this.bar.show(rows, rectOf(range), viewTopOf(range.startContainer), more);
+    } else this.bar.show(rows, rectOf(range), pageDom().viewTopOf(range.startContainer), more);
   }
 
   /** A selection made in the page's text: the toolbar by it; none: the toolbar goes (unless shown at the caret) */
@@ -554,7 +554,7 @@ export class Controller {
       action,
       {
         rect: this.bar.shown ? this.bar.rect() : undefined,
-        viewTop: viewTopOf(range?.startContainer ?? this.doc.querySelector(CONTENT_SELECTOR)),
+        viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
         above: this.bar.docked && !this.bar.dockedTop,
         keeps: (node) => this.bar.owns(node),
         closed: () => this.focusEditor(),
@@ -614,7 +614,7 @@ export class Controller {
       // (The selection set again once the keyboard has gone: a phone may drop it as it goes)
       hideKeyboard: () =>
         hideKeyboard(
-          (surface ? this.surface?.element : undefined) ?? pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(CONTENT_SELECTOR),
+          (surface ? this.surface?.element : undefined) ?? pageDom().pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(pageDom().contentSelector),
           () => void target.setSelection(context.from, context.to),
         ),
       write: async (from, to, text) => {
@@ -666,7 +666,7 @@ export class Controller {
   private focusEditor(): void {
     const target = this.target();
     if (target.focus) void target.focus();
-    else this.doc.querySelector<HTMLElement>(CONTENT_SELECTOR)?.focus({ preventScroll: true });
+    else this.doc.querySelector<HTMLElement>(pageDom().contentSelector)?.focus({ preventScroll: true });
   }
 
   private hideBar(keepRoom = false): void {
@@ -703,7 +703,7 @@ export class Controller {
     // Shown always, a press in the page's text moves the caret it follows
     if (this.persistent() && e.target instanceof Node && this.inText(e.target)) return;
     // (Docked, a press elsewhere in the editor, a table's: the room kept for it stays, the editor does not jump)
-    this.hideBar(e.target instanceof Node && inEditor(e.target));
+    this.hideBar(e.target instanceof Node && pageDom().inEditor(e.target));
   };
 
   /** Whether the toolbar shows while the page's text is edited, with nothing selected too (the toolbar's show: writing, always) */
@@ -789,13 +789,13 @@ export class Controller {
     if (this.bar.shown && this.bar.docked) {
       this.bar.placeDocked(this.dockAt());
       const above = !this.bar.dockedTop;
-      if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTopOf(this.range?.startContainer ?? null), above);
-      if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTopOf(this.range?.startContainer ?? null), above);
+      if (this.popup.isOpen) this.popup.place(this.bar.rect(), pageDom().viewTopOf(this.range?.startContainer ?? null), above);
+      if (this.panel.isOpen) this.panel.place(this.bar.rect(), pageDom().viewTopOf(this.range?.startContainer ?? null), above);
       return;
     }
     const range = this.range;
     if (!range || !this.inText(range.startContainer) || !this.bar.shown) return;
-    const viewTop = viewTopOf(range.startContainer);
+    const viewTop = pageDom().viewTopOf(range.startContainer);
     this.bar.place(rectOf(range), viewTop);
     if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTop);
     if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTop, false);

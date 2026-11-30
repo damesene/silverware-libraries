@@ -89,7 +89,7 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
 }
 /* Room for the toolbar docked always or while writing (its height on html, set while it shows so): SilverBullet's
    editor padded by it, so it covers no text and the editor keeps the cursor clear of it. With the rule after it, the
-   places outside src/dom.ts that assume SilverBullet's DOM: its editor's id and height (100%), its selection's bubble */
+   places outside src/host/silverbullet/dom.ts that assume SilverBullet's DOM: its editor's id and height (100%), its selection's bubble */
 #sb-editor {
   /* (Its height SilverBullet's 100%: the padding within it) */
   box-sizing: border-box;

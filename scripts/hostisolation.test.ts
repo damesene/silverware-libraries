@@ -25,12 +25,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   // silverware-tags
   "silverware-tags/src/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // silverware-toolbar
-  "silverware-toolbar/src/dom.ts: imports ../../shared/silverbullet/navpanels.ts": "until step 4: into the plugin's binding",
-  "silverware-toolbar/src/dom.ts: \".sb-modal-box\"": "until step 4: into the plugin's binding",
-  "silverware-toolbar/src/dom.ts: \".sb-keyboard-bar\"": "until step 4: into the plugin's binding",
-  "silverware-toolbar/src/dom.ts: \"sb-viewport-tracked\"": "until step 4: into the plugin's binding",
-  "silverware-toolbar/src/dom.ts: \"sb-root\"": "until step 4: into the plugin's binding",
-  "silverware-toolbar/src/dom.ts: \"#sb-editor\"": "until step 4: into the plugin's binding",
   "silverware-toolbar/src/index.ts: \"Library/\"": "until step 4: into the plugin's binding",
   "silverware-toolbar/src/modules/commands.ts: imports ../../../shared/silverbullet/commands.ts": "until step 4: into the plugin's binding",
   // shared

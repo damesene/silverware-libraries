@@ -1,11 +1,11 @@
-// Follows the selection in the page's text (dom.ts: not a widget's, not
+// Follows the selection in the page's text (the host's page, core/page.ts: not a widget's, not
 // another editor's): told once one is made, which is once the mouse is let go
 // (not while dragging), or a moment after the keys that made it; told at once
 // when there is none any more. The caret too, a moment after it moved (the
 // toolbar shown always follows it). Also the selection in an editing surface
 // (Silverware Editor's editor, shared/editor.ts), read in its shadow root.
 import type { EditingSurface } from "../../../shared/editor.ts";
-import { pageContentOf } from "../dom.ts";
+import { pageDom } from "./page.ts";
 
 // After the last change of a selection made with the keyboard: Shift+arrows pressed again soon go on
 const SETTLE_MS = 200;
@@ -76,7 +76,7 @@ export class SelectionWatcher {
 
   /** What text a node is in: the page's editable area, or an editing surface's element; none where neither */
   private textOf(node: Node): Element | undefined {
-    return pageContentOf(node) ?? this.surfaceAt(node)?.element;
+    return pageDom().pageContentOf(node) ?? this.surfaceAt(node)?.element;
   }
 
   /**

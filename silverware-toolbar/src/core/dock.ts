@@ -3,8 +3,8 @@
 // SilverBullet's keyboard bar over it, each changing apart from the page's
 // scroll; and whether the focus is still the editor's (a table's cell edited),
 // so the room kept for the toolbar stays. What it assumes about SilverBullet's
-// DOM is in dom.ts; the controller asks it where and is told when that moved.
-import { CONTENT_SELECTOR, editorBox, inEditor, keyboardBarTop, pinnedViewBottom, viewTopOf } from "../dom.ts";
+// DOM is in its binding's dom.ts (core/page.ts); the controller asks it where and is told when that moved.
+import { pageDom } from "./page.ts";
 import type { Dock } from "./bar.ts";
 
 export class Docking {
@@ -63,10 +63,10 @@ export class Docking {
    */
   at(edge: Dock["edge"]): Dock {
     const win = this.doc.defaultView!;
-    const box = editorBox(this.doc);
+    const box = pageDom().editorBox(this.doc);
     const left = box ? Math.max(0, box.left) : 0;
     const width = box ? Math.min(win.innerWidth, box.right) - left : win.innerWidth;
-    if (edge === "top") return { edge, line: box ? box.top : viewTopOf(this.doc.querySelector(CONTENT_SELECTOR)), left, width };
+    if (edge === "top") return { edge, line: box ? box.top : pageDom().viewTopOf(this.doc.querySelector(pageDom().contentSelector)), left, width };
     const line = this.line();
     return { edge, line: box ? Math.min(line, box.bottom) : line, left, width };
   }
@@ -92,7 +92,7 @@ export class Docking {
    * on a touch)
    */
   stillEditing(active: Element | null): boolean {
-    return inEditor(active) || ((!active || active === this.doc.body) && this.pressedInEditor);
+    return pageDom().inEditor(active) || ((!active || active === this.doc.body) && this.pressedInEditor);
   }
 
   /**
@@ -108,11 +108,11 @@ export class Docking {
     const view = win.visualViewport;
     const keyboard = virtualKeyboardOf(win);
     const overlaid = keyboard?.overlaysContent && keyboard.boundingRect && keyboard.boundingRect.height > 0 ? keyboard.boundingRect.top : undefined;
-    return keyboardBarTop(this.doc) ?? pinnedViewBottom(this.doc) ?? overlaid ?? (view ? view.offsetTop + view.height : win.innerHeight);
+    return pageDom().keyboardBarTop(this.doc) ?? pageDom().pinnedViewBottom(this.doc) ?? overlaid ?? (view ? view.offsetTop + view.height : win.innerHeight);
   }
 
   private onPointer = (e: PointerEvent): void => {
-    this.pressedInEditor = e.target instanceof Node && inEditor(e.target);
+    this.pressedInEditor = e.target instanceof Node && pageDom().inEditor(e.target);
   };
 }
 

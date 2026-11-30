@@ -2,6 +2,8 @@
 // host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of its own.
 import type { Host } from "silverware-core";
 import type { Bridge, Selection } from "../../bridge.ts";
+// SilverBullet's page told to the toolbar's core as this binding loads (core/page.ts)
+import "./dom.ts";
 
 /** What the init page hands over of its own: the other plugins' APIs, the editor's completion, SilverBullet's own toolbar by a selection */
 export type OwnBridge = Pick<Bridge, "icons" | "editor" | "startCompletion" | "hostSelectionBar">;

@@ -240,7 +240,8 @@ plugin's few own pieces.
   binding's `ModuleHost.overPage`), the database's entry reading SilverBullet's
   line classes (src/index.ts `blockLine`: `sb-fenced-code-hide`; since step 4
   in its binding), the toolbar's commands module (modules/commands.ts),
-  the table's and toolbar's `dom.ts` (`sb-root`, `sb-viewport-tracked`).
+  the table's and toolbar's `dom.ts` (`sb-root`, `sb-viewport-tracked`; since step 4 each in its binding,
+  told to its core as the host's page).
 - **Two homes, one rule**: SilverBullet's knowledge that must be one per
   window (the bridge, events, watchers of its DOM, settings) is the core's
   binding; what each plugin reads for itself (following a link as SilverBullet

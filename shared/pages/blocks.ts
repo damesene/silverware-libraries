@@ -45,3 +45,9 @@ export function codeBlocksOf(text: string): CodeBlock[] {
 
 /** A body's text as compared: its line breaks LF, no line break at its end */
 export const sameBody = (body: string) => body.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+
+/** The blocks of a text of that language and body, in order (several where the page has it written alike) */
+export function codeBlocksAlike(text: string, language: string, body: string): CodeBlock[] {
+  const same = sameBody(body);
+  return codeBlocksOf(text).filter((block) => block.language === language && sameBody(block.body) === same);
+}

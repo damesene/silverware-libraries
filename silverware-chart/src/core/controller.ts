@@ -9,11 +9,10 @@
 import type { Layout, LayoutProvider } from "../../../shared/layout.ts";
 import { customFormats } from "../custom.ts";
 import { blockAt as blockAtPlace, type PositionOf } from "../../../shared/placed.ts";
-import { codeBlocksOf, sameBody } from "../../../shared/pages/blocks.ts";
 import { type PageBuilder, pageChanges } from "../../../shared/pages/changes.ts";
 import { type PageWriter, pageWriter } from "../../../shared/pages/writer.ts";
 import type { DocumentWriter } from "../../../shared/platform.ts";
-import { type Block, blockOf, blocksAlike, blocksOf } from "./blocks.ts";
+import { type CodeBlock, codeBlocksAlike, codeBlocksOf } from "../../../shared/pages/blocks.ts";
 import { type ChartConstructor, chartBox, type Drawn, DrawnCharts } from "./drawn.ts";
 import type { ChartFormat } from "./format.ts";
 import { type ChartModel, isUnreadable, type Source, type Unreadable } from "./model.ts";
@@ -218,15 +217,15 @@ export class Controller {
    * The page's block a chart shows (its block as it knows it now, a write of its own since too): the one alone of that
    * text, else of the blocks written alike the one its element's place in the text falls in (`positionOf`); else why not
    */
-  private async blockAt(text: string, shown: RenderedBlock & { readonly box: HTMLElement }, at?: Promise<number | undefined>): Promise<Block | { readonly problem: string }> {
-    const alike = blocksAlike(text, shown.language, shown.body);
+  private async blockAt(text: string, shown: RenderedBlock & { readonly box: HTMLElement }, at?: Promise<number | undefined>): Promise<CodeBlock | { readonly problem: string }> {
+    const alike = codeBlocksAlike(text, shown.language, shown.body);
     if (!alike.length) return { problem: NOT_WHERE_IT_WAS };
     const block = alike.length === 1 ? alike[0] : blockAtPlace(alike, await (at ?? this.env.positionOf?.(shown.box)));
     return block ?? { problem: ALIKE };
   }
 
   /** The page open now, its text and the block a chart shows in it, its place asked as the text is read */
-  private async current(shown: RenderedBlock & { readonly box: HTMLElement }): Promise<{ readonly page: string; readonly text: string; readonly block: Block | { readonly problem: string } }> {
+  private async current(shown: RenderedBlock & { readonly box: HTMLElement }): Promise<{ readonly page: string; readonly text: string; readonly block: CodeBlock | { readonly problem: string } }> {
     const at = this.env.positionOf?.(shown.box);
     const [page, text] = await Promise.all([this.env.getCurrentPage(), this.env.getText()]);
     return { page, text, block: await this.blockAt(text, shown, at) };
@@ -237,17 +236,15 @@ export class Controller {
    * told which of the blocks alike it is (the page writer's count: shared/pages/blocks.ts); left alone where it
    * changed since (or is indented: written by hand only), why given back
    */
-  private async writeBlock(page: string, text: string, block: Block, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<string | undefined> {
+  private async writeBlock(page: string, text: string, block: CodeBlock, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<string | undefined> {
     if (!this.pages) return "this chart cannot be written here";
-    // (The block as the page writer reads it, by its place: its body as that reader gives it, a CR at its end too)
-    const blocks = codeBlocksOf(text);
-    const own = blocks.find((one) => one.from === block.from && one.language === block.language);
-    if (!own) return NOT_WHERE_IT_WAS;
-    const alike = blocks.filter((one) => one.language === own.language && sameBody(one.body) === sameBody(own.body));
-    const occurrence = alike.indexOf(own);
+    // (Chart's blocks are the page writer's own reading of them: which of those alike, by its place)
+    const alike = codeBlocksAlike(text, block.language, block.body);
+    const occurrence = alike.findIndex((one) => one.from === block.from);
+    if (occurrence < 0) return NOT_WHERE_IT_WAS;
     try {
       // (The page open edited between the plan and the write: planned anew on it, the block found by its text again)
-      const report = await this.pages.write(pageChanges().page(page, (p) => write(p, { occurrence, of: alike.length }, own.body)).build(), { replanOpenPage: true });
+      const report = await this.pages.write(pageChanges().page(page, (p) => write(p, { occurrence, of: alike.length }, block.body)).build(), { replanOpenPage: true });
       return report.skipped[0]?.reason;
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
@@ -255,14 +252,14 @@ export class Controller {
   }
 
   /** `writeBlock`, why it wrote nothing said */
-  private async writeBlockSaid(page: string, text: string, block: Block, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<boolean> {
+  private async writeBlockSaid(page: string, text: string, block: CodeBlock, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<boolean> {
     const problem = await this.writeBlock(page, text, block, write);
     if (problem) this.env.flash?.(`Silverware Chart: ${problem}: nothing was written`, "error");
     return !problem;
   }
 
   /** `blockAt`'s block, none where it is not found */
-  private async blockIn(text: string, shown: RenderedBlock & { readonly box: HTMLElement }): Promise<Block | undefined> {
+  private async blockIn(text: string, shown: RenderedBlock & { readonly box: HTMLElement }): Promise<CodeBlock | undefined> {
     const block = await this.blockAt(text, shown);
     return "problem" in block ? undefined : block;
   }
@@ -416,8 +413,8 @@ export class Controller {
     let alike = false;
     if (model.source) {
       const known = pageText ?? (await this.pageText(page, text));
-      alike = blocksAlike(known, language, text).length > 1;
-      const found = await this.sourceData(model, page, known, blockOf(known, language, text));
+      alike = codeBlocksAlike(known, language, text).length > 1;
+      const found = await this.sourceData(model, page, known, codeBlocksAlike(known, language, text)[0]);
       if (!found) return this.problem(`nothing reads the source "${model.source.table}"`);
       if (isUnreadable(found)) return this.waitFor(this.problem(found.problem, found.choices, { language, body: text, page }), language, text);
       data = found;
@@ -508,7 +505,7 @@ export class Controller {
     // A chart whose source could not be read (a table not named yet, a column renamed): drawn once it can be
     for (const box of this.waiting) {
       const block = this.waitingFor.get(box);
-      if (!block || !box.isConnected || !blockOf(text, block.language, block.body)) continue;
+      if (!block || !box.isConnected || !codeBlocksAlike(text, block.language, block.body)[0]) continue;
       const shown = await this.render(block.language, block.body, page, text);
       if (run !== this.followRun) return;
       if (!shown || shown.classList.contains("swc-problem") || !box.isConnected) continue;
@@ -593,7 +590,7 @@ export class Controller {
    * block's format; `source` another reference for it (a rename followed, a
    * column picked), written with them; none where nothing changes
    */
-  private async blockEdit(block: Block, page: string, text: string, source?: Source): Promise<TextEdit | undefined> {
+  private async blockEdit(block: CodeBlock, page: string, text: string, source?: Source): Promise<TextEdit | undefined> {
     const read = this.read(block.language, block.body);
     if (!read || isUnreadable(read.model) || !(source ?? read.model.source)) return undefined;
     const model = source ? withSource(read.model, source) : read.model;
@@ -620,7 +617,7 @@ export class Controller {
     }
     const languages = new Set(this.languages());
     const edits: TextEdit[] = [];
-    for (const block of blocksOf(text)) {
+    for (const block of codeBlocksOf(text)) {
       if (!languages.has(block.language)) continue;
       const read = this.read(block.language, block.body);
       if (!read || isUnreadable(read.model) || !read.model.source || read.model.source.table.startsWith("[[")) continue;
@@ -800,7 +797,7 @@ export class Controller {
   }
 
   /** The model's source's data, by the first source that reads its reference; undefined where none does (the block's own data drawn) */
-  private async sourceData(model: ChartModel, page: string, text: string, block: Block | undefined): Promise<SourceData | Unreadable | undefined> {
+  private async sourceData(model: ChartModel, page: string, text: string, block: CodeBlock | undefined): Promise<SourceData | Unreadable | undefined> {
     const source = model.source!;
     for (const reader of this.sources()) {
       let data: SourceData | Unreadable | undefined;

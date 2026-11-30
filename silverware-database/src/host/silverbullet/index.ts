@@ -17,7 +17,7 @@ import { linesOf, linesUnder } from "../../../../shared/markdown/lines.ts";
 import { type ConflictHost, openConflict } from "../../core/conflictdialog.ts";
 import type { ItemConflict } from "../../core/core.ts";
 import type { Item } from "../../model/database.ts";
-import { type CodeBlock, codeBlocksOf, sameBody } from "../../../../shared/pages/blocks.ts";
+import { type CodeBlock, codeBlocksAlike } from "../../../../shared/pages/blocks.ts";
 import { blockAt } from "../../../../shared/placed.ts";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
 import { pageWriter, type PageWriter } from "../../../../shared/pages/writer.ts";
@@ -534,7 +534,7 @@ async function blockOf(element: HTMLElement, body: string): Promise<{ readonly o
   }
   // (Its place asked as the text is read: an edit between would set one against the other)
   const [text, at] = await Promise.all([platform.editor.text(), hostCalls!.positionOf(element)]);
-  const inText = codeBlocksOf(String(text)).filter((block) => block.language === BLOCK_LANGUAGE && sameBody(block.body) === sameBody(body));
+  const inText = codeBlocksAlike(String(text), BLOCK_LANGUAGE, body);
   const block = blockAt(inText, at);
   if (!block) {
     platform.ui.notify(inText.length ? "Silverware Database: this block is written the same as another of the page, and which of them it is cannot be told: tell them apart (a line of your own in one)" : "Silverware Database: this block is not in the page any more", { type: "error" });

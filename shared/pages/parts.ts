@@ -12,7 +12,7 @@ import { validateAttributeName, writeAttributes } from "../markdown/attributes.t
 import { embedAsLink, type EmbedChanges, linkAsEmbed, linkAsText, linkWithText, readEmbeds, readLinks, writeEmbed } from "../markdown/embed.ts";
 import { readGrids } from "../markdown/grid.ts";
 import { blocksIn, type GridColumns, type GridMode, gridOfBlocks, type GridPlace, type MoveMode, movedIntoGrid, ungridded } from "../markdown/gridbuild.ts";
-import { codeBlocksOf, sameBody } from "./blocks.ts";
+import { codeBlocksAlike, sameBody } from "./blocks.ts";
 import type { PageBuilder } from "./changes.ts";
 import { type FrontmatterValue, readFrontmatter, readKey, validateFrontmatterKey, writeKey } from "./frontmatter.ts";
 import { addPageTags, applyEdits, type EditResult, removeTags, type RemoveHow, renameTags } from "./tags/edit.ts";
@@ -477,7 +477,7 @@ const BUILT_IN: readonly Part[] = [
     },
     write: (text, change) => {
       if (change.kind === "insertCodeBlock") return withBlockAt(text, change.at, change.text, change.read);
-      const alike = codeBlocksOf(text).filter((block) => block.language === change.language && sameBody(block.body) === sameBody(change.body));
+      const alike = codeBlocksAlike(text, change.language, change.body);
       const block = alike[change.occurrence];
       if (!block || (change.of !== undefined && alike.length !== change.of)) return { text, changes: 0, problem: `its ${change.language} block changed since it was read: left alone` };
       // A block indented (in a list item) has its lines indented: a line written without it would end the item and leave the fence open

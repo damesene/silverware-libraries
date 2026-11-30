@@ -1,7 +1,7 @@
 // What a module gives and what the core gives it. The core knows no module,
 // no format, no type of chart and no source: the modules fill its registries
 // (formats, types, sources) and use each other only through what they offer.
-import type { Block } from "./blocks.ts";
+import type { CodeBlock } from "../../../shared/pages/blocks.ts";
 import type { ChartFormat } from "./format.ts";
 import type { ChartModel, Source, Unreadable } from "./model.ts";
 import type { Setting } from "./setting.ts";
@@ -19,7 +19,7 @@ export type SourceContext = {
   readonly page: string;
   readonly text: string;
   // The chart's block in the text (undefined: not found there, as for a page being opened)
-  readonly block: Block | undefined;
+  readonly block: CodeBlock | undefined;
 };
 
 /** A table a chart could draw, as the Data menu offers it: its reference (source:), and its columns */
@@ -123,7 +123,7 @@ export type TableApi = {
 };
 
 /** A source reference as an edit made it (a table or a column renamed): the same where it is none of its business */
-export type FollowSource = (source: Source, block: Block, text: string) => Source;
+export type FollowSource = (source: Source, block: CodeBlock, text: string) => Source;
 
 export type ModuleHost = {
   /** Silverware Table, where it is installed (else undefined) */

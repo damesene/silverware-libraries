@@ -116,7 +116,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 
 | Where | Own way | The core's way | When |
 | --- | --- | --- | --- |
-| silverware-chart/src/core/blocks.ts | its own reader of fenced blocks beside shared/pages/blocks.ts (their CRLF bodies differed: a write found no block, fixed by reading the shared one in `writeBlock`) | `codeBlocksOf` | now: step 4, unit 3 |
+| silverware-chart/src/core/blocks.ts | its own reader of fenced blocks beside shared/pages/blocks.ts (their CRLF bodies differed: a write found no block, fixed by reading the shared one in `writeBlock`) | `codeBlocksOf` | done (2026-11-30): core/blocks.ts removed; the shared `codeBlocksAlike` (Chart, Database, the codeBlocks part) |
 | silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | now: step 4, unit 3 |
 | silverware-table/src/controller.ts, core/binding.ts, store/markdown/store.ts | the page writer made inside the markdown store, its `DocumentWriter` carried through the controller and the store's context | the binding making the page writer and handing it to the store | 11, or with Table's insertions (step 4, unit 3) where cheaper |
 | every plugin's `bridge.ts` and binding's `bridgeOf` (Assets, Chart, Layout, Table, Tags, Toolbar, Editor) | a `Bridge` type of its own, made of the core's host member by member: the same layer in each plugin | the plugin's code taking the core's host (and what is its own) itself | 11, or within a plugin's change where cheaper |

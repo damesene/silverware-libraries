@@ -27,8 +27,8 @@ function imports(file: string): string[] {
 }
 
 const of = (folder: string) => files(join(SRC, folder)).map((file) => [relative(SRC, file).replace(/\\/g, "/"), imports(file)] as const);
-// The core's shapes a format, a type or a source's reading is written against
-const SHAPES = ["core/model.ts", "core/format.ts", "core/type.ts", "core/blocks.ts"];
+// The core's shapes a format, a type or a source's reading is written against (a block as the page writer reads it among them)
+const SHAPES = ["core/model.ts", "core/format.ts", "core/type.ts", "../../../shared/pages/blocks.ts"];
 
 describe("isolation", () => {
   it("keeps formats, types and the sources' reading to the core's shapes", () => {

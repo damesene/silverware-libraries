@@ -35,7 +35,7 @@ async function insert(host: ModuleHost, page: string, text: string, at: number, 
 
 /** A chart of a source drawn at a place of the page, or why not (said) */
 async function chartAt(host: ModuleHost, source: Source, page: string, text: string, at: number): Promise<ChartModel | undefined> {
-  const model = await host.chartOf(source, { page, text, block: { language: "", from: at, to: at, bodyFrom: at, bodyTo: at, body: "" } });
+  const model = await host.chartOf(source, { page, text, block: { language: "", indent: "", from: at, to: at, bodyFrom: at, bodyTo: at, body: "" } });
   if (isUnreadable(model)) {
     host.flash(`Silverware Chart: ${model.problem}`, "error");
     return undefined;
@@ -53,7 +53,7 @@ async function insertUnderTable(host: ModuleHost): Promise<void> {
   }
   const headings = headingsOf(text);
   // The tables the sources name (Silverware Table's, by their names): a table named is drawn by its name
-  const end = { language: "", from: text.length, to: text.length, bodyFrom: text.length, bodyTo: text.length, body: "" };
+  const end = { language: "", indent: "", from: text.length, to: text.length, bodyFrom: text.length, bodyTo: text.length, body: "" };
   const named = (await host.candidates({ page: name, text, block: end })).filter((c) => c.table !== "above" && c.table !== "below" && !c.table.startsWith("#"));
   const picked = await host.pick(
     "Chart of which table?",
@@ -78,7 +78,7 @@ async function insertUnderTable(host: ModuleHost): Promise<void> {
 /** The slash command: a table the chart at the cursor can name picked (or an example), the chart put at the cursor */
 async function insertAtTheCursor(host: ModuleHost): Promise<void> {
   const { name, text, cursor } = await host.page();
-  const block = { language: "", from: cursor, to: cursor, bodyFrom: cursor, bodyTo: cursor, body: "" };
+  const block = { language: "", indent: "", from: cursor, to: cursor, bodyFrom: cursor, bodyTo: cursor, body: "" };
   const candidates = await host.candidates({ page: name, text, block });
   const picked = await host.pick("Chart of which table?", [...candidates.map((candidate) => ({ label: candidate.label })), { label: "An example of its own numbers" }]);
   if (picked === undefined) return;

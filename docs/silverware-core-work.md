@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout done (2026-11-30); next Assets with its viewers |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout, Assets done (2026-11-30); next Chart |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,15 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 4: Silverware Assets and its viewers (2026-11-30)**: Assets' init page hands only the other
+  plugins' APIs (`start`); its code keeps its `Bridge`, made of the core's host (host/silverbullet/index.ts
+  `bridgeOf`), which gained the files' meta, read and write, every file, `invokeFunction` and `reloadDocument`; its
+  settings through `saveSettings`, shared/configpage.ts no longer imported; the page opened told by the host and read
+  as it starts (a page told meanwhile kept: the newer). DOCX and XLSX take their notification and SilverBullet's
+  commands from the host (their init pages hand Assets' API alone, as PDF's did). Their isolation tests let them
+  import `silverware-core`. One review by a fresh agent: no regression; fixed: the start's two reads of the page
+  ordered, stale docs. `test:ui:sb` of Assets, its viewers and the core 103 passed, the viewers and Assets again 94
+  (their playground tests skip there); verify 3403.
 - **Step 4, unit 3: Silverware Layout (2026-11-30)**: its init page hands only its own (`start`: `renderMarkdown`
   with embeds expanded and positions, Silverware Editor's API); it keeps the events that need Lua's own data: a page
   indexed (its grids' links indexed in Lua, `index.indexObjects`) and a page opened (its meta read in Lua, before the

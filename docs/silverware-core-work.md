@@ -134,6 +134,13 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2, Layout's and Assets' bindings (2026-11-30)**: their entries' bodies moved into
+  src/host/silverbullet/index.ts as Database's (their `bridgeOf` now in `bridgeof.ts`; Layout's isolation test lets
+  that one file import its areas; scripts/uiislands.test.ts' entry follows the file). One review by a fresh agent: no
+  problem; fixed: stale comments and docs. `test:ui:sb` of Layout and Assets 196 passed, `test:ui` of Layout 13;
+  verify 3408. **For unit 3, no longer flagged by scripts/pagewrites.test.ts** (a binding is exempt by its rule):
+  Layout's `/grid` (`runSlashCommand`, `replaceRange`) and Database's conversion (`insertAtCursor`) still write past
+  the page writer, now from their bindings; unit 3 moves them to the `grids` and `codeBlocks` parts as planned.
 - **Step 4, unit 2, Database's binding (2026-11-30)**: its entry's body moved into src/host/silverbullet/index.ts
   (the entry re-exports it; src/isolation.test.ts lets that one file import what the root may), so its SilverBullet
   code and its insertion at the cursor leave the lists; the peek's press beside takes SilverBullet's dialog and
@@ -158,7 +165,7 @@ Read this first; the dated entries below are the record of what each item did an
   API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
   done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
   entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
-  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since, the bridges' `posAtDOM`, Database's: 26 left; an entry importing several of its
+  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since, the bridges' `posAtDOM`, Database's, Layout's and Assets' entries: 12 left; an entry importing several of its
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
   `posAtDOM` in the bridges). Moved since: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding (every
   plugin marking its widgets by `ownWidget`, every bridge's place of a widget the host's `positionOf`). Left:

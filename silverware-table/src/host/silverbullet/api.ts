@@ -1,11 +1,13 @@
 // Silverware Table's Space Lua API, SilverBullet's binding's (docs/silverware-table-store-plan.md, step 6): what the
-// init and API pages' Lua call (`init`, `evaluated`, `defineFunctions`, `tables`…), exported by the entry (index.ts)
+// init and API pages' Lua call (`start`, `evaluated`, `defineFunctions`, `tables`…), exported by the entry (index.ts)
 // under these names, which the Lua calls them by:
-//   js.importFromSpace("Library/damesene/silverware-table.js").init({ ... editor functions ... })
+//   js.importFromSpace("Library/damesene/silverware-table.js").start({ ... what is the table's own ... })
+// SilverBullet's API is the core's host (`start`); the playground hands a bridge of its own (`init`).
 import { applyLayers } from "../../../../shared/layers.ts";
 import { customSeries, customSeriesAnew, defineCustomSeries } from "../../autofill/index.ts";
 import { type Bridge, listOf, missingBridgeFunctions } from "../../bridge.ts";
-import { tablePlatform } from "./platform.ts";
+import { hostTablePlatform, type OwnBridge, tablePlatform } from "./platform.ts";
+import type { TablePlatform } from "../../core/platform.ts";
 import { silverBulletBinding } from "./binding.ts";
 import { Controller } from "../../controller.ts";
 import { customTypes } from "../../columntypes/custom.ts";
@@ -17,7 +19,7 @@ import type { KeyedModel } from "../../../../shared/table/model.ts";
 import { defineFormulaPlaces as defineFormulaPlacesIn, type FormulaPlaces } from "../../store/markdown/pageformulas.ts";
 import { isError, isRange, type Scalar, single, TimeValue, type Value } from "silverware-core/formulas";
 import { onFunctionsDefined } from "silverware-core/formulas";
-import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, readSources } from "silverware-core";
+import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, type Host, host as coreHost, readSources } from "silverware-core";
 import { addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
 import { cellSourceOffset, findTables, pageTablesOf } from "../../markdown.ts";
 import { decode, decodeCell } from "../../store/markdown/codec.ts";
@@ -45,16 +47,19 @@ const functionsHeld = globalThis as unknown as Record<string, (() => void) | und
 functionsHeld[FUNCTIONS_KEY]?.();
 functionsHeld[FUNCTIONS_KEY] = onFunctionsDefined(() => definitionsChanged());
 
-/** Called by the init page on SilverBullet's `page:index` event */
-export function pageIndexed(name: string): void {
+// SilverBullet's events, from the core's host: subscribed once per window (a module evaluated again stops those of before)
+const EVENTS_KEY = "__silverwareTableEvents";
+
+/** A page indexed (the core's host: SilverBullet's `page:index`) */
+function pageIndexed(name: string): void {
   const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
   void controller?.pageIndexed(name);
   // The index the space's sources read may have changed
   spaceSources.indexed();
 }
 
-/** Called by the init page on SilverBullet's `editor:pageLoaded` event */
-export function pageLoaded(): void {
+/** Another page opened in the editor (the core's host: SilverBullet's `editor:pageLoaded`) */
+function pageLoaded(): void {
   const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
   void controller?.pageLoaded();
 }
@@ -419,19 +424,36 @@ function definitionsChanged(): void {
   });
 }
 
-/** Silverware Table started on the bridge the host hands over; `sources` the space's (SilverBullet's: those Space Lua defines) */
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the table's own handed over (`own`);
+ * the host's events followed once per window
+ */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): void {
+  if (!given) throw new Error("Silverware Table: Silverware Core gave no host (its API page did not run)");
+  const held = globalThis as unknown as Record<string, (() => void) | undefined>;
+  held[EVENTS_KEY]?.();
+  const stops = [given.platform.editor.onOpened!(() => pageLoaded()), given.platform.index.onChanged((change) => !change.deleted && pageIndexed(change.document))];
+  held[EVENTS_KEY] = () => stops.forEach((stop) => stop());
+  begin(hostTablePlatform(given, own), (message) => given.platform.ui.notify(message, { type: "error" }), spaceSources);
+}
+
+/** Started with a bridge of its own (the playground; SilverBullet's through `start`); `sources` the space's (SilverBullet's: those Space Lua defines) */
 export function init(bridge: Bridge, sources: SourceProvider = spaceSources): void {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
     console.error(`Silverware Table: missing editor functions: ${missing.join(", ")}`);
     return;
   }
+  // What the core asks of the host, made of the bridge (host/silverbullet/platform.ts)
+  begin(tablePlatform(bridge, document), (message) => void bridge.flash(message, "error"), sources);
+}
+
+/** Started on a platform: one controller per window, a new platform handed to it as Space Lua loads again */
+function begin(platform: TablePlatform, error: (message: string) => void, sources: SourceProvider): void {
+  // The layers its style page lays its elements in (shared/layers.ts)
+  applyLayers(document);
   // A source that failed is said once until it changes (SilverBullet's sources: another host gives its own)
-  if (sources === spaceSources) spaceSources.connect((message) => void bridge.flash(message, "error"));
-  // What the core asks of SilverBullet, made of the bridge (host/silverbullet/platform.ts)
-  const platform = tablePlatform(bridge, document);
+  if (sources === spaceSources) spaceSources.connect(error);
   const global = globalThis as unknown as Record<string, Controller | undefined>;
   const existing = global[GLOBAL_KEY];
   if (existing) {

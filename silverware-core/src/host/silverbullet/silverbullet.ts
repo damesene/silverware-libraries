@@ -20,6 +20,11 @@ export type SilverBulletApi = {
   getSelection?(): Promise<{ readonly from: number; readonly to: number }>;
   setSelection?(from: number, to: number): Promise<void>;
   moveCursor?(at: number, center?: boolean): Promise<void>;
+  // The editor's own undo and redo
+  undo?(): Promise<void>;
+  redo?(): Promise<void>;
+  // SilverBullet's UI loaded anew (editor.reloadUI)
+  reloadUI?(): Promise<void>;
   // Where an element of the editor is in the page's text (editor.posAtDOM, public from 3.0)
   posAtDOM?(element: Element): Promise<unknown>;
   navigate(ref: string): Promise<void>;
@@ -42,7 +47,8 @@ export type SilverBulletApi = {
   indexIdle?(): Promise<boolean>;
   // `actions`: buttons on the notification (its Lua makes each a Lua function calling `run`)
   flash(message: string, type: "info" | "error", options?: { readonly timeout?: number; readonly actions?: Actions }): void;
-  confirm(message: string): Promise<boolean>;
+  // `destructive`: its button says something is lost (SilverBullet's editor.confirm)
+  confirm(message: string, options?: { readonly destructive?: boolean }): Promise<boolean>;
   prompt(message: string, value?: string): Promise<string | undefined>;
   // SilverBullet's filter box (editor.filterBox): the option picked, nothing where none was; `hint` under its field
   filterBox?(label: string, options: readonly { readonly name: string; readonly description?: string; readonly index: number }[], hint?: string): Promise<unknown>;
@@ -150,6 +156,8 @@ export function silverBulletHost(): {
       moveCursor: async (at, center) => void (await latest?.moveCursor?.(at, center)),
       selection: async () => (latest?.getSelection ? latest.getSelection() : { from: 0, to: 0 }),
       select: async (from, to) => void (await latest?.setSelection?.(from, to)),
+      undo: async () => void (await latest?.undo?.()),
+      redo: async () => void (await latest?.redo?.()),
       open: (ref) => api.navigate(ref),
       openMention: async (name) => void (await latest?.openMentions?.(`@${name.replace(/^@/, "").toLowerCase()}`)),
       // (As SilverBullet's own links: relative to its <base>, so it is right under a prefix too; encodePageURI in its
@@ -185,7 +193,8 @@ export function silverBulletHost(): {
         // (Not awaited: a notification refused, none handed over yet, is no error of the page's)
         void Promise.resolve(api.flash(message, options?.type ?? "info", Object.keys(more).length ? more : undefined)).catch(() => {});
       },
-      ask: (message) => api.confirm(message),
+      ask: (message, options) => api.confirm(message, options?.destructive ? { destructive: true } : undefined),
+      reload: async () => void (await latest?.reloadUI?.()),
       // The filter box gives back the option picked, found by the index it was given
       pick: async <T extends Choice>(label: string, choices: readonly T[], options?: { readonly hint?: string }) => {
         if (!latest?.filterBox) return undefined;

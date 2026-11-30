@@ -25,7 +25,7 @@ function apiOf(pages: Record<string, string> = { Page: "text" }) {
     renamePrefix: async () => {},
     queryTag: async (tag) => (tag === "page" ? Object.keys(pages).map((name) => ({ name })) : {}),
     flash: (message, type, options) => void asked.push(`flash ${type} ${message}${options?.timeout === undefined ? "" : ` ${options.timeout}`}`),
-    confirm: async () => true,
+    confirm: async (message, options) => (asked.push(`confirm ${message}${options?.destructive ? " destructive" : ""}`), true),
     prompt: async (message) => `answer to ${message}`,
     getConfig: async (path, fallback) => (path === "silverware.x" ? 3 : fallback),
     saveConfigPage: async (text, set) => {
@@ -97,6 +97,9 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(picked).toEqual({ name: "b", description: "the second" });
     expect(given).toEqual(["Pick one", [{ name: "a", index: 0 }, { name: "b", description: "the second", index: 1 }], "Type"]);
     expect(await host.prompt("Name?")).toBe("answer to Name?");
+    await host.platform.ui.ask!("Remove it?", { destructive: true });
+    await host.platform.ui.ask!("Keep it?");
+    expect(asked.slice(-2)).toEqual(["confirm Remove it? destructive", "confirm Keep it?"]);
   });
 
   it("saves settings into the configuration page's block, the Configuration Manager's or a plugin's own; set as they are where not loaded again", async () => {

@@ -27,6 +27,9 @@ if js and js.window then
     getSelection = editor.getSelection,
     setSelection = editor.setSelection,
     moveCursor = editor.moveCursor,
+    undo = editor.undo,
+    redo = editor.redo,
+    reloadUI = editor.reloadUI,
     posAtDOM = editor.posAtDOM,
     navigate = editor.navigate,
     openMentions = editor.openNavigator and function(identity)

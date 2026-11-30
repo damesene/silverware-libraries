@@ -1,13 +1,31 @@
-// The table's platform made of what the init page's Lua hands over (the
-// Bridge: SilverBullet's editor, space, config and markdown API): the one
-// place that knows what SilverBullet's API is called and what it answers
-// (docs/silverware-table-store-plan.md, step 1). The core asks the platform
-// (core/platform.ts). Each member calls the bridge as it is used, so a
-// member the bridge has is what the platform offers.
+// The table's platform (core/platform.ts; docs/silverware-table-store-plan.md, step 1): in SilverBullet the core's host
+// and what the init page hands over of the table's own (`hostTablePlatform`), elsewhere made of a bridge (the
+// playground's, a test's: `tablePlatform`, each member calling the bridge as it is used, so a member the bridge has is
+// what the platform offers).
 import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
 import type { Settings, Space } from "../../../../shared/platform.ts";
 import { type Bridge, listOf } from "../../bridge.ts";
 import type { TablePlatform } from "../../core/platform.ts";
+import type { Host } from "silverware-core";
+
+/** What the init page hands over of its own in SilverBullet: what its API offers no plugin but this one */
+export type OwnBridge = Pick<Bridge, "evalExpression" | "markdownToHtml" | "layout">;
+
+/** The platform of the core's host (SilverBullet's API handed over once, by the core's API page) and the table's own */
+export function hostTablePlatform(given: Host, own: OwnBridge): TablePlatform {
+  const { editor, space, ui, settings } = given.platform;
+  return {
+    editor,
+    space,
+    ui,
+    settings,
+    renderer: {
+      ...(own.markdownToHtml ? { markdownToHtml: (markdown: string) => own.markdownToHtml!(markdown) } : {}),
+      ...(own.evalExpression ? { evaluate: (expression: string) => own.evalExpression!(expression) } : {}),
+    },
+    ...(own.layout === undefined ? {} : { layout: own.layout }),
+  };
+}
 
 /** The platform over the bridge; `doc` the page's, whose browser asks where SilverBullet's dialog is not handed over */
 export function tablePlatform(bridge: Bridge, doc: Document): TablePlatform {

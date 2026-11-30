@@ -2,7 +2,9 @@
 // host-free, its binding of SilverBullet in src/host/silverbullet/ alone, imported by the entry (index.ts) only; no
 // plugin's code; shared/silverbullet/ by the binding only. The formulas (src/formulas/, their public module formulas.ts)
 // are a bundle of their own (silverware-core-formulas.js, docs/silverware-core.md *Services* G): nothing of the main
-// file imports them, and they take the main file as a plugin does (`silverware-core`), never by its path.
+// file imports them, and they take the main file as a plugin does (`silverware-core`), never by its path. The test host
+// (testing.ts, `silverware-core/testing`) is an entry too, for tests and the playground: it may import the binding, and
+// nothing of the core's files imports it nor the binding's memory (host/silverbullet/testing.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -30,8 +32,14 @@ describe("isolation", () => {
     expect(imports.map((i) => i.file)).toContain("api.ts");
   });
 
-  it("keeps src/ off the binding of SilverBullet, but the entry", () => {
-    for (const { file, specs } of imports.filter((i) => !i.file.startsWith("host/") && i.file !== "index.ts")) expect(specs.filter((spec) => spec.startsWith("host/")), file).toEqual([]);
+  it("keeps src/ off the binding of SilverBullet, but the entries (index.ts, the test host's testing.ts)", () => {
+    for (const { file, specs } of imports.filter((i) => !i.file.startsWith("host/") && i.file !== "index.ts" && i.file !== "testing.ts")) expect(specs.filter((spec) => spec.startsWith("host/")), file).toEqual([]);
+  });
+
+  it("keeps the test host apart: no file of the core imports it, its memory imported by its entry alone", () => {
+    expect(imports.some((i) => i.file === "testing.ts")).toBe(true);
+    const testing = (spec: string) => spec === "testing.ts" || spec === "silverware-core/testing" || spec === "host/silverbullet/testing.ts";
+    for (const { file, specs } of imports.filter((i) => i.file !== "testing.ts")) expect(specs.filter(testing), file).toEqual([]);
   });
 
   it("imports no plugin's code, and shared/silverbullet/ in the binding only", () => {

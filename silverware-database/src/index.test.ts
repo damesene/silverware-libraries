@@ -1,41 +1,25 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewDefinition } from "./core/view.ts";
-import { type SilverBulletApi, silverBulletHost } from "../../silverware-core/src/host/silverbullet/silverbullet.ts";
-
-/** SilverBullet's API as the core's API page hands it */
-type Api = SilverBulletApi;
-import { memoryPages } from "./store/pages/testing.ts";
+import { type SilverBulletApi, type TestHost, type TestHostOptions, testHost } from "silverware-core/testing";
+import { indexObject } from "./store/pages/testing.ts";
 
 const ROOT = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties: {}\n---\n";
 const TWICE = "```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware-database\nid: tasks\n```\n";
 
-/** SilverBullet's API over a space of pages in memory, `open` the page in its editor */
-function bridgeOf(pages: Record<string, string>, open: string) {
-  const memory = memoryPages(pages, { open });
-  const { editor, space, index, writer } = memory.platform;
-  const told: string[] = [];
-  const bridge: Api = {
-    getCurrentPage: async () => String(await editor.documentName()),
-    getText: async () => String(await editor.text()),
-    getCursor: async () => 0,
-    replaceRange: async (from, to, text) => void (await writer.replace(from, to, text)),
-    navigate: async () => {},
-    readPage: async (name) => String(await space.read(name)),
-    writePage: async (name, text) => void (await writer.write(name, text)),
-    deletePage: async (name) => void (await space.remove!(name)),
-    listPages: async () => [...(await space.list())],
-    renamePage: async (from, to) => space.rename!(from, to),
-    renamePrefix: async () => {},
-    queryTag: async (tag) => [...(await index.objects(tag))],
-    flash: (message) => void told.push(message),
-    confirm: async () => true,
-    prompt: async () => undefined,
-    getConfig: async (_path, fallback) => fallback,
-    saveConfigPage: async () => {},
-  };
-  return { memory, bridge, told };
+/** SilverBullet over a space of pages in memory (the core's test host), `open` the page in its editor; its index a page's frontmatter, as SilverBullet's */
+function spaceOf(pages: Record<string, string>, open: string, options: TestHostOptions = {}): TestHost {
+  return testHost({
+    pages,
+    open,
+    index: (tag, now) => [...now].map(([name, text]) => indexObject(name, text)).filter((object) => (object.tags as readonly string[]).includes(tag)),
+    ...options,
+  });
 }
+/** The notifications' messages, in order */
+const toldIn = (test: TestHost) => test.notifications.map((one) => one.message);
+/** SilverBullet's filter box, its option of that name picked */
+const picking = (name: () => string | undefined): SilverBulletApi["filterBox"] => async (_label, options) => options.find((one) => one.name === name());
 
 /** A view picked in a place: its picker's menu opened, the item of that label pressed */
 function pickView(root: ParentNode, label: string): void {
@@ -52,9 +36,9 @@ const settle = () => vi.advanceTimersByTimeAsync(20);
 // module's, and each test has a space of its own
 let defineViews: typeof import("./index.ts").defineViews;
 let defineConverters: typeof import("./index.ts").defineConverters;
-// Started as Space Lua loads: SilverBullet's API handed to the core's host (one per window: per test, as its module), the
+// Started as Space Lua loads: SilverBullet's API handed to the core's host (the test's memory, or another API given), the
 // database started on it
-let init: (api: Api) => void;
+let init: (test: TestHost, api?: SilverBulletApi) => void;
 let render: typeof import("./index.ts").render;
 let resetDefinitions: typeof import("./index.ts").resetDefinitions;
 let runCommand: typeof import("./index.ts").runCommand;
@@ -62,10 +46,9 @@ beforeEach(async () => {
   vi.resetModules();
   let start: typeof import("./index.ts").init;
   ({ defineConverters, defineViews, init: start, render, resetDefinitions, runCommand } = await import("./index.ts"));
-  const made = silverBulletHost();
-  init = (api) => {
-    made.handed(api);
-    start({}, made.host);
+  init = (test, api) => {
+    test.hand(api);
+    start({}, test.host);
   };
 });
 
@@ -78,10 +61,10 @@ afterEach(() => {
 describe("Silverware Database in SilverBullet", () => {
   it("writes a view picked into the block it was picked in, told by its place in the text (the other out of view too); nothing where that is not told", async () => {
     vi.useFakeTimers();
-    const { memory, bridge, told } = bridgeOf({ Page: TWICE, "Page/db-tasks": ROOT }, "Page");
+    const test = spaceOf({ Page: TWICE, "Page/db-tasks": ROOT }, "Page");
     // Where SilverBullet's editor says each place is: the block it was drawn for
-    const places = new Map<Element, number>();
-    init({ ...bridge, posAtDOM: async (element: Element) => places.get(element) });
+    const { pages, places } = test;
+    init(test);
     defineViews(VIEWS);
     const [first, second] = [render("id: tasks", "Page"), render("id: tasks", "Page")];
     places.set(first, 0);
@@ -90,45 +73,43 @@ describe("Silverware Database in SilverBullet", () => {
     await settle();
     pickView(second, "b");
     await settle();
-    expect(memory.pages.get("Page")).toBe("```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware-database\nid: tasks\nview: b\n```\n");
+    expect(pages.get("Page")).toBe("```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware-database\nid: tasks\nview: b\n```\n");
     // The second alone in the page (the first out of view, CodeMirror keeping it out): its own block all the same
-    memory.pages.set("Page", TWICE);
+    pages.set("Page", TWICE);
     const lone = render("id: tasks", "Page");
     places.set(lone, TWICE.lastIndexOf("```silverware-database"));
     document.body.replaceChildren(lone);
     await settle();
     pickView(lone, "b");
     await settle();
-    expect(memory.pages.get("Page")).toBe("```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware-database\nid: tasks\nview: b\n```\n");
+    expect(pages.get("Page")).toBe("```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware-database\nid: tasks\nview: b\n```\n");
     // A place whose place is not told: which is which cannot be told, nothing written
-    memory.pages.set("Page", TWICE);
+    pages.set("Page", TWICE);
     const unknown = render("id: tasks", "Page");
     document.body.replaceChildren(unknown);
     await settle();
     pickView(unknown, "b");
     await settle();
-    expect(memory.pages.get("Page")).toBe(TWICE);
-    expect(told.some((one) => one.includes("cannot be told"))).toBe(true);
+    expect(pages.get("Page")).toBe(TWICE);
+    expect(toldIn(test).some((one) => one.includes("cannot be told"))).toBe(true);
   });
 
   it("lets the places and the tidying of before go as it starts again (Space Lua loaded again)", () => {
     vi.useFakeTimers();
-    const { bridge } = bridgeOf({}, "Page");
-    init(bridge);
-    init(bridge);
+    const test = spaceOf({}, "Page");
+    init(test);
+    init(test);
     expect(vi.getTimerCount()).toBe(1);
   });
 
   it("says a view that cannot be one once, not again with the definitions after it", () => {
-    const { bridge } = bridgeOf({}, "Page");
-    init(bridge);
+    init(spaceOf({}, "Page"));
     expect(defineViews([{ name: "Bad" } as unknown as ViewDefinition])).toContain("Bad");
     expect(defineViews(VIEWS)).toBeUndefined();
   });
 
   it("says a view defined twice in one call once", () => {
-    const { bridge } = bridgeOf({}, "Page");
-    init(bridge);
+    init(spaceOf({}, "Page"));
     expect(defineViews([...VIEWS, VIEWS[0]!])).toContain("defined twice");
     expect(defineViews([{ ...VIEWS[0]!, name: "c" }])).toBeUndefined();
   });
@@ -149,121 +130,123 @@ describe("Silverware Database in SilverBullet", () => {
 
   it("takes the blocks shown over as it starts again, drawn and written as before", async () => {
     vi.useFakeTimers();
-    const { memory, bridge } = bridgeOf({ Page: "```silverware-database\nid: tasks\n```\n", "Page/db-tasks": ROOT }, "Page");
-    init(bridge);
+    const test = spaceOf({ Page: "```silverware-database\nid: tasks\n```\n", "Page/db-tasks": ROOT }, "Page");
+    const { pages } = test;
+    init(test);
     defineViews(VIEWS);
     const element = render("id: tasks", "Page");
     document.body.append(element);
     await settle();
-    init(bridge);
+    init(test);
     await settle();
     expect(element.querySelector("[inert]")).toBeNull();
     pickView(element, "b");
     await settle();
-    expect(memory.pages.get("Page")).toBe("```silverware-database\nid: tasks\nview: b\n```\n");
+    expect(pages.get("Page")).toBe("```silverware-database\nid: tasks\nview: b\n```\n");
   });
 
   it("writes a database picked at the cursor, or makes a new one first in the list (Insert database, /database)", async () => {
-    const { memory, bridge } = bridgeOf({ Page: "", "Page/db-tasks": ROOT }, "Page");
-    const moved: number[] = [];
     const offered: string[][] = [];
     let pick: string | undefined;
-    init({
-      ...bridge,
-      getCursor: async () => 0,
-      moveCursor: async (at) => void moved.push(at),
-      prompt: async () => "Ideas",
-      filterBox: async (_label, options) => {
-        offered.push(options.map((one) => one.name));
-        return options.find((one) => one.name === pick);
+    const test = spaceOf({ Page: "", "Page/db-tasks": ROOT }, "Page", {
+      answers: { prompt: "Ideas" },
+      overrides: {
+        filterBox: async (_label, options) => {
+          offered.push(options.map((one) => one.name));
+          return options.find((one) => one.name === pick);
+        },
       },
     });
+    const { pages, editor } = test;
+    init(test);
     pick = "Tasks";
     await runCommand("Silverware Database: Insert database");
     expect(offered[0]).toEqual(["New database…", "Tasks"]);
     // (Through the page writer, a line after it; the cursor after it)
     const tasks = "```silverware-database\nid: tasks\n```\n";
-    expect(memory.pages.get("Page")).toBe(tasks);
-    expect(moved).toEqual([tasks.length]);
+    expect(pages.get("Page")).toBe(tasks);
+    expect(editor.selection).toEqual({ from: tasks.length, to: tasks.length });
     pick = undefined;
     await runCommand("Silverware Database: Insert database");
-    expect(memory.pages.get("Page")).toBe(tasks);
+    expect(pages.get("Page")).toBe(tasks);
+    editor.selection = { from: 0, to: 0 };
     pick = "New database…";
     await runCommand("Silverware Database: Insert database");
-    expect(memory.pages.has("Page/db-ideas")).toBe(true);
+    expect(pages.has("Page/db-ideas")).toBe(true);
     // (At the cursor, the page's start: a blank line between it and the block after)
-    expect(memory.pages.get("Page")).toBe(`\`\`\`silverware-database\nid: ideas\n\`\`\`\n\n${tasks}`);
+    expect(pages.get("Page")).toBe(`\`\`\`silverware-database\nid: ideas\n\`\`\`\n\n${tasks}`);
   });
 
   it("puts the cursor past the block's closing fence where nothing comes between it and the text after", async () => {
-    const { memory, bridge } = bridgeOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page");
-    const moved: number[] = [];
-    init({ ...bridge, getCursor: async () => 4, moveCursor: async (at) => void moved.push(at), filterBox: async (_label, options) => options.find((one) => one.name === "Tasks") });
+    const test = spaceOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page", { selection: { from: 4, to: 4 }, overrides: { filterBox: picking(() => "Tasks") } });
+    init(test);
     await runCommand("Silverware Database: Insert database");
     const page = "text\n\n```silverware-database\nid: tasks\n```\n";
-    expect(memory.pages.get("Page")).toBe(page);
+    expect(test.pages.get("Page")).toBe(page);
     // (On the fence its markdown would show: past its line break, the page's end)
-    expect(moved).toEqual([page.length]);
+    expect(test.editor.selection).toEqual({ from: page.length, to: page.length });
   });
 
   it("puts no block in a page changed since it was read, and says so", async () => {
-    const { memory, bridge, told } = bridgeOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page");
     let reads = 0;
-    init({
-      ...bridge,
-      // (The page edited between the read and the write)
-      getText: async () => (reads++ ? "text\nmore\n" : String(await bridge.getText())),
-      getCursor: async () => 5,
-      filterBox: async (_label, options) => options.find((one) => one.name === "Tasks"),
+    const test = spaceOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page", {
+      selection: { from: 5, to: 5 },
+      overrides: {
+        // (The page edited between the read and the write)
+        getText: async () => (reads++ ? "text\nmore\n" : test.pages.get("Page")!),
+        filterBox: picking(() => "Tasks"),
+      },
     });
+    init(test);
     await runCommand("Silverware Database: Insert database");
-    expect(memory.pages.get("Page")).toBe("text\n");
-    expect(told.at(-1)).toBe("Silverware Database: the page changed since it was read: left alone: the database's block was not put in");
+    expect(test.pages.get("Page")).toBe("text\n");
+    expect(toldIn(test).at(-1)).toBe("Silverware Database: the page changed since it was read: left alone: the database's block was not put in");
   });
 
   it("converts the lines selected into a new database, its block under them, the lines still selected", async () => {
     const text = "Intro\n- [ ] Call @ada [due: 2026-11-12]\n  - [ ] sub\n- [x] Done #sales\nAfter\n";
-    const { memory, bridge } = bridgeOf({ Page: text }, "Page");
-    let selection = { from: text.indexOf("Call"), to: text.indexOf("#sales") };
-    init({ ...bridge, prompt: async () => "Calls", getSelection: async () => selection, setSelection: async (from, to) => void (selection = { from, to }) });
+    const test = spaceOf({ Page: text }, "Page", { selection: { from: text.indexOf("Call"), to: text.indexOf("#sales") }, answers: { prompt: "Calls" } });
+    const { pages, editor } = test;
+    init(test);
     await runCommand("Silverware Database: Convert selection to database");
-    const page = memory.pages.get("Page")!;
+    const page = pages.get("Page")!;
     const lines = "- [ ] Call @ada [due: 2026-11-12]\n  - [ ] sub\n- [x] Done #sales\n";
     // (Shown first as the converter asks: a board by Status)
     // (A blank line after it too: the page writer's codeBlocks part sets a block apart)
     expect(page).toBe(`Intro\n${lines}\n\`\`\`silverware-database\nid: calls\nview: board\nboard.groupBy: status\n\`\`\`\n\nAfter\n`);
-    expect(page.slice(selection.from, selection.to)).toBe(lines);
-    expect(memory.pages.get("Page/db-calls/Call")).toContain("- [ ] sub");
-    expect(memory.pages.get("Page/db-calls/Done")).toMatch(/^---\ntags: \[db, sales\]/);
+    expect(page.slice(editor.selection.from, editor.selection.to)).toBe(lines);
+    expect(pages.get("Page/db-calls/Call")).toContain("- [ ] sub");
+    expect(pages.get("Page/db-calls/Done")).toMatch(/^---\ntags: \[db, sales\]/);
   });
 
   it("writes no view the converter asks for where it is turned off: the place shows the first one on", async () => {
     const text = "- [ ] One\n";
-    const { memory, bridge } = bridgeOf({ Page: text }, "Page");
-    const getConfig = async (path: string, fallback: unknown) => (path === "silverware.database.views.board.enabled" ? false : fallback);
-    init({ ...bridge, getConfig, prompt: async () => "One", getSelection: async () => ({ from: 0, to: 0 }), setSelection: async () => {} });
+    const test = spaceOf({ Page: text }, "Page", { config: { "silverware.database.views.board.enabled": false }, answers: { prompt: "One" } });
+    init(test);
     await runCommand("Silverware Database: Convert selection to database");
-    expect(memory.pages.get("Page")).toBe("- [ ] One\n\n```silverware-database\nid: one\n```\n");
+    expect(test.pages.get("Page")).toBe("- [ ] One\n\n```silverware-database\nid: one\n```\n");
   });
 
   it("converts the cursor's line with those under it, and says where nothing is to convert", async () => {
     const text = "- [ ] One\n\n  more\n- [ ] Two";
-    const { memory, bridge, told } = bridgeOf({ Page: text, Other: "plain text" }, "Page");
-    init({ ...bridge, prompt: async () => "One", getSelection: async () => ({ from: 3, to: 3 }), setSelection: async () => {} });
+    const test = spaceOf({ Page: text, Other: "plain text" }, "Page", { selection: { from: 3, to: 3 }, answers: { prompt: "One" } });
+    init(test);
     await runCommand("Silverware Database: Convert selection to database");
-    expect([...memory.pages.keys()].filter((name) => name.startsWith("Page/db-one/"))).toEqual(["Page/db-one/One"]);
-    init({ ...bridge, getText: async () => "plain text", getSelection: async () => ({ from: 0, to: 5 }), setSelection: async () => {} });
+    expect([...test.pages.keys()].filter((name) => name.startsWith("Page/db-one/"))).toEqual(["Page/db-one/One"]);
+    // (Another page open, its plain text selected)
+    test.editor.open = "Other";
+    test.editor.selection = { from: 0, to: 5 };
     await runCommand("Silverware Database: Convert selection to database");
-    expect(told.at(-1)).toContain("nothing here to convert");
+    expect(toldIn(test).at(-1)).toContain("nothing here to convert");
   });
 
   it("keeps a change undoable as Space Lua loads again (a setting saved), its bridge a new one", async () => {
-    const { memory, bridge } = bridgeOf({ Page: "text\n" }, "Page");
-    init({ ...bridge, prompt: async () => "Ideas" });
+    const test = spaceOf({ Page: "text\n" }, "Page", { answers: { prompt: "Ideas" } });
+    init(test);
     await runCommand("Silverware Database: New database");
-    expect(memory.pages.has("Page/db-ideas")).toBe(true);
-    init({ ...bridge });
+    expect(test.pages.has("Page/db-ideas")).toBe(true);
+    init(test, { ...test.api });
     await runCommand("Silverware Database: Undo");
-    expect(memory.pages.has("Page/db-ideas")).toBe(false);
+    expect(test.pages.has("Page/db-ideas")).toBe(false);
   });
 });

@@ -41,6 +41,10 @@ describe("a plugin's bundle", () => {
     await expect(bundle('import { forwardRef } from "preact/compat";\nconsole.log(forwardRef);\n')).rejects.toThrow(/preact\/compat is not re-exported by Silverware Core/);
     await expect(bundle('import { signal } from "@preact/signals-core";\nconsole.log(signal);\n')).rejects.toThrow(/second Preact/);
   });
+
+  it("refuses the core's test host: a SilverBullet in memory is for tests and the playground alone", async () => {
+    await expect(bundle('import { testHost } from "silverware-core/testing";\nconsole.log(testHost);\n')).rejects.toThrow(/silverware-core\/testing is Silverware Core's test host/);
+  });
 });
 
 describe("a page of the playground", () => {

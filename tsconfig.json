@@ -13,7 +13,7 @@
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "paths": { "silverware-core": ["./silverware-core/src/api.ts"], "silverware-core/formulas": ["./silverware-core/src/formulas.ts"] },
+    "paths": { "silverware-core": ["./silverware-core/src/api.ts"], "silverware-core/formulas": ["./silverware-core/src/formulas.ts"], "silverware-core/testing": ["./silverware-core/src/testing.ts"] },
     "types": []
   },
   "include": ["*/src/**/*.ts", "*/src/**/*.tsx", "*/ui-tests/**/*.ts", "*/ui-tests/**/*.tsx", "shared/**/*.ts", "shared/**/*.tsx", "scripts/**/*.ts"]

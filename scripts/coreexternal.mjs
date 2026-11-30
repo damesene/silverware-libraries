@@ -4,6 +4,7 @@
 // (docs/silverware-preact.md, *Choice*: one copy per window, pinned). A plugin writes Preact's own imports (`preact`,
 // `preact/hooks`, JSX's `preact/jsx-runtime`, `@preact/signals`); each is the core's in its bundle. Any other module of
 // Preact is refused: bundled, it would be a second copy of Preact, its hooks and signals blind to the core's.
+// The core's test host (`silverware-core/testing`) is refused too: tests and the playground alone take it.
 
 /** Preact's modules the core re-exports, each name of them an export of src/api.ts (scripts/coreneeds.test.ts) */
 export const PREACT_MODULES = ["preact", "preact/hooks", "preact/jsx-runtime", "@preact/signals"];
@@ -13,6 +14,12 @@ const CORE = "./silverware-core.js";
 const FORMULAS = "./silverware-core-formulas.js";
 const PREACT = /^(preact|@preact\/[^/]+)(\/.*)?$/;
 
+// The core's test host (silverware-core/src/testing.ts): a SilverBullet in memory, for tests and the playground alone
+const TESTING = /^silverware-core\/testing$/;
+const testingRefused = () => ({
+  errors: [{ text: "silverware-core/testing is Silverware Core's test host (a SilverBullet in memory), for unit tests and the playground alone: a plugin's bundle never imports it" }],
+});
+
 const refused = (path) => ({ errors: [{ text: `${path} is not re-exported by Silverware Core (${PREACT_MODULES.join(", ")}): bundled, it would be a second Preact` }] });
 
 /** esbuild's plugin for a plugin's bundle (never the core's own, which bundles Preact) */
@@ -21,6 +28,7 @@ export const coreBeside = {
   setup(build) {
     build.onResolve({ filter: /^silverware-core$/ }, () => ({ path: CORE, external: true }));
     build.onResolve({ filter: /^silverware-core\/formulas$/ }, () => ({ path: FORMULAS, external: true }));
+    build.onResolve({ filter: TESTING }, testingRefused);
     build.onResolve({ filter: PREACT }, ({ path }) => (PREACT_MODULES.includes(path) ? { path: CORE, external: true } : refused(path)));
   },
 };

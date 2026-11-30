@@ -651,4 +651,7 @@ Weighed for what they bring; each changes only with the step that needs it.
   The core keeps the surface focused; the toolbar asks it. The surface stays focused while the focus is in a
   companion of any plugin (`data-silverware-editor-companion`: the toolbar's own, Layout's handle, Assets' dialogs),
   not only the toolbar's: the core knows no plugin by name. Focus anywhere else (the page's text, another field) ends it.
+  What the core keeps is always a surface, the page's editor among them. The rules, in the order they come: within
+  the surface's DOM (step 5); in a companion (step 5, until step 7); in SilverBullet's command palette or filter box
+  (step 5, the binding knowing them); in an overlay opened from the surface, its opener its logical parent (step 6).
 - 2026-11-30: Silverware Table's `Bridge` goes in step 7 (its dialogs and menus reworked there), not step 5.

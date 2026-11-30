@@ -13,6 +13,18 @@ const ROOT = join(import.meta.dirname, "..");
 const API = readFileSync(join(ROOT, "silverware-core/src/api.ts"), "utf8");
 // The core's second public module, its formulas (a file of their own, docs/silverware-core.md *Services* G)
 const FORMULAS = readFileSync(join(ROOT, "silverware-core/src/formulas.ts"), "utf8");
+// Its test host (`silverware-core/testing`), for tests and the playground alone: its exports carry `@since` as the
+// others', though no plugin's need is checked against them (a test runs the core from its source, no bundle has it)
+const TESTING = readFileSync(join(ROOT, "silverware-core/src/testing.ts"), "utf8");
+
+/**
+ * A file that may import the core's test host: a test, a test's helper (a `testing.ts`, a file under a `testing/`
+ * folder: scripts/sourcecode.ts' rule) or a page of the playground; a plugin's bundle refuses it (scripts/coreexternal.mjs)
+ */
+export const mayImportTesting = (path: string): boolean => {
+  const file = path.replace(/\\/g, "/");
+  return /\.test\.tsx?$/.test(file) || /(^|\/)testing(\.tsx?$|\/)/.test(file) || file.startsWith("playground/");
+};
 
 /** Each export of a module's text with its `@since` (undefined where its doc comment has none), a list `export { … }` each name with its comment's */
 export function exportsOf(text: string): Map<string, string | undefined> {
@@ -66,15 +78,26 @@ function files(dir: string): string[] {
   });
 }
 
+/** Every source file under a folder, tests too */
+function allFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return allFiles(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
 describe("the core's exports", () => {
   const exported = exportsOf(API);
   const formulasExported = exportsOf(FORMULAS);
+  const testingExported = exportsOf(TESTING);
   const core = /^export const VERSION = "(\d+\.\d+)\.\d+";$/m.exec(API)![1]!;
 
-  it("each carries `@since`, none newer than the core, its formulas' alike", () => {
+  it("each carries `@since`, none newer than the core, its formulas' and its test host's alike", () => {
     expect(exported.size).toBeGreaterThan(0);
     expect(formulasExported.size).toBeGreaterThan(100);
-    for (const [name, since] of [...exported, ...formulasExported]) {
+    expect(testingExported.has("testHost")).toBe(true);
+    for (const [name, since] of [...exported, ...formulasExported, ...testingExported]) {
       expect(since, `${name} has no @since X.Y`).toBeDefined();
       expect(before(core, since!), `${name} is @since ${since}, the core is ${core}`).toBe(false);
     }
@@ -88,9 +111,21 @@ describe("the core's exports", () => {
     for (const dir of [...Object.keys(NEEDS).map((library) => join(library, "src")), "shared"])
       for (const file of files(join(ROOT, dir)))
         expect(
-          [...readFileSync(file, "utf8").matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/g)].map((m) => m[1] ?? m[2]!).filter((spec) => /silverware-core\//.test(spec) && spec !== "silverware-core/formulas"),
+          [...readFileSync(file, "utf8").matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']/g)]
+            .map((m) => m[1] ?? m[2]!)
+            .filter((spec) => /silverware-core\//.test(spec) && spec !== "silverware-core/formulas" && !(spec === "silverware-core/testing" && mayImportTesting(relative(ROOT, file)))),
           relative(ROOT, file),
         ).toEqual([]);
+  });
+
+  it("the core's test host is imported by tests, their helpers and the playground alone, never by a plugin's code or shared/'s", () => {
+    const testing = /\bfrom\s+["']silverware-core\/testing["']|\bimport\(\s*["']silverware-core\/testing["']/;
+    const found = [...Object.keys(NEEDS).map((library) => join(library, "src")), "shared", "playground"].flatMap((dir) =>
+      allFiles(join(ROOT, dir)).filter((file) => testing.test(readFileSync(file, "utf8"))).map((file) => relative(ROOT, file).replace(/\\/g, "/")),
+    );
+    // (Silverware Database's tests are on it: the check reads them)
+    expect(found).toContain("silverware-database/src/index.test.ts");
+    expect(found.filter((file) => !mayImportTesting(file))).toEqual([]);
   });
 
   // (The whole module, `*`, as its newest export)
@@ -168,6 +203,11 @@ describe("Preact, re-exported", () => {
 });
 
 describe("reading", () => {
+  it("who may import the core's test host", () => {
+    expect(["a/src/x.test.ts", "a/src/testing.ts", "a/src/testing/page.ts", "playground/database.ts"].filter(mayImportTesting)).toHaveLength(4);
+    expect(["a/src/index.ts", "a/src/attesting.ts", "shared/editor.ts", "a/src/testingx/y.ts"].filter(mayImportTesting)).toEqual([]);
+  });
+
   it("an export's @since, from its doc comment alone", () => {
     const read = exportsOf('/**\n * A.\n * @since 1.2\n */\nexport const A = 1;\n\n/** B */\nexport function b() {}\n/** @since 2.0 */\nexport type C = 1;\n/** @since 1.1 */\nexport {\n  d,\n  e as f,\n} from "x";\nexport { g } from "y";\n');
     expect([...read]).toEqual([

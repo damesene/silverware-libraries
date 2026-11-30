@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
+import { testHost } from "silverware-core/testing";
 import type { IndexChange } from "../../../../shared/platform.ts";
 import { databasePlatform } from "./platform.ts";
 import { editorLook } from "./platform.ts";
@@ -22,9 +22,8 @@ describe("the page's editor's text, for a panel beside the page", () => {
 
 describe("the index, from the core's host", () => {
   it("tells a page indexed early, and whole once the index queue empties; a page deleted whole at once", async () => {
-    const made = silverBulletHost();
     let idle = false;
-    made.handed({ queryTag: async () => [], indexIdle: async () => idle } as unknown as SilverBulletApi);
+    const made = testHost({ overrides: { indexIdle: async () => idle } });
     const platform = databasePlatform(made.host, () => ({}));
     const told: IndexChange[] = [];
     platform.index.onChanged((change) => told.push(change));

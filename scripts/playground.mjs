@@ -21,8 +21,13 @@ const ctx = await esbuild.context({
   sourcemap: true,
   write: false,
   loader: { ".md": "text" },
-  // Silverware Core from its source, bundled into each page (one per page, as one per window in SilverBullet)
-  alias: { "silverware-core": "./silverware-core/src/api.ts", "silverware-core/formulas": "./silverware-core/src/formulas.ts" },
+  // Silverware Core from its source, bundled into each page (one per page, as one per window in SilverBullet); its test
+  // host too, a SilverBullet in memory (refused in a plugin's bundle)
+  alias: {
+    "silverware-core": "./silverware-core/src/api.ts",
+    "silverware-core/formulas": "./silverware-core/src/formulas.ts",
+    "silverware-core/testing": "./silverware-core/src/testing.ts",
+  },
   plugins: [preactOfCore],
   logLevel: "info",
 });

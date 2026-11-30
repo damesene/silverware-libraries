@@ -122,7 +122,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
-| a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | the order below, its first part |
+| a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; the other plugins' tests and playground pages follow, each with its item 3 below |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
 1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above). Done (2026-11-30).
@@ -141,7 +141,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); unit 1 next |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); unit 1 done; unit 2 next |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -160,6 +160,28 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 5, unit 1, the core's test host (2026-11-30)**: a third entry of the core, `silverware-core/src/testing.ts`
+  (`silverware-core/testing`): `testHost(options)` gives the real `silverBulletHost()` handed a SilverBullet API in
+  memory (src/host/silverbullet/testing.ts: pages read, written, deleted, listed, renamed and renamed by a prefix; the
+  open page's text, selection (mapped by an edit) and `navigate`; the configuration from `config` given and the
+  configuration page's `config.set` lines, read back as SilverBullet loads them, or the values `set` where the save
+  does not reload; notifications recorded; `confirm` and `prompt` answered by `answers`; `queryTag` of an optional
+  `index`; `posAtDOM` of `places`; any member by `overrides`), with `hand(api)` (a load of Space Lua) and `told(event,
+  page)` (no event is told by a call). Aliased in tsconfig.json, vitest.config.ts and scripts/playground.mjs; refused
+  in a plugin's bundle (scripts/coreexternal.mjs, its test); scripts/coreneeds.test.ts lets tests, their helpers
+  (`testing.ts`, `testing/`) and `playground/` alone import it, its exports `@since 1.0` as the others' (no need
+  checked against them: no bundle has them); src/isolation.test.ts names it an entry, its memory imported by it alone;
+  scripts/hostisolation.test.ts takes its import of its memory as an entry's composing. Silverware Database's
+  src/index.test.ts and src/host/silverbullet/platform.test.ts moved onto it, their assertions kept (a cursor moved
+  now read as the editor's selection, put back at the page's start where a test had fixed it there); playground/database.ts builds no host part and was left. Unit tests:
+  src/testing.test.ts. A review by a fresh agent: fixed: an empty Lua table read back as `{}` (as
+  SilverBullet hands it), a selection mapped as CodeMirror maps a range (its start after a text inserted there), the cursor
+  the selection's start, renames refused alike for a page and a prefix (any casing, the whole batch, its notification; an empty
+  name or prefix refused, a new name trimmed, what was renamed said, the open page followed by `navigate`):
+  checked in SilverBullet 3.0.0's bundle and @codemirror/state. Not run: the core's `ui-tests/` (no UI change). Found
+  apart: the core's host's `space.rename` checks the name as given, so one untrimmed (`" B "`) is said not renamed where
+  SilverBullet renamed it `B` (the plugins pass names trimmed; for step 11 unless a plugin meets it). Next: unit 2.
 
 - **Step 4, unit 4, done (2026-11-30)**: run 17:15 to 19:19 CET (scripts detached: the playground beside
   `test:ui:sb:edge`, then `test:ui:sb`). Edge: 945 passed, 34 skipped; SilverBullet: 945 passed, 34 skipped; every ✘ a
@@ -1177,11 +1199,16 @@ Editor 3). The rest of the plan leans on this step.
   4. **The plugins onto the geometry, one a commit**: Table (`viewBounds`, the controller), Layout (`view`, the zoom),
      Toolbar (the panels, the room), Database and Assets (the editor's and sheet's area), PDF (the zoom); the last
      removes what shared/ held of it. Each its plugin's UI tests on `test:ui:sb` and `test:ui`.
-  5. **Editing surfaces in the core** (E): `silverware-core/src/surfaces.ts`: `register`, `at(node)`, `focused` (kept
-     through any companion), `markCompanion`. Silverware Editor registers its editors (its `surfaceOf` kept for plugins
-     of before); Toolbar and Assets ask the core, their init pages hand `editor` no more; Toolbar's and Layout's
-     companions marked by the core. A new scenario: the toolbar over a database's peek. UI: Toolbar's surface and
-     stacking, Layout's grid, Database's peek, Assets', Editor's, cross-plugin stacking.
+  5. **Editing surfaces in the core** (E): `silverware-core/src/surfaces.ts`: `register`, `at(node)`, `focused`,
+     `markCompanion`. `focused` is always a surface: the page's editor (the binding's) or a registered one, so the
+     toolbar and Assets read it and pick none of their own (Toolbar's `target()` and `owns()` go). It stays while the
+     focus is (a) within the surface's DOM, (b) in a companion (`data-silverware-editor-companion`, until step 7), (c)
+     in SilverBullet's command palette or filter box, where they take the focus (the binding tells them, knowing its
+     DOM; first a UI scenario of today: a grid's cell, the palette, a toolbar command, its text in the cell; a command
+     done in the page there is a bug, fixed by (c)). Silverware Editor registers its editors (its `surfaceOf` kept for
+     plugins of before, until step 11); Toolbar and Assets ask the core, their init pages hand `editor` no more;
+     Toolbar's and Layout's companions marked by the core. A new scenario: the toolbar over a database's peek. UI:
+     Toolbar's surface and stacking, Layout's grid, Database's peek, Assets', Editor's, cross-plugin stacking.
   6. **Silverware Toolbar without its `Bridge`** (item 3): `Pick<Host, …>` and `Own`; bridge.ts gone; its tests and
      playground on the test host (the playground's 77 tests unchanged); its pagewrites entry gone.
   7. **The suites**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`, whole.
@@ -1189,6 +1216,9 @@ Editor 3). The rest of the plan leans on this step.
 
 ### 6. Overlays in the core (2 to 3 weeks)
 
+- **An overlay's surface** (the user, 2026-11-30): an overlay opened from an editing surface (step 5) is the
+  surface's, by its opener, as it lies in the body: the core's `focused` stays while the focus is in it (step 5's
+  rule (d)). The companion mark then goes with step 7, as the last of its writers are overlays.
 - **Scope**: first, **what each key element of a part shows recorded in the rendering baselines** (decided with the
   user, 2026-11-28; *Where the work stands*), against today's code, before anything here moves a layer: in
   scripts/ui-test-baselines.ts, beside `lookOf`'s boxes, for each key element a line of whether it is seen, read

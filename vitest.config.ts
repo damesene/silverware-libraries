@@ -6,6 +6,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^silverware-core\/formulas$/, replacement: fileURLToPath(new URL("./silverware-core/src/formulas.ts", import.meta.url)) },
+      // (Its test host, for tests and the playground alone: scripts/coreexternal.mjs refuses it in a bundle)
+      { find: /^silverware-core\/testing$/, replacement: fileURLToPath(new URL("./silverware-core/src/testing.ts", import.meta.url)) },
       { find: /^silverware-core$/, replacement: fileURLToPath(new URL("./silverware-core/src/api.ts", import.meta.url)) },
     ],
   },

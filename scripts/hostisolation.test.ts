@@ -45,8 +45,12 @@ export function hostMarkers(code: string): string[] {
 /** The files read: outside the bindings */
 const inScope = (file: string) => !/\/host\//.test(file) && !file.startsWith("shared/silverbullet/");
 
-/** The entry's import of its own binding (`<plugin>/src/index.ts` of `./host/silverbullet/index.ts`): what composes it, no leak */
-const composing = (entry: string) => /^silverware-[\w-]+\/src\/index\.ts: imports \.\/host\/silverbullet\/index\.ts$/.test(entry);
+/**
+ * The entry's import of its own binding (`<plugin>/src/index.ts` of `./host/silverbullet/index.ts`), or the core's test
+ * entry's of its test host (`silverware-core/src/testing.ts` of `./host/silverbullet/testing.ts`): what composes it, no leak
+ */
+const composing = (entry: string) =>
+  /^silverware-[\w-]+\/src\/index\.ts: imports \.\/host\/silverbullet\/index\.ts$/.test(entry) || entry === "silverware-core/src/testing.ts: imports ./host/silverbullet/testing.ts";
 
 describe("SilverBullet kept apart", () => {
   const found = allSources()

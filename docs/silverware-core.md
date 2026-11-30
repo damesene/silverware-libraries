@@ -261,6 +261,10 @@ plugin's few own pieces.
   leaks with the step that moves each (docs/silverware-core-work.md) and empty
   at the end. Comments saying what SilverBullet does (the markdown read "as
   SilverBullet's parser does") are no hit: the test reads code, not comments.
+  Nor is an entry's import of its own binding's one module (`src/index.ts` of
+  `./host/silverbullet/index.ts`): that is the entry composing it (decided
+  2026-11-30, step 4, as the leaks' own reasons say: "its binding imported by
+  it").
 
 ## Storage
 
@@ -626,3 +630,9 @@ Weighed for what they bring; each changes only with the step that needs it.
 - 2026-11-25: Safari is not tested; it is met when a user reports a problem.
 - 2026-11-25: custom views stay framework-free (only DOM and callbacks cross
   their contract).
+- 2026-11-30 (step 4): the core's host (`host()`, src/host.ts) is SilverBullet's API handed over once by the core's
+  API page, its events told once; a plugin's binding takes it, its init page handing only what is its own. The
+  index's changes it tells are early (SilverBullet's own `page:index`); the settled index stays Silverware
+  Database's until step 9 (H), fed by the host's `onIndexSettled`. A write past the page writer
+  (`insertAtCursor`) is no part of it: a plugin hands it itself until step 4's page writes by type. An entry
+  importing its own binding's `index.ts` is no leak for scripts/hostisolation.test.ts.

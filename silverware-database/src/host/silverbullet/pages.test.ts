@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_KEYS, pageDates, referablePages, tasksOfPages, validatePageName } from "./pages.ts";
+import { PAGE_KEYS, pageDates, referablePages, tasksOfPages } from "./pages.ts";
 
 describe("what SilverBullet says of a page, in the platform's terms", () => {
   it("names the keys every page object has, and a page's dates", () => {
@@ -15,11 +15,6 @@ describe("what SilverBullet says of a page, in the platform's terms", () => {
       { name: "elsewhere", tags: ["task"], page: "Other", done: true },
     ];
     expect([...tasksOfPages(objects, new Set(["db/A", "db/B"]))]).toEqual([["db/A", { done: 1, total: 2 }]]);
-  });
-
-  it("refuses the names SilverBullet's isValidName does", () => {
-    for (const name of ["x|y", "#tag", "[[x]]", ".hidden", "^up", "Fix v1.2", "a@b"]) expect(validatePageName(name), name).toBeDefined();
-    expect(validatePageName("Fix login (2)")).toBeUndefined();
   });
 });
 

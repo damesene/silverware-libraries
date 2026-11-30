@@ -1,0 +1,41 @@
+// The host the plugins run in (docs/silverware-core.md, *Services* B): its API handed over once, by the core's API page,
+// made one platform (shared/platform.ts) and the few functions beyond it, which every plugin's binding takes instead of
+// its own Lua handing them over. The core's binding gives it as it loads (src/host/silverbullet/, imported by the entry
+// alone); none where none did (a plugin's unit test, the playground: they make their own). Host-free: it names no host's
+// concept, so a host of another kind would need one binding of the core.
+import type { Platform, Settings } from "../../shared/platform.ts";
+import type { PositionOf } from "../../shared/placed.ts";
+
+/** What the host offers every plugin, one per window; each member calls the host's API as the last load handed it over */
+export type Host = {
+  /** The document open, the space, the index (its changes told early: `onIndexSettled` says when it is whole), the user, the settings (the host's settings manager's) */
+  readonly platform: Platform;
+  /** Settings saved into a block of the plugin's own (`marker`, its first line), apart from the host's settings manager's */
+  settingsIn(marker: string): Settings;
+  /** Where an element of the editor is in the open document's text: which of blocks written alike a widget shows */
+  readonly positionOf: PositionOf;
+  /** The host's commands as it lists them, with their keys (each plugin's binding reads them) */
+  commands(): Promise<unknown>;
+  /** Markdown rendered as the host renders a document; none where it could not be */
+  renderMarkdown(text: string): Promise<string | undefined>;
+  /** A text asked of the user, `value` in its field first; none where they cancelled */
+  prompt(message: string, value?: string): Promise<string | undefined>;
+  /** The space's files that are not its documents: their paths, one removed */
+  readonly files: { list(): Promise<readonly string[]>; remove(path: string): Promise<void> };
+  /** Whether the index has no document queued nor half indexed: whole, as a query reads it */
+  indexIdle(): Promise<boolean>;
+  /** Told as the index has no document queued nor half indexed any more; the function given back stops it */
+  onIndexSettled(listener: () => void): () => void;
+  /** Told as the host is ready, its first load done; the function given back stops it */
+  onReady(listener: () => void): () => void;
+};
+
+let given: Host | undefined;
+
+/** The host the core's binding made; none where none did (a test, the playground) */
+export const host = (): Host | undefined => given;
+
+/** The host made (the core's binding, once) */
+export function provideHost(made: Host): void {
+  given = made;
+}

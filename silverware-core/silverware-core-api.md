@@ -16,6 +16,110 @@ silverware.formulas = silverware.formulas or {}
 if js and js.window then
   local silverwareCoreJs = js.importFromSpace("Library/damesene/silverware-core.js")
   silverware.core.version = silverwareCoreJs.VERSION
+  -- SilverBullet's API handed to the plugins once (docs/silverware-core.md, *Services* B), first, so nothing after it here
+  -- keeps it from them: each plugin's binding takes it from the core, its own init page handing only what is its own
+  local configPage = "Library/Config"
+  silverwareCoreJs.silverBulletApi({
+    getCurrentPage = editor.getCurrentPage,
+    getText = editor.getText,
+    replaceRange = editor.replaceRange,
+    getCursor = editor.getCursor,
+    getSelection = editor.getSelection,
+    setSelection = editor.setSelection,
+    moveCursor = editor.moveCursor,
+    posAtDOM = editor.posAtDOM,
+    navigate = editor.navigate,
+    openMentions = editor.openNavigator and function(identity)
+      editor.openNavigator("inbox", { dropdown = identity, focus = false })
+    end or nil,
+    readPage = space.readPage,
+    writePage = space.writePage,
+    deletePage = space.deletePage,
+    listPages = function()
+      local names = {}
+      for _, page in ipairs(space.listPages()) do
+        table.insert(names, page.name)
+      end
+      return names
+    end,
+    listDocuments = function()
+      local names = {}
+      for _, document in ipairs(space.listDocuments()) do
+        table.insert(names, document.name)
+      end
+      return names
+    end,
+    deleteDocument = space.deleteDocument,
+    renamePage = function(from, to)
+      return system.invokeFunction("index.renamePageCommand", { oldPage = from, page = to })
+    end,
+    renamePrefix = function(from, to)
+      return system.invokeFunction("index.renamePrefixCommand", { oldPrefix = from, newPrefix = to, disableConfirmation = true })
+    end,
+    queryTag = function(tag)
+      return query[[from index.tag(tag)]]
+    end,
+    indexIdle = function()
+      local stats = mq.getQueueStats("indexQueue")
+      return stats.queued == 0 and stats.processing == 0
+    end,
+    flash = function(message, type, options)
+      if options and options.actions then
+        local actions = {}
+        for _, action in ipairs(options.actions) do
+          local run = action.run
+          table.insert(actions, { name = action.name, run = function() run() end })
+        end
+        editor.flashNotification(message, type, { timeout = options.timeout, actions = actions })
+      else
+        editor.flashNotification(message, type, options)
+      end
+    end,
+    confirm = editor.confirm,
+    prompt = editor.prompt,
+    filterBox = function(label, options, hint)
+      return editor.filterBox(label, options, "", hint)
+    end,
+    getConfig = config.get,
+    listCommands = system.listCommands,
+    renderMarkdown = function(text)
+      return markdown.markdownToHtml(text)
+    end,
+    -- Written as the Configuration Manager writes it (synced, indexed, the configuration loaded again); `set`: indexed,
+    -- not loaded again (which starts every plugin anew), these values set in the configuration as it is
+    saveConfigPage = function(text, set)
+      space.writePage(configPage, text)
+      local ok, err = pcall(function()
+        sync.performFileSync(configPage .. ".md")
+        mq.send("indexQueue", configPage .. ".md")
+        mq.awaitEmptyQueue("indexQueue")
+        if set then
+          for path, value in pairs(set) do
+            config.set(path, value)
+          end
+        else
+          editor.reloadConfigAndCommands()
+        end
+      end)
+      if not ok and set then
+        editor.flashNotification("Silverware: the setting is saved in " .. configPage .. ", but indexing it failed (" .. tostring(err) .. ")", "error")
+      elseif not ok then
+        editor.flashNotification("Silverware: the settings are saved in " .. configPage .. ", but loading them failed (" .. tostring(err) .. "): reload the page", "error")
+      end
+    end,
+  })
+  -- The events every plugin follows, told to the core once (a plugin's init page listens only to its own), each with
+  -- the page it is of where it has one
+  for _, name in ipairs({ "editor:pageLoaded", "editor:pageModified", "page:index", "page:deleted", "mq:emptyQueue:indexQueue", "system:ready" }) do
+    event.listen {
+      name = name,
+      run = function(e)
+        local data = e and e.data
+        local page = type(data) == "string" and data or (data and data.name) or nil
+        silverwareCoreJs.silverBulletEvent(name, page)
+      end,
+    }
+  end
   -- Space Lua is loaded (again): the scripts' definitions replace those of before (kept until then)
   silverwareCoreJs.formulasAnew()
   -- The pages whose space-lua blocks call silverware.formulas.<api> (the definitions do not say where they come from),

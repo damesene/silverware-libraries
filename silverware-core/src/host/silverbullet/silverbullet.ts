@@ -1,0 +1,242 @@
+// SilverBullet's API handed over once (docs/silverware-core.md, *Services* B): the core's API page hands it each load
+// (`silverBulletApi`) and tells the events every plugin follows (`silverBulletEvent`), and the core makes one host of it
+// (src/host.ts) for every plugin's binding. The one place that knows what SilverBullet's API is called and what it
+// answers; each member calls what the last load handed over (each load of Space Lua starts from an empty configuration:
+// its functions are made anew).
+import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
+import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../../../../shared/platform.ts";
+import { positionOf } from "../../../../shared/silverbullet/position.ts";
+import { keepFromWidgetMenu } from "../../../../shared/silverbullet/widgetmenu.ts";
+import type { Host } from "../../host.ts";
+
+type Actions = readonly { readonly name: string; readonly run: () => unknown }[];
+
+/** What the core's API page hands over, each SilverBullet's own function or a few lines of Lua around it */
+export type SilverBulletApi = {
+  getCurrentPage(): Promise<string>;
+  getText(): Promise<string>;
+  replaceRange(from: number, to: number, text: string): Promise<void>;
+  getCursor?(): Promise<number>;
+  getSelection?(): Promise<{ readonly from: number; readonly to: number }>;
+  setSelection?(from: number, to: number): Promise<void>;
+  moveCursor?(at: number, center?: boolean): Promise<void>;
+  // Where an element of the editor is in the page's text (editor.posAtDOM, public from 3.0)
+  posAtDOM?(element: Element): Promise<unknown>;
+  navigate(ref: string): Promise<void>;
+  // SilverBullet's Mention Inbox opened on an identity (`@` and the name in lower case), the focus left in the editor
+  // (editor.openNavigator); none where it has no such view
+  openMentions?(identity: string): Promise<void>;
+  readPage(name: string): Promise<string>;
+  writePage(name: string, text: string): Promise<void>;
+  deletePage(name: string): Promise<void>;
+  // Every page's name, every file's path (not the pages')
+  listPages(): Promise<unknown>;
+  listDocuments?(): Promise<unknown>;
+  deleteDocument?(path: string): Promise<void>;
+  // index.renamePageCommand (links followed), index.renamePrefixCommand without asking: the same answer whether renamed or not
+  renamePage(from: string, to: string): Promise<unknown>;
+  renamePrefix(from: string, to: string): Promise<unknown>;
+  // The index's objects of a tag (`query[[from index.tag(tag)]]`)
+  queryTag(tag: string): Promise<unknown>;
+  // Whether no page is queued or being indexed (`mq.getQueueStats("indexQueue")`)
+  indexIdle?(): Promise<boolean>;
+  // `actions`: buttons on the notification (its Lua makes each a Lua function calling `run`)
+  flash(message: string, type: "info" | "error", options?: { readonly timeout?: number; readonly actions?: Actions }): void;
+  confirm(message: string): Promise<boolean>;
+  prompt(message: string, value?: string): Promise<string | undefined>;
+  // SilverBullet's filter box (editor.filterBox): the option picked, nothing where none was; `hint` under its field
+  filterBox?(label: string, options: readonly { readonly name: string; readonly description?: string; readonly index: number }[], hint?: string): Promise<unknown>;
+  getConfig(path: string, fallback: unknown): Promise<unknown>;
+  // SilverBullet's commands and their shortcuts (system.listCommands)
+  listCommands?(): Promise<unknown>;
+  // Markdown rendered as the page renders it (markdown.markdownToHtml)
+  renderMarkdown?(text: string): Promise<string>;
+  // The configuration page written as the Configuration Manager writes it (synced, indexed, the configuration loaded
+  // again); `set`: written and indexed, the configuration not loaded again, these values set in it as it is (config.set)
+  saveConfigPage(text: string, set?: Readonly<Record<string, unknown>>): Promise<void>;
+};
+
+/**
+ * A list Lua hands over (a query's, the pages'): a list, or none where Lua's table was empty, which comes to JS as an
+ * empty object (seen 2026-11-07: a space with no database, its query of `db-root` none)
+ */
+export function listOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+/** The names in what SilverBullet lists (objects with their `name`, or names) */
+function namesOf(value: unknown): string[] {
+  return listOf<unknown>(value).flatMap((one): string[] => {
+    if (typeof one === "string") return [one];
+    const name = (one as { name?: unknown } | null)?.name;
+    return typeof name === "string" ? [name] : [];
+  });
+}
+
+/** Why a name cannot be a page's (SilverBullet's `isValidName`): undefined where it can */
+export function validatePageName(name: string): string | undefined {
+  if (/[@#|<>$]/.test(name) || name.includes("[[") || name.includes("]]")) return `"${name}" holds a character a page's name cannot: @ # | < > $ [[ ]]`;
+  if (/^[.^]/.test(name)) return `"${name}" starts with . or ^, which a page's name cannot`;
+  if (/\.[A-Za-z0-9]+$/.test(name)) return `"${name}" ends as a file's extension would, which makes it no page`;
+  return undefined;
+}
+
+/** The events the core's API page tells: SilverBullet's names, each with the page it is of where it has one */
+export type SilverBulletEvent = "editor:pageLoaded" | "editor:pageModified" | "page:index" | "page:deleted" | "mq:emptyQueue:indexQueue" | "system:ready";
+
+/** Listeners of one kind, each told; the function given back stops one */
+function listeners<T extends unknown[]>(): { add(listener: (...args: T) => void): () => void; tell(...args: T): void; readonly size: number } {
+  const set = new Set<(...args: T) => void>();
+  return {
+    add: (listener) => {
+      set.add(listener);
+      return () => void set.delete(listener);
+    },
+    tell: (...args) => {
+      for (const listener of [...set]) listener(...args);
+    },
+    get size() {
+      return set.size;
+    },
+  };
+}
+
+/** The host over SilverBullet's API, and where the core's API page hands that API (each load) and tells its events */
+export function silverBulletHost(): {
+  readonly host: Host;
+  readonly handed: (api: SilverBulletApi) => void;
+  readonly told: (event: SilverBulletEvent, page?: string) => void;
+} {
+  let latest: SilverBulletApi | undefined;
+  // (Each call to the last load's function; a promise refused where none was handed over. No `then`: not taken for a
+  // promise where awaited)
+  const api = new Proxy({} as SilverBulletApi, {
+    get: (_, member) =>
+      member === "then"
+        ? undefined
+        : async (...args: unknown[]) => {
+            if (!latest) throw new Error("Silverware Core: SilverBullet's API was not handed over (its API page did not run)");
+            return (latest[member as keyof SilverBulletApi] as (...args: unknown[]) => unknown)(...args);
+          },
+  });
+  const opened = listeners<[string]>();
+  const edited = listeners<[string]>();
+  const changed = listeners<[IndexChange]>();
+  const settled = listeners<[]>();
+  const ready = listeners<[]>();
+  const names = async () => namesOf(await api.listPages());
+  // A rename checked by what the space has after it: SilverBullet answers the same whether it renamed or not
+  const renamed = async (from: string, to: string) => {
+    await api.renamePage(from, to);
+    const now = new Set(await names());
+    return now.has(to) && !now.has(from) ? {} : { problem: `"${from}" was not renamed to "${to}" (a name taken, or one a page cannot have)` };
+  };
+  // Settings saved into a block of the configuration page (shared/configpage.ts); `reload` false: the values set in
+  // SilverBullet's configuration as it is, not loaded again (which starts every plugin anew)
+  const settingsIn = (marker?: string): Settings => ({
+    get: (path, fallback) => api.getConfig(path, fallback),
+    save: (values, options) =>
+      saveConfigPage({ readPage: (name) => api.readPage(name), saveConfigPage: (text) => api.saveConfigPage(text, options?.reload === false ? values : undefined) }, (text) => withConfigSettings(text, values, marker)),
+  });
+  const platform: Platform = {
+    editor: {
+      documentName: () => api.getCurrentPage(),
+      text: () => api.getText(),
+      replace: (from, to, insert) => api.replaceRange(from, to, insert),
+      cursor: async () => {
+        if (!latest?.getCursor) throw new Error("SilverBullet gives no cursor here");
+        return latest.getCursor();
+      },
+      moveCursor: async (at, center) => void (await latest?.moveCursor?.(at, center)),
+      selection: async () => (latest?.getSelection ? latest.getSelection() : { from: 0, to: 0 }),
+      select: async (from, to) => void (await latest?.setSelection?.(from, to)),
+      open: (ref) => api.navigate(ref),
+      openMention: async (name) => void (await latest?.openMentions?.(`@${name.replace(/^@/, "").toLowerCase()}`)),
+      // (As SilverBullet's own links: relative to its <base>, so it is right under a prefix too; encodePageURI in its
+      // plug-api/lib/ref.ts, the name's folders kept)
+      href: (name) => encodeURIComponent(name).replace(/%2F/g, "/"),
+      // (The text read only where someone listens: told on every change typed)
+      onEdited: (listener) => edited.add(listener),
+      onOpened: (listener) => opened.add(listener),
+    },
+    space: {
+      read: (name) => api.readPage(name),
+      write: (name, text) => api.writePage(name, text),
+      list: names,
+      remove: (name) => api.deletePage(name),
+      validateName: validatePageName,
+      noun: { one: "page", many: "pages" },
+      folderSeparator: "/",
+      rename: renamed,
+      renamePrefix: async (from, to) => {
+        await api.renamePrefix(from, to);
+        // (Under it: in its folder, not a page whose name only starts so, `db-tasks2` beside `db-tasks`)
+        return (await names()).some((name) => name.startsWith(`${from}/`)) ? { problem: `pages under "${from}" were not all renamed` } : {};
+      },
+    },
+    index: {
+      objects: async (tag) => listOf<IndexedObject>(await api.queryTag(tag)),
+      onChanged: (listener) => changed.add(listener),
+    },
+    ui: {
+      // (Its timeout and buttons where given, nothing else: SilverBullet's defaults for what is not)
+      notify: (message, options) => {
+        const more = { ...(options?.timeout === undefined ? {} : { timeout: options.timeout }), ...(options?.actions?.length ? { actions: options.actions } : {}) };
+        // (Not awaited: a notification refused, none handed over yet, is no error of the page's)
+        void Promise.resolve(api.flash(message, options?.type ?? "info", Object.keys(more).length ? more : undefined)).catch(() => {});
+      },
+      ask: (message) => api.confirm(message),
+      // The filter box gives back the option picked, found by the index it was given
+      pick: async <T extends Choice>(label: string, choices: readonly T[], options?: { readonly hint?: string }) => {
+        if (!latest?.filterBox) return undefined;
+        const listed = choices.map((choice, index) => ({ name: choice.name, ...(choice.description ? { description: choice.description } : {}), index }));
+        const picked = (await latest.filterBox(label, listed, options?.hint)) as { index?: unknown } | undefined;
+        return typeof picked?.index === "number" ? choices[picked.index] : undefined;
+      },
+    },
+    settings: settingsIn(),
+  };
+  const host: Host = {
+    platform,
+    settingsIn: (marker) => settingsIn(marker),
+    positionOf: async (element) => (latest?.posAtDOM ? positionOf(latest.posAtDOM)!(element) : undefined),
+    commands: async () => (latest?.listCommands ? latest.listCommands() : []),
+    renderMarkdown: async (text) => {
+      try {
+        return latest?.renderMarkdown ? String(await latest.renderMarkdown(text)) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    prompt: (message, value) => api.prompt(message, value),
+    files: {
+      list: async () => (latest?.listDocuments ? namesOf(await latest.listDocuments()) : []),
+      remove: async (path) => {
+        if (!latest?.deleteDocument) throw new Error("SilverBullet deletes no file here");
+        await latest.deleteDocument(path);
+      },
+    },
+    indexIdle: async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
+    onIndexSettled: (listener) => settled.add(listener),
+    onReady: (listener) => ready.add(listener),
+  };
+  return {
+    host,
+    handed: (handed) => {
+      latest = handed;
+    },
+    told: (event, page) => {
+      // (Its name read as told: what listens needs to know that another page is open, its name where it can be read)
+      if (event === "editor:pageLoaded") void api.getCurrentPage().then(String, () => "").then((name) => opened.tell(name));
+      else if (event === "editor:pageModified") {
+        if (edited.size) void api.getText().then((text) => edited.tell(String(text)), () => {});
+      } else if (event === "page:index" || event === "page:deleted") {
+        if (page) changed.tell({ document: page, deleted: event === "page:deleted", early: true });
+      } else if (event === "mq:emptyQueue:indexQueue") settled.tell();
+      else if (event === "system:ready") ready.tell();
+    },
+  };
+}
+
+/** SilverBullet's widget menu kept off a widget of ours (shared/silverbullet/widgetmenu.ts: one watcher of the document) */
+export const keepWidget = (widget: Element): void => keepFromWidgetMenu(widget);

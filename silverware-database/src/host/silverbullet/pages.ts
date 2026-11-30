@@ -1,7 +1,7 @@
 // What SilverBullet's index and space say of a page, in the platform's terms
-// (shared/platform.ts): a page object's own keys, its dates, its tasks, what
-// a page's name cannot be. The one place that knows SilverBullet's names for
-// them; the store asks the platform.
+// (shared/platform.ts): a page object's own keys, its dates, its tasks (what a
+// page's name cannot be is the core's binding's). The one place that knows
+// SilverBullet's names for them; the store asks the platform.
 import { isLibraryPage } from "../../../../shared/pages/tags/names.ts";
 import type { DocumentDates, IndexedObject, TaskCount } from "../../../../shared/platform.ts";
 
@@ -28,14 +28,6 @@ export function tasksOfPages(objects: readonly IndexedObject[], pages: ReadonlyS
     counts.set(page, count);
   }
   return counts;
-}
-
-/** Why a name cannot be a page's (SilverBullet's `isValidName`): undefined where it can */
-export function validatePageName(name: string): string | undefined {
-  if (/[@#|<>$]/.test(name) || name.includes("[[") || name.includes("]]")) return `"${name}" holds a character a page's name cannot: @ # | < > $ [[ ]]`;
-  if (/^[.^]/.test(name)) return `"${name}" starts with . or ^, which a page's name cannot`;
-  if (/\.[A-Za-z0-9]+$/.test(name)) return `"${name}" ends as a file's extension would, which makes it no page`;
-  return undefined;
 }
 
 /** The pages a reference may name, by name in order: the index's pages but SilverBullet's own (under Library/: a library, the configuration) */

@@ -2,7 +2,7 @@
 // (each plugin's and the core's `src/host/silverbullet/`, shared/silverbullet/), never spread through the rest. Every
 // plugin's and the core's src/ outside `host/`, entry files included, and shared/ outside shared/silverbullet/, are
 // read for SilverBullet's markers in their code (comments aside): an import of shared/silverbullet/ or of a
-// `host/silverbullet/`; a string starting with `sb-` or holding `.sb-` or `#sb-` (its classes and ids); `Library/` (its
+// `host/silverbullet/` (but the entry's of its own binding's `index.ts`: the entry composes it with the rest); a string starting with `sb-` or holding `.sb-` or `#sb-` (its classes and ids); `Library/` (its
 // pages' places); `importFromSpace`, `posAtDOM`; its events' names. Each hit fails unless the list below names it,
 // today's leaks each with the step of docs/silverware-core-work.md that moves it into a binding; the list is empty at
 // the end.
@@ -32,11 +32,9 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-chart/src/index.ts: imports ../../shared/silverbullet/widgetmenu.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-chart/src/index.ts: posAtDOM": "until step 4: into the plugin's binding",
   // silverware-database
-  "silverware-database/src/index.ts: imports ../../shared/silverbullet/widgetmenu.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ../../shared/silverbullet/embedimage.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ../../shared/silverbullet/links.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-database/src/index.ts: imports ../../shared/silverbullet/position.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ./host/silverbullet/block.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ./host/silverbullet/places.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: imports ./host/silverbullet/media.ts": "until step 4: the entry only composing, its binding imported by it",
@@ -44,7 +42,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-database/src/index.ts: imports ./host/silverbullet/platform.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-database/src/index.ts: \"sb-fenced-code-hide\"": "until step 4: into the plugin's binding",
   "silverware-database/src/index.ts: \"sb-line-table-outside\"": "until step 4: into the plugin's binding",
-  "silverware-database/src/index.ts: posAtDOM": "until step 4: into the plugin's binding",
   "silverware-database/src/modules/peek/panel.ts: \".sb-modal-box\"": "until step 4: into the plugin's binding",
   // silverware-editor
   "silverware-editor/src/codemirror.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
@@ -105,10 +102,14 @@ export function hostMarkers(code: string): string[] {
 /** The files read: outside the bindings */
 const inScope = (file: string) => !/\/host\//.test(file) && !file.startsWith("shared/silverbullet/");
 
+/** The entry's import of its own binding (`<plugin>/src/index.ts` of `./host/silverbullet/index.ts`): what composes it, no leak */
+const composing = (entry: string) => /^silverware-[\w-]+\/src\/index\.ts: imports \.\/host\/silverbullet\/index\.ts$/.test(entry);
+
 describe("SilverBullet kept apart", () => {
   const found = allSources()
     .filter(inScope)
-    .flatMap((file) => hostMarkers(codeOf(read(file))).map((marker) => `${file}: ${marker}`));
+    .flatMap((file) => hostMarkers(codeOf(read(file))).map((marker) => `${file}: ${marker}`))
+    .filter((entry) => !composing(entry));
 
   it("knows it only in a binding, or as a leak listed with the step that moves it", () => {
     expect(found.filter((entry) => !(entry in LEAKS))).toEqual([]);
@@ -134,6 +135,12 @@ describe("reading code", () => {
       '"page:index"',
       "posAtDOM",
     ]);
+  });
+
+  it("takes an entry's import of its own binding's index.ts for no leak, but no other file's nor another binding file", () => {
+    expect(composing("silverware-x/src/index.ts: imports ./host/silverbullet/index.ts")).toBe(true);
+    expect(composing("silverware-x/src/index.ts: imports ./host/silverbullet/grid.ts")).toBe(false);
+    expect(composing("silverware-x/src/other.ts: imports ./host/silverbullet/index.ts")).toBe(false);
   });
 
   it("leaves a class merely holding sb (swb-, a word), and comments", () => {

@@ -1,10 +1,10 @@
 // Silverware Database in SilverBullet: what the library's pages call. The init
-// page hands over SilverBullet's API (`init`), draws each `silverware-database`
-// block through `render`, tells the index's changes (`indexChanged`) and runs
-// the commands; the API page defines the user's own views, types and
+// page starts it (`init`: SilverBullet's API is the core's host, the other
+// plugins' APIs handed over), draws each `silverware-database` block through
+// `render` and runs the commands; the API page defines the user's own views, types and
 // converters (`defineViews`, `defineTypes`, `defineConverters`), before
 // `init`, as Space Lua loads.
-import { keepFromWidgetMenu } from "../../shared/silverbullet/widgetmenu.ts";
+import { host as coreHost, type Host, ownWidget } from "silverware-core";
 import { applyLayers } from "../../shared/layers.ts";
 import { iconsOf } from "../../shared/icons.ts";
 import { editorsOf } from "../../shared/editor.ts";
@@ -19,7 +19,6 @@ import type { ItemConflict } from "./core/core.ts";
 import type { Item } from "./model/database.ts";
 import { type CodeBlock, codeBlocksOf, sameBody } from "../../shared/pages/blocks.ts";
 import { blockAt } from "../../shared/placed.ts";
-import { positionOf } from "../../shared/silverbullet/position.ts";
 import { pageChanges } from "../../shared/pages/changes.ts";
 import { pageWriter, type PageWriter } from "../../shared/pages/writer.ts";
 import type { Platform } from "../../shared/platform.ts";
@@ -44,7 +43,7 @@ import { BLOCK_LANGUAGE, BlockState, readBlock, writeBlock as blockWithState } f
 import { blockPlaces } from "./host/silverbullet/places.ts";
 import { silverBulletMedia } from "./host/silverbullet/media.ts";
 import { layoutEntries, withLayout } from "./host/silverbullet/layout.ts";
-import { type Bridge, editorArea, editorLook, fieldLook, listOf as luaList, silverBulletPlatform, watchEditorArea } from "./host/silverbullet/platform.ts";
+import { type Bridge, databasePlatform, editorArea, editorLook, fieldLook, watchEditorArea } from "./host/silverbullet/platform.ts";
 import { LOOK_SAMPLE } from "../../shared/editorlook.ts";
 import { calculatingStore, type CalculatingStore } from "./core/calculating.ts";
 import { onFunctionsDefined } from "silverware-core/formulas";
@@ -124,9 +123,6 @@ let observing = false;
 // When a press beside a block was taken at its mousedown: its mouseup and click taken too, within PRESS_MS, no other
 let pressTaken = 0;
 const PRESS_MS = 1500;
-let indexChanged: ((change: { readonly document: string; readonly deleted: boolean }) => void) | undefined;
-let pageOpened: (() => Promise<void>) | undefined;
-let indexSettled: (() => void) | undefined;
 
 const COMMANDS: Readonly<Record<string, () => Promise<void>>> = {
   "Silverware Database: New database": newDatabase,
@@ -155,7 +151,9 @@ const COMMANDS: Readonly<Record<string, () => Promise<void>>> = {
   },
 };
 
-export function init(bridge: Bridge): void {
+/** Started as Space Lua loads: `bridge` the other plugins' APIs, `given` SilverBullet's (the core's host; a test's own) */
+export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
+  if (!given) throw new Error("Silverware Database: Silverware Core gave no host (its API page did not run)");
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   // Space Lua loaded again: the places of before let go (their listeners with them), one tidying; the blocks shown are
@@ -176,18 +174,19 @@ export function init(bridge: Bridge): void {
     for (const type of pressed) document.removeEventListener(type, pressBeside, true);
   };
   bridgeCalls = bridge;
+  hostCalls = given;
   registerLayout(bridge);
   // (The sample of the content field's look, rendered as the page renders it once a load, as first asked; none where it
   // cannot be: the editor's own)
   let sampled: Promise<string | undefined> | undefined;
-  kept ??= keptParts();
+  kept ??= keptParts(given);
   const { platform, store, calculated, writer, core, ui, own } = kept;
   // The files a value of files names: Silverware Assets' where it is installed, else SilverBullet's own
   const media = silverBulletMedia(
     {
-      navigate: (ref) => bridge.navigate(ref),
-      ...(bridge.listDocuments ? { listDocuments: async () => luaList<string>(await bridge.listDocuments!()) } : {}),
-      ...(bridge.deleteDocument ? { deleteDocument: (path: string) => bridge.deleteDocument!(path) } : {}),
+      navigate: async (ref) => void (await platform.editor.open!(ref)),
+      listDocuments: async () => [...(await given.files.list())],
+      deleteDocument: (path: string) => given.files.remove(path),
     },
     assetsOf(bridge.assets),
     (url) => void window.open(url, "_blank", "noopener"),
@@ -233,7 +232,7 @@ export function init(bridge: Bridge): void {
       // A link pressed in an item's content followed as SilverBullet follows one in the page, from the item's document
       followLink: (markdown, item, how) => {
         const name = store.documentOf(item.key);
-        if (name !== undefined) followLink(markdown, name, how, { navigate: (ref) => bridge.navigate(ref), openTab: (url) => void window.open(url, "_blank", "noopener") });
+        if (name !== undefined) followLink(markdown, name, how, { navigate: (ref) => platform.editor.open!(ref), openTab: (url) => void window.open(url, "_blank", "noopener") });
       },
       showConflict: (conflict, done) =>
         openConflict(
@@ -252,11 +251,11 @@ export function init(bridge: Bridge): void {
       // What an item's content field draws in the page's look: its sample rendered once a load, read as an item is shown
       // (a theme or zoom changed since read as it is then)
       fieldLook: async () => {
-        const html = await (sampled ??= bridge.renderMarkdown?.(LOOK_SAMPLE).catch(() => undefined) ?? Promise.resolve(undefined));
+        const html = await (sampled ??= given.renderMarkdown(LOOK_SAMPLE));
         return fieldLook(document, html);
       },
       // SilverBullet's shortcuts a panel keeps from it, told in its notification (shared/silverbullet/keptkeys.ts)
-      keyKept: keptKeys(bridge.listCommands, (message) => bridge.flash(message, "info")),
+      keyKept: keptKeys(() => given.commands(), (message) => platform.ui.notify(message)),
       onChanged: (listener) => store.onChanged((change) => listener(change.database)),
       onDocumentOpened: (listener) => platform.editor.onOpened?.(listener) ?? (() => {}),
       refreshPlaces: (database) => {
@@ -275,19 +274,14 @@ export function init(bridge: Bridge): void {
 
 // What is kept as Space Lua loads again (a setting saved, a space-lua block edited): the platform, the store, the writer and
 // the core, so a change stays undoable while the window is open, and what a deletion removed, which only the writer's
-// reports hold, is not lost with them. The platform calls the bridge handed over last.
+// reports hold, is not lost with them. The platform calls the host's API and the bridge handed over last.
 type Kept = Pick<App, "platform" | "store" | "calculated" | "writer" | "core"> & { readonly ui: Ui; readonly own: { home: string } };
 type Ui = { readonly notify: Platform["ui"]["notify"]; readonly ask: (message: string) => Promise<boolean> };
 let kept: Kept | undefined;
 
-function keptParts(): Kept {
-  // Each call goes to the bridge of the last load (what it has is the same each load: one init page made it)
-  const latest = new Proxy({} as Bridge, { get: (_, member) => bridgeCalls![member as keyof Bridge] });
-  const made = silverBulletPlatform(latest);
-  indexChanged = made.indexChanged;
-  pageOpened = made.pageOpened;
-  indexSettled = made.indexSettled;
-  const platform = made.platform;
+function keptParts(given: Host): Kept {
+  // (The other plugins' APIs as the last load handed them over)
+  const platform = databasePlatform(given, () => bridgeCalls ?? {});
   const own = { home: "" };
   const store = new PagesStore(platform, { rootPage: (id) => (own.home ? `${own.home}/db-${id}` : `db-${id}`) });
   const ui: Ui = { notify: platform.ui.notify, ask: async (message: string) => (await platform.ui.ask?.(message)) ?? false };
@@ -333,7 +327,7 @@ export function render(body: string, page: string): HTMLElement {
   const element = document.createElement("div");
   element.className = "swd-place";
   // (SilverBullet's ⋮ beside a widget offers nothing that fits a place: shared/silverbullet/widgetmenu.ts)
-  keepFromWidgetMenu(element);
+  ownWidget(element);
   if (!app) {
     element.append(note("Silverware Database is not started (its init page did not run)"));
     return element;
@@ -342,21 +336,6 @@ export function render(body: string, page: string): HTMLElement {
   app.shown.set(element, shown);
   start(element, shown);
   return element;
-}
-
-/** An index's change, from the init page's listeners (`page:index`, `page:deleted`) */
-export function pageIndexed(name: string, deleted: boolean): void {
-  indexChanged?.({ document: name, deleted });
-}
-
-/** SilverBullet's index queue emptied, no page half indexed (the init page's `mq:emptyQueue:indexQueue`) */
-export function indexQueueEmptied(): void {
-  indexSettled?.();
-}
-
-/** Another page opened in the editor (the init page's `editor:pageLoaded`) */
-export function pageLoaded(): void {
-  void pageOpened?.();
 }
 
 export function commandNames(): string[] {
@@ -547,7 +526,7 @@ async function blockOf(element: HTMLElement, body: string): Promise<{ readonly o
     return undefined;
   }
   // (Its place asked as the text is read: an edit between would set one against the other)
-  const [text, at] = await Promise.all([platform.editor.text(), positionOf(bridgeCalls?.posAtDOM)?.(element)]);
+  const [text, at] = await Promise.all([platform.editor.text(), hostCalls!.positionOf(element)]);
   const inText = codeBlocksOf(String(text)).filter((block) => block.language === BLOCK_LANGUAGE && sameBody(block.body) === sameBody(body));
   const block = blockAt(inText, at);
   if (!block) {
@@ -561,8 +540,7 @@ async function blockOf(element: HTMLElement, body: string): Promise<{ readonly o
 async function editSource(element: HTMLElement, shown: Shown): Promise<void> {
   const found = await blockOf(element, shown.current);
   if (!found) return;
-  if (!bridgeCalls?.moveCursor) return app!.platform.ui.notify("Silverware Database: this SilverBullet cannot put the cursor into the block", { type: "error" });
-  await bridgeCalls.moveCursor(found.block.bodyFrom);
+  await app!.platform.editor.moveCursor!(found.block.bodyFrom);
 }
 
 /**
@@ -805,11 +783,12 @@ async function insertDatabase(): Promise<void> {
   await insertAtCursor(blockText(picked.id));
 }
 
-// The bridge the init page handed over last (Space Lua loaded again hands over a new one): the platform's calls go to it,
-// and its own calls that are no part of the platform (a prompt, text typed at the cursor)
+// The bridge the init page handed over last (Space Lua loaded again hands over a new one), and the host it started with:
+// what is no part of the platform (a prompt, text typed at the cursor, a widget's place)
 let bridgeCalls: Bridge | undefined;
-const bridgePrompt = (message: string) => bridgeCalls?.prompt(message) ?? Promise.resolve(undefined);
-const insertAtCursor = (text: string) => bridgeCalls?.insertAtCursor(text) ?? Promise.resolve();
+let hostCalls: Host | undefined;
+const bridgePrompt = (message: string) => hostCalls?.prompt(message) ?? Promise.resolve(undefined);
+const insertAtCursor = (text: string) => bridgeCalls?.insertAtCursor?.(text) ?? Promise.resolve();
 
 function note(text: string): HTMLElement {
   const p = document.createElement("p");

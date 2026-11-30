@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewDefinition } from "./core/view.ts";
+import { type SilverBulletApi, silverBulletHost } from "../../silverware-core/src/host/silverbullet/silverbullet.ts";
 import type { Bridge } from "./index.ts";
+
+/** SilverBullet's API as the core's API page hands it, and what the database's own init page hands (a block put in) */
+type Api = SilverBulletApi & Pick<Bridge, "insertAtCursor">;
 import { memoryPages } from "./store/pages/testing.ts";
 
 const ROOT = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties: {}\n---\n";
@@ -12,7 +16,7 @@ function bridgeOf(pages: Record<string, string>, open: string) {
   const memory = memoryPages(pages, { open });
   const { editor, space, index } = memory.platform;
   const told: string[] = [];
-  const bridge: Bridge = {
+  const bridge: Api = {
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
     replaceRange: async (from, to, text) => void (await editor.replace(from, to, text)),
@@ -29,6 +33,7 @@ function bridgeOf(pages: Record<string, string>, open: string) {
     confirm: async () => true,
     prompt: async () => undefined,
     getConfig: async (_path, fallback) => fallback,
+    saveConfigPage: async () => {},
   };
   return { memory, bridge, told };
 }
@@ -48,13 +53,21 @@ const settle = () => vi.advanceTimersByTimeAsync(20);
 // module's, and each test has a space of its own
 let defineViews: typeof import("./index.ts").defineViews;
 let defineConverters: typeof import("./index.ts").defineConverters;
-let init: typeof import("./index.ts").init;
+// Started as Space Lua loads: SilverBullet's API handed to the core's host (one per window: per test, as its module), the
+// database started on it
+let init: (api: Api) => void;
 let render: typeof import("./index.ts").render;
 let resetDefinitions: typeof import("./index.ts").resetDefinitions;
 let runCommand: typeof import("./index.ts").runCommand;
 beforeEach(async () => {
   vi.resetModules();
-  ({ defineConverters, defineViews, init, render, resetDefinitions, runCommand } = await import("./index.ts"));
+  let start: typeof import("./index.ts").init;
+  ({ defineConverters, defineViews, init: start, render, resetDefinitions, runCommand } = await import("./index.ts"));
+  const made = silverBulletHost();
+  init = (api) => {
+    made.handed(api);
+    start({ insertAtCursor: api.insertAtCursor }, made.host);
+  };
 });
 
 afterEach(() => {

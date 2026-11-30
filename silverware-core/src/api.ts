@@ -58,3 +58,16 @@ export { Signal, action, batch, computed, createModel, effect, signal, untracked
  * @since 1.0
  */
 export { defineFunctions, defineSource, type DefinitionsReader, formulasAnew, readFunctions, readSources } from "./definitions.ts";
+
+/**
+ * The host the plugins run in (src/host.ts): its API handed over once by the core's API page, one platform and the few
+ * functions beyond it, for every plugin's binding; none where the core's binding made none (a test, the playground)
+ * @since 1.0
+ */
+export { host, type Host } from "./host.ts";
+
+/**
+ * A plugin's widget marked as ours and kept from what the host lays beside its own widgets (src/widgets.ts)
+ * @since 1.0
+ */
+export { ownWidget, OWN_WIDGET_ATTRIBUTE } from "./widgets.ts";

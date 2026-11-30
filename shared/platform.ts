@@ -132,8 +132,8 @@ export interface UserInterface {
   notify(message: string, options?: NotifyOptions): void;
   /** A question answered yes or no; `destructive`: something is lost if yes */
   ask?(message: string, options?: { readonly destructive?: boolean }): Awaitable<boolean>;
-  /** One of `choices` picked (in SilverBullet its own picker), undefined where none was */
-  pick?<T extends Choice>(label: string, choices: readonly T[]): Awaitable<T | undefined>;
+  /** One of `choices` picked (in SilverBullet its own picker), undefined where none was; `hint` said by its field */
+  pick?<T extends Choice>(label: string, choices: readonly T[], options?: { readonly hint?: string }): Awaitable<T | undefined>;
   /** The platform's UI loaded anew (for settings read only as a plugin starts) */
   reload?(): Awaitable<void>;
   /** What draws and picks icons (Silverware Icons, shared/icons.ts); none: its stand-in */

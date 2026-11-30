@@ -114,6 +114,11 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     await host.settingsIn("-- managed-by: silverware-x").save!({ "silverware.b": 2 }, { reload: false });
     expect(pages["Library/Config"]).toContain("-- managed-by: silverware-x\nconfig.set(\"silverware.b\", 2)");
     expect(asked).toEqual(["saved", 'saved {"silverware.b":2}']);
+    // Several blocks at once: one write
+    await host.saveSettingsIn([{ values: { "silverware.c": 1 } }, { values: { "silverware.d": [1] }, marker: "-- managed-by: silverware-x" }]);
+    expect(asked).toHaveLength(3);
+    expect(pages["Library/Config"]).toContain('config.set("silverware.c", 1)');
+    expect(pages["Library/Config"]).toContain('-- managed-by: silverware-x\nconfig.set("silverware.b", 2)\nconfig.set("silverware.d", { 1 })');
   });
 
   it("gives a widget's place, the files, the commands and markdown rendered where SilverBullet does; none where it does not", async () => {

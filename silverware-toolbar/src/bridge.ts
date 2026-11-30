@@ -1,6 +1,6 @@
-// The SilverBullet API Silverware Toolbar uses, handed over by the library
-// page's Space Lua (`editor.*` and `config.get`), so no SilverBullet internals
-// are needed.
+// The SilverBullet API Silverware Toolbar uses: in SilverBullet the core's host
+// and what the init page hands over of its own (host/silverbullet/index.ts
+// `bridgeOf`), so no SilverBullet internals are needed.
 import { favoriteItemOf, type FavoriteItem, type Favorites } from "./core/favorites.ts";
 import { defaultToolbars, type Toolbar, INPUTS, MAX_TOOLBARS, normalizedToolbars, type Placement, PLACEMENTS, type ShowWhen, SHOWS, validateToolbarName } from "./core/toolbars.ts";
 import { listOf } from "./lists.ts";
@@ -24,9 +24,9 @@ export type Bridge = {
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Optional, for the settings dialog: asks before closing it with changes (else the browser's confirm)
   readonly confirm?: (message: string) => boolean | Promise<boolean>;
-  // Optional, for the settings dialog: the configuration page read and saved (as SilverBullet's Configuration Manager saves it)
-  readonly readPage?: (name: string) => string | Promise<string>;
-  readonly saveConfigPage?: (text: string) => unknown;
+  // Optional, for the settings dialog: settings saved into several blocks of where the user keeps them, in one write (in
+  // SilverBullet the configuration page as its Configuration Manager saves it; a part's `marker` the toolbar's own block)
+  readonly saveSettingsIn?: (parts: readonly { readonly values: Readonly<Record<string, unknown>>; readonly marker?: string }[]) => unknown;
   // Optional: a store of its own instead of the configuration page (the playground's); values by path, undefined removes one
   readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
   // Optional: the page loaded anew, as a module turned on or off and the key need (else the window reloaded)

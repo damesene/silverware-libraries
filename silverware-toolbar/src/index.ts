@@ -1,9 +1,11 @@
 // Silverware Toolbar entry point, loaded by the init page's Space Lua:
-//   js.importFromSpace("Library/damesene/silverware-toolbar.js").init({ ... editor functions ... })
+//   js.importFromSpace("Library/damesene/silverware-toolbar.js").start({ ... what is its own ... })
+// (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
 import { applyLayers } from "../../shared/layers.ts";
 import { editorsOf } from "../../shared/editor.ts";
 import { iconsOf } from "../../shared/icons.ts";
-import { saveConfigPage, withConfigSettings } from "../../shared/configpage.ts";
+import { host as coreHost, type Host } from "silverware-core";
+import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import { actionsOf, customActionsAnew, defineCustomActions } from "./actions.ts";
 import { type Bridge, missingBridgeFunctions, OWN_MARKER, PATHS, readSettings, type Settings } from "./bridge.ts";
 import type { Action } from "./core/action.ts";
@@ -26,12 +28,28 @@ const slot = globalThis as unknown as Record<string, Controller | undefined>;
 let current: { readonly bridge: Bridge; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
 let settingsDialog: SettingsDialog | undefined;
 
+// The core's host's events followed once per window (a module evaluated again stops those of before)
+const EVENTS_KEY = "__silverwareToolbarEvents";
+
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the toolbar's own handed over (`own`);
+ * SilverBullet ready followed from the host, once per window
+ */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+  if (!given) throw new Error("Silverware Toolbar: Silverware Core gave no host (its API page did not run)");
+  const held = globalThis as unknown as Record<string, (() => void) | undefined>;
+  held[EVENTS_KEY]?.();
+  held[EVENTS_KEY] = given.onReady(() => scriptsLoaded());
+  return init(bridgeOf(given, own));
+}
+
+/** Started on a bridge (SilverBullet's through `start`, the playground's own) */
 export async function init(bridge: Bridge): Promise<void> {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
-    console.error(`Silverware Toolbar: the init page did not hand over ${missing.join(", ")}`);
+    console.error(`Silverware Toolbar: its bridge lacks ${missing.join(", ")}`);
     return;
   }
   const read = await readSettings(bridge);
@@ -145,7 +163,7 @@ function touchScreen(): boolean {
 
 /** Whether settings can be saved through the bridge (the configuration page, or a store of its own) */
 function canSaveIn(bridge: Bridge): boolean {
-  return !!bridge.saveSettings || (!!bridge.readPage && !!bridge.saveConfigPage);
+  return !!bridge.saveSettings || !!bridge.saveSettingsIn;
 }
 
 /** Whether the toolbar running has the settings read */
@@ -159,8 +177,8 @@ function sameSettings(running: Controller, settings: Settings): boolean {
   );
 }
 
-/** SilverBullet ready, its Space Lua loaded (`system:ready`, the init page's listener): the actions read anew, a script's commands among them */
-export function scriptsLoaded(): void {
+/** SilverBullet ready, its Space Lua loaded (the core's host: `system:ready`): the actions read anew, a script's commands among them */
+function scriptsLoaded(): void {
   slot[GLOBAL_KEY]?.refreshActions();
 }
 
@@ -201,21 +219,18 @@ export async function openSettings(): Promise<void> {
  * Configuration Manager's block (it shows them, Ctrl-,), the favourites in the
  * toolbar's own; or the bridge's own store (the playground's)
  */
-async function saveSettings(bridge: Bridge, values: Readonly<Record<string, unknown>>): Promise<void> {
+export async function saveSettings(bridge: Bridge, values: Readonly<Record<string, unknown>>): Promise<void> {
   if (bridge.saveSettings) {
     await bridge.saveSettings(values);
     return;
   }
-  if (!bridge.readPage || !bridge.saveConfigPage) throw new Error("no configuration page to save to");
+  if (!bridge.saveSettingsIn) throw new Error("no configuration page to save to");
   // Tables (the toolbars) in the toolbar's own block, the rest in the Configuration Manager's; a setting taken out
   // (undefined: a key of before, migrated) out of either, wherever it was written
   const { [PATHS.favorites]: favorites, ...scalars } = values;
   const gone = Object.fromEntries(Object.entries(values).filter(([, value]) => value === undefined));
   const tables = { ...gone, ...(PATHS.favorites in values ? { [PATHS.favorites]: favorites } : {}) };
-  await saveConfigPage(
-    { readPage: (name) => bridge.readPage!(name), saveConfigPage: (text) => bridge.saveConfigPage!(text) },
-    (text) => withConfigSettings(withConfigSettings(text, scalars), tables, OWN_MARKER),
-  );
+  await bridge.saveSettingsIn([{ values: scalars }, { values: tables, marker: OWN_MARKER }]);
 }
 
 /**

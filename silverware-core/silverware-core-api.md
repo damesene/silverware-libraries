@@ -27,6 +27,7 @@ if js and js.window then
     getSelection = editor.getSelection,
     setSelection = editor.setSelection,
     moveCursor = editor.moveCursor,
+    focus = editor.focus,
     undo = editor.undo,
     redo = editor.redo,
     reloadUI = editor.reloadUI,

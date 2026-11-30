@@ -12,6 +12,8 @@ export type Host = {
   readonly platform: Platform;
   /** Settings saved into a block of the plugin's own (`marker`, its first line), apart from the host's settings manager's */
   settingsIn(marker: string): Settings;
+  /** Settings saved into several blocks at once, one write (each `marker` a block of the plugin's own; none the settings manager's) */
+  saveSettingsIn(parts: readonly { readonly values: Readonly<Record<string, unknown>>; readonly marker?: string }[]): Promise<void>;
   /** Where an element of the editor is in the open document's text: which of blocks written alike a widget shows */
   readonly positionOf: PositionOf;
   /** The host's commands as it lists them, with their keys (each plugin's binding reads them) */

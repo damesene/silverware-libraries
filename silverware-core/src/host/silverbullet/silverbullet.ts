@@ -20,6 +20,8 @@ export type SilverBulletApi = {
   getSelection?(): Promise<{ readonly from: number; readonly to: number }>;
   setSelection?(from: number, to: number): Promise<void>;
   moveCursor?(at: number, center?: boolean): Promise<void>;
+  // The keyboard's focus given to the editor
+  focus?(): Promise<void>;
   // The editor's own undo and redo
   undo?(): Promise<void>;
   redo?(): Promise<void>;
@@ -173,6 +175,7 @@ export function silverBulletHost(): {
       moveCursor: async (at, center) => void (await latest?.moveCursor?.(at, center)),
       selection: async () => (latest?.getSelection ? latest.getSelection() : { from: 0, to: 0 }),
       select: async (from, to) => void (await latest?.setSelection?.(from, to)),
+      focus: async () => void (await latest?.focus?.()),
       undo: async () => void (await latest?.undo?.()),
       redo: async () => void (await latest?.redo?.()),
       open: (ref) => api.navigate(ref),
@@ -226,6 +229,9 @@ export function silverBulletHost(): {
   const host: Host = {
     platform,
     settingsIn: (marker) => settingsIn(marker),
+    // (One write, each block changed in turn: the configuration loaded again once)
+    saveSettingsIn: (parts) =>
+      saveConfigPage({ readPage: (name) => api.readPage(name), saveConfigPage: (text) => api.saveConfigPage(text) }, (text) => parts.reduce((written, part) => withConfigSettings(written, part.values, part.marker), text)),
     positionOf: async (element) => (latest?.posAtDOM ? positionOf(latest.posAtDOM)!(element) : undefined),
     commands: async () => (latest?.listCommands ? latest.listCommands() : []),
     renderMarkdown: async (text) => {

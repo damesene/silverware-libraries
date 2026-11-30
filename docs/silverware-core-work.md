@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | not started |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: unit 1 done (2026-11-30) |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,23 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 1 (2026-11-30)**: the core's host (`host()`, silverware-core/src/host.ts; its binding
+  src/host/silverbullet/silverbullet.ts): SilverBullet's API handed over once by the core's API page, first in its
+  block, and the six shared events told once; one `Platform` of them and `settingsIn`, `positionOf`, `commands`,
+  `renderMarkdown`, `prompt`, `files`, `indexIdle`, `onIndexSettled`, `onReady`; `ownWidget` (src/widgets.ts) kept
+  from SilverBullet's widget menu by the binding. Silverware Database moved onto it in the same commit (its
+  binding was the source of the code): its init page hands the other plugins' APIs and `insertAtCursor` alone, its
+  platform wraps the host with its settled index (step 9 moves that), `validatePageName` moved to the core.
+  Decisions in docs/silverware-core.md *Decided* (2026-11-30). Not yet moved, each with its plugin's unit:
+  shared/silverbullet/widgetmenu.ts and position.ts (the core's binding imports them meanwhile), shared/configpage.ts.
+  Tests: the binding's units, the database's index wiring (mutation-checked), silverware-core/ui-tests/host.spec.ts
+  (10 runs green); `test:ui:sb` of the core and Database 243 passed, `test:ui` 324 passed, verify 3397. One review
+  by a fresh agent; fixed: the handover first on the page, a refused notification caught, no `then` on the API's
+  proxy, the wiring tested, CLAUDE.md's text. Left: the database's checks of a host lacking `pick`, a selection,
+  the Mention Inbox now never fire (SilverBullet 3.0 has them all). Seen twice: codec.fuzz.test (Silverware Table)
+  timing out at 5 s in `verify` while a UI run loads the machine, green alone; a test given a time of its own needs
+  the user's permission, so it is left as it is.
+  **Next**: unit 2, Silverware Table.
 - **Step 3 (2026-11-29)**: its *Scope* done in one commit (part 1, the engine's move, and part 2, the definitions,
   were written in one working tree before part 1 was committed: one `feat(core)` commit, its bundles its own).
   - **The engine**: shared/formulas moved to silverware-core/src/formulas (`git mv`), built as

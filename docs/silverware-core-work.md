@@ -137,8 +137,8 @@ Read this first; the dated entries below are the record of what each item did an
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's
   pages: `init(bridge, host)` lists them by the core's host where the bridge lists none (its isolation test lets it
   import `silverware-core`; the import is in its main file alone, not its CodeMirror's). Icons' pages hand nothing
-  of SilverBullet: nothing to move. One review by a fresh agent: fine; fixed: stale docs; the fallback has no unit
-  test (its `pages()` is reached only through a field's completion), the UI tests of a `[[` typed cover it.
+  of SilverBullet: nothing to move. One review by a fresh agent: fine; fixed: stale docs, the fallback tested
+  (`withPages`, pages.test.ts; no UI test types a `[[` in our editor's field, said first wrongly here and corrected).
   `test:ui:sb` of Editor and Icons 11 passed, `test:ui` 5; verify 3407.
 - **Step 4, unit 7: Silverware Toolbar (2026-11-30)**: its init page hands only its own (`start`: the other plugins'
   APIs, the editor's completion, SilverBullet's own toolbar by a selection); SilverBullet ready from the core's

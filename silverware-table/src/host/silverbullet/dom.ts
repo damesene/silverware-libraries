@@ -1,6 +1,5 @@
 // Everything Silverware Table assumes about SilverBullet's rendered tables that is SilverBullet's own lives here, so a
 // SilverBullet update that changes it has one place to fix; the page's marks the rest reads (core/page.ts) told from here.
-import { besideNavPanels, watchNavPanels } from "../../../../shared/silverbullet/navpanels.ts";
 import { type PageMarks, setPageMarks } from "../../core/page.ts";
 
 // The element SilverBullet renders a markdown table into
@@ -28,9 +27,6 @@ export const NATIVE_ACTION_SELECTOR = "a[data-ref], [data-mention-name], button[
 export const SILVERBULLET_PAGE: PageMarks = {
   widgetSelector: WIDGET_SELECTOR,
   nativeActionSelector: NATIVE_ACTION_SELECTOR,
-  // (Its panels lying over the page: its space tree, from 3.0; the controls stay out of them)
-  besidePanels: (view, doc) => besideNavPanels(view, doc),
-  watchPanels: (doc, listener) => watchNavPanels(doc, listener),
 };
 
 setPageMarks(SILVERBULLET_PAGE);

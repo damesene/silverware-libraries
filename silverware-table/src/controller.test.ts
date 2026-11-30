@@ -4,6 +4,9 @@ import { STICKY_GAP } from "./core/layout.ts";
 import { bridge, PAGE, bodyTexts, cell, clickOn, controller, cursorMoves, editor, edits, flashes, flush, inInsertBand, key, pointInsert, press, renderPage, setText, setup, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "./testing/page.ts";
 import { insertRowWith, pinRowAt } from "./core/structure.ts";
 import { moveColumn } from "../../shared/table/ops.ts";
+// (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
+import { providePage } from "../../silverware-core/src/page.ts";
+import { navPanelsOf } from "../../silverware-core/src/host/silverbullet/navpanels.ts";
 
 describe("Controller", () => {
   useTablePage();
@@ -125,27 +128,72 @@ describe("Controller", () => {
   });
 
   it("hides the toolbar where a panel of SilverBullet's over the page leaves the table none of the view, not otherwise", async () => {
+    providePage({ panels: navPanelsOf(document) });
+    try {
+      await setup(`| A |\n|---|\n| 1 |\n`);
+      const bar = () => document.querySelector(".swt-bar")!;
+      // (jsdom lays nothing out: the table placed, the toolbar some width; the view the window's, 1024 px)
+      const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
+      const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
+      at(widget, 20, 392);
+      at(widget.querySelector("table")!, 20, 392);
+      Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
+      cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      expect(bar().classList.contains("swt-visible")).toBe(true);
+      expect(bar().classList.contains("swt-out-of-view")).toBe(false);
+      // The space tree over the table: none of it in view
+      const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+      at(tree, 0, 1000);
+      document.body.append(tree);
+      controller.toolbarChanged();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
+      // Gone again: the toolbar back
+      tree.remove();
+      controller.toolbarChanged();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    } finally {
+      providePage({});
+    }
+  });
+
+  it("places its controls again as the core's page tells a panel over the page came or went, nothing else told", async () => {
+    providePage({ panels: navPanelsOf(document) });
+    try {
+      await setup(`| A |\n|---|\n| 1 |\n`);
+      const bar = () => document.querySelector(".swt-bar")!;
+      const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
+      const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
+      at(widget, 20, 392);
+      at(widget.querySelector("table")!, 20, 392);
+      Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
+      cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      expect(bar().classList.contains("swt-out-of-view")).toBe(false);
+      // The space tree opened over the table (it scrolls and resizes nothing): the controller follows `page.panels.changed`
+      const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+      at(tree, 0, 1000);
+      document.body.append(tree);
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
+      tree.remove();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    } finally {
+      providePage({});
+    }
+  });
+
+  it("follows the core's panels while it runs, and no more once stopped", async () => {
     await setup(`| A |\n|---|\n| 1 |\n`);
-    const bar = () => document.querySelector(".swt-bar")!;
-    // (jsdom lays nothing out: the table placed, the toolbar some width; the view the window's, 1024 px)
-    const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
-    const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
-    at(widget, 20, 392);
-    at(widget.querySelector("table")!, 20, 392);
-    Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
-    cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    expect(bar().classList.contains("swt-visible")).toBe(true);
-    expect(bar().classList.contains("swt-out-of-view")).toBe(false);
-    // The space tree over the table: none of it in view
-    const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
-    at(tree, 0, 1000);
-    document.body.append(tree);
-    controller.toolbarChanged();
-    await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
-    // Gone again: the toolbar back
-    tree.remove();
-    controller.toolbarChanged();
-    await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    const watch = vi.fn<(listener: () => void) => () => void>();
+    const end = vi.fn();
+    watch.mockReturnValue(end);
+    // (Handed while the controller watches: the core's page watches the new panels at once)
+    providePage({ panels: { beside: (view) => view, overPage: () => false, watch } });
+    try {
+      expect(watch).toHaveBeenCalledTimes(1);
+      controller.stop();
+      expect(end).toHaveBeenCalledTimes(1);
+    } finally {
+      providePage({});
+    }
   });
 
   it("keeps the toolbar to icons, the rest in its ⋯ menu, destructive last", async () => {

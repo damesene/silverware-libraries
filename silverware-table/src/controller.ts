@@ -46,6 +46,7 @@ import {
   UI_CLASS,
 } from "./dom.ts";
 import { pageMarks, widgetSelector } from "./core/page.ts";
+import { page } from "silverware-core";
 import { ICONS } from "./icons.ts";
 import type { MenuBack, MenuEntry, MenuNaming } from "./menu.ts";
 import { floatingMenu, focusMenu } from "./core/menu.ts";
@@ -213,8 +214,8 @@ export class Controller implements TableHost {
   // When a press was last taken (a cell menu a touch opened, a feature's: takePress): its mouse events after it are no click on the cell
   private pressTakenAt = 0;
   private stopLongPress: (() => void) | undefined;
-  // The watch of SilverBullet's panels over the page, which the controls stay out of (viewBounds)
-  private stopNavPanels: (() => void) | undefined;
+  // The watch of the host's panels over the page (Silverware Core's `page.panels`), which the controls stay out of (viewBounds)
+  private stopPanels: (() => void) | undefined;
   private readonly metadata: Metadata;
   // Each table's rows as SilverBullet rendered them, in the document or not
   private readonly rows = new TableRows();
@@ -422,8 +423,12 @@ export class Controller implements TableHost {
     });
     this.observer.observe(this.doc.body, { childList: true, subtree: true });
     // A panel of SilverBullet's opened over the page (its space tree) scrolls and resizes nothing: the controls placed
-    // again, out of it
-    this.stopNavPanels = pageMarks().watchPanels(this.doc, this.queueStickyUpdate);
+    // again, out of it, as the core's page tells it (not as the subscription starts: nothing has moved then)
+    let panelsSeen = false;
+    this.stopPanels = page.panels.changed.subscribe(() => {
+      if (panelsSeen) this.queueStickyUpdate();
+      panelsSeen = true;
+    });
     this.featuresStarted = this.startFeatures();
     void this.scan();
     void this.refreshSettings();
@@ -475,7 +480,7 @@ export class Controller implements TableHost {
     win.removeEventListener("contextmenu", this.onContextMenu, true);
     win.removeEventListener("pointerdown", this.onPointerDown, true);
     this.stopLongPress?.();
-    this.stopNavPanels?.();
+    this.stopPanels?.();
     delete this.doc.documentElement.dataset.swtPointer;
     win.removeEventListener("dblclick", this.onDoubleClick, true);
     win.removeEventListener("scroll", this.onScroll, true);

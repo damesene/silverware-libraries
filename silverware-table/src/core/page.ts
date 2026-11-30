@@ -1,18 +1,14 @@
 // What Silverware Table reads of the page its tables are drawn in that is the host's (in SilverBullet: its table
-// widget's class, the elements of its own a press is left to, its panels lying over the page): told by the host's
-// binding as it loads (host/silverbullet/dom.ts), so nothing outside the binding names them (docs/silverware-core.md,
-// *SilverBullet kept apart*).
-import type { Rect } from "./geometry.ts";
+// widget's class, the elements of its own a press is left to): told by the host's binding as it loads
+// (host/silverbullet/dom.ts), so nothing outside the binding names them (docs/silverware-core.md, *SilverBullet kept
+// apart*). The host's panels lying over the page are Silverware Core's page geometry (`page.panels`, one watcher for
+// every plugin), read by core/geometry.ts and the controller.
 
 export type PageMarks = {
   /** The element a table is drawn in by the host (a widget) */
   readonly widgetSelector: string;
   /** Elements in a table with the host's own action on a press (links, mentions, buttons): their presses left alone */
   readonly nativeActionSelector: string;
-  /** The page's view less the host's panels lying over it */
-  besidePanels(view: Rect, doc: Document): Rect;
-  /** Told as one of those panels comes, goes or moves; the function given back stops it */
-  watchPanels(doc: Document, listener: () => void): () => void;
 };
 
 let marks: PageMarks | undefined;

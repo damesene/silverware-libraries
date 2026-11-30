@@ -33,8 +33,8 @@ export function allSources(): string[] {
 
 /**
  * A file's code without its comments, strings and templates kept (each comment's text blanked, its lines kept, so a
- * place still has its line). A regular expression's literal is read as code: a `//` or a quote in one may be misread,
- * where none of the markers read is.
+ * place still has its line). A regular expression's literal is kept whole, so a quote or a `//` in it starts nothing: a
+ * `/` is one where what comes before it cannot end a value (an operator, an opening bracket, a keyword, the start).
  */
 export function codeOf(text: string): string {
   let out = "";
@@ -49,6 +49,18 @@ export function codeOf(text: string): string {
       const stop = end < 0 ? text.length : end + 2;
       out += text.slice(i, stop).replace(/[^\n]/g, "");
       i = stop;
+    } else if (c === "/" && startsRegex(out)) {
+      // (To its closing `/`, not one in a character class nor escaped, on its line)
+      let j = i + 1;
+      let inClass = false;
+      while (j < text.length && text[j] !== "\n" && (inClass || text[j] !== "/")) {
+        if (text[j] === "\\") j++;
+        else if (text[j] === "[") inClass = true;
+        else if (text[j] === "]") inClass = false;
+        j++;
+      }
+      out += text.slice(i, j + 1);
+      i = j + 1;
     } else if (c === '"' || c === "'" || c === "`") {
       let j = i + 1;
       while (j < text.length && text[j] !== c) {
@@ -64,6 +76,14 @@ export function codeOf(text: string): string {
     }
   }
   return out;
+}
+
+/** Whether a `/` after the code read so far starts a regular expression's literal (no value ends just before it) */
+function startsRegex(before: string): boolean {
+  const trimmed = before.replace(/\s+$/, "");
+  if (!trimmed) return true;
+  if (/[(,=:[!&|?{};+\-*%<>~^]$/.test(trimmed)) return true;
+  return /\b(return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await)$/.test(trimmed);
 }
 
 export const read = (path: string) => readFileSync(join(ROOT, path), "utf8");

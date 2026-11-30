@@ -12,7 +12,6 @@ import { allSources, codeOf, read } from "./sourcecode.ts";
 /** Today's leaks, `<file>: <marker>` with the step that moves it */
 const LEAKS: Readonly<Record<string, string>> = {
   // silverware-assets
-  "silverware-assets/src/model/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // silverware-assets-docx
   // silverware-assets-xlsx
   // silverware-chart
@@ -90,6 +89,10 @@ describe("reading code", () => {
     expect(composing("silverware-x/src/index.ts: imports ./host/silverbullet/index.ts")).toBe(true);
     expect(composing("silverware-x/src/index.ts: imports ./host/silverbullet/grid.ts")).toBe(false);
     expect(composing("silverware-x/src/other.ts: imports ./host/silverbullet/index.ts")).toBe(false);
+  });
+
+  it("reads a regular expression's literal as one: a quote in it starts no string, the comments after it still comments", () => {
+    expect(hostMarkers(codeOf('if (/[\\\\:*?"<>|]/.test(name)) return 1;\nconst a = x / 2 / 3;\n// Library/Config\nconst b = "sb-root";\n'))).toEqual(['"sb-root"']);
   });
 
   it("leaves a class merely holding sb (swb-, a word), and comments", () => {

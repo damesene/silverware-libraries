@@ -1,6 +1,6 @@
 # Silverware Editor
 
-A markdown editor for the other plugins (prefix `swe-`, API under `silverware.editor`), CodeMirror 6 underneath and never shown: the plugins see `TextEditor` (`shared/editor.ts`). The plan, the probe's results and the decisions: [docs/silverware-editor.md](../docs/silverware-editor.md). User docs: `silverware-editor.md`; `-api.md` (priority 50: `silverware.editor.api`), `-init.md` (the space's pages handed over; CodeMirror loaded when idle).
+A markdown editor for the other plugins (prefix `swe-`, API under `silverware.editor`), CodeMirror 6 underneath and never shown: the plugins see `TextEditor` (`shared/editor.ts`). The plan, the probe's results and the decisions: [docs/silverware-editor.md](../docs/silverware-editor.md). User docs: `silverware-editor.md`; `-api.md` (priority 50: `silverware.editor.api`), `-init.md` (CodeMirror loaded when idle; the space's pages are Silverware Core's host's).
 
 ## Mental model
 
@@ -10,7 +10,7 @@ A markdown editor for the other plugins (prefix `swe-`, API under `silverware.ed
 - **Links** (docs/silverware-editor-links.md): a link drawn as a link pressed (not its markdown shown) is its user's to follow, `EditorOptions.openLink` (its markdown; a new tab by Ctrl, Cmd or the middle button), the caret not moved; an Alt+press the editor's; none given, a press puts the caret. An escape's backslash hidden where the selection is not on it, as the page draws it.
 - **Keys**: the plugin's keys first, but Esc closes a completion shown before the plugin's Esc; a key its `run` does not take goes on. `setText` is no step of the history (a plugin's text put in is no edit of the user's). The `[[` completion's pages are read again after 10 s.
 - **Companions** (`COMPANION_ATTRIBUTE`, shared/editor.ts `companionBlur`): the focus gone to an element acting on the editor (Silverware Toolbar's popup) is not the editor left; told once it goes elsewhere, or to nothing (looked at every 500 ms: a companion taken away tells nothing).
-- **No SilverBullet but what the init page hands over** (`listPages`, for `[[links]]` completed); its look by SilverBullet's CSS variables (the theme in `src/codemirror.ts`).
+- **No SilverBullet but the core's host's pages** (`listPages`, for `[[links]]` completed: the core's host's `space.list` where the bridge hands none); its look by SilverBullet's CSS variables (the theme in `src/codemirror.ts`).
 
 ## Verified in SilverBullet (2.12.1 and main, 2026-11-14, a probe of a second CodeMirror in a grid)
 

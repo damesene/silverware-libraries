@@ -5,6 +5,7 @@
 import { EDITOR_VERSION, type EditingSurface, type Editors, ownHistory, textareaEditor, type TextEditor } from "../../shared/editor.ts";
 import { type CodeMirror, codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import type { EditorView } from "@codemirror/view";
+import { host as coreHost, type Host } from "silverware-core";
 
 const CODEMIRROR_FILE = "./silverware-editor-codemirror.js";
 // How long CodeMirror not loaded is believed before it is asked again (ms)
@@ -40,7 +41,7 @@ let current: Bridge = {};
 const PAGES_MS = 10_000;
 let pagesRead: { readonly at: number; readonly names: Promise<readonly string[]> } | undefined;
 
-/** The space's pages' names, as the init page hands them over (each a name, or a page object with its `name`), read again after `PAGES_MS` */
+/** The space's pages' names, as the bridge lists them (each a name, or a page object with its `name`; the core's host's), read again after `PAGES_MS` */
 function pages(): Promise<readonly string[]> {
   if (pagesRead && Date.now() - pagesRead.at < PAGES_MS) return pagesRead.names;
   const names = (async () => {
@@ -93,9 +94,12 @@ export const api: Editors = {
   },
 };
 
-/** Started by the init page (again as Space Lua loads again): SilverBullet's space handed over, CodeMirror loaded when idle */
-export function init(bridge: Bridge): void {
-  current = bridge;
+/**
+ * Started by the init page (again as Space Lua loads again), CodeMirror loaded when idle: the space's pages the core's
+ * host's (`given`) where the bridge lists none (SilverBullet's API is the core's, handed over once by its API page)
+ */
+export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
+  current = bridge.listPages || !given ? bridge : { ...bridge, listPages: async () => given.platform.space.list() };
   const win = globalThis as typeof globalThis & { requestIdleCallback?: (run: () => void) => void };
   const load = () => void loadCodeMirror().catch((error: unknown) => console.error("Silverware Editor: CodeMirror could not be loaded", error));
   if (win.requestIdleCallback) win.requestIdleCallback(load);

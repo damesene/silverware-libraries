@@ -33,7 +33,8 @@ describe("isolation", () => {
   const ALLOWED = ["shared/editor.ts", "shared/keys.ts", "shared/markdown/inline.ts"];
   it("imports of shared/ the editor's contract and a line's marks alone, no other plugin's code", () => {
     for (const file of files(SRC)) {
-      const outside = imports(file).filter((path) => path.startsWith("shared/") || path.startsWith("silverware-") || path.startsWith(".."));
+      // (Silverware Core's public module is every plugin's)
+      const outside = imports(file).filter((path) => path.startsWith("shared/") || (path.startsWith("silverware-") && path !== "silverware-core") || path.startsWith(".."));
       expect(outside.filter((path) => !ALLOWED.includes(path)), relative(SRC, file)).toEqual([]);
     }
     for (const allowed of ALLOWED) {

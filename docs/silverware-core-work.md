@@ -134,6 +134,9 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2, the viewers' bindings (2026-11-30)**: DOCX's and XLSX's kept keys made in a binding each
+  (`src/host/silverbullet/index.ts` `keyKeptOf`), their reader and type typed by shared/docreader.ts' new `KeyKept`.
+  One review by a fresh agent: fine. `test:ui:sb` of both 14 passed; verify 3408.
 - **Step 4, unit 2, Table's binding (2026-11-30)**: SilverBullet's widget class, a cell's alignment, the elements it
   acts on itself and its panels moved from src/dom.ts into src/host/silverbullet/dom.ts, told to the controller and the
   core as the page's marks (src/core/page.ts, set as the binding loads, `import "./dom.ts"` in binding.ts); its widgets
@@ -146,7 +149,7 @@ Read this first; the dated entries below are the record of what each item did an
   API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
   done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
   entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
-  11, Toolbar 8, Assets 6, Table 4 (moved since: 48 left), Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2: an entry importing several of its
+  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since: 42 left; an entry importing several of its
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
   `posAtDOM` in the bridges). Also left: shared/silverbullet/position.ts into the core's binding (widgetmenu.ts moved
   since, every plugin marking its widgets by `ownWidget`), and

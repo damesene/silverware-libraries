@@ -3,7 +3,8 @@
 // plugin's and the core's src/ outside `host/`, entry files included, and shared/ outside shared/silverbullet/, are
 // read for SilverBullet's markers in their code (comments aside): an import of shared/silverbullet/ or of a
 // `host/silverbullet/` (but the entry's of its own binding's `index.ts`: the entry composes it with the rest); a string starting with `sb-` or holding `.sb-` or `#sb-` (its classes and ids); `Library/` (its
-// pages' places); `importFromSpace`, `posAtDOM`; its events' names. Each hit fails unless the list below names it,
+// pages' places); `importFromSpace`, `posAtDOM` (but a method's call, `view.posAtDOM(…)`, in a file importing
+// `@codemirror/view`: CodeMirror's own, Silverware Editor's editor's); its events' names. Each hit fails unless the list below names it,
 // today's leaks each with the step of docs/silverware-core-work.md that moves it into a binding; the list is empty at
 // the end.
 import { describe, expect, it } from "vitest";
@@ -17,8 +18,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   // silverware-chart
   // silverware-database
   // silverware-editor
-  "silverware-editor/src/codemirror.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
-  "silverware-editor/src/livepreview.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
   // silverware-layout
   // silverware-table
   // silverware-tags
@@ -38,7 +37,9 @@ export function hostMarkers(code: string): string[] {
     if (text.includes("Library/")) found.add('"Library/"');
     for (const event of EVENTS) if (text.includes(event)) found.add(`"${event}"`);
   }
-  for (const name of ["importFromSpace", "posAtDOM"]) if (new RegExp(`\\b${name}\\b`).test(code)) found.add(name);
+  // (A method's call where CodeMirror's view is imported: its own `posAtDOM`, not SilverBullet's `editor.posAtDOM`)
+  const own = /\bfrom\s+["']@codemirror\/view["']/.test(code) ? code.replace(/\.\s*posAtDOM\s*\(/g, ".(") : code;
+  for (const name of ["importFromSpace", "posAtDOM"]) if (new RegExp(`\\b${name}\\b`).test(own)) found.add(name);
   return [...found];
 }
 
@@ -62,8 +63,8 @@ describe("SilverBullet kept apart", () => {
     expect(found.filter((entry) => !(entry in LEAKS))).toEqual([]);
   });
 
-  it("lists each leak with its step, or as not SilverBullet's", () => {
-    for (const [entry, why] of Object.entries(LEAKS)) expect(why, entry).toMatch(/^(until step 4|not SilverBullet's): /);
+  it("lists each leak with its step", () => {
+    for (const [entry, why] of Object.entries(LEAKS)) expect(why, entry).toMatch(/^until step \d+: /);
   });
 
   it("lists no leak that is gone (an entry leaves as its step moves it)", () => {
@@ -92,6 +93,14 @@ describe("reading code", () => {
 
   it("reads a regular expression's literal as one: a quote in it starts no string, the comments after it still comments", () => {
     expect(hostMarkers(codeOf('if (/[\\\\:*?"<>|]/.test(name)) return 1;\nconst a = x / 2 / 3;\n// Library/Config\nconst b = "sb-root";\n'))).toEqual(['"sb-root"']);
+  });
+
+  it("takes CodeMirror's own posAtDOM, a method's call in a file importing @codemirror/view, for none; a bare one, or one elsewhere, still a hit", () => {
+    const cm = 'import type { EditorView } from "@codemirror/view";\n';
+    expect(hostMarkers(`${cm}const at = view.posAtDOM(node);\nconst b = shown . posAtDOM (x);\n`)).toEqual([]);
+    expect(hostMarkers(`${cm}const at = posAtDOM(node);\n`)).toEqual(["posAtDOM"]);
+    expect(hostMarkers(`${cm}const f = editor.posAtDOM;\n`)).toEqual(["posAtDOM"]);
+    expect(hostMarkers("const at = view.posAtDOM(node);\n")).toEqual(["posAtDOM"]);
   });
 
   it("leaves a class merely holding sb (swb-, a word), and comments", () => {

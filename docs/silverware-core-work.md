@@ -141,7 +141,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); unit 1 done; unit 2 next |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 and 2 done; unit 3 next |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -161,6 +161,11 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 5, unit 2, CodeMirror's `posAtDOM` told apart (2026-11-30)**: scripts/hostisolation.test.ts reads a method's
+  call `.posAtDOM(` in a file importing `@codemirror/view` as CodeMirror's own (Silverware Editor's `codemirror.ts` and
+  `livepreview.ts`, its `view.posAtDOM`); a bare `posAtDOM`, a member read without a call, or a call in a file without
+  that import is still a hit (its reading test). `LEAKS` is empty; its "not SilverBullet's" category went, an entry
+  now only `until step N:`. docs/silverware-core.md, *The test*, says so. Next: unit 3.
 - **Step 5, unit 1, the core's test host (2026-11-30)**: a third entry of the core, `silverware-core/src/testing.ts`
   (`silverware-core/testing`): `testHost(options)` gives the real `silverBulletHost()` handed a SilverBullet API in
   memory (src/host/silverbullet/testing.ts: pages read, written, deleted, listed, renamed and renamed by a prefix; the

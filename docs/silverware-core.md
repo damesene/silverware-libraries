@@ -259,7 +259,9 @@ plugin's few own pieces.
   (imports of shared/silverbullet/ or of a `host/silverbullet/`; a string
   literal starting with `sb-` or holding `.sb-` or `#sb-`, so a class or an
   id given bare is caught as a selector is; `Library/`, `js.importFromSpace`,
-  `posAtDOM`, its event names);
+  `posAtDOM`, its event names; a method's call `view.posAtDOM(…)` in a file
+  importing `@codemirror/view` is CodeMirror's own, no hit: Silverware Editor's
+  editor, step 5);
   each hit fails it unless the test's list names it, the list naming today's
   leaks with the step that moves each (docs/silverware-core-work.md) and empty
   at the end. Comments saying what SilverBullet does (the markdown read "as

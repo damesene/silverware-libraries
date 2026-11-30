@@ -21,7 +21,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     listPages: () => space.list(),
     flash: (message, type) => ui.notify(message, type ? { type } : undefined),
     // Where an element of the editor is in the page's text: which embed or link a widget of the editor is
-    posAtDOM: (element) => given.positionOf(element),
+    positionOf: (element) => given.positionOf(element),
     getConfig: (path, fallback) => settings.get(path, fallback),
     confirm: async (message) => Boolean(await ui.ask!(message)),
     // The settings window: saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)

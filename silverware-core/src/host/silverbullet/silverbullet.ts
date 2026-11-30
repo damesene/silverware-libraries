@@ -5,7 +5,7 @@
 // its functions are made anew).
 import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
 import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../../../../shared/platform.ts";
-import { positionOf } from "../../../../shared/silverbullet/position.ts";
+import { positionOf } from "./position.ts";
 import { keepFromWidgetMenu } from "./widgetmenu.ts";
 import type { Host } from "../../host.ts";
 

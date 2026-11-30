@@ -13,7 +13,6 @@ import type { Rendered, RenderedItem } from "../../../../shared/rendered.ts";
 import { ASSETS_PATH } from "../../model/settings.ts";
 import type { FileFacts } from "../../core/stored.ts";
 import { documentUrl, pageNamesOf } from "../../../../shared/silverbullet/platform.ts";
-import { positionOf } from "../../../../shared/silverbullet/position.ts";
 import { editorSheetArea } from "../../../../shared/silverbullet/editorarea.ts";
 
 const FRAME = ".sb-inline-content";
@@ -113,8 +112,8 @@ export function drawnTarget(frame: HTMLElement): { readonly target: string; read
 }
 
 export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: Document, rendered: Rendered) {
-  // Where an element of the editor is in the page's text, as SilverBullet's editor says (editor.posAtDOM)
-  const position = positionOf(bridge.posAtDOM);
+  // Where an element of the editor is in the page's text, as SilverBullet's editor says (the core's host's)
+  const position = bridge.positionOf;
   // What is drawn outside the editor, as last told: each element's item (its place, its room)
   const told = new WeakMap<HTMLElement, RenderedItem>();
   const remember = (items: readonly RenderedItem[]) => {

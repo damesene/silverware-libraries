@@ -4,6 +4,8 @@
 // Layout's API: host/silverbullet/index.ts `bridgeOf`), so no SilverBullet
 // internals are needed.
 
+import type { PositionOf } from "../../shared/placed.ts";
+
 export type Bridge = {
   readonly getText: () => string | Promise<string>;
   readonly getCurrentPage: () => string | Promise<string>;
@@ -18,8 +20,8 @@ export type Bridge = {
   readonly filterBox?: (label: string, options: readonly Record<string, unknown>[]) => unknown;
   // Optional: without it, settings keep their defaults
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
-  // Where an element of the editor is in the page's text (editor.posAtDOM, shared/silverbullet/position.ts)
-  readonly posAtDOM?: (element: Element) => unknown;
+  // Where an element of the editor is in the page's text (the core's host's: which of two charts written alike a widget shows)
+  readonly positionOf?: PositionOf;
   // Optional, Silverware Table's (silverware.table.tables and onWrite), where it is installed
   readonly tables?: (text: string) => unknown;
   readonly onWrite?: (listener: (text: string, context: never) => unknown) => unknown;

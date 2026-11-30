@@ -3,7 +3,6 @@
 // then a code widget defined for each of `languages()`, rendering `render(…)`; SilverBullet's API and the page's edits
 // are the core's host's (host/silverbullet/index.ts).
 import { applyLayers } from "../../shared/layers.ts";
-import { positionOf } from "../../shared/silverbullet/position.ts";
 import { host as coreHost, type Host, ownWidget } from "silverware-core";
 import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import { layoutOf } from "../../shared/layout.ts";
@@ -66,7 +65,7 @@ export async function init(bridge: Bridge): Promise<void> {
     loadChart,
     table: tableApi(bridge),
     layout: layoutOf(bridge.layout),
-    positionOf: positionOf(bridge.posAtDOM),
+    positionOf: bridge.positionOf,
   });
 }
 

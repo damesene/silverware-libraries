@@ -2,6 +2,8 @@
 // own (host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API,
 // where it is installed. Only index.ts and host/silverbullet/ read it.
 
+import type { PositionOf } from "../../shared/placed.ts";
+
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
   readonly getCurrentPage: () => string | Promise<string>;
@@ -15,8 +17,8 @@ export type Bridge = {
   readonly listPages: () => unknown;
   // A notification
   readonly flash: (message: string, type?: "info" | "error") => unknown;
-  // Optional: where an element of the editor is in the page's text (editor.posAtDOM): which embed a widget is
-  readonly posAtDOM?: (element: Element) => unknown;
+  // Optional: where an element of the editor is in the page's text (the core's host's): which embed a widget is
+  readonly positionOf?: PositionOf;
   // Optional: without it, settings keep their defaults
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Optional, for the settings window: asks before closing it with changes (else the browser's confirm)

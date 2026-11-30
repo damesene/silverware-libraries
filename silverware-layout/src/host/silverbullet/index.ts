@@ -28,7 +28,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     // The dialog's settings, saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)
     saveSettings: (values, marker) => (marker ? given.settingsIn(marker) : settings).save!(values),
     moveCursor: (at, center) => editor.moveCursor!(at, center),
-    posAtDOM: (element) => given.positionOf(element),
+    positionOf: (element) => given.positionOf(element),
     getCursor: () => editor.cursor!(),
     getSelection: () => editor.selection!(),
     // Wrap in grid's picks: the option picked given back by its index, as SilverBullet's filter box gives it

@@ -25,7 +25,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     },
     getConfig: (path, fallback) => settings.get(path, fallback),
     // Where an element of the editor is in the page's text: which of two charts written alike a widget shows
-    posAtDOM: (element) => given.positionOf(element),
+    positionOf: (element) => given.positionOf(element),
     ...own,
   };
 }

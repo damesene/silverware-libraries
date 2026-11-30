@@ -35,7 +35,7 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 
 ## Verified in SilverBullet (local 2.12.1 of main, 2026-11-01, unless said)
 
-- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the init page hands the page's text to `pageModified`).
+- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the core's host's `onModified`, the page's text and name read together, `pageModified`; SilverBullet's API is the core's host's, made Chart's `Bridge` by `host/silverbullet/index.ts` `bridgeOf`, the init page handing Silverware Table's and Layout's APIs to `start`).
 - SilverBullet renders each code widget twice, one element never attached.
 - A click on a chart does not open its markdown; SilverBullet's widget menu shows at its top right (`.sb-widget-menu-bar`).
 - A page's cursor starts at its first line, so a block there shows its markdown (the UI tests start pages with a heading).

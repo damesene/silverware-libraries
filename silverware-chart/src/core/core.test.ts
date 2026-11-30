@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_NAMES, type ModuleName } from "../bridge.ts";
 import { customFormatsAnew, defineCustomFormats, formatsOf } from "../custom.ts";
-import { render, start } from "../index.ts";
+import { render, startOn as start } from "../index.ts";
 import { tablesOf } from "../sources/markdown.ts";
 import type { Controller } from "./controller.ts";
 import type { NamedTable, TableApi, TextEdit, WriteContext, WrittenTable } from "./module.ts";

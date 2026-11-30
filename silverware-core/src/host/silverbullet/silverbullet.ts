@@ -65,7 +65,7 @@ export type SilverBulletApi = {
   confirm(message: string, options?: { readonly destructive?: boolean }): Promise<boolean>;
   prompt(message: string, value?: string): Promise<string | undefined>;
   // SilverBullet's filter box (editor.filterBox): the option picked, nothing where none was; `hint` under its field
-  filterBox?(label: string, options: readonly { readonly name: string; readonly description?: string; readonly index: number }[], hint?: string): Promise<unknown>;
+  filterBox?(label: string, options: readonly { readonly name: string; readonly description?: string; readonly hint?: string; readonly index: number }[], hint?: string): Promise<unknown>;
   getConfig(path: string, fallback: unknown): Promise<unknown>;
   // SilverBullet's commands and their shortcuts (system.listCommands)
   listCommands?(): Promise<unknown>;
@@ -213,7 +213,7 @@ export function silverBulletHost(): {
       // The filter box gives back the option picked, found by the index it was given
       pick: async <T extends Choice>(label: string, choices: readonly T[], options?: { readonly hint?: string }) => {
         if (!latest?.filterBox) return undefined;
-        const listed = choices.map((choice, index) => ({ name: choice.name, ...(choice.description ? { description: choice.description } : {}), index }));
+        const listed = choices.map((choice, index) => ({ name: choice.name, ...(choice.description ? { description: choice.description } : {}), ...(choice.hint ? { hint: choice.hint } : {}), index }));
         const picked = (await latest.filterBox(label, listed, options?.hint)) as { index?: unknown } | undefined;
         return typeof picked?.index === "number" ? choices[picked.index] : undefined;
       },

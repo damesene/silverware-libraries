@@ -1,10 +1,11 @@
 // Silverware Chart entry point, loaded by the init page's Space Lua:
-//   js.importFromSpace("Library/damesene/silverware-chart.js").init({ ... the bridge ... })
-// then a code widget defined for each of `languages()`, rendering `render(…)`,
-// and the page's edits told to `pageModified(…)`.
+//   js.importFromSpace("Library/damesene/silverware-chart.js").start({ ... the other plugins' APIs ... })
+// then a code widget defined for each of `languages()`, rendering `render(…)`; SilverBullet's API and the page's edits
+// are the core's host's (host/silverbullet/index.ts).
 import { applyLayers } from "../../shared/layers.ts";
 import { positionOf } from "../../shared/silverbullet/position.ts";
-import { keepFromWidgetMenu } from "../../shared/silverbullet/widgetmenu.ts";
+import { host as coreHost, type Host, ownWidget } from "silverware-core";
+import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import { layoutOf } from "../../shared/layout.ts";
 import { type Bridge, listOf, missingBridgeFunctions, readSettings, type Settings } from "./bridge.ts";
 import { Controller } from "./core/controller.ts";
@@ -22,14 +23,32 @@ const slot = globalThis as unknown as Record<string, Controller | undefined>;
 // Chart.js, a file beside the bundle (the library page's files: install it there), loaded the first time a chart is drawn
 const loadChart = (): Promise<ChartConstructor> => import(new URL("./silverware-chart-chartjs.js", import.meta.url).href).then((m: { Chart: ChartConstructor }) => m.Chart);
 
+// The core's host's events followed once per window (a module evaluated again stops those of before)
+const EVENTS_KEY = "__silverwareChartEvents";
+
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the other plugins' APIs handed over
+ * (`own`); the page's edits followed from the host, once per window
+ */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+  if (!given) throw new Error("Silverware Chart: Silverware Core gave no host (its API page did not run)");
+  const held = globalThis as unknown as Record<string, (() => void) | undefined>;
+  held[EVENTS_KEY]?.();
+  // (The text and the page's name asked together, as the init page's Lua read them one after the other)
+  const { editor } = given.platform;
+  held[EVENTS_KEY] = given.onModified(() => void Promise.all([editor.text(), editor.documentName()]).then(([text, page]) => pageModified(String(text), String(page)), () => {}));
+  return init(bridgeOf(given, own));
+}
+
+/** Started on a bridge (SilverBullet's through `start`, a test's own) */
 export async function init(bridge: Bridge): Promise<void> {
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
-    console.error(`Silverware Chart: the init page did not hand over ${missing.join(", ")}`);
+    console.error(`Silverware Chart: its bridge lacks ${missing.join(", ")}`);
     return;
   }
   const { replaceRange, getCursor, moveCursor, flash, filterBox } = bridge;
-  start(document, await readSettings(bridge), {
+  startOn(document, await readSettings(bridge), {
     getText: async () => String(await bridge.getText()),
     getCurrentPage: async () => String(await bridge.getCurrentPage()),
     readPage: async (name) => String(await bridge.readPage(name)),
@@ -66,7 +85,7 @@ function tableApi(bridge: Bridge): TableApi | undefined {
 }
 
 /** The core and the modules on, over a host's API (SilverBullet's, or the playground's) */
-export function start(doc: Document, settings: Settings, env: Omit<ConstructorParameters<typeof Controller>[1], "height">): Controller {
+export function startOn(doc: Document, settings: Settings, env: Omit<ConstructorParameters<typeof Controller>[1], "height">): Controller {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(doc);
   const before = slot[GLOBAL_KEY];
@@ -95,7 +114,7 @@ export function render(language: string, text: string, page: string, still = fal
     // (Space Lua loaded again while it was drawn: drawn by the controller started since, the one the page's charts are)
     if (slot[GLOBAL_KEY] !== controller) return render(language, text, page, still);
     // (SilverBullet's ⋮ beside a widget offers nothing that fits a chart: shared/silverbullet/widgetmenu.ts)
-    if (element) keepFromWidgetMenu(element);
+    if (element) ownWidget(element);
     return element;
   });
 }
@@ -130,8 +149,8 @@ export function codeBlock(language: string, text: string): HTMLElement {
   return pre;
 }
 
-/** The page open was edited (the init page's editor:pageModified listener): the charts on it follow their sources */
-export function pageModified(text: string, page: string): void {
+/** The page open was edited (the core's host: editor:pageModified): the charts on it follow their sources */
+function pageModified(text: string, page: string): void {
   slot[GLOBAL_KEY]?.pageModified(String(text), String(page));
 }
 

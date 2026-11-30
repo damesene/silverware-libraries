@@ -148,8 +148,8 @@ export type NotifyOptions = {
   readonly actions?: readonly { readonly name: string; readonly run: () => unknown }[];
 };
 
-/** One of the choices `UserInterface.pick` offers */
-export type Choice = { readonly name: string; readonly description?: string };
+/** One of the choices `UserInterface.pick` offers: its name, a line under it, a word beside it (`hint`) */
+export type Choice = { readonly name: string; readonly description?: string; readonly hint?: string };
 
 /** The settings, by path (`silverware.<plugin>.<setting>`) */
 export interface Settings {

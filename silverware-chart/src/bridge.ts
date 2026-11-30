@@ -1,7 +1,8 @@
-// The SilverBullet API Silverware Chart uses, handed over by the library
-// page's Space Lua (editor.*, space.readPage, config.get, and Silverware
-// Table's silverware.table.tables and onWrite where it is installed), so no
-// SilverBullet internals are needed.
+// The SilverBullet API Silverware Chart uses: in SilverBullet the core's host
+// and what the init page hands over of its own (Silverware Table's
+// silverware.table.tables and onWrite where it is installed, Silverware
+// Layout's API: host/silverbullet/index.ts `bridgeOf`), so no SilverBullet
+// internals are needed.
 
 export type Bridge = {
   readonly getText: () => string | Promise<string>;

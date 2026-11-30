@@ -3,7 +3,7 @@ tags: meta
 ---
 # Silverware Chart init
 
-What starts [Silverware Chart](silverware-chart.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's editor and space API, a code widget for each language charts are written in, its commands and the events it follows. It is installed with the library; its Space Lua API is [silverware-chart-api](silverware-chart-api.md).
+What starts [Silverware Chart](silverware-chart.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), a code widget for each language charts are written in and its commands. It is installed with the library; its Space Lua API is [silverware-chart-api](silverware-chart-api.md).
 
 ```space-lua
 -- priority: -10
@@ -40,26 +40,12 @@ config.define("silverware.chart", {
   },
 })
 
--- Silverware Chart only uses the public editor, space and config API (and Silverware Table's), handed over here
+-- Silverware Chart takes SilverBullet's API from Silverware Core; here Silverware Table's and Silverware Layout's
 if js and js.window and not silverware_internal.chart.refused then
   local silverwareChartJs = js.importFromSpace("Library/damesene/silverware-chart.js")
-  local bridge = {
-    getText = editor.getText,
-    getCurrentPage = editor.getCurrentPage,
-    readPage = space.readPage,
-    replaceRange = editor.replaceRange,
-    getCursor = editor.getCursor,
-    moveCursor = editor.moveCursor,
-    flash = function(message, type)
-      editor.flashNotification(message, type)
-    end,
-    filterBox = function(label, options)
-      return editor.filterBox(label, options, "", "Type to find a table")
-    end,
-    getConfig = config.get,
-    -- Where an element of the editor is in the page's text: which of two charts written alike a widget shows
-    posAtDOM = editor.posAtDOM,
-  }
+  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
+  -- event of the page edited); here the other plugins' APIs
+  local bridge = {}
   -- Silverware Table's API, where it is installed and not refused by its gate (its stubs then only refuse; its API page
   -- has priority 50: defined before this block)
   if silverware.table and silverware.table.tables and silverware.table.onWrite and not (silverware_internal.table and silverware_internal.table.refused) then
@@ -69,7 +55,7 @@ if js and js.window and not silverware_internal.chart.refused then
   -- Silverware Layout, where it is installed (its API page has priority 50): the charts laid out at the width their
   -- blocks keep
   bridge.layout = silverware.layout and silverware.layout.api
-  silverwareChartJs.init(bridge)
+  silverwareChartJs.start(bridge)
   -- The commands and slash commands of the modules turned on
   for _, name in ipairs(silverwareChartJs.commandNames()) do
     command.define {
@@ -107,13 +93,5 @@ if js and js.window and not silverware_internal.chart.refused then
       end,
     }
   end
-  -- SilverBullet renders a code widget anew only when its text changes, not when what it read does: the charts shown
-  -- follow their sources as the page is edited
-  event.listen {
-    name = "editor:pageModified",
-    run = function()
-      silverwareChartJs.pageModified(editor.getText(), editor.getCurrentPage())
-    end,
-  }
 end
 ```

@@ -1,0 +1,31 @@
+// Silverware Chart's binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
+// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of its own.
+import type { Choice } from "../../../../shared/platform.ts";
+import type { Host } from "silverware-core";
+import type { Bridge } from "../../bridge.ts";
+
+/** What the init page hands over of its own: the other plugins' APIs (Silverware Table's, Silverware Layout's) */
+export type OwnBridge = Pick<Bridge, "tables" | "onWrite" | "layout">;
+
+/** The bridge of the core's host and Silverware Chart's own (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host, own: OwnBridge): Bridge {
+  const { editor, space, ui, settings } = given.platform;
+  return {
+    getText: async () => String(await editor.text()),
+    getCurrentPage: async () => String(await editor.documentName()),
+    readPage: async (name) => String(await space.read(name)),
+    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    getCursor: () => editor.cursor!(),
+    moveCursor: (at) => editor.moveCursor!(at),
+    flash: (message, type) => ui.notify(message, type ? { type } : undefined),
+    // The option picked given back by its index, as SilverBullet's filter box gives it
+    filterBox: async (label, options) => {
+      const picked = await ui.pick!(label, options as unknown as readonly (Choice & { readonly index: number })[], { hint: "Type to find a table" });
+      return picked ? { index: picked.index } : undefined;
+    },
+    getConfig: (path, fallback) => settings.get(path, fallback),
+    // Where an element of the editor is in the page's text: which of two charts written alike a widget shows
+    posAtDOM: (element) => given.positionOf(element),
+    ...own,
+  };
+}

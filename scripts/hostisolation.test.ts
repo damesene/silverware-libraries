@@ -29,7 +29,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   // silverware-chart
   "silverware-chart/src/bridge.ts: posAtDOM": "until step 4: into the plugin's binding",
   "silverware-chart/src/index.ts: imports ../../shared/silverbullet/position.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-chart/src/index.ts: imports ../../shared/silverbullet/widgetmenu.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-chart/src/index.ts: posAtDOM": "until step 4: into the plugin's binding",
   // silverware-database
   "silverware-database/src/index.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: the entry only composing, its binding imported by it",

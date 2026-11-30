@@ -173,8 +173,15 @@ Read this first; the dated entries below are the record of what each item did an
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
   `posAtDOM` in the bridges). Moved since: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding (every
   plugin marking its widgets by `ownWidget`, every bridge's place of a widget the host's `positionOf`). Left:
-  shared/configpage.ts (still Table's `tablePlatform` and the core's binding's). **Next**: those moves, plugin by
-  plugin, then unit 3.
+  shared/configpage.ts (still Table's `tablePlatform` and the core's binding's). **Where it stands (2026-11-30,
+  07:20)**: 4 leaks left. Two are texts a user reads, waiting for the user's decision (a text changed is a baseline
+  or what a space shows): Silverware Tags' setting hint "SilverBullet's own pages (under Library/: …)"
+  (src/settings.ts) and Silverware Toolbar's notification "your settings were updated … (Library/Config)"
+  (src/index.ts); either moved into the binding (handed to the code as a text) or kept as said to the user. Two are
+  shared/: shared/configpage.ts (`CONFIG_PAGE`, into the core's binding once Table's `tablePlatform` stops saving
+  into the configuration page itself: its three settings tests move to the core's) and shared/pages/tags/names.ts
+  (`isLibraryPage`, SilverBullet's own pages: to be given by the binding to the page writer's tags part and
+  Silverware Database). **Next**: the user's answer on the two texts; then those two; then unit 3.
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's
   pages: `init(bridge, host)` lists them by the core's host where the bridge lists none (its isolation test lets it
   import `silverware-core`; the import is in its main file alone, not its CodeMirror's). Icons' pages hand nothing

@@ -9,6 +9,10 @@
 import type { Layout, LayoutProvider } from "../../../shared/layout.ts";
 import { customFormats } from "../custom.ts";
 import { blockAt as blockAtPlace, type PositionOf } from "../../../shared/placed.ts";
+import { codeBlocksOf, sameBody } from "../../../shared/pages/blocks.ts";
+import { type PageBuilder, pageChanges } from "../../../shared/pages/changes.ts";
+import { type PageWriter, pageWriter } from "../../../shared/pages/writer.ts";
+import type { DocumentWriter } from "../../../shared/platform.ts";
 import { type Block, blockOf, blocksAlike, blocksOf } from "./blocks.ts";
 import { type ChartConstructor, chartBox, type Drawn, DrawnCharts } from "./drawn.ts";
 import type { ChartFormat } from "./format.ts";
@@ -27,8 +31,8 @@ export type ControllerEnv = {
   readonly getText: () => Promise<string>;
   readonly getCurrentPage: () => Promise<string>;
   readonly readPage: (name: string) => Promise<string>;
-  // One edit of the page open (one undo step): Update data
-  readonly replaceRange?: (from: number, to: number, text: string) => Promise<void>;
+  // What writes the page open (one edit, one undo step: Update data), for the controller's page writer alone
+  readonly writer?: DocumentWriter;
   // The cursor's offset in the page open, and putting it somewhere (Edit source: a block with the cursor in it shows its markdown)
   readonly getCursor?: () => Promise<number>;
   readonly moveCursor?: (at: number) => Promise<void>;
@@ -140,6 +144,8 @@ export class Controller {
   private chart: Promise<ChartConstructor> | undefined;
   private following: ReturnType<typeof setTimeout> | undefined;
   private readonly unwatchTheme: () => void;
+  // What writes a chart's block (the page writer's codeBlocks part), where the env writes
+  private readonly pages: PageWriter | undefined;
   // The size of each chart's text as it was last drawn (a change of the page's font draws it anew)
   private readonly fontDrawn = new WeakMap<Drawn, number>();
   // Each run of following the page's edits: a run that a later one started meanwhile writes nothing it read
@@ -159,9 +165,11 @@ export class Controller {
     private readonly doc: Document,
     private readonly env: ControllerEnv,
   ) {
+    // (The page writer reads the page open and others as the env does; Silverware Chart makes no page, so lists none)
+    this.pages = env.writer ? pageWriter({ editor: { documentName: env.getCurrentPage, text: env.getText }, space: { read: env.readPage, list: () => [] }, writer: env.writer }) : undefined;
     this.unwatchTheme = watchTheme(doc, () => void this.drawAnew());
     env.layout?.register(this.layoutProvider());
-    if (env.replaceRange) {
+    if (this.pages) {
       this.toolbar = new ChartToolbar(doc, (box) => {
         const entry = this.boxes.get(box);
         return entry ? chartMenu(this.menuHost(), entry) : undefined;
@@ -186,8 +194,8 @@ export class Controller {
       read: (element) => entryOf(element)?.model.layout ?? {},
       write: async (element, changes) => {
         const entry = entryOf(element);
-        if (!entry || !this.env.replaceRange) return "this chart cannot be written here";
-        const { block } = await this.current(entry);
+        if (!entry || !this.pages) return "this chart cannot be written here";
+        const { page, text, block } = await this.current(entry);
         if ("problem" in block) return block.problem;
         const read = this.read(block.language, block.body);
         if (!read || isUnreadable(read.model)) return NOT_WHERE_IT_WAS;
@@ -200,8 +208,8 @@ export class Controller {
         const written = read.format.write(Object.keys(layout).length ? { ...model, layout } : model, block.body);
         const back = this.read(block.language, written);
         if (!back || isUnreadable(back.model) || JSON.stringify(back.model.layout ?? {}) !== JSON.stringify(layout)) return `the ${read.format.label} format keeps no layout of a chart`;
-        if (written !== block.body) await this.env.replaceRange(block.bodyFrom, block.bodyTo, written);
-        return undefined;
+        if (written === block.body) return undefined;
+        return this.writeBlock(page, text, block, (p, where, body) => p.codeBlocks.replace(block.language, body, written, where));
       },
     };
   }
@@ -217,11 +225,40 @@ export class Controller {
     return block ?? { problem: ALIKE };
   }
 
-  /** The page's text now and the block a chart shows in it, its place asked as the text is read */
-  private async current(shown: RenderedBlock & { readonly box: HTMLElement }): Promise<{ readonly text: string; readonly block: Block | { readonly problem: string } }> {
+  /** The page open now, its text and the block a chart shows in it, its place asked as the text is read */
+  private async current(shown: RenderedBlock & { readonly box: HTMLElement }): Promise<{ readonly page: string; readonly text: string; readonly block: Block | { readonly problem: string } }> {
     const at = this.env.positionOf?.(shown.box);
-    const text = await this.env.getText();
-    return { text, block: await this.blockAt(text, shown, at) };
+    const [page, text] = await Promise.all([this.env.getCurrentPage(), this.env.getText()]);
+    return { page, text, block: await this.blockAt(text, shown, at) };
+  }
+
+  /**
+   * A block of the page's text as read written by the page writer's codeBlocks part (`write`: what is written of it, given its body as that part reads it),
+   * told which of the blocks alike it is (the page writer's count: shared/pages/blocks.ts); left alone where it
+   * changed since (or is indented: written by hand only), why given back
+   */
+  private async writeBlock(page: string, text: string, block: Block, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<string | undefined> {
+    if (!this.pages) return "this chart cannot be written here";
+    // (The block as the page writer reads it, by its place: its body as that reader gives it, a CR at its end too)
+    const blocks = codeBlocksOf(text);
+    const own = blocks.find((one) => one.from === block.from && one.language === block.language);
+    if (!own) return NOT_WHERE_IT_WAS;
+    const alike = blocks.filter((one) => one.language === own.language && sameBody(one.body) === sameBody(own.body));
+    const occurrence = alike.indexOf(own);
+    try {
+      // (The page open edited between the plan and the write: planned anew on it, the block found by its text again)
+      const report = await this.pages.write(pageChanges().page(page, (p) => write(p, { occurrence, of: alike.length }, own.body)).build(), { replanOpenPage: true });
+      return report.skipped[0]?.reason;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  /** `writeBlock`, why it wrote nothing said */
+  private async writeBlockSaid(page: string, text: string, block: Block, write: (p: PageBuilder, where: { readonly occurrence: number; readonly of: number }, body: string) => unknown): Promise<boolean> {
+    const problem = await this.writeBlock(page, text, block, write);
+    if (problem) this.env.flash?.(`Silverware Chart: ${problem}: nothing was written`, "error");
+    return !problem;
   }
 
   /** `blockAt`'s block, none where it is not found */
@@ -253,7 +290,14 @@ export class Controller {
       table: this.env.table,
       readPage: (page) => this.env.readPage(page),
       page: async () => ({ name: await this.env.getCurrentPage(), text: await this.env.getText(), cursor: (await this.env.getCursor?.()) ?? 0 }),
-      replaceRange: async (from, to, text) => void (await this.env.replaceRange?.(from, to, text)),
+      insertBlock: async (page, at, block, read) => {
+        if (!this.pages) return "this page cannot be written here";
+        try {
+          return (await this.pages.write(pageChanges().page(page, (p) => p.codeBlocks.insert(at, block, read)).build())).skipped[0]?.reason;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      },
       flash: (message, type) => this.env.flash?.(message, type),
       newBlock: (model) => this.newBlock(model),
       pick: async (label, options) => this.env.pick?.(label, options),
@@ -520,7 +564,7 @@ export class Controller {
       mark?.remove();
       return;
     }
-    if (mark || !this.env.replaceRange) return;
+    if (mark || !this.pages) return;
     mark = this.doc.createElement("button");
     mark.type = "button";
     mark.className = "swc-stale";
@@ -538,10 +582,10 @@ export class Controller {
 
   /** Update data: the chart's block written with its source's data, by its format, as one edit */
   private async updateData(entry: Drawn): Promise<void> {
-    const { text, block } = await this.current(entry);
+    const { page, text, block } = await this.current(entry);
     if ("problem" in block) return this.env.flash?.(`Silverware Chart: ${block.problem}: nothing was written`, "error");
     const edit = await this.blockEdit(block, entry.page, text);
-    if (edit) await this.env.replaceRange?.(edit.from, edit.to, edit.text);
+    if (edit) await this.writeBlockSaid(page, text, block, (p, where, body) => p.codeBlocks.replace(block.language, body, edit.text, where));
   }
 
   /**
@@ -594,10 +638,10 @@ export class Controller {
   /** A block's source written anew (a column picked where its reference found none), with its data where they can be read */
   private async pick(element: HTMLElement, page: string, source: Source): Promise<void> {
     const rendered = this.blocks.get(element);
-    const { text, block } = rendered ? await this.current({ ...rendered, box: element }) : { text: "", block: { problem: NOT_WHERE_IT_WAS } };
+    const { page: open, text, block } = rendered ? await this.current({ ...rendered, box: element }) : { page: "", text: "", block: { problem: NOT_WHERE_IT_WAS } };
     if ("problem" in block) return this.env.flash?.(`Silverware Chart: ${block.problem}: nothing was written`, "error");
     const edit = await this.blockEdit(block, page, text, source);
-    if (edit) await this.env.replaceRange?.(edit.from, edit.to, edit.text);
+    if (edit) await this.writeBlockSaid(open, text, block, (p, where, body) => p.codeBlocks.replace(block.language, body, edit.text, where));
   }
 
   /** The format new charts are written in: the first built-in one (the setting of a default, later), else the first */
@@ -616,18 +660,18 @@ export class Controller {
   private menuHost(): ChartMenuHost {
     // The chart's block in the page now, with the page's text and the model it holds
     const located = async (entry: Drawn) => {
-      const { text, block } = await this.current(entry);
+      const { page, text, block } = await this.current(entry);
       const read = "problem" in block ? undefined : this.read(block.language, block.body);
       if ("problem" in block || !read || isUnreadable(read.model)) {
         this.env.flash?.(`Silverware Chart: ${"problem" in block ? block.problem : NOT_WHERE_IT_WAS}: nothing was written`, "error");
         return undefined;
       }
-      return { text, block, model: read.model, format: read.format };
+      return { page, text, block, model: read.model, format: read.format };
     };
     // A located block written with a model, where that changes it
     const write = async (at: NonNullable<Awaited<ReturnType<typeof located>>>, model: ChartModel) => {
       const written = at.format.write(model, at.block.body);
-      if (written !== at.block.body) await this.env.replaceRange?.(at.block.bodyFrom, at.block.bodyTo, written);
+      if (written !== at.block.body) await this.writeBlockSaid(at.page, at.text, at.block, (p, where, body) => p.codeBlocks.replace(at.block.language, body, written, where));
     };
     return {
       doc: this.doc,
@@ -683,7 +727,7 @@ export class Controller {
         if (!at) return undefined;
         const edit = await this.blockEdit(at.block, entry.page, at.text, source);
         if (!edit) return entry;
-        await this.env.replaceRange?.(edit.from, edit.to, edit.text);
+        if (!(await this.writeBlockSaid(at.page, at.text, at.block, (p, where, body) => p.codeBlocks.replace(at.block.language, body, edit.text, where)))) return undefined;
         // The chart as its block is now (what comes next finds the block by its text)
         const read = this.read(entry.language, edit.text);
         return read && !isUnreadable(read.model) ? { ...entry, body: edit.text, model: read.model } : undefined;
@@ -691,7 +735,7 @@ export class Controller {
       convert: async (entry, format) => {
         const at = await located(entry);
         if (!at) return;
-        await this.env.replaceRange?.(at.block.from, at.block.to, fenced(format, format.write(at.model)));
+        await this.writeBlockSaid(at.page, at.text, at.block, (p, where, body) => p.codeBlocks.rewrite(at.block.language, body, fenced(format, format.write(at.model)), where));
       },
       editSource: async (entry) => {
         const at = await located(entry);
@@ -781,7 +825,7 @@ export class Controller {
     const box = this.doc.createElement("div");
     box.className = "swc-chart swc-problem";
     box.append(`Silverware Chart: ${text}`);
-    if (choices?.length && block && this.env.replaceRange) {
+    if (choices?.length && block && this.pages) {
       const row = box.appendChild(this.doc.createElement("div"));
       row.className = "swc-choices";
       row.append("Use: ");

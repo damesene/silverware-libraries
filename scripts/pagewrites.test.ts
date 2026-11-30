@@ -24,11 +24,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-tags/src/bridge.ts: writePage": "until step 4: the bridge, into the binding",
   "silverware-toolbar/src/bridge.ts: replaceRange": "until step 4: the bridge, into the binding",
   // Pages written past the page writer: through it
-  "silverware-chart/src/index.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
-  "silverware-chart/src/core/controller.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
-  "silverware-chart/src/core/module.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
-  "silverware-chart/src/modules/insert.ts: replaceRange": "until step 4: a chart's block written by the page writer's codeBlocks part",
-  "silverware-chart/src/modules/insert.ts: insertAtCursor": "until step 4: a chart's block inserted by the page writer's codeBlocks part",
+  "silverware-chart/src/index.ts: replaceRange": "until step 4: the bridge's edit handed to the controller's page writer, into the binding",
   "silverware-table/src/controller.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/core/store.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
   "silverware-table/src/features/pivot.ts: insertAtCursor": "until step 4: a table inserted through the page writer (I7)",
@@ -42,6 +38,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   // What writes a page, handed on to a page writer alone (its interface; the core's host; Silverware Table's store)
   "shared/platform.ts: DocumentWriter": "handed on: the interface, to a page writer alone",
   "silverware-core/src/host.ts: DocumentWriter": "handed on: the core's host gives it to each binding",
+  "silverware-chart/src/core/controller.ts: DocumentWriter": "handed on: the env's, to the controller's page writer",
   "silverware-table/src/controller.ts: DocumentWriter": "handed on: to the markdown store's page writer, through the store's context",
   "silverware-table/src/core/binding.ts: DocumentWriter": "handed on: the store's context, to the markdown store's page writer",
   "silverware-table/src/store/markdown/store.ts: DocumentWriter": "handed on: the markdown store's page writer",

@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: unit 1 done; unit 2 half done (every plugin's SilverBullet API from the core's host, 2026-11-30): its bindings' moves left (52 leaks of scripts/hostisolation.test.ts), then unit 3 (23 page writes of scripts/pagewrites.test.ts) |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter` and Chart's writes done; Layout's `/grid`, Database's conversion, Table's insertions and the bridges' entries left |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -144,7 +144,8 @@ Read this first; the dated entries below are the record of what each item did an
   problem; fixed: stale comments and docs. `test:ui:sb` of Layout and Assets 196 passed, `test:ui` of Layout 13;
   verify 3408. **For unit 3, no longer flagged by scripts/pagewrites.test.ts** (a binding is exempt by its rule):
   Layout's `/grid` (`runSlashCommand`, `replaceRange`) and Database's conversion (`insertAtCursor`) still write past
-  the page writer, now from their bindings; unit 3 moves them to the `grids` and `codeBlocks` parts as planned.
+  the page writer, now from their bindings; unit 3 moves them to the `grids` and `codeBlocks` parts as planned (Chart's
+  moved: *Step 4, unit 3, Chart's writes*).
 - **Step 4, unit 2, Database's binding (2026-11-30)**: its entry's body moved into src/host/silverbullet/index.ts
   (the entry re-exports it; src/isolation.test.ts lets that one file import what the root may), so its SilverBullet
   code and its insertion at the cursor leave the lists; the peek's press beside takes SilverBullet's dialog and
@@ -192,6 +193,18 @@ Read this first; the dated entries below are the record of what each item did an
   saves through the core's host; its three settings tests replaced by the core's: a page unreadable, a sync conflict,
   and one of the dialog saying why a save failed). The texts a user reads are the same. `LEAKS` keeps only
   CodeMirror's own `posAtDOM` (not SilverBullet's); pagewrites' `ALLOWED` loses `CONFIG_PAGE`. One review by a fresh agent: no bug; fixed: stale docs (Tags' and Table's CLAUDE.md, configpage.ts' comment). `test:ui:sb` of Tags, Toolbar, Table and the core 431 passed (the toolbar's gesture among them), of Database 234; `test:ui` of Tags 29; verify 3411. Step 4's unit 2 done: no leak left. **Next**: unit 3.
+- **Step 4, unit 3, Chart's writes (2026-11-30)**: the page writer's `codeBlocks` part gained `rewrite` (a block
+  written anew whole, its fences too: Convert) and `insert` (a new block at a place of the text as read, a blank line
+  around it, refused where the page changed since: Insert chart, `/chart`). Every write of Silverware Chart goes
+  through its controller's page writer (the env's `writer`, a `DocumentWriter`, in place of `replaceRange`): the block
+  found by its place in the page writer's own reading (`writeBlock`: which of those alike, its body as that reader
+  gives it, CRLF too), the open page planned anew where it was edited between plan and write; a skip flashed (*nothing
+  was written*). **Changed for users:** a chart's block indented in a list item is no longer written (its edits refused,
+  said: written by hand only), as every plugin's block through the page writer; Insert chart and `/chart` put nothing
+  in where the page changed while the table was picked (before: at an offset gone stale). One review by a fresh agent:
+  no bug; fixed: a CRLF page's block not found, the replan, tests (CRLF, indented, the layout write's block). New UI
+  tests (writes.spec.ts): a block written while the page was edited elsewhere, one changed since its settings were
+  opened (each 10× against SilverBullet, 20 passed); `test:ui:sb` of Chart 39 passed; verify 3417.
 - **Step 4, unit 3, the DocumentWriter (2026-11-30)**: shared/platform.ts' `Editor` has no `replace`, its `Space` no
   `write`; `DocumentWriter` (both) is apart, the core's host's `writer`, handed by each binding to its page writer
   (`WritingPlatform`, shared/pages/writer.ts) and editing tools alone: Tags' spaces build it, Database's `PagesStore`

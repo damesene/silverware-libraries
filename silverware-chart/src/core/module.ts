@@ -132,8 +132,12 @@ export type ModuleHost = {
   readPage(name: string): Promise<string>;
   /** The page open: its name, its text, the cursor's offset in it */
   page(): Promise<{ readonly name: string; readonly text: string; readonly cursor: number }>;
-  /** One edit of the page open (one undo step) */
-  replaceRange(from: number, to: number, text: string): Promise<void>;
+  /**
+   * A chart's whole block put into a page at a place of its text as read (`read`), a blank line between it and what
+   * is around it (the page writer's codeBlocks part, one edit of the page open); why not where it was not (the page
+   * changed since it was read)
+   */
+  insertBlock(page: string, at: number, block: string, read: string): Promise<string | undefined>;
   /** A notification */
   flash(message: string, type?: "info" | "error"): void;
   /** A chart's whole block (its fences too) in the format new charts are written in */

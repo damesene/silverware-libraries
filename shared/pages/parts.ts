@@ -57,6 +57,11 @@ export interface PageChangeKinds {
   readonly replaceCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly text: string };
   // Such a block taken out of the page whole, its fences with it
   readonly removeCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number };
+  // Such a block written anew whole, its fences with it (another language, another fence): `text` the new block
+  readonly rewriteCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly text: string };
+  // A new block (`text`, its fences with it) put at a place of the page's text as the plugin read it (`read`), a
+  // blank line between it and what is around it
+  readonly insertCodeBlock: { readonly at: number; readonly text: string; readonly read: string };
   // A cell of a grid (Silverware Layout's columns, shared/markdown/grid.ts) given new content: the grid of that body
   // (the `occurrence`-th of those alike), its `cell`-th cell counted from 0
   readonly replaceGridCell: { readonly body: string; readonly occurrence: number; readonly of?: number; readonly cell: number; readonly content: string };
@@ -130,6 +135,18 @@ export interface PageSections {
      * it: none so, the page left alone
      */
     remove(language: string, body: string, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * Such a block written anew whole (`block`: its fences with it, of
+     * another language or fence), found as `replace` finds it: none so, the
+     * page left alone
+     */
+    rewrite(language: string, body: string, block: string, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * A new block (`block`: its fences with it) put at `at` of the page's text
+     * as the plugin read it (`read`), a blank line between it and what is
+     * around it; the page changed since (its text not `read`): left alone
+     */
+    insert(at: number, block: string, read: string): PageBuilder;
   };
   readonly grids: {
     /**
@@ -245,6 +262,17 @@ const pathOf = (path: PropertyPath): readonly string[] => (typeof path === "stri
 
 /** The line break a page's text uses (a page of none: "\n") */
 const lineBreakOf = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
+
+/** A new block put at a place of a text as it was read, a blank line between it and what is around it; the text changed since: left alone */
+function withBlockAt(text: string, at: number, block: string, read: string): EditResult {
+  if (text !== read || at < 0 || at > text.length) return { text, changes: 0, problem: "the page changed since it was read: left alone" };
+  const nl = lineBreakOf(text);
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  const lead = before === "" ? "" : before.endsWith(nl + nl) ? "" : before.endsWith(nl) ? nl : nl + nl;
+  const trail = after === "" ? nl : after.startsWith(nl + nl) ? "" : after.startsWith(nl) ? nl : nl + nl;
+  return { text: before + lead + sameBody(block).replace(/\n/g, nl) + trail + after, changes: 1 };
+}
 
 /**
  * A property's change: a key of scalars or a list written in the page's
@@ -437,15 +465,18 @@ const BUILT_IN: readonly Part[] = [
   // A user's script editing the text itself: the page builder's own `editText`, no section
   definePart({ kinds: ["editText"], write: (text, change) => change.edit(text) }),
   definePart({
-    kinds: ["replaceCodeBlock", "removeCodeBlock"],
+    kinds: ["replaceCodeBlock", "removeCodeBlock", "rewriteCodeBlock", "insertCodeBlock"],
     section: {
       name: "codeBlocks",
       make: (add) => ({
         replace: (language, body, text, where = {}) => add({ kind: "replaceCodeBlock", language, body, text, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
         remove: (language, body, where = {}) => add({ kind: "removeCodeBlock", language, body, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        rewrite: (language, body, block, where = {}) => add({ kind: "rewriteCodeBlock", language, body, text: block, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        insert: (at, block, read) => add({ kind: "insertCodeBlock", at, text: block, read }),
       }),
     },
     write: (text, change) => {
+      if (change.kind === "insertCodeBlock") return withBlockAt(text, change.at, change.text, change.read);
       const alike = codeBlocksOf(text).filter((block) => block.language === change.language && sameBody(block.body) === sameBody(change.body));
       const block = alike[change.occurrence];
       if (!block || (change.of !== undefined && alike.length !== change.of)) return { text, changes: 0, problem: `its ${change.language} block changed since it was read: left alone` };
@@ -453,6 +484,12 @@ const BUILT_IN: readonly Part[] = [
       if (block.indent) return { text, changes: 0, problem: `its ${change.language} block is indented (in a list item): it is written by hand only` };
       if (change.kind === "removeCodeBlock") return { text: withoutBlock(text, block.from, block.to), changes: 1 };
       const nl = lineBreakOf(text);
+      if (change.kind === "rewriteCodeBlock") {
+        // (Its closing fence's own line break kept: the block ends before it, but for its CR)
+        const was = text.slice(block.from, block.to);
+        const whole = sameBody(change.text).replace(/\n/g, nl) + (was.endsWith("\r") ? "\r" : "");
+        return was === whole ? { text, changes: 0 } : { text: text.slice(0, block.from) + whole + text.slice(block.to), changes: 1 };
+      }
       const body = sameBody(change.text).replace(/\n/g, nl);
       // A block's text ends before the line break of its closing fence (its CR kept); an empty block has none, so a text
       // written into one brings its own

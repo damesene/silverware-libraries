@@ -134,7 +134,7 @@ typed.
     *Convert to …*, *Edit source*, *Copy as image*. (*Insert chart…* in a
     table's ⋯ menu would need Silverware Table to know charts: not so; the
     chart's own command or menu inserts one under a table instead.) A pick writes the block
-    with one `editor.replaceRange`.
+    with one edit (the page writer's codeBlocks part, from 2026-11-30).
 12. **Built as the others** (Silverware Table, Toolbar, Tags): a core that knows
     no module, no format and no type of chart, offering the modules an API (the
     chart's model, drawing, the toolbar and its menu, writing a block, reading

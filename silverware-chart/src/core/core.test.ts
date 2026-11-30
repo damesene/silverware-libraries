@@ -62,6 +62,8 @@ const TABLE_API: TableApi = {
 const NOTHING_RENAMED: WriteContext = { renamed: () => false, table: () => undefined, tableAt: () => undefined };
 
 const writes: TextEdit[] = [];
+// The page open's edits kept (the text itself not changed: each test reads them); another page written: none
+const recorded = { replace: async (from: number, to: number, text: string) => void writes.push({ from, to, text }), write: async () => Promise.reject(new Error("not the page open")) };
 function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES, table: TableApi | null = TABLE_API, positionOf?: PositionOf): Controller {
   return start(
     document,
@@ -70,7 +72,7 @@ function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES,
       getText: async () => text,
       getCurrentPage: async () => "Sales",
       readPage: async (name) => (name === "Other" ? "## Costs\n\n| Month | Cost |\n|---|---|\n| Oct | 5 |\n" : text),
-      replaceRange: async (from, to, inserted) => void writes.push({ from, to, text: inserted }),
+      writer: recorded,
       loadChart: async () => FakeChart as never,
       table: table ?? undefined,
       ...(positionOf ? { positionOf } : {}),
@@ -158,7 +160,7 @@ describe("the core", () => {
         getText: async () => text,
         getCurrentPage: async () => "Pets",
         readPage: async () => text,
-        replaceRange: async (from, to, inserted) => void writes.push({ from, to, text: inserted }),
+        writer: recorded,
         loadChart: async () => FakeChart as never,
         layout: { register: (one: LayoutProvider) => void (provider = one) } as never,
         positionOf,
@@ -179,13 +181,40 @@ describe("the core", () => {
     widgets[0]!.remove();
     expect(await provider!.write(widgets[1]!, { width: "900" })).toBeUndefined();
     const second = text.lastIndexOf("```mermaid\n") + "```mermaid\n".length;
-    expect(writes.at(-1)).toMatchObject({ from: second });
+    expect(writes.at(-1)!.from).toBeGreaterThanOrEqual(second);
+    const after = text.slice(0, writes.at(-1)!.from) + writes.at(-1)!.text + text.slice(writes.at(-1)!.to);
+    expect(after.slice(0, second)).toBe(text.slice(0, second));
+    expect(after.slice(second)).toContain("%% layout.width: 900");
     expect(writes.at(-1)?.text).toContain("%% layout.width: 900");
     // Its place not told (nor in either block): which one it is cannot be told, nothing written
     place(widgets[1]!.firstElementChild!, undefined);
     const count = writes.length;
     expect(await provider!.write(widgets[1]!, { width: "900" })).toContain("written the same as another");
     expect(writes).toHaveLength(count);
+  });
+
+  it("writes a block of a page of CRLF line breaks; leaves one indented in a list item, said why", async () => {
+    const block = 'pie title Pets\n  "Dogs" : 3';
+    const written = async (text: string, body: string) => {
+      let provider: LayoutProvider | undefined;
+      const core = start(
+        document,
+        { modules: new Set(MODULE_NAMES), height: "300px" },
+        { getText: async () => text, getCurrentPage: async () => "Pets", readPage: async () => text, writer: recorded, loadChart: async () => FakeChart as never, layout: { register: (one: LayoutProvider) => void (provider = one) } as never },
+      );
+      const widget = document.body.appendChild(document.createElement("div"));
+      widget.className = "swc-widget";
+      widget.append((await core.render("mermaid", body, "Pets"))!);
+      return provider!.write(widget, { width: "900" });
+    };
+    const crlf = `# Pets\r\n\r\n\`\`\`mermaid\r\n${block.replace(/\n/g, "\r\n")}\r\n\`\`\`\r\n`;
+    expect(await written(crlf, block)).toBeUndefined();
+    const after = crlf.slice(0, writes[0]!.from) + writes[0]!.text + crlf.slice(writes[0]!.to);
+    expect(after).toBe(`# Pets\r\n\r\n\`\`\`mermaid\r\n${block.replace(/\n/g, "\r\n")}\r\n%% layout.width: 900\r\n\`\`\`\r\n`);
+    writes.length = 0;
+    const listed = `- Pets\n  \`\`\`mermaid\n  pie title Pets\n    "Dogs" : 3\n  \`\`\`\n`;
+    expect(await written(listed, '  pie title Pets\n    "Dogs" : 3')).toBe("its mermaid block is indented (in a list item): it is written by hand only");
+    expect(writes).toEqual([]);
   });
 
   it("two charts written alike, each under a table of its own: each draws its own table's once it is in the page", async () => {
@@ -302,6 +331,44 @@ describe("Stale and Update data", () => {
     expect(writes).toHaveLength(1);
     const written = text.slice(0, writes[0]!.from) + writes[0]!.text + text.slice(writes[0]!.to);
     expect(written).toBe(page(chart("above")));
+  });
+
+  it("leaves a block changed between its read and its write as it is, and says so", async () => {
+    const block = chart("above", "1, 2");
+    let text = page(block);
+    let changeAfterRead = false;
+    const flashed: string[] = [];
+    const box = await start(
+      document,
+      { modules: new Set(MODULE_NAMES), height: "300px" },
+      {
+        getText: async () => {
+          const now = text;
+          // (Edited elsewhere as the chart has read the page: what the page writer reads next is the text changed)
+          if (changeAfterRead) [changeAfterRead, text] = [false, page(chart("above", "7, 8"))];
+          return now;
+        },
+        getCurrentPage: async () => "Sales",
+        readPage: async () => text,
+        writer: recorded,
+        flash: (message) => void flashed.push(message),
+        loadChart: async () => FakeChart as never,
+        table: TABLE_API,
+      },
+    ).render("mermaid", block, "Sales");
+    changeAfterRead = true;
+    box!.querySelector<HTMLButtonElement>(".swc-stale")!.click();
+    await vi.waitFor(() => expect(flashed).toEqual(["Silverware Chart: its mermaid block changed since it was read: left alone: nothing was written"]), { timeout: 5_000 });
+    expect(writes).toEqual([]);
+  });
+
+  it("puts a module's new block where the page was read, apart by a blank line; none where the page changed since", async () => {
+    const text = "# Sales\n\nText.\n";
+    const host = controller(text).hostFor("insert");
+    expect(await host.insertBlock("Sales", text.indexOf("Text."), "```mermaid\npie\n```", "# Sales\n\nOther.\n")).toBe("the page changed since it was read: left alone");
+    expect(writes).toEqual([]);
+    expect(await host.insertBlock("Sales", text.indexOf("Text."), "```mermaid\npie\n```", text)).toBeUndefined();
+    expect(text.slice(0, writes[0]!.from) + writes[0]!.text + text.slice(writes[0]!.to)).toBe("# Sales\n\n```mermaid\npie\n```\n\nText.\n");
   });
 
   it("is not marked where they are the source's, and loses the mark once they are", async () => {

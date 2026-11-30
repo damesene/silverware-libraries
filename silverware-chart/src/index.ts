@@ -51,7 +51,13 @@ export async function init(bridge: Bridge): Promise<void> {
     getText: async () => String(await bridge.getText()),
     getCurrentPage: async () => String(await bridge.getCurrentPage()),
     readPage: async (name) => String(await bridge.readPage(name)),
-    replaceRange: replaceRange ? async (from, to, text) => void (await replaceRange(from, to, text)) : undefined,
+    // The page open written by one edit; another page is not Silverware Chart's to write (its page writer's writes are of the page open)
+    writer: replaceRange
+      ? {
+          replace: async (from, to, text) => void (await replaceRange(from, to, text)),
+          write: (name) => Promise.reject(new Error(`${name} is not the page open`)),
+        }
+      : undefined,
     getCursor: getCursor ? async () => Number(await getCursor()) : undefined,
     moveCursor: moveCursor ? async (at) => void (await moveCursor(at)) : undefined,
     flash: flash ? (message, type) => void flash(message, type) : undefined,

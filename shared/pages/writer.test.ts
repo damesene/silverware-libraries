@@ -292,7 +292,9 @@ describe("the page writer", () => {
     const report = await writer.write(pageChanges().create("projects/plan", (p) => p.body("x")).build());
     expect(report.written).toEqual([]);
     expect([...map.keys()]).toEqual(["Projects/Plan"]);
-  });  it("takes a map off by its key, and leaves a key under none as it is", async () => {
+  });
+
+  it("takes a map off by its key, and leaves a key under none as it is", async () => {
     const { map, writer } = memory({ A: "---\n_database:\n  rank: a1\ntitle: x\n---\nbody", B: "---\n_database: { rank: a1 }\n---\n", C: "---\n_database: ~ # keep\n---\n" });
     const report = await writer.write(
       pageChanges()
@@ -329,7 +331,9 @@ describe("the page writer", () => {
     await writer.write(pageChanges().page("A", (p) => p.properties.set(["_database", "rank"], "a")).page("B", (p) => p.body("x")).build());
     expect(map.get("A")).toBe("---\r\n_database:\r\n  rank: a\r\n---\r\nline1\r\nline2");
     expect(map.get("B")).toBe("---\r\na: 1\r\n---\r\nx");
-  });  it("writes a code block of a language and text anew, the one of its kind asked, and leaves a page whose block changed", async () => {
+  });
+
+  it("writes a code block of a language and text anew, the one of its kind asked, and leaves a page whose block changed", async () => {
     const page = "# Tasks\n```silverware-database\nid: tasks\n```\ntext\n```silverware-database\nid: tasks\n```\n```silverware-database\n```\n";
     const { map, writer } = memory({ A: page, Crlf: "```silverware-database\r\nid: x\r\n```\r\n", End: "x\n```silverware-database" });
     const report = await writer.write(
@@ -383,6 +387,49 @@ describe("the page writer", () => {
     // A block changed since it was read: the page left alone
     const gone = await writer.plan(pageChanges().page("A", (p) => p.codeBlocks.remove("silverware-database", "id: other")).build());
     expect(gone.skipped.map((one) => one.reason)).toEqual(["its silverware-database block changed since it was read: left alone"]);
+  });
+
+  it("writes a code block anew whole, its fences too, the one asked of those alike; leaves a page whose block changed or is indented", async () => {
+    const block = "```chart\ntype: bar\n```";
+    const { map, writer } = memory({ A: `# A\n\n${block}\n\n${block}\nAfter.\n`, Crlf: "a\r\n```chart\r\ntype: bar\r\n```\r\nb\r\n", List: "- item\n  ```chart\n  type: bar\n  ```\n" });
+    const report = await writer.write(
+      pageChanges()
+        .page("A", (p) => p.codeBlocks.rewrite("chart", "type: bar", "```mermaid\nxychart\n```", { occurrence: 1, of: 2 }))
+        .page("Crlf", (p) => p.codeBlocks.rewrite("chart", "type: bar", "```mermaid\nxychart\n```\n"))
+        .build(),
+    );
+    expect(report.skipped).toEqual([]);
+    expect(map.get("A")).toBe(`# A\n\n${block}\n\n\`\`\`mermaid\nxychart\n\`\`\`\nAfter.\n`);
+    expect(map.get("Crlf")).toBe("a\r\n```mermaid\r\nxychart\r\n```\r\nb\r\n");
+    const back = await writer.apply(await writer.planUndo(report));
+    expect([back.skipped, map.get("A")]).toEqual([[], `# A\n\n${block}\n\n${block}\nAfter.\n`]);
+    const gone = await writer.plan(pageChanges().page("A", (p) => p.codeBlocks.rewrite("chart", "type: pie", "x")).build());
+    expect(gone.skipped.map((one) => one.reason)).toEqual(["its chart block changed since it was read: left alone"]);
+    const listed = await writer.plan(pageChanges().page("List", (p) => p.codeBlocks.rewrite("chart", "  type: bar", "x")).build());
+    expect(listed.skipped.map((one) => one.reason)).toEqual(["its chart block is indented (in a list item): it is written by hand only"]);
+  });
+
+  it("puts a new block where the page was read, a blank line around it; leaves a page changed since it was read", async () => {
+    const block = "```chart\ntype: bar\n```";
+    const pages = { Mid: "a\nb\n", Blank: "a\n\nb\n", Empty: "", End: "a", Crlf: "a\r\nb\r\n" };
+    const { map, writer } = memory(pages);
+    const report = await writer.write(
+      pageChanges()
+        .page("Mid", (p) => p.codeBlocks.insert(2, block, pages.Mid))
+        .page("Blank", (p) => p.codeBlocks.insert(2, block, pages.Blank))
+        .page("Empty", (p) => p.codeBlocks.insert(0, block, pages.Empty))
+        .page("End", (p) => p.codeBlocks.insert(1, block, pages.End))
+        .page("Crlf", (p) => p.codeBlocks.insert(3, block, pages.Crlf))
+        .build(),
+    );
+    expect(report.skipped).toEqual([]);
+    expect(map.get("Mid")).toBe(`a\n\n${block}\n\nb\n`);
+    expect(map.get("Blank")).toBe(`a\n\n${block}\n\nb\n`);
+    expect(map.get("Empty")).toBe(`${block}\n`);
+    expect(map.get("End")).toBe(`a\n\n${block}\n`);
+    expect(map.get("Crlf")).toBe("a\r\n\r\n```chart\r\ntype: bar\r\n```\r\n\r\nb\r\n");
+    const changed = await writer.plan(pageChanges().page("Mid", (p) => p.codeBlocks.insert(2, block, pages.Mid)).build());
+    expect(changed.skipped.map((one) => one.reason)).toEqual(["the page changed since it was read: left alone"]);
   });
 
   it("writes a grid's cell with a blank line before and after its content, the grid of those alike asked, and leaves a grid changed", async () => {

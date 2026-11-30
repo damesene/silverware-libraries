@@ -2,7 +2,8 @@
 // its UI is rewritten): a change made on one of two blocks alike written into that one alone (shared/placed.ts, by the
 // widget's place), the settings saved with nothing changed writing nothing (a block following a table too), the
 // settings changed written whole (on the second of two blocks alike into it alone), two blocks alike following one
-// table both written by a cell's edit.
+// table both written by a cell's edit; a block written while the page was edited elsewhere (found by its text), and one
+// changed since its settings were opened left alone, said (the page writer's codeBlocks part, step 4 unit 3).
 import { charts, expect, savedText, test } from "./helpers.ts";
 
 const BLOCK = '```mermaid\nxychart-beta\n  x-axis ["a", "b"]\n  bar "one" [1, 2]\n```\n';
@@ -109,4 +110,46 @@ test("of two blocks alike, the settings changed on the second are written into t
   await expect.poll(() => charts(page)).toHaveLength(2);
   await settingsChanged(page, 1);
   await expect.poll(() => savedText(page)).toBe(`# Twins\n\n${BLOCK}\nBetween\n\n${CHANGED}\nAfter\n`);
+});
+
+/** The page's text edited as another hand edits it, not through a chart: `from` replaced by `to` (its first place) */
+async function editedElsewhere(page: import("@playwright/test").Page, from: string, to: string): Promise<void> {
+  await page.evaluate(
+    async ([from, to]) => {
+      const system = (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem;
+      const at = ((await system.localSyscall("editor.getText", [])) as string).indexOf(from);
+      await system.localSyscall("editor.replaceRange", [at, at + from.length, to]);
+    },
+    [from, to] as const,
+  );
+}
+
+test("a chart's block written while the page was edited elsewhere: its block found by its text, the edit kept", async ({ page, open }) => {
+  const text = `# Sales\n\n${BLOCK}\nAfter\n`;
+  await open(text);
+  await expect.poll(() => charts(page)).toHaveLength(1);
+  await chartMenu(page, 0);
+  await page.locator(".swc-menu-item", { hasText: "Type" }).click();
+  // (The menu open, the page edited above the block: the block is not where the chart read it)
+  await editedElsewhere(page, "# Sales\n", "# Sales\n\nTyped meanwhile.\n");
+  await page.locator(".swc-menu-tile", { hasText: /^Line/ }).click();
+  await expect.poll(() => savedText(page)).toBe(`# Sales\n\nTyped meanwhile.\n\n${BLOCK.replace('  bar "one"', '  line "one"')}\nAfter\n`);
+});
+
+test("a chart's block changed since its settings were opened: nothing written, said", async ({ page, open }) => {
+  const text = `# Sales\n\n${BLOCK}\nAfter\n`;
+  await open(text);
+  await expect.poll(() => charts(page)).toHaveLength(1);
+  await chartMenu(page, 0);
+  await page.locator(".swc-menu-item", { hasText: "Settings" }).click();
+  const dialog = page.locator(".swc-settings");
+  await expect(dialog).toBeVisible();
+  await editedElsewhere(page, "[1, 2]", "[1, 3]");
+  const changed = `# Sales\n\n${BLOCK.replace("[1, 2]", "[1, 3]")}\nAfter\n`;
+  await expect.poll(() => savedText(page)).toBe(changed);
+  const row = (name: string) => dialog.locator(".swc-settings-panel:not([hidden]) .swc-settings-row").filter({ has: page.locator(".swc-settings-name", { hasText: new RegExp(`^${name}$`) }) });
+  await row("Title").locator("input").fill("Totals");
+  await dialog.locator(".swc-settings-save").click();
+  await expect(page.locator(".sb-notifications > div", { hasText: "nothing was written" })).toBeVisible();
+  expect(await savedText(page)).toBe(changed);
 });

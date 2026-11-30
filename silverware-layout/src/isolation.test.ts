@@ -23,10 +23,14 @@ function files(dir: string): string[] {
   });
 }
 
-/** What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written) */
+/**
+ * What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written; a
+ * module by its name, `silverware-core`, as written)
+ */
 function imports(file: string): string[] {
   const text = readFileSync(file, "utf8");
   return [...text.matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => {
+    if (!spec!.startsWith(".")) return spec!;
     const path = relative(SRC, join(file, "..", spec!)).replace(/\\/g, "/");
     return path.startsWith("../../") ? path.slice("../../".length) : path.startsWith("..") ? spec! : path;
   });
@@ -83,6 +87,13 @@ describe("isolation", () => {
     for (const area of AREAS) {
       for (const [file, list] of of(area)) expect(list.filter((path) => AREAS.some((other) => other !== area && path.startsWith(`${other}/`))), file).toEqual([]);
     }
+  });
+
+  // Silverware Core's page geometry (its panels over the page, the content's scale) read where the page is laid out:
+  // the app, the widgets' layout and SilverBullet's host. The model and the core are pure; the dialog, the handle and
+  // the zoom ask their host (`HandleHost.view`, `watchView`), which another host gives its own way
+  it("reads Silverware Core in the app, the widgets' layout and the host alone", () => {
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("ui"), ...of("grid/model"), ...of("grid/core"), ...of("grid/ui")]) expect(list.filter((path) => path === "silverware-core"), file).toEqual([]);
   });
 
   it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {

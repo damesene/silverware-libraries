@@ -16,7 +16,7 @@ import { DEFAULT_GUIDES, type Guide, type Settings, type TextAlign } from "./mod
 import { sidePanelOpen, watchSidePanel } from "../../shared/sidepanel.ts";
 import type { Width } from "./model/width.ts";
 import { FontZoom } from "./ui/fontzoom.ts";
-import { showContentScale } from "../../shared/contentscale.ts";
+import { page as pageGeometry } from "silverware-core";
 import { edgesFrom, GuideLines } from "./ui/guidelines.ts";
 import { type DialogTabPart, PageDialog, type Preview } from "./ui/pagedialog.ts";
 import { layOutWidgets, type WidgetLayout } from "./widgetlayout.ts";
@@ -272,7 +272,7 @@ export class LayoutApp {
     this.tellFontShown(changed);
     // The files grown or shrunk with this device's zoom, where asked: by its share of the size of all pages (the
     // theme's where none), so a page at its default shows them at theirs
-    showContentScale(this.doc, shown.scaleFiles && zoomed !== undefined ? zoomed / (shown.fontSize ?? (this.themeSizeKept ??= this.themeSize())) : 1);
+    pageGeometry.setContentScale(shown.scaleFiles && zoomed !== undefined ? zoomed / (shown.fontSize ?? (this.themeSizeKept ??= this.themeSize())) : 1);
     // (Placed last, its width and font set: centred, it is centred at the width they give it)
     this.showAlign();
   }

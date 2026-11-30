@@ -8,7 +8,7 @@ import type { PageHost } from "./host/page.ts";
 import { type Widget, Widgets } from "./host/widgets.ts";
 import type { Guide } from "./model/settings.ts";
 import { WidthHandle } from "./ui/handle.ts";
-import { contentScaleOf } from "../../shared/contentscale.ts";
+import { page as pageGeometry } from "silverware-core";
 
 export type WidgetLayoutOptions = {
   readonly guides: () => readonly Guide[];
@@ -29,9 +29,9 @@ export function layOutWidgets(doc: Document, page: PageHost, registry: Registry,
   const widgets = new Widgets(doc, page, registry, options.problem, options.alignments);
   widgets.start();
   // The handle measures, snaps and shows widths as they are on the screen; a widget whose sizes follow the content's
-  // scale keeps them as at the scale of 1 (shared/contentscale.ts): its width kept shown times the scale, one dragged
-  // written back divided by it
-  const scale = (widget: Widget | undefined) => (widget?.provider.scales ? contentScaleOf(doc) : 1);
+  // scale keeps them as at the scale of 1 (Silverware Core's `page.contentScale`): its width kept shown times the scale,
+  // one dragged written back divided by it
+  const scale = (widget: Widget | undefined) => (widget?.provider.scales ? pageGeometry.contentScale.peek() : 1);
   const onScreen = <T>(width: T, by: number): T => (typeof width === "number" ? ((width * by) as T) : width);
   const whole = <T>(width: T): T => (typeof width === "number" ? (Math.round(width) as T) : width);
   const handle = new WidthHandle<Widget>(doc, {

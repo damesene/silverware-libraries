@@ -8,6 +8,7 @@ import type { PageHost } from "./host/page.ts";
 import { DEFAULT_GUIDES, type Settings, type TextAlign } from "./model/settings.ts";
 import { markSidePanel } from "../../shared/sidepanel.ts";
 import { type Width } from "./model/width.ts";
+import { page as pageGeometry } from "silverware-core";
 
 const SETTINGS: Settings = { textWidth: undefined, textAlign: undefined, minPaneWidth: 600, guides: DEFAULT_GUIDES, fontSize: undefined, fontZoom: true, fontPinch: false, fontScaleFiles: false, alignments: {} };
 
@@ -162,6 +163,27 @@ describe("Silverware Layout's app over a page of no host's", () => {
     store.settings = { ...store.settings, fontZoom: false };
     await app.start(api);
     expect(root.getAttribute("data-swl-font-size")).toBe("20");
+  });
+
+  it("files zoomed with the font: the content's scale this device's zoom over the size of all pages, on Silverware Core's page; off, none", async () => {
+    const { page } = plainPage();
+    const { api, store } = memoryStore({ Page: undefined }, { fontSize: 20, fontScaleFiles: true });
+    store.zoom = 30;
+    const app = new LayoutApp(document, page, new Registry(() => undefined));
+    await app.start(api);
+    const root = document.documentElement;
+    expect(pageGeometry.contentScale.value).toBe(1.5);
+    expect(root.style.getPropertyValue("--sw-content-scale")).toBe("1.5");
+    // (No zoom of this device's: the default size, no scale)
+    store.zoom = undefined;
+    await app.start(api);
+    expect(pageGeometry.contentScale.value).toBe(1);
+    expect(root.style.getPropertyValue("--sw-content-scale")).toBe("");
+    // Asked not to: none, whatever the zoom
+    store.zoom = 30;
+    store.settings = { ...store.settings, fontScaleFiles: false };
+    await app.start(api);
+    expect(pageGeometry.contentScale.value).toBe(1);
   });
 
   it("tells what reads the page's look once its font shows at another size, not when it shows at the same", async () => {

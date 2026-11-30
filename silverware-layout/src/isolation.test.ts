@@ -84,8 +84,8 @@ describe("isolation", () => {
     }
   });
 
-  it("imports no other plugin's code", () => {
-    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!layout\/)/.test(path)), file).toEqual([]);
+  it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {
+    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!layout\/|core$)/.test(path)), file).toEqual([]);
   });
 });
 

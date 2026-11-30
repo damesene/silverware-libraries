@@ -25,6 +25,9 @@ export type SilverBulletApi = {
   redo?(): Promise<void>;
   // SilverBullet's UI loaded anew (editor.reloadUI)
   reloadUI?(): Promise<void>;
+  // One of its commands run by name (editor.invokeCommand), one of its UI options (editor.getUiOption)
+  invokeCommand?(name: string): Promise<void>;
+  getUiOption?(name: string): Promise<unknown>;
   // Where an element of the editor is in the page's text (editor.posAtDOM, public from 3.0)
   posAtDOM?(element: Element): Promise<unknown>;
   navigate(ref: string): Promise<void>;
@@ -127,6 +130,7 @@ export function silverBulletHost(): {
   });
   const opened = listeners<[string]>();
   const edited = listeners<[string]>();
+  const modified = listeners<[]>();
   const changed = listeners<[IndexChange]>();
   const settled = listeners<[]>();
   const ready = listeners<[]>();
@@ -228,6 +232,12 @@ export function silverBulletHost(): {
     indexIdle: async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
     onIndexSettled: (listener) => settled.add(listener),
     onReady: (listener) => ready.add(listener),
+    runCommand: async (name) => {
+      if (!latest?.invokeCommand) throw new Error("SilverBullet runs no command here");
+      await latest.invokeCommand(name);
+    },
+    uiOption: async (name) => latest?.getUiOption?.(name),
+    onModified: (listener) => modified.add(listener),
   };
   return {
     host,
@@ -238,6 +248,7 @@ export function silverBulletHost(): {
       // (Its name read as told: what listens needs to know that another page is open, its name where it can be read)
       if (event === "editor:pageLoaded") void api.getCurrentPage().then(String, () => "").then((name) => opened.tell(name));
       else if (event === "editor:pageModified") {
+        modified.tell();
         if (edited.size) void api.getText().then((text) => edited.tell(String(text)), () => {});
       } else if (event === "page:index" || event === "page:deleted") {
         if (page) changed.tell({ document: page, deleted: event === "page:deleted", early: true });

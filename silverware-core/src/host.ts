@@ -22,6 +22,12 @@ export type Host = {
   prompt(message: string, value?: string): Promise<string | undefined>;
   /** The space's files that are not its documents: their paths, one removed */
   readonly files: { list(): Promise<readonly string[]>; remove(path: string): Promise<void> };
+  /** One of the host's commands run by its name */
+  runCommand(name: string): Promise<void>;
+  /** One of the host's UI options (SilverBullet's `markdownSyntaxRendering`, the markdown shown as written) */
+  uiOption(name: string): Promise<unknown>;
+  /** Told as the open document is edited, its text not read (`Platform.editor.onEdited` reads it); the function given back stops it */
+  onModified(listener: () => void): () => void;
   /** Whether the index has no document queued nor half indexed: whole, as a query reads it */
   indexIdle(): Promise<boolean>;
   /** Told as the index has no document queued nor half indexed any more; the function given back stops it */

@@ -48,7 +48,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-editor/src/livepreview.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
   // silverware-layout
   "silverware-layout/src/bridge.ts: posAtDOM": "until step 4: into the plugin's binding",
-  "silverware-layout/src/index.ts: imports ../../shared/silverbullet/widgetmenu.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-layout/src/index.ts: imports ./host/silverbullet/behaviour.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-layout/src/index.ts: imports ./host/silverbullet/gridindex.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-layout/src/index.ts: imports ./host/silverbullet/embeddedgrids.ts": "until step 4: the entry only composing, its binding imported by it",

@@ -1,5 +1,6 @@
-// The SilverBullet API Silverware Layout uses, handed over by the init page's Space Lua (`editor.*`, `space.*`,
-// `config.get`), so no SilverBullet internals are needed. Only index.ts and host/silverbullet/ read it.
+// The SilverBullet API Silverware Layout uses: in SilverBullet the core's host and what the init page hands over of its
+// own (host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are needed. Only index.ts and
+// host/silverbullet/ read it.
 
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
@@ -24,9 +25,10 @@ export type Bridge = {
   // Optional, for a value asked (a grid's min width in px): SilverBullet's prompt, `value` its field's text; none where
   // it is cancelled (`editor.prompt`)
   readonly prompt?: (message: string, value: string) => string | undefined | null | Promise<string | undefined | null>;
-  // Optional, for the dialog's default text width: the configuration page saved as SilverBullet's Configuration Manager saves
-  // it, the configuration loaded again (readPage reads it)
-  readonly saveConfigPage?: (text: string) => unknown;
+  // Optional, for the dialog's settings: saved where the user keeps them, the configuration loaded again (in SilverBullet the
+  // configuration page as its Configuration Manager saves it; `marker` a block of Silverware Layout's own, for what it
+  // would lose: a list, a table); undefined: back to the default
+  readonly saveSettings?: (values: Readonly<Record<string, unknown>>, marker?: string) => unknown;
   // Optional, for the grids: markdown rendered to HTML as SilverBullet renders a page, its embeds expanded, each
   // element marked with its offset in the text (`markdown.markdownToHtml(text, { expand = true, annotationPositions = true })`)
   readonly renderMarkdown?: (text: string) => string | Promise<string>;

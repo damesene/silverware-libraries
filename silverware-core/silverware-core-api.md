@@ -30,6 +30,8 @@ if js and js.window then
     undo = editor.undo,
     redo = editor.redo,
     reloadUI = editor.reloadUI,
+    invokeCommand = editor.invokeCommand,
+    getUiOption = editor.getUiOption,
     posAtDOM = editor.posAtDOM,
     navigate = editor.navigate,
     openMentions = editor.openNavigator and function(identity)

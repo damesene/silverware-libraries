@@ -166,7 +166,7 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
       const answer = bridge.prompt ? await bridge.prompt(question, value) : globalThis.prompt?.(question, value);
       return typeof answer === "string" ? answer : undefined;
     },
-    // Asked in SilverBullet's dialog, its OK button the danger's (the init page's `confirmDelete`), else its plain one
+    // Asked in SilverBullet's dialog, its OK button the danger's (the bridge's `confirmDelete`), else its plain one
     confirmDelete: async (question: string): Promise<boolean> => {
       const ask = bridge.confirmDelete ?? bridge.confirm;
       return ask ? !!(await ask(question)) : (globalThis.confirm?.(question) ?? false);

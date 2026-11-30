@@ -3,12 +3,9 @@ tags: meta
 ---
 # Silverware Layout init
 
-What starts [Silverware Layout](silverware-layout.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's space and editor API, its command, and the events it follows. It is installed with the library; its Space Lua API is [silverware-layout-api](silverware-layout-api.md).
+What starts [Silverware Layout](silverware-layout.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), its command, and the events of its own it follows. It is installed with the library; its Space Lua API is [silverware-layout-api](silverware-layout-api.md).
 
 ```space-lua
--- The configuration page, where SilverBullet keeps the space's settings (shared/configpage.ts names it alike)
-local configPage = "Library/Config"
-
 -- Settings, shown in the Configuration Manager (Configuration: Open)
 config.defineCategory({
   name = "Silverware Layout",
@@ -105,67 +102,19 @@ config.define("silverware.layout", {
   },
 })
 
--- Silverware Layout only uses the public space, editor and config API, handed over here
+-- Silverware Layout takes SilverBullet's API from Silverware Core; here what is its own
 if js and js.window and not silverware_internal.layout.refused then
   local silverwareLayoutJs = js.importFromSpace("Library/damesene/silverware-layout.js")
-  silverwareLayoutJs.init({
-    getCurrentPage = editor.getCurrentPage,
-    getText = editor.getText,
-    replaceRange = editor.replaceRange,
-    readPage = space.readPage,
-    writePage = space.writePage,
-    listPages = space.listPages,
-    flash = function(message, type)
-      editor.flashNotification(message, type)
-    end,
-    getConfig = config.get,
-    -- A tap with two fingers given back to SilverBullet where the pinch zooms the font (its command doing the same)
-    invokeCommand = editor.invokeCommand,
-    confirm = editor.confirm,
-    -- A grid's min width in px asked
-    prompt = editor.prompt,
-    -- A grid's cell deleted: asked in SilverBullet's dialog, its OK button the danger's
-    confirmDelete = function(message)
-      return editor.confirm(message, { destructive = true })
-    end,
+  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
+  -- event of the page edited); here what is Silverware Layout's own
+  silverwareLayoutJs.start({
     -- A grid's cell: its markdown rendered as SilverBullet renders a page, its embeds expanded, each element marked with
     -- its offset in the text
     renderMarkdown = function(text)
       return markdown.markdownToHtml(text, { expand = true, annotationPositions = true })
     end,
-    -- A grid's Alt+click: the cursor where the click was in its markdown; /grid: where the cursor is
-    moveCursor = editor.moveCursor,
-    -- Where an element of the editor is in the page's text: which of two grids written alike one is
-    posAtDOM = editor.posAtDOM,
-    getCursor = editor.getCursor,
-    -- Wrap in grid: the selection, and a pick (its mode, its number of columns)
-    getSelection = editor.getSelection,
-    filterBox = function(label, options)
-      return editor.filterBox(label, options, "", "Type to filter")
-    end,
-    -- Whether SilverBullet shows the markdown's syntax (Editor: Toggle Markdown Syntax Rendering): grids hidden then
-    getUiOption = editor.getUiOption,
-    -- A link pressed in a cell's field: SilverBullet goes to its page or file
-    navigate = editor.navigate,
-    -- SilverBullet's commands and their shortcuts: one pressed in a cell's field, where it does nothing, told
-    listCommands = system.listCommands,
     -- A grid's cell edited in Silverware Editor's editor where it is installed (else a plain text field)
     editor = silverware.editor and silverware.editor.api,
-    -- The dialog's default text width: saved as SilverBullet's Configuration Manager saves
-    -- (the configuration page, indexed, the configuration loaded again)
-    saveConfigPage = function(text)
-      space.writePage(configPage, text)
-      -- Written: the rest only loads it; a failure there says so, the page is saved
-      local ok, err = pcall(function()
-        sync.performFileSync(configPage .. ".md")
-        mq.send("indexQueue", configPage .. ".md")
-        mq.awaitEmptyQueue("indexQueue")
-        editor.reloadConfigAndCommands()
-      end)
-      if not ok then
-        editor.flashNotification("Silverware Layout: the setting is saved in " .. configPage .. ", but loading it failed (" .. tostring(err) .. "): reload the page", "error")
-      end
-    end,
   })
   for _, name in ipairs(silverwareLayoutJs.commandNames()) do
     command.define({
@@ -223,13 +172,6 @@ if js and js.window and not silverware_internal.layout.refused then
       local meta = editor.getCurrentPageMeta()
       local layout = meta and meta._layout
       silverwareLayoutJs.pageLoaded(editor.getCurrentPage(), type(layout) == "table" and layout.width or nil, type(layout) == "table" and layout.align or nil)
-    end,
-  })
-  -- The page edited: its frontmatter read again once it is still a moment (a width typed by hand)
-  event.listen({
-    name = "editor:pageModified",
-    run = function()
-      silverwareLayoutJs.pageEdited()
     end,
   })
 end

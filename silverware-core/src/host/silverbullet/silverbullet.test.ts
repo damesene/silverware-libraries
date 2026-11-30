@@ -69,6 +69,7 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     host.platform.index.onChanged((change) => heard.push(`changed ${change.document} ${change.deleted} ${change.early}`));
     host.onIndexSettled(() => heard.push("settled"));
     host.onReady(() => heard.push("ready"));
+    host.onModified(() => heard.push("modified"));
     told("editor:pageLoaded", "Page");
     told("editor:pageModified");
     told("page:index", "A");
@@ -77,8 +78,8 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     told("mq:emptyQueue:indexQueue");
     told("system:ready");
     // (A page's change told without its page tells nothing)
-    await vi.waitFor(() => expect(heard).toHaveLength(6));
-    expect(heard.sort()).toEqual(["changed A false true", "changed B true true", "edited now", "opened Page", "ready", "settled"]);
+    await vi.waitFor(() => expect(heard).toHaveLength(7));
+    expect(heard.sort()).toEqual(["changed A false true", "changed B true true", "edited now", "modified", "opened Page", "ready", "settled"]);
     stop();
     told("editor:pageModified");
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -125,6 +126,9 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(await host.commands()).toEqual([]);
     expect(await host.renderMarkdown("**a**")).toBeUndefined();
     expect(await host.indexIdle()).toBe(true);
+    expect(await host.uiOption("markdownSyntaxRendering")).toBeUndefined();
+    await expect(host.runCommand("x")).rejects.toThrow();
+    const ran: string[] = [];
     handed({
       ...api,
       posAtDOM: async (node) => (node === element ? 12 : -1),
@@ -132,7 +136,12 @@ describe("SilverBullet's API handed over once, one host of it", () => {
       listCommands: async () => ({ x: 1 }),
       renderMarkdown: async () => "<b>a</b>",
       indexIdle: async () => false,
+      invokeCommand: async (name) => void ran.push(name),
+      getUiOption: async (name) => (name === "markdownSyntaxRendering" ? true : undefined),
     });
+    await host.runCommand("Editor: Zoom");
+    expect(ran).toEqual(["Editor: Zoom"]);
+    expect(await host.uiOption("markdownSyntaxRendering")).toBe(true);
     expect(await host.positionOf(element)).toBe(12);
     expect(await host.positionOf(document.createElement("p"))).toBeUndefined();
     expect(await host.files.list()).toEqual(["a.png"]);

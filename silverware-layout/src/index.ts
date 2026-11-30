@@ -1,11 +1,11 @@
 // Silverware Layout in SilverBullet: the API the widget plugins register their providers with (shared/layout.ts), and
 // the app (app.ts) over SilverBullet's page (host/silverbullet/dom.ts), its store SilverBullet's: the settings in its
 // configuration (saved into Library/Config), a page's own width in its frontmatter (through the page writer), this device's
-// zoom in the browser. Its init page hands over SilverBullet's API (bridge.ts) and calls `pageLoaded`, `pageOpened`
-// and `pageEdited`.
-import { keepFromWidgetMenu } from "../../shared/silverbullet/widgetmenu.ts";
+// zoom in the browser. Its init page starts it (`start`: SilverBullet's API is the core's host, host/silverbullet/index.ts)
+// and calls `pageLoaded` and `pageOpened`; the page edited is told by the core's host.
+import { host as coreHost, type Host, ownWidget } from "silverware-core";
+import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import { applyLayers } from "../../shared/layers.ts";
-import { saveConfigPage, withConfigSettings } from "../../shared/configpage.ts";
 import { type PageWriter, pageWriter } from "../../shared/pages/writer.ts";
 import { LayoutApp, type LayoutStore } from "./app.ts";
 import { type Bridge, missingBridgeFunctions } from "./bridge.ts";
@@ -55,7 +55,7 @@ app.fontSizeChanged = () => grids?.pageLookChanged();
  */
 export const api = Object.assign(registry.api(), { rendered: renderedApi(), layOutAgain: () => app.layOutWidgets() });
 
-// The page's grids (docs/silverware-layout-grid.md), made as the init page hands SilverBullet's API over
+// The page's grids (docs/silverware-layout-grid.md), made as Silverware Layout starts
 let grids: Grids | undefined;
 // Who is told what the grids draw (shared/rendered.ts), the grids made or not yet
 const renderedListeners = new Set<(items: readonly RenderedItem[]) => void>();
@@ -81,13 +81,28 @@ function renderedApi(): Rendered {
   };
 }
 
-/** Started by the init page (again as Space Lua loads again): SilverBullet's API handed over */
+// The core's host's events followed once per window (a module evaluated again stops those of before)
+const EVENTS_KEY = "__silverwareLayoutEvents";
+
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), Silverware Layout's own handed over
+ * (`own`); the page edited followed from the host, once per window
+ */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+  if (!given) throw new Error("Silverware Layout: Silverware Core gave no host (its API page did not run)");
+  const held = globalThis as unknown as Record<string, (() => void) | undefined>;
+  held[EVENTS_KEY]?.();
+  held[EVENTS_KEY] = given.onModified(() => pageEdited());
+  return init(bridgeOf(given, own));
+}
+
+/** Started on a bridge (SilverBullet's through `start`, a test's own) */
 export async function init(bridge: Bridge): Promise<void> {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
-    console.error(`Silverware Layout: the init page did not hand over ${missing.join(", ")}`);
+    console.error(`Silverware Layout: its bridge lacks ${missing.join(", ")}`);
     return;
   }
   current = bridge;
@@ -130,9 +145,7 @@ export async function init(bridge: Bridge): Promise<void> {
   // The Markdown tab of the settings dialog, made as it opens
   app.dialogTabs = async () => [
     syntaxTab(document, await readSyntaxSettings(bridge), async (saved) => {
-      await saveConfigPage({ readPage: (page) => bridge.readPage(page), saveConfigPage: (text) => bridge.saveConfigPage!(text) }, (text) =>
-        withConfigSettings(text, { [PATHS.syntaxHides]: saved.hideGrids ? undefined : false, [PATHS.linkClicks]: saved.clickPlacesCursor ? undefined : false }),
-      );
+      await bridge.saveSettings!({ [PATHS.syntaxHides]: saved.hideGrids ? undefined : false, [PATHS.linkClicks]: saved.clickPlacesCursor ? undefined : false });
       markdownSettings = saved;
       savedUntil = Date.now() + 10_000;
       markLinkClicks(saved);
@@ -151,8 +164,8 @@ export function renderGrid(body: unknown): Promise<HTMLElement> | HTMLElement {
   // (SilverBullet's ⋮ beside a widget offers nothing that fits a grid: shared/silverbullet/widgetmenu.ts)
   if (grids) {
     const drawn = grids.render(String(body));
-    if (drawn instanceof Promise) return drawn.then((element) => (keepFromWidgetMenu(element), element));
-    keepFromWidgetMenu(drawn);
+    if (drawn instanceof Promise) return drawn.then((element) => (ownWidget(element), element));
+    ownWidget(drawn);
     return drawn;
   }
   const plain = document.createElement("pre");
@@ -176,8 +189,8 @@ export function pageOpened(): Promise<void> {
   return app.pageOpened();
 }
 
-/** The page edited (editor:pageModified): its width read again once it is still a moment */
-export function pageEdited(): void {
+/** The page edited (the core's host: editor:pageModified): its width read again once it is still a moment */
+function pageEdited(): void {
   app.pageEdited();
   // A grid's `<grid>` line edited changes no body SilverBullet draws a grid anew for: its columns set again
   grids?.refreshSoon();
@@ -304,10 +317,9 @@ export function toolbarActions(): unknown[] {
 /** What Silverware Layout reads and saves, SilverBullet's way */
 function silverBulletStore(bridge: Bridge, writer: PageWriter): LayoutStore {
   // A setting saved into Library/Config as SilverBullet's Configuration Manager saves it (indexed, the configuration loaded again)
-  const saveConfig = (values: Readonly<Record<string, unknown>>, marker?: string) =>
-    saveConfigPage({ readPage: (page) => bridge.readPage(page), saveConfigPage: (text) => bridge.saveConfigPage!(text) }, (text) => withConfigSettings(text, values, marker));
+  const saveConfig = async (values: Readonly<Record<string, unknown>>, marker?: string) => void (await bridge.saveSettings!(values, marker));
   return {
-    canSaveSettings: !!bridge.saveConfigPage,
+    canSaveSettings: !!bridge.saveSettings,
     readSettings: () => settingsOf(bridge),
     readPage: async () => {
       const [page, text] = await Promise.all([bridge.getCurrentPage(), bridge.getText()]);

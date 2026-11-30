@@ -1,0 +1,44 @@
+// Silverware Layout's binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
+// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of Silverware
+// Layout's own.
+import type { Host } from "silverware-core";
+import type { Bridge } from "../../bridge.ts";
+
+/** What the init page hands over of its own: what SilverBullet's API offers no plugin but this one */
+export type OwnBridge = Pick<Bridge, "renderMarkdown" | "editor">;
+
+/** The bridge of the core's host and Silverware Layout's own (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host, own: OwnBridge): Bridge {
+  const { editor, space, ui, settings } = given.platform;
+  return {
+    getCurrentPage: async () => String(await editor.documentName()),
+    getText: async () => String(await editor.text()),
+    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    readPage: async (name) => String(await space.read(name)),
+    writePage: (name, text) => space.write(name, text),
+    listPages: () => space.list(),
+    flash: (message, type) => ui.notify(message, type ? { type } : undefined),
+    // A tap with two fingers given back to SilverBullet where the pinch zooms the font (its command doing the same)
+    invokeCommand: (name) => given.runCommand(name),
+    getConfig: (path, fallback) => settings.get(path, fallback),
+    confirm: async (message) => Boolean(await ui.ask!(message)),
+    // A grid's cell deleted: asked in SilverBullet's dialog, its OK button the danger's
+    confirmDelete: async (message) => Boolean(await ui.ask!(message, { destructive: true })),
+    prompt: (message, value) => given.prompt(message, value),
+    // The dialog's settings, saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)
+    saveSettings: (values, marker) => (marker ? given.settingsIn(marker) : settings).save!(values),
+    moveCursor: (at, center) => editor.moveCursor!(at, center),
+    posAtDOM: (element) => given.positionOf(element),
+    getCursor: () => editor.cursor!(),
+    getSelection: () => editor.selection!(),
+    // Wrap in grid's picks: the option picked given back by its index, as SilverBullet's filter box gives it
+    filterBox: async (label, options) => {
+      const picked = await ui.pick!(label, options, { hint: "Type to filter" });
+      return picked ? { index: picked.index } : undefined;
+    },
+    getUiOption: (name) => given.uiOption(name),
+    navigate: (ref) => editor.open!(ref),
+    listCommands: () => given.commands(),
+    ...own,
+  };
+}

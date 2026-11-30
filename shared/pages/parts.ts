@@ -278,7 +278,8 @@ function withBlockAt(text: string, at: number, block: string, read: string): Edi
   const before = text.slice(0, at);
   const after = text.slice(at);
   const lead = before === "" ? "" : before.endsWith(nl + nl) ? "" : before.endsWith(nl) ? nl : nl + nl;
-  const trail = after === "" ? nl : after.startsWith(nl + nl) ? "" : after.startsWith(nl) ? nl : nl + nl;
+  // (The page's last line break the block's own: no blank line left at the page's end)
+  const trail = after === "" ? nl : after === nl || after.startsWith(nl + nl) ? "" : after.startsWith(nl) ? nl : nl + nl;
   return { text: before + lead + sameBody(block).replace(/\n/g, nl) + trail + after, changes: 1 };
 }
 

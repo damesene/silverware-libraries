@@ -21,7 +21,7 @@ import { type CodeBlock, codeBlocksAlike } from "../../../../shared/pages/blocks
 import { blockAt } from "../../../../shared/placed.ts";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
 import { pageWriter, type PageWriter } from "../../../../shared/pages/writer.ts";
-import type { DocumentWriter, Platform } from "../../../../shared/platform.ts";
+import type { Platform } from "../../../../shared/platform.ts";
 import { DatabaseCore } from "../../core/core.ts";
 import { Modules } from "../../core/module.ts";
 import { documentsHost, platformDocuments } from "../../core/documents.ts";
@@ -89,9 +89,6 @@ type App = {
   readonly calculated: CalculatingStore;
   readonly core: DatabaseCore;
   readonly writer: PageWriter;
-  // What writes a page's text: the conversion's block under its lines (to go through the page writer's codeBlocks part,
-  // docs/silverware-core-work.md step 4 unit 3)
-  readonly pageWrites: DocumentWriter;
   readonly modules: Modules;
   readonly shown: Map<HTMLElement, Shown>;
   // The files a value of files names, as SilverBullet and Silverware Assets give them (host/silverbullet/media.ts)
@@ -183,7 +180,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
   // cannot be: the editor's own)
   let sampled: Promise<string | undefined> | undefined;
   kept ??= keptParts(given);
-  const { platform, store, calculated, writer, pageWrites, core, ui, own } = kept;
+  const { platform, store, calculated, writer, core, ui, own } = kept;
   // The files a value of files names: Silverware Assets' where it is installed, else SilverBullet's own
   const media = silverBulletMedia(
     {
@@ -270,7 +267,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
     },
     platform.settings,
   );
-  app = Object.assign(own, { platform, store, calculated, core, writer, pageWrites, modules, media, shown: before });
+  app = Object.assign(own, { platform, store, calculated, core, writer, modules, media, shown: before });
   for (const [element, shown] of before) if (element.isConnected) start(element, shown);
   // The modules on started (their settings read), the places drawn with what they add
   void modules.start().then(redrawAll);
@@ -280,7 +277,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
 // What is kept as Space Lua loads again (a setting saved, a space-lua block edited): the platform, the store, the writer and
 // the core, so a change stays undoable while the window is open, and what a deletion removed, which only the writer's
 // reports hold, is not lost with them. The platform calls the host's API and the bridge handed over last.
-type Kept = Pick<App, "platform" | "store" | "calculated" | "writer" | "pageWrites" | "core"> & { readonly ui: Ui; readonly own: { home: string } };
+type Kept = Pick<App, "platform" | "store" | "calculated" | "writer" | "core"> & { readonly ui: Ui; readonly own: { home: string } };
 type Ui = { readonly notify: Platform["ui"]["notify"]; readonly ask: (message: string) => Promise<boolean> };
 let kept: Kept | undefined;
 
@@ -288,12 +285,12 @@ function keptParts(given: Host): Kept {
   // (The other plugins' APIs as the last load handed them over)
   const platform = databasePlatform(given, () => bridgeCalls ?? {});
   const own = { home: "" };
-  // The host's writer handed to the page writers alone: the store's, and the one following a key changed
-  const writing = { ...platform, writer: given.writer };
-  const store = new PagesStore(platform, pageWriter(writing), { rootPage: (id) => (own.home ? `${own.home}/db-${id}` : `db-${id}`) });
+  // The host's writer handed to the page writer alone: one for the store, a key changed followed into the places, a
+  // block put in
+  const writer = pageWriter({ ...platform, writer: given.writer });
+  const store = new PagesStore(platform, writer, { rootPage: (id) => (own.home ? `${own.home}/db-${id}` : `db-${id}`) });
   const ui: Ui = { notify: platform.ui.notify, ask: async (message: string) => (await platform.ui.ask?.(message)) ?? false };
-  // A key changed is followed into the places of every page (their blocks), as the views say what of their state names one
-  const writer = pageWriter(writing);
+  // (A key changed is followed into the places of every page, their blocks, as the views say what of their state names one)
   // A write left as it rests on what changed since it was shown: said until closed, its Show conflict the dialog of it
   const conflict = (one: ItemConflict) =>
     platform.ui.notify(one.problem, {
@@ -302,7 +299,7 @@ function keptParts(given: Host): Kept {
       actions: [{ name: "Show conflict", run: () => openConflict(conflictHost(platform, redrawAll), one) }],
     });
   const core = new DatabaseCore(store, types, { ...ui, conflict }, platform.space.noun, { store: blockPlaces(platform.space, writer), propertyMeta: (view) => views.named(view)?.propertyMeta ?? [] });
-  return { platform, store, calculated: calculatingStore(store, types), writer, pageWrites: given.writer, core, ui, own };
+  return { platform, store, calculated: calculatingStore(store, types), writer, core, ui, own };
 }
 
 /**
@@ -700,11 +697,11 @@ async function newDatabase(): Promise<void> {
   app!.home = String(await platform.editor.documentName());
   const result = await core.createDatabase(name, [{ label: "Status", type: "select", params: { options: ["Todo", "Doing", "Done"] } }]);
   if ("problem" in result) return;
-  await insertAtCursor(blockText(result.id));
+  await insertAtTheCursor(blockText(result.id));
 }
 
-/** A database's block as written at the cursor (a line break before it: the cursor may be at the end of a line of text) */
-const blockText = (id: string) => `\n\`\`\`${BLOCK_LANGUAGE}\nid: ${id}\n\`\`\`\n`;
+/** A database's block as put in (the page writer sets it apart from what is around it by a blank line) */
+const blockText = (id: string) => `\`\`\`${BLOCK_LANGUAGE}\nid: ${id}\n\`\`\``;
 
 /**
  * The lines selected, whole (a cursor: its line with those under it), read by the converters; what one of them read
@@ -744,16 +741,43 @@ async function convertSelection(): Promise<void> {
   // Under the lines as they are now (changed meanwhile: at the cursor, nothing selected), a blank line between: a selection
   // touching the block shows its markdown, not the database
   const body = await convertedBlock(result.id, chosen.converted.view, result.keys);
-  const block = `\`\`\`${BLOCK_LANGUAGE}\n${body}\n\`\`\`\n`;
-  const now = await editor.text();
-  if (now.slice(range.from, range.to) !== lines) return insertAtCursor(`\n${block}`);
-  if (range.to < now.length) {
-    await app!.pageWrites.replace(range.to + 1, range.to + 1, `\n${block}`);
-    await editor.select(range.from, range.to + 1);
-  } else {
-    await app!.pageWrites.replace(range.to, range.to, `\n\n${block}`);
-    await editor.select(range.from, range.to);
+  const block = `\`\`\`${BLOCK_LANGUAGE}\n${body}\n\`\`\``;
+  const [page, now] = await Promise.all([editor.documentName(), editor.text()]);
+  if (now.slice(range.from, range.to) !== lines) return insertAtTheCursor(block);
+  // (Through the page writer, the page as now read: put after the lines' end, a blank line between, the lines' own
+  // line break before it then)
+  const problem = await insertBlock(String(page), range.to, block, now);
+  if (problem) return void ui.notify(`Silverware Database: ${problem}: the database was made, its block not put in`, { type: "error" });
+  await editor.select(range.from, range.to + 1);
+}
+
+/** A block put in at a place of a page as read (`read`), through the page writer's codeBlocks part: why it was not */
+async function insertBlock(page: string, at: number, block: string, read: string): Promise<string | undefined> {
+  try {
+    return (await app!.writer.write(pageChanges().page(page, (p) => p.codeBlocks.insert(at, block, read)).build())).skipped[0]?.reason;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   }
+}
+
+/**
+ * A database's block put in at the cursor through the page writer (a page changed meanwhile left alone, said), the cursor
+ * put past its closing fence's line (on the fence, its markdown would show)
+ */
+async function insertAtTheCursor(block: string): Promise<void> {
+  const { editor, ui } = app!.platform;
+  const said = (problem: string) => ui.notify(`Silverware Database: ${problem}: the database's block was not put in`, { type: "error" });
+  const cursor = editor.cursor;
+  // (The cursor read with the text: an offset of that text)
+  const [page, text, at] = await Promise.all([editor.documentName(), editor.text(), cursor ? Promise.resolve(cursor()).catch(() => undefined) : undefined]);
+  if (at === undefined) return void said("the editor told no cursor");
+  const problem = await insertBlock(String(page), at, block, String(text));
+  if (problem) return void said(problem);
+  const now = String(await editor.text());
+  const start = now.indexOf(block, at);
+  if (start < 0) return;
+  const end = start + block.length;
+  await editor.moveCursor?.(end + (now.startsWith("\r\n", end) ? 2 : now.startsWith("\n", end) ? 1 : 0));
 }
 
 /**
@@ -787,7 +811,7 @@ async function insertDatabase(): Promise<void> {
   ]);
   if (!picked) return;
   if (picked.id === undefined) return newDatabase();
-  await insertAtCursor(blockText(picked.id));
+  await insertAtTheCursor(blockText(picked.id));
 }
 
 // The bridge the init page handed over last (Space Lua loaded again hands over a new one), and the host it started with:
@@ -795,7 +819,6 @@ async function insertDatabase(): Promise<void> {
 let bridgeCalls: Bridge | undefined;
 let hostCalls: Host | undefined;
 const bridgePrompt = (message: string) => hostCalls?.prompt(message) ?? Promise.resolve(undefined);
-const insertAtCursor = (text: string) => bridgeCalls?.insertAtCursor?.(text) ?? Promise.resolve();
 
 function note(text: string): HTMLElement {
   const p = document.createElement("p");

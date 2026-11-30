@@ -2,10 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewDefinition } from "./core/view.ts";
 import { type SilverBulletApi, silverBulletHost } from "../../silverware-core/src/host/silverbullet/silverbullet.ts";
-import type { Bridge } from "./index.ts";
 
-/** SilverBullet's API as the core's API page hands it, and what the database's own init page hands (a block put in) */
-type Api = SilverBulletApi & Pick<Bridge, "insertAtCursor">;
+/** SilverBullet's API as the core's API page hands it */
+type Api = SilverBulletApi;
 import { memoryPages } from "./store/pages/testing.ts";
 
 const ROOT = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties: {}\n---\n";
@@ -19,8 +18,8 @@ function bridgeOf(pages: Record<string, string>, open: string) {
   const bridge: Api = {
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
+    getCursor: async () => 0,
     replaceRange: async (from, to, text) => void (await writer.replace(from, to, text)),
-    insertAtCursor: async () => {},
     navigate: async () => {},
     readPage: async (name) => String(await space.read(name)),
     writePage: async (name, text) => void (await writer.write(name, text)),
@@ -66,7 +65,7 @@ beforeEach(async () => {
   const made = silverBulletHost();
   init = (api) => {
     made.handed(api);
-    start({ insertAtCursor: api.insertAtCursor }, made.host);
+    start({}, made.host);
   };
 });
 
@@ -166,12 +165,13 @@ describe("Silverware Database in SilverBullet", () => {
 
   it("writes a database picked at the cursor, or makes a new one first in the list (Insert database, /database)", async () => {
     const { memory, bridge } = bridgeOf({ Page: "", "Page/db-tasks": ROOT }, "Page");
-    const inserted: string[] = [];
+    const moved: number[] = [];
     const offered: string[][] = [];
     let pick: string | undefined;
     init({
       ...bridge,
-      insertAtCursor: async (text) => void inserted.push(text),
+      getCursor: async () => 0,
+      moveCursor: async (at) => void moved.push(at),
       prompt: async () => "Ideas",
       filterBox: async (_label, options) => {
         offered.push(options.map((one) => one.name));
@@ -181,14 +181,44 @@ describe("Silverware Database in SilverBullet", () => {
     pick = "Tasks";
     await runCommand("Silverware Database: Insert database");
     expect(offered[0]).toEqual(["New database…", "Tasks"]);
-    expect(inserted).toEqual(["\n```silverware-database\nid: tasks\n```\n"]);
+    // (Through the page writer, a line after it; the cursor after it)
+    const tasks = "```silverware-database\nid: tasks\n```\n";
+    expect(memory.pages.get("Page")).toBe(tasks);
+    expect(moved).toEqual([tasks.length]);
     pick = undefined;
     await runCommand("Silverware Database: Insert database");
-    expect(inserted).toHaveLength(1);
+    expect(memory.pages.get("Page")).toBe(tasks);
     pick = "New database…";
     await runCommand("Silverware Database: Insert database");
     expect(memory.pages.has("Page/db-ideas")).toBe(true);
-    expect(inserted[1]).toBe("\n```silverware-database\nid: ideas\n```\n");
+    // (At the cursor, the page's start: a blank line between it and the block after)
+    expect(memory.pages.get("Page")).toBe(`\`\`\`silverware-database\nid: ideas\n\`\`\`\n\n${tasks}`);
+  });
+
+  it("puts the cursor past the block's closing fence where nothing comes between it and the text after", async () => {
+    const { memory, bridge } = bridgeOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page");
+    const moved: number[] = [];
+    init({ ...bridge, getCursor: async () => 4, moveCursor: async (at) => void moved.push(at), filterBox: async (_label, options) => options.find((one) => one.name === "Tasks") });
+    await runCommand("Silverware Database: Insert database");
+    const page = "text\n\n```silverware-database\nid: tasks\n```\n";
+    expect(memory.pages.get("Page")).toBe(page);
+    // (On the fence its markdown would show: past its line break, the page's end)
+    expect(moved).toEqual([page.length]);
+  });
+
+  it("puts no block in a page changed since it was read, and says so", async () => {
+    const { memory, bridge, told } = bridgeOf({ Page: "text\n", "Page/db-tasks": ROOT }, "Page");
+    let reads = 0;
+    init({
+      ...bridge,
+      // (The page edited between the read and the write)
+      getText: async () => (reads++ ? "text\nmore\n" : String(await bridge.getText())),
+      getCursor: async () => 5,
+      filterBox: async (_label, options) => options.find((one) => one.name === "Tasks"),
+    });
+    await runCommand("Silverware Database: Insert database");
+    expect(memory.pages.get("Page")).toBe("text\n");
+    expect(told.at(-1)).toBe("Silverware Database: the page changed since it was read: left alone: the database's block was not put in");
   });
 
   it("converts the lines selected into a new database, its block under them, the lines still selected", async () => {
@@ -200,7 +230,8 @@ describe("Silverware Database in SilverBullet", () => {
     const page = memory.pages.get("Page")!;
     const lines = "- [ ] Call @ada [due: 2026-11-12]\n  - [ ] sub\n- [x] Done #sales\n";
     // (Shown first as the converter asks: a board by Status)
-    expect(page).toBe(`Intro\n${lines}\n\`\`\`silverware-database\nid: calls\nview: board\nboard.groupBy: status\n\`\`\`\nAfter\n`);
+    // (A blank line after it too: the page writer's codeBlocks part sets a block apart)
+    expect(page).toBe(`Intro\n${lines}\n\`\`\`silverware-database\nid: calls\nview: board\nboard.groupBy: status\n\`\`\`\n\nAfter\n`);
     expect(page.slice(selection.from, selection.to)).toBe(lines);
     expect(memory.pages.get("Page/db-calls/Call")).toContain("- [ ] sub");
     expect(memory.pages.get("Page/db-calls/Done")).toMatch(/^---\ntags: \[db, sales\]/);

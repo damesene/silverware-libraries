@@ -411,7 +411,7 @@ describe("the page writer", () => {
 
   it("puts a new block where the page was read, a blank line around it; leaves a page changed since it was read", async () => {
     const block = "```chart\ntype: bar\n```";
-    const pages = { Mid: "a\nb\n", Blank: "a\n\nb\n", Empty: "", End: "a", Crlf: "a\r\nb\r\n" };
+    const pages = { Mid: "a\nb\n", Blank: "a\n\nb\n", Empty: "", End: "a", Last: "a\n", Crlf: "a\r\nb\r\n" };
     const { map, writer } = memory(pages);
     const report = await writer.write(
       pageChanges()
@@ -419,6 +419,7 @@ describe("the page writer", () => {
         .page("Blank", (p) => p.codeBlocks.insert(2, block, pages.Blank))
         .page("Empty", (p) => p.codeBlocks.insert(0, block, pages.Empty))
         .page("End", (p) => p.codeBlocks.insert(1, block, pages.End))
+        .page("Last", (p) => p.codeBlocks.insert(1, block, pages.Last))
         .page("Crlf", (p) => p.codeBlocks.insert(3, block, pages.Crlf))
         .build(),
     );
@@ -427,6 +428,8 @@ describe("the page writer", () => {
     expect(map.get("Blank")).toBe(`a\n\n${block}\n\nb\n`);
     expect(map.get("Empty")).toBe(`${block}\n`);
     expect(map.get("End")).toBe(`a\n\n${block}\n`);
+    // (The page's last line break the block's: no blank line left at the end)
+    expect(map.get("Last")).toBe(`a\n\n${block}\n`);
     expect(map.get("Crlf")).toBe("a\r\n\r\n```chart\r\ntype: bar\r\n```\r\n\r\nb\r\n");
     const changed = await writer.plan(pageChanges().page("Mid", (p) => p.codeBlocks.insert(2, block, pages.Mid)).build());
     expect(changed.skipped.map((one) => one.reason)).toEqual(["the page changed since it was read: left alone"]);

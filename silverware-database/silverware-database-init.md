@@ -42,8 +42,6 @@ if js and js.window and not silverware_internal.database.refused then
     -- Silverware Assets, where it is installed: the files an item's content embeds drawn in the peek's field as the page
     -- draws them (else images alone)
     assets = silverware.assets and silverware.assets.api,
-    -- A database's block put in at the cursor
-    insertAtCursor = editor.insertAtCursor,
   })
   for _, name in ipairs(silverwareDatabaseJs.commandNames()) do
     command.define {

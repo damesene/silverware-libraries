@@ -643,5 +643,6 @@ Weighed for what they bring; each changes only with the step that needs it.
   API page, its events told once; a plugin's binding takes it, its init page handing only what is its own. The
   index's changes it tells are early (SilverBullet's own `page:index`); the settled index stays Silverware
   Database's until step 9 (H), fed by the host's `onIndexSettled`. A write past the page writer
-  (`insertAtCursor`) is no part of it: a plugin hands it itself until step 4's page writes by type. An entry
+  (`insertAtCursor`) is no part of it: a plugin hands it itself until step 4's page writes by type (Silverware
+  Database's gone 2026-11-30: its blocks put in by the page writer's `codeBlocks.insert`). An entry
   importing its own binding's `index.ts` is no leak for scripts/hostisolation.test.ts.

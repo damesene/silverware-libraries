@@ -22,8 +22,6 @@ export type Bridge = {
   readonly layout?: unknown;
   // Silverware Assets' API (`silverware.assets.api`; shared/assets.ts `assetsOf` reads it): the files an item's content embeds
   readonly assets?: unknown;
-  // Text put in at the cursor (a database's block: docs/silverware-core-work.md, step 4's page writes by type move it)
-  insertAtCursor?(text: string): Promise<void>;
 };
 
 // The database's own block of the configuration page: the Configuration Manager writes its block anew from the settings its

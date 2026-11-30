@@ -117,7 +117,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | Where | Own way | The core's way | When |
 | --- | --- | --- | --- |
 | silverware-chart/src/core/blocks.ts | its own reader of fenced blocks beside shared/pages/blocks.ts (their CRLF bodies differed: a write found no block, fixed by reading the shared one in `writeBlock`) | `codeBlocksOf` | done (2026-11-30): core/blocks.ts removed; the shared `codeBlocksAlike` (Chart, Database, the codeBlocks part) |
-| silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | now: step 4, unit 3 |
+| silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | done (2026-11-30): one page writer; New database, Insert database and the conversion put their block in by `codeBlocks.insert`, the init page's `insertAtCursor` gone |
 | silverware-table/src/controller.ts, core/binding.ts, store/markdown/store.ts | the page writer made inside the markdown store, its `DocumentWriter` carried through the controller and the store's context | the binding making the page writer and handing it to the store | 11, or with Table's insertions (step 4, unit 3) where cheaper |
 | `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
@@ -140,7 +140,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid` done; Database's conversion, Table's insertions and the bridges' entries left |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks done; Table's insertions and the bridges' entries left |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -161,6 +161,14 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 3, Database's blocks put in (2026-11-30)**: one page writer (the store's, the places' and the inserts');
+  New database, Insert database and Convert selection to database put their block in by `codeBlocks.insert` (the
+  binding's `insertAtTheCursor`, `insertBlock`: a page changed since it was read left alone, said; the cursor put past
+  the block's closing fence), the init page's `insertAtCursor` and the binding's `app.pageWrites` gone. A block now has a
+  blank line after it where text follows (the part's rule); the part's `withBlockAt` leaves no blank line at the page's
+  end where the place is the end of its last line (Chart's insert too). One review by a fresh agent: fixed: the cursor
+  left on the closing fence where nothing came after the block, the cursor read with the text, tests of both.
+  `test:ui:sb` of Database and Chart 273 passed (30 skipped: the benchmarks); verify 3426.
 - **Step 4, unit 3, Layout's `/grid` (2026-11-30)**: put in by the page writer's new `grids.insert(at, read, cells)`
   (a page changed since it was read left alone, said: "…: no grid was put in"; the page's line break kept), where it goes
   `gridInsertion`, moved from Layout's grid/core/insert.ts into shared/markdown/gridbuild.ts; the binding's

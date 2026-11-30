@@ -1,7 +1,7 @@
 // SilverBullet's editor and space as the page writer writes through them (the page open through the editor: one
 // replaceRange, one undo step), made of what a plugin's init page hands over; and the URL SilverBullet serves a file
 // of its space at. A plugin's SilverBullet binding (its host/silverbullet/, its index.ts) uses it, nothing else.
-import type { Platform } from "../platform.ts";
+import type { WritingPlatform } from "../pages/writer.ts";
 
 /** What of SilverBullet's API the platform is made of, as an init page hands it over (`editor.*`, `space.*`) */
 export type SilverBulletPageApi = {
@@ -14,21 +14,23 @@ export type SilverBulletPageApi = {
   readonly listPages: () => unknown;
 };
 
-export function silverBulletPlatform(api: SilverBulletPageApi): Pick<Platform, "editor" | "space"> {
+export function silverBulletPlatform(api: SilverBulletPageApi): WritingPlatform {
   return {
     editor: {
       documentName: async () => String(await api.getCurrentPage()),
       text: async () => String(await api.getText()),
-      replace: async (from, to, insert) => {
-        await api.replaceRange(from, to, insert);
-      },
     },
     space: {
       read: async (page) => String(await api.readPage(page)),
+      list: async () => pageNamesOf(await api.listPages()),
+    },
+    writer: {
+      replace: async (from, to, insert) => {
+        await api.replaceRange(from, to, insert);
+      },
       write: async (page, text) => {
         await api.writePage(page, text);
       },
-      list: async () => pageNamesOf(await api.listPages()),
     },
   };
 }

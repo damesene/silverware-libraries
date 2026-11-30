@@ -175,7 +175,6 @@ export function silverBulletHost(): {
     editor: {
       documentName: () => api.getCurrentPage(),
       text: () => api.getText(),
-      replace: (from, to, insert) => api.replaceRange(from, to, insert),
       cursor: async () => {
         if (!latest?.getCursor) throw new Error("SilverBullet gives no cursor here");
         return latest.getCursor();
@@ -197,7 +196,6 @@ export function silverBulletHost(): {
     },
     space: {
       read: (name) => api.readPage(name),
-      write: (name, text) => api.writePage(name, text),
       list: names,
       remove: (name) => api.deletePage(name),
       validateName: validatePageName,
@@ -240,6 +238,8 @@ export function silverBulletHost(): {
     // (One write, each block changed in turn: the configuration loaded again once)
     saveSettingsIn: (parts) =>
       saveConfigPage({ readPage: (name) => api.readPage(name), saveConfigPage: (text) => api.saveConfigPage(text) }, (text) => parts.reduce((written, part) => withConfigSettings(written, part.values, part.marker), text)),
+    // (Handed by the plugins' bindings to their page writer and editing tools alone: shared/platform.ts)
+    writer: { replace: (from, to, insert) => api.replaceRange(from, to, insert), write: (name, text) => api.writePage(name, text) },
     settingsDocument: CONFIG_PAGE,
     ownDocuments: { is: isLibraryPage, where: "under Library/" },
     positionOf: async (element) => (latest?.posAtDOM ? positionOf(latest.posAtDOM)!(element) : undefined),

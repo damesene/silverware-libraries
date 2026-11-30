@@ -34,7 +34,7 @@ import type { EditResult } from "../../../../shared/pages/tags/edit.ts";
 import type { TableModel } from "../../../../shared/table/model.ts";
 import { type PageBuilder, pageChanges } from "../../../../shared/pages/changes.ts";
 import { type ApplyReport, type PagePlan, type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
-import type { Space } from "../../../../shared/platform.ts";
+import type { DocumentWriter, Space } from "../../../../shared/platform.ts";
 import type { TableKey, TableRegister } from "../../core/tables.ts";
 
 /** A table's revision in a page: its markdown, which is all its model is made of (the same text, the same model) */
@@ -58,11 +58,18 @@ const NO_SPACE: Space = {
   read: (name) => {
     throw new Error(`no page ${name} but the one open`);
   },
-  write: (name) => {
-    throw new Error(`no page ${name} but the one open`);
-  },
   list: () => [],
 };
+
+/** A writer of the open page alone, where the platform has no space: no other page is written, a new one included (the page writer reads a page before writing it, but makes a new one unread) */
+function openPageOnly(documents: DocumentWriter): DocumentWriter {
+  return {
+    replace: (from, to, insert) => documents.replace(from, to, insert),
+    write: (name) => {
+      throw new Error(`no page ${name} but the one open`);
+    },
+  };
+}
 
 /**
  * Before a write of the open page, once it is planned: the text as read, the
@@ -128,7 +135,7 @@ export async function serializerOf(setting: <K extends keyof typeof SETTINGS>(na
 
 export class MarkdownStore implements TableStore, PageFormulaStore {
   // The writer over the platform as it is (a writer keeps what it planned and wrote, for apply and undo)
-  private writing: { readonly platform: Pick<TablePlatform, "editor" | "space">; readonly writer: PageWriter } | undefined;
+  private writing: { readonly platform: Pick<TablePlatform, "editor" | "space">; readonly documents: DocumentWriter; readonly writer: PageWriter } | undefined;
   private readonly plans = new WeakMap<TablePlan, PlanOwn>();
   private readonly reports = new WeakMap<TableReport, ApplyReport>();
   // The tables the store made of a table read (withoutMetadata): written as they are, over the one they were made of
@@ -174,6 +181,8 @@ export class MarkdownStore implements TableStore, PageFormulaStore {
 
   constructor(
     private readonly platform: () => Pick<TablePlatform, "editor" | "space">,
+    // What writes a page's text, for its page writer alone (the binding's: the host's, a bridge's)
+    private readonly documents: () => DocumentWriter,
     private readonly register: TableRegister,
     // How a table is written (the formatting setting's: autoFormat)
     private readonly serializer: () => Promise<(table: Table) => string>,
@@ -183,7 +192,8 @@ export class MarkdownStore implements TableStore, PageFormulaStore {
 
   private writer(): PageWriter {
     const platform = this.platform();
-    if (this.writing?.platform !== platform) this.writing = { platform, writer: pageWriter({ editor: platform.editor, space: platform.space ?? NO_SPACE }) };
+    const documents = this.documents();
+    if (this.writing?.platform !== platform || this.writing.documents !== documents) this.writing = { platform, documents, writer: pageWriter(platform.space ? { editor: platform.editor, space: platform.space, writer: documents } : { editor: platform.editor, space: NO_SPACE, writer: openPageOnly(documents) }) };
     return this.writing.writer;
   }
 

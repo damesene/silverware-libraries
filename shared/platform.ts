@@ -10,10 +10,11 @@
 // What only one plugin needs (the table's markdown rendered) is an interface
 // of its own beside these. A member a platform may lack is optional; whoever
 // uses it says what it does without it. A document is what the platform keeps
-// by name (in SilverBullet a page). Any part may read; `Editor.replace` and
-// `Space.write` are for the page writer alone (`shared/pages/`,
-// docs/silverware-database.md, *Shared with Silverware Table and Silverware
-// Tags*), so that one place knows how anything is written in a document.
+// by name (in SilverBullet a page). Any part may read; none writes: a
+// document's text is written by the page writer (`shared/pages/`) and the
+// editing tools alone, through a `DocumentWriter` the binding hands them apart
+// (docs/silverware-core.md, *Storage*: kept by types, I7), so that one place
+// knows how anything is written in a document.
 import type { Icons } from "./icons.ts";
 import type { Editors } from "./editor.ts";
 
@@ -34,8 +35,6 @@ export interface Editor {
   documentName(): Awaitable<string>;
   /** Its text as the editor has it now */
   text(): Awaitable<string>;
-  /** `from` to `to` of its text made `insert`: one edit, one step of the editor's undo */
-  replace(from: number, to: number, insert: string): Awaitable<void>;
   /** Where the cursor is, as an offset in the text */
   cursor?(): Awaitable<number>;
   /** The cursor put at an offset and scrolled into view (to the view's middle where `center`) */
@@ -63,12 +62,21 @@ export interface Editor {
 
 export type TextRange = { readonly from: number; readonly to: number };
 
+/**
+ * What writes a document's text: apart from `Editor` and `Space`, handed by a binding to the page writer and the
+ * editing tools alone (the toolbar's surfaces, an editor's field), never to a plugin's domain or UI
+ */
+export interface DocumentWriter {
+  /** `from` to `to` of the open document's text made `insert`: one edit, one step of the editor's undo */
+  replace(from: number, to: number, insert: string): Awaitable<void>;
+  /** A document's text written whole (a new one made) */
+  write(name: string, text: string): Awaitable<void>;
+}
+
 /** The space: documents by name, whether open in the editor or not (the one open read through the editor) */
 export interface Space {
   /** A document's text (the editor's, for the one open in it) */
   read(name: string): Awaitable<string>;
-  /** A document's text written whole (a new one made) */
-  write(name: string, text: string): Awaitable<void>;
   /** Every document's name */
   list(): Awaitable<readonly string[]>;
   /** A document taken out of the space */

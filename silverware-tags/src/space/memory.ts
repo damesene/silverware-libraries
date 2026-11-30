@@ -62,13 +62,6 @@ export function memorySpace(pages: Readonly<Record<string, string>>, options: { 
           return space.current;
         },
         text: async () => map.get(space.current ?? "") ?? "",
-        replace: async (from, to, insert) => {
-          const page = space.current ?? "";
-          const text = map.get(page) ?? "";
-          const after = text.slice(0, from) + insert + text.slice(to);
-          map.set(page, after);
-          options.changed?.(page, after);
-        },
       },
       space: {
         read: async (page) => {
@@ -76,11 +69,20 @@ export function memorySpace(pages: Readonly<Record<string, string>>, options: { 
           if (text === undefined) throw new Error(`no page ${page}`);
           return text;
         },
+        list: async () => [...map.keys()].sort(),
+      },
+      writer: {
+        replace: async (from, to, insert) => {
+          const page = space.current ?? "";
+          const text = map.get(page) ?? "";
+          const after = text.slice(0, from) + insert + text.slice(to);
+          map.set(page, after);
+          options.changed?.(page, after);
+        },
         write: async (page, text) => {
           map.set(page, text);
           options.changed?.(page, text);
         },
-        list: async () => [...map.keys()].sort(),
       },
     },
     currentPage: async () => space.current,

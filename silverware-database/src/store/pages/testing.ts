@@ -8,10 +8,12 @@
 import { localStamp, tasksIn } from "../../domain/system.ts";
 import { readFrontmatter } from "../../../../shared/pages/frontmatter.ts";
 import { readYamlMap } from "../../../../shared/yaml/tree.ts";
-import type { Editor, Index, IndexChange, IndexedObject, Platform, Space } from "../../../../shared/platform.ts";
+import type { DocumentWriter, Editor, Index, IndexChange, IndexedObject, Platform, Space } from "../../../../shared/platform.ts";
+import type { WritingPlatform } from "../../../../shared/pages/writer.ts";
 
 export type MemoryPages = {
-  readonly platform: Pick<Platform, "editor" | "space" | "index">;
+  // (Its writer the page writer's alone: the store is given a page writer of it)
+  readonly platform: WritingPlatform & Pick<Platform, "index">;
   readonly pages: Map<string, string>;
   /** The index brought up to the pages, each page changed since told (a lagging index only) */
   catchUp(): void;
@@ -73,10 +75,16 @@ export function memoryPages(initial: Readonly<Record<string, string>> = {}, opti
       return options.open;
     },
     text: () => pages.get(options.open!) ?? "",
+  };
+  const writer: DocumentWriter = {
     replace: (from, to, insert) => {
       const text = pages.get(options.open!) ?? "";
       pages.set(options.open!, text.slice(0, from) + insert + text.slice(to));
       changed(options.open!);
+    },
+    write: (name, text) => {
+      pages.set(name, text);
+      changed(name);
     },
   };
   const space: Space = {
@@ -84,10 +92,6 @@ export function memoryPages(initial: Readonly<Record<string, string>> = {}, opti
       const text = pages.get(name);
       if (text === undefined) throw new Error(`no page ${name}`);
       return text;
-    },
-    write: (name, text) => {
-      pages.set(name, text);
-      changed(name);
     },
     list: () => [...pages.keys()],
     remove: (name) => {
@@ -123,7 +127,7 @@ export function memoryPages(initial: Readonly<Record<string, string>> = {}, opti
     },
   };
   return {
-    platform: { editor, space, index: indexApi },
+    platform: { editor, space, writer, index: indexApi },
     pages,
     catchUp: () => {
       for (const page of [...pending]) index(page);

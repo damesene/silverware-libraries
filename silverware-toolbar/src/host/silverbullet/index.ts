@@ -17,7 +17,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     // (SilverBullet's selection as it gives it: where it is, and its text)
     getSelection: async () => (await editor.selection!()) as unknown as Selection,
     setSelection: (from, to) => editor.select!(from, to),
-    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    replaceRange: (from, to, text) => given.writer.replace(from, to, text),
     getText: async () => String(await editor.text()),
     flash: (message, type) => ui.notify(message, type ? { type } : undefined),
     focus: () => editor.focus!(),

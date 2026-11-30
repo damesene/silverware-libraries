@@ -44,10 +44,10 @@ describe("page formulas: the formulas written in a page's text, not as formula c
   it("are the markdown store's, a page's read as its tables are; null for a page not there", async () => {
     defineFormulaPlaces(luaCallPlaces("te"));
     const platform = {
-      editor: { documentName: () => "Shop", text: () => PAGE, replace: () => undefined },
-      space: { read: () => Promise.reject(new Error("no page")), write: () => undefined, list: () => [] },
+      editor: { documentName: () => "Shop", text: () => PAGE },
+      space: { read: () => Promise.reject(new Error("no page")), list: () => [] },
     };
-    const store = new MarkdownStore(() => platform, new TableRegister(), async () => serializeTable);
+    const store = new MarkdownStore(() => platform, () => ({ replace: () => undefined, write: () => undefined }), new TableRegister(), async () => serializeTable);
     expect((await store.pageFormulas("Shop"))!.map((f) => f.text)).toEqual(["=SUM(prices![price])", "=prices!B1", "=prices!B1"]);
     expect(await store.pageFormulas("Missing")).toBeNull();
   });

@@ -15,10 +15,10 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
   return {
     listPages: () => space.list(),
     readPage: async (name) => String(await space.read(name)),
-    writePage: (name, text) => space.write(name, text),
+    writePage: (name, text) => given.writer.write(name, text),
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
-    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    replaceRange: (from, to, text) => given.writer.replace(from, to, text),
     navigate: (page) => editor.open!(page),
     flash: (message, type, options) => ui.notify(message, { ...(type ? { type } : {}), ...((options ?? {}) as object) }),
     // Written pages indexed before the tags are read again

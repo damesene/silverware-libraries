@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseTable, serializeTable } from "../../markdown.ts";
 import { TableRegister } from "../../core/tables.ts";
 import type { TablePlatform } from "../../core/platform.ts";
+import type { DocumentWriter } from "../../../../shared/platform.ts";
 import type { TableModel } from "../../../../shared/table/model.ts";
 import { storeContract, table } from "../contract.ts";
 import { luaCallPlaces } from "../../host/silverbullet/lua.ts";
@@ -17,14 +18,10 @@ const textOf = (tables: readonly TableModel[]) => ["Intro.", ...tables.map((one)
 // Pages in memory, one of them open in the editor
 function pagesOf(documents: Readonly<Record<string, readonly TableModel[]>>, open: string) {
   const pages = new Map(Object.entries(documents).map(([name, tables]) => [name, textOf(tables)]));
-  const platform: Pick<TablePlatform, "editor" | "space"> = {
+  const platform: Written = {
     editor: {
       documentName: () => open,
       text: () => pages.get(open) ?? "",
-      replace: (from, to, insert) => {
-        const text = pages.get(open) ?? "";
-        pages.set(open, text.slice(0, from) + insert + text.slice(to));
-      },
     },
     space: {
       read: (name) => {
@@ -32,15 +29,24 @@ function pagesOf(documents: Readonly<Record<string, readonly TableModel[]>>, ope
         if (text === undefined) throw new Error(`no page ${name}`);
         return text;
       },
-      write: (name, text) => void pages.set(name, text),
       list: () => [...pages.keys()],
+    },
+    writer: {
+      replace: (from, to, insert) => {
+        const text = pages.get(open) ?? "";
+        pages.set(open, text.slice(0, from) + insert + text.slice(to));
+      },
+      write: (name, text) => void pages.set(name, text),
     },
   };
   return { pages, platform };
 }
 
-const storeOf = (platform: Pick<TablePlatform, "editor" | "space">, beforeWrite?: BeforeWrite, register = new TableRegister()) =>
-  new MarkdownStore(() => platform, register, async () => serializeTable, beforeWrite);
+// The pages' platform with what writes them (the store's page writer's)
+type Written = Pick<TablePlatform, "editor" | "space"> & { readonly writer: DocumentWriter };
+
+const storeOf = (platform: Written, beforeWrite?: BeforeWrite, register = new TableRegister()) =>
+  new MarkdownStore(() => platform, () => platform.writer, register, async () => serializeTable, beforeWrite);
 
 storeContract("markdown in pages, the open page's through the editor", (documents) => {
   const open = Object.keys(documents)[0] ?? "";
@@ -162,13 +168,16 @@ describe("the markdown store", () => {
     it("tells the binding of no write of a page no longer open: another opened between its plan and its write", async () => {
       const pages = new Map([["Shop", "Intro.\n\n| A |\n|---|\n| 1 |\n"], ["Other", "Text.\n"]]);
       let open = "Shop";
-      const platform: Pick<TablePlatform, "editor" | "space"> = {
+      const platform: Written = {
         editor: {
           documentName: () => open,
           text: () => pages.get(open) ?? "",
-          replace: (from, to, insert) => void pages.set(open, (pages.get(open) ?? "").slice(0, from) + insert + (pages.get(open) ?? "").slice(to)),
         },
-        space: { read: (name) => pages.get(name)!, write: (name, text) => void pages.set(name, text), list: () => [...pages.keys()] },
+        space: { read: (name) => pages.get(name)!, list: () => [...pages.keys()] },
+        writer: {
+          replace: (from, to, insert) => void pages.set(open, (pages.get(open) ?? "").slice(0, from) + insert + (pages.get(open) ?? "").slice(to)),
+          write: (name, text) => void pages.set(name, text),
+        },
       };
       const told: string[] = [];
       const store = storeOf(platform, async (text) => {
@@ -181,6 +190,28 @@ describe("the markdown store", () => {
       await store.apply(plan);
       expect(told).toEqual([]);
       expect(pages.get("Other")).toBe("Text.\n");
+    });
+
+    it("writes nothing where the platform has no space and the page planned is no longer open", async () => {
+      const pages = new Map([["Shop", "Intro.\n\n| A |\n|---|\n| 1 |\n"], ["Other", "Text.\n"]]);
+      let open = "Shop";
+      const written: string[] = [];
+      const platform: Written = {
+        editor: {
+          documentName: () => open,
+          text: () => pages.get(open) ?? "",
+        },
+        writer: {
+          replace: (from, to, insert) => void pages.set(open, (pages.get(open) ?? "").slice(0, from) + insert + (pages.get(open) ?? "").slice(to)),
+          write: (name, text) => void (written.push(name), pages.set(name, text)),
+        },
+      };
+      const store = storeOf(platform);
+      const plan = await store.plan({ document: "Shop", edits: [{ kind: "insert", model: table(["B"], ["2"]) }] });
+      open = "Other";
+      await store.apply(plan).catch(() => undefined);
+      expect(written).toEqual([]);
+      expect(pages.get("Shop")).toBe("Intro.\n\n| A |\n|---|\n| 1 |\n");
     });
 
     it("makes a new table where the cursor is, or under a key the caller reserved", async () => {

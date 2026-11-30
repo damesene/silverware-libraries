@@ -307,8 +307,8 @@ in the surface being edited, as the user would; so are a field's own edits
   never a range written by a plugin: the writer reads the page as it is, tells
   blocks written alike apart by their place, and leaves a page changed since it
   was read. **Kept by types, not by a comment**: `Platform`'s `Editor` and
-  `Space` lose `replace` and `write` (shared/platform.ts says today they are
-  "for the page writer alone", and nothing keeps it); those two go to a port of
+  `Space` lose `replace` and `write` (done 2026-11-30: shared/platform.ts had
+  them "for the page writer alone", and nothing kept it); those two go to a port of
   their own, `DocumentWriter`, which the binding hands to the page writer and
   to the editing tools alone (the toolbar's surfaces, an editor's field), so a
   plugin's domain or UI has nothing to write a range with, and tsc says so.
@@ -341,7 +341,8 @@ in the surface being edited, as the user would; so are a field's own edits
   workspace.ts) beside its modules: the UI to call its modules alone.
 - **Silverware Database**'s conversion puts the database's block in after the
   converted lines by `editor.replace` (src/index.ts, since step 4
-  src/host/silverbullet/index.ts, after `range.to`): to go
+  src/host/silverbullet/index.ts, after `range.to`; since the `DocumentWriter`
+  split by the host's writer from the binding): to go
   through the `codeBlocks` part (an insertion).
 - **Settings**: every plugin reads them through its bridge and writes its block
   of `Library/Config` through shared/configpage.ts; Silverware Database alone

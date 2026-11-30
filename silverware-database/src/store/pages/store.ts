@@ -15,7 +15,7 @@ import { inBatches } from "../../../../shared/pages/batch.ts";
 import { type PageBuilder, pageChanges } from "../../../../shared/pages/changes.ts";
 import { readFrontmatter } from "../../../../shared/pages/frontmatter.ts";
 import { validateName as validateTagName } from "../../../../shared/pages/tags/names.ts";
-import { type ApplyReport, type PagePlan, type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
+import { type ApplyReport, type PagePlan, type PageWriter } from "../../../../shared/pages/writer.ts";
 import type { Index, IndexedObject, Platform, Space, TaskCount } from "../../../../shared/platform.ts";
 import type { Changes } from "../../core/changes.ts";
 import type { DatabaseStore, LooseKey, VersionStatus, MigrationScope, Planned, SkipCause, Skipped, StoreCapabilities, Target, TransactionPlan, TransactionReport, WriteProgress } from "../../core/store.ts";
@@ -182,9 +182,11 @@ export class PagesStore implements DatabaseStore {
 
   constructor(
     private readonly platform: Pick<Platform, "editor" | "space" | "index">,
+    // The page writer every write goes through (the binding's, over the writer it hands it alone)
+    writer: PageWriter,
     private readonly options: PagesStoreOptions = {},
   ) {
-    this.writer = pageWriter(platform);
+    this.writer = writer;
     this.versions = options.versions ?? VERSIONS;
     this.latest = this.versions[this.versions.length - 1]!;
     this.capabilities = { renameFollowsLinks: !!platform.space.rename, itemBody: true, itemDocument: true };

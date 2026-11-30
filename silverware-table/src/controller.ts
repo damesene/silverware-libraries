@@ -21,6 +21,7 @@ import { Panels } from "./core/panel.ts";
 import { type DragContext, followDrag } from "./core/drag.ts";
 import { writingClipboard } from "../../shared/clipboard.ts";
 import type { TablePlatform } from "./core/platform.ts";
+import type { DocumentWriter } from "../../shared/platform.ts";
 import type { MetadataPart, StoredMetadata, StoredTable, TableEdit, TableRevision } from "./core/store.ts";
 import { type AttributePlace, attributeIn, type ModelCell, NO_ATTRIBUTES, sameAttributes, sameCell, type TableModel, withAttributeIn, withAttributesAt } from "../../shared/table/model.ts";
 import { HASHTAGS_KEY, nameEmptyHeaders } from "./columns.ts";
@@ -236,6 +237,8 @@ export class Controller implements TableHost {
   constructor(
     readonly doc: Document,
     public platform: TablePlatform,
+    // What writes a page's text: the store's page writer's alone (shared/platform.ts)
+    private documents: DocumentWriter,
     // What the host binds the core to: its rendering's adapter, the features in their order (core/binding.ts)
     private readonly binding: TableBinding,
     // The sources of the space the host gives (the sources module offers them to formulas)
@@ -244,6 +247,7 @@ export class Controller implements TableHost {
     this.sourceStore = new SourceStore(sources, this.register);
     this.store = binding.store({
       platform: () => this.platform,
+      writer: () => this.documents,
       register: this.register,
       setting: (name) => this.setting(name),
       beforeWrite: (text, span, edit) => this.beforeWrite(text, span, edit),
@@ -363,8 +367,9 @@ export class Controller implements TableHost {
   }
 
   /** The platform made anew (Space Lua loaded again hands over a new bridge) */
-  setPlatform(platform: TablePlatform): void {
+  setPlatform(platform: TablePlatform, documents: DocumentWriter): void {
     this.platform = platform;
+    this.documents = documents;
     this.registerLayout();
   }
 

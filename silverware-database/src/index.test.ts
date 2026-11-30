@@ -14,16 +14,16 @@ const TWICE = "```silverware-database\nid: tasks\n```\n\nmiddle\n\n```silverware
 /** SilverBullet's API over a space of pages in memory, `open` the page in its editor */
 function bridgeOf(pages: Record<string, string>, open: string) {
   const memory = memoryPages(pages, { open });
-  const { editor, space, index } = memory.platform;
+  const { editor, space, index, writer } = memory.platform;
   const told: string[] = [];
   const bridge: Api = {
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
-    replaceRange: async (from, to, text) => void (await editor.replace(from, to, text)),
+    replaceRange: async (from, to, text) => void (await writer.replace(from, to, text)),
     insertAtCursor: async () => {},
     navigate: async () => {},
     readPage: async (name) => String(await space.read(name)),
-    writePage: async (name, text) => void (await space.write(name, text)),
+    writePage: async (name, text) => void (await writer.write(name, text)),
     deletePage: async (name) => void (await space.remove!(name)),
     listPages: async () => [...(await space.list())],
     renamePage: async (from, to) => space.rename!(from, to),

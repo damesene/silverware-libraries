@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
-import type { Editor, Space } from "../../../../shared/platform.ts";
+import type { DocumentWriter, Editor, Space } from "../../../../shared/platform.ts";
 import { luaCallPlaces } from "../../host/silverbullet/lua.ts";
 import { findTables } from "../../markdown.ts";
 import { defineFormulaPlaces, pageFormulasIn } from "./pageformulas.ts";
@@ -13,10 +13,13 @@ function pages(texts: Record<string, string>, open?: string) {
   const editor: Editor = {
     documentName: () => open ?? "",
     text: () => map.get(open!) ?? "",
+  };
+  const writer: DocumentWriter = {
     replace: (from, to, insert) => {
       const text = map.get(open!) ?? "";
       map.set(open!, text.slice(0, from) + insert + text.slice(to));
     },
+    write: (name, text) => void map.set(name, text),
   };
   const space: Space = {
     read: (name) => {
@@ -24,10 +27,9 @@ function pages(texts: Record<string, string>, open?: string) {
       if (text === undefined) throw new Error(`no page ${name}`);
       return text;
     },
-    write: (name, text) => void map.set(name, text),
     list: () => [...map.keys()],
   };
-  return { map, writer: pageWriter({ editor, space }) };
+  return { map, writer: pageWriter({ editor, space, writer }) };
 }
 
 const TWO = "# Shop\n\n| A |\n|---|\n| 1 |\n\nText.\n\n| A |\n|---|\n| 1 |\n";

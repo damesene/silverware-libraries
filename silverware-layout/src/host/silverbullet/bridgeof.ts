@@ -13,9 +13,9 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
   return {
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
-    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    replaceRange: (from, to, text) => given.writer.replace(from, to, text),
     readPage: async (name) => String(await space.read(name)),
-    writePage: (name, text) => space.write(name, text),
+    writePage: (name, text) => given.writer.write(name, text),
     listPages: () => space.list(),
     flash: (message, type) => ui.notify(message, type ? { type } : undefined),
     // A tap with two fingers given back to SilverBullet where the pinch zooms the font (its command doing the same)

@@ -86,16 +86,18 @@ export function silverBulletPlatform(bridge: Bridge): WritingPlatform {
     editor: {
       documentName: async () => String(await bridge.getCurrentPage()),
       text: async () => String(await bridge.getText()),
-      replace: async (from, to, insert) => {
-        await bridge.replaceRange(from, to, insert);
-      },
     },
     space: {
       read: async (page) => String(await bridge.readPage(page)),
+      list: () => pageNamesOf(bridge),
+    },
+    writer: {
+      replace: async (from, to, insert) => {
+        await bridge.replaceRange(from, to, insert);
+      },
       write: async (page, text) => {
         await bridge.writePage(page, text);
       },
-      list: () => pageNamesOf(bridge),
     },
   };
 }

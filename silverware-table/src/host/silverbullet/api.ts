@@ -6,8 +6,9 @@
 import { applyLayers } from "../../../../shared/layers.ts";
 import { customSeries, customSeriesAnew, defineCustomSeries } from "../../autofill/index.ts";
 import { type Bridge, listOf, missingBridgeFunctions } from "../../bridge.ts";
-import { hostTablePlatform, type OwnBridge, tablePlatform } from "./platform.ts";
+import { bridgeWriter, hostTablePlatform, type OwnBridge, tablePlatform } from "./platform.ts";
 import type { TablePlatform } from "../../core/platform.ts";
+import type { DocumentWriter } from "../../../../shared/platform.ts";
 import { silverBulletBinding } from "./binding.ts";
 import { Controller } from "../../controller.ts";
 import { customTypes } from "../../columntypes/custom.ts";
@@ -434,7 +435,7 @@ export function start(own: OwnBridge, given: Host | undefined = coreHost()): voi
   held[EVENTS_KEY]?.();
   const stops = [given.platform.editor.onOpened!(() => pageLoaded()), given.platform.index.onChanged((change) => !change.deleted && pageIndexed(change.document))];
   held[EVENTS_KEY] = () => stops.forEach((stop) => stop());
-  begin(hostTablePlatform(given, own), (message) => given.platform.ui.notify(message, { type: "error" }), spaceSources);
+  begin(hostTablePlatform(given, own), given.writer, (message) => given.platform.ui.notify(message, { type: "error" }), spaceSources);
 }
 
 /** Started with a bridge of its own (the playground; SilverBullet's through `start`); `sources` the space's (SilverBullet's: those Space Lua defines) */
@@ -445,11 +446,11 @@ export function init(bridge: Bridge, sources: SourceProvider = spaceSources): vo
     return;
   }
   // What the core asks of the host, made of the bridge (host/silverbullet/platform.ts)
-  begin(tablePlatform(bridge, document), (message) => void bridge.flash(message, "error"), sources);
+  begin(tablePlatform(bridge, document), bridgeWriter(bridge), (message) => void bridge.flash(message, "error"), sources);
 }
 
 /** Started on a platform: one controller per window, a new platform handed to it as Space Lua loads again */
-function begin(platform: TablePlatform, error: (message: string) => void, sources: SourceProvider): void {
+function begin(platform: TablePlatform, documents: DocumentWriter, error: (message: string) => void, sources: SourceProvider): void {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   // A source that failed is said once until it changes (SilverBullet's sources: another host gives its own)
@@ -457,10 +458,10 @@ function begin(platform: TablePlatform, error: (message: string) => void, source
   const global = globalThis as unknown as Record<string, Controller | undefined>;
   const existing = global[GLOBAL_KEY];
   if (existing) {
-    existing.setPlatform(platform);
+    existing.setPlatform(platform, documents);
     return;
   }
-  const controller = new Controller(document, platform, silverBulletBinding, sources);
+  const controller = new Controller(document, platform, documents, silverBulletBinding, sources);
   global[GLOBAL_KEY] = controller;
   controller.start();
 }

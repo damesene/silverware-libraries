@@ -106,7 +106,7 @@ function featureEntries(metadata: Feature, sources: SourceTables, store: Markdow
 /** Silverware Table bound to SilverBullet: what the Space Lua API's `init` (api.ts) hands the controller */
 export const silverBulletBinding: TableBinding<MarkdownStore> = {
   // The tables kept as markdown in pages, read through the platform as it is now (a new one comes with Space Lua loaded again)
-  store: (context) => new MarkdownStore(context.platform, context.register, () => serializerOf(context.setting), context.beforeWrite),
+  store: (context) => new MarkdownStore(context.platform, context.writer, context.register, () => serializerOf(context.setting), context.beforeWrite),
   adapter: (doc, rows, context, store) => new SilverBulletAdapter(doc, rows, context, store),
   features: featureEntries,
   markRendered: (widget, rows, look) => markTable(widget, look(renderedModel(rows))),

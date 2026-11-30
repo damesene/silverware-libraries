@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Editor, Space } from "../platform.ts";
+import type { DocumentWriter, Editor, Space } from "../platform.ts";
 import { type PageBuilder, type PageSections, pageChanges } from "./changes.ts";
 import { diffLines, minimalEdit } from "./diff.ts";
 import { PageHistory } from "./history.ts";
@@ -17,11 +17,14 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       return open;
     },
     text: () => map.get(open!) ?? "",
+  };
+  const documents: DocumentWriter = {
     replace: (from, to, insert) => {
       const text = map.get(open!) ?? "";
       map.set(open!, text.slice(0, from) + insert + text.slice(to));
       edits.push(`${from}-${to} ${insert}`);
     },
+    write: (name, text) => void map.set(name, text),
   };
   const space: Space = {
     read: (name) => {
@@ -29,7 +32,6 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       if (text === undefined) throw new Error(`no page ${name}`);
       return text;
     },
-    write: (name, text) => void map.set(name, text),
     list: () => [...map.keys()],
     remove: (name) => void map.delete(name),
     rename: (from, to) => {
@@ -40,7 +42,7 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       return {};
     },
   };
-  return { map, edits, writer: writerOf({ editor, space }), openPage: (name: string) => void (open = name) };
+  return { map, edits, writer: writerOf({ editor, space, writer: documents }), openPage: (name: string) => void (open = name) };
 }
 
 describe("the page writer", () => {
@@ -159,7 +161,7 @@ describe("the page writer", () => {
       map.delete(from);
       return {};
     };
-    const renaming = pageWriter({ editor: { documentName: () => "", text: () => "", replace: () => undefined }, space: { read: (name) => map.get(name)!, write: (name, text) => void map.set(name, text), list: () => [...map.keys()], rename } });
+    const renaming = pageWriter({ editor: { documentName: () => "", text: () => "" }, space: { read: (name) => map.get(name)!, list: () => [...map.keys()], rename }, writer: { replace: () => undefined, write: (name, text) => void map.set(name, text) } });
     const report = await renaming.write(pageChanges().page("Old", (p) => p.rename("New").properties.set("status", "x")).build());
     expect(report.written.map((page) => [page.page, page.renamedTo, page.changes])).toEqual([["Old", "New", 1]]);
     expect(map.get("New")).toBe("see [[New]]");

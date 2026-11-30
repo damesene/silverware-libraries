@@ -3,7 +3,7 @@
 // its own Lua handing them over. The core's binding gives it as it loads (src/host/silverbullet/, imported by the entry
 // alone); none where none did (a plugin's unit test, the playground: they make their own). Host-free: it names no host's
 // concept, so a host of another kind would need one binding of the core.
-import type { Platform, Settings } from "../../shared/platform.ts";
+import type { DocumentWriter, Platform, Settings } from "../../shared/platform.ts";
 import type { PositionOf } from "../../shared/placed.ts";
 
 /** The host's own documents (SilverBullet's library pages): one of them told by its name, and where they are as the user is told (a text) */
@@ -20,6 +20,8 @@ export type Host = {
   settingsIn(marker: string): Settings;
   /** Settings saved into several blocks at once, one write (each `marker` a block of the plugin's own; none the settings manager's) */
   saveSettingsIn(parts: readonly { readonly values: Readonly<Record<string, unknown>>; readonly marker?: string }[]): Promise<void>;
+  /** What writes a document's text, for a plugin's page writer and editing tools alone (never its domain or UI: shared/platform.ts) */
+  readonly writer: DocumentWriter;
   /** The document the settings are saved in, by its name (a text the user reads: SilverBullet's configuration page) */
   readonly settingsDocument: string;
   /** The host's own documents, which a plugin changing the space may leave alone and out of what it shows */

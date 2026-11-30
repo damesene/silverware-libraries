@@ -15,7 +15,7 @@
 // page removed made again only where its name is still free: its text kept
 // by the writer, so nothing removed is lost while its report is. The texts stay here, out of what the plugin is given
 // (`texts`): a plan's pages show themselves (`preview`) and nothing more.
-import type { Editor, Platform, Space } from "../platform.ts";
+import type { DocumentWriter, Editor, Platform, Space } from "../platform.ts";
 import { inBatches, type Progress } from "./batch.ts";
 import type { Changes, PageChange, PageEntry } from "./changes.ts";
 import { type DiffRun, diffLines, minimalEdit } from "./diff.ts";
@@ -132,8 +132,11 @@ async function changedPage(text: string, changes: readonly PageChange[], options
 }
 
 /** The writer over the platform's editor (the page open in it) and space (every other page) */
-export function pageWriter(platform: Pick<Platform, "editor" | "space">, options: WriterOptions = {}): PageWriter {
-  const { editor, space } = platform;
+/** What the page writer reads through (the platform's editor and space) and writes through (the binding's `DocumentWriter`, handed to it alone) */
+export type WritingPlatform = Pick<Platform, "editor" | "space"> & { readonly writer: DocumentWriter };
+
+export function pageWriter(platform: WritingPlatform, options: WriterOptions = {}): PageWriter {
+  const { editor, space, writer } = platform;
   const texts = new WeakMap<PlannedPage, Texts>();
   const isOpen = async (page: string) => {
     try {
@@ -149,7 +152,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
     let listed: Promise<ReadonlySet<string>> | undefined;
     return async (page: string) => (await (listed ??= Promise.resolve(space.list()).then((all) => new Set(all.map((one) => one.toLowerCase()))))).has(page.toLowerCase());
   };
-  const writeText = (page: string, before: string, after: string) => writeIfAsRead(editor, space, isOpen, page, before, after);
+  const writeText = (page: string, before: string, after: string) => writeIfAsRead(editor, space, writer, isOpen, page, before, after);
 
   const plan = async (changes: Changes, planOptions: PlanOptions = {}): Promise<PagePlan> => {
     const exists = names();
@@ -241,7 +244,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
             const name = one.page.toLowerCase();
             if (made.has(name) || (await exists(one.page))) return { page: one.page, cause: "refused", reason: toApply.undoes ? "its name was taken since it was removed: left as it is" : "exists already: left alone" };
             made.add(name);
-            await space.write(one.page, own.after!);
+            await writer.write(one.page, own.after!);
             return one;
           }
           if (own.after === undefined) {
@@ -328,12 +331,12 @@ const isSkipped = (outcome: PlannedPage | Skipped | undefined): outcome is Skipp
  * file, which the platform would take for a change made elsewhere: in
  * SilverBullet a sync conflict), another through the space
  */
-async function writeIfAsRead(editor: Editor, space: Space, isOpen: (page: string) => Promise<boolean>, page: string, before: string, after: string): Promise<"written" | "changed"> {
+async function writeIfAsRead(editor: Editor, space: Space, writer: DocumentWriter, isOpen: (page: string) => Promise<boolean>, page: string, before: string, after: string): Promise<"written" | "changed"> {
   if (await isOpen(page)) {
     const now = String(await editor.text());
     if (now !== before) return "changed";
     const edit = minimalEdit(now, after);
-    if (edit) await editor.replace(edit.from, edit.to, edit.insert);
+    if (edit) await writer.replace(edit.from, edit.to, edit.insert);
     return "written";
   }
   let now: string;
@@ -343,6 +346,6 @@ async function writeIfAsRead(editor: Editor, space: Space, isOpen: (page: string
     return "changed";
   }
   if (now !== before) return "changed";
-  await space.write(page, after);
+  await writer.write(page, after);
   return "written";
 }

@@ -13,6 +13,7 @@ import type { AdapterContext, TableAdapter } from "./adapter.ts";
 import type { AdapterFeature, Feature, TableHost, TableLook, TableTarget, WriteResult } from "./feature.ts";
 import type { TableRows } from "./rows.ts";
 import type { TablePlatform } from "./platform.ts";
+import type { DocumentWriter } from "../../../shared/platform.ts";
 import type { MetadataPart, PageFormulaStore, StoredMetadata, StoredTable, TableStore, TableWriteEdit } from "./store.ts";
 import type { TableKey, TableRegister } from "./tables.ts";
 
@@ -25,6 +26,8 @@ import type { TableKey, TableRegister } from "./tables.ts";
  */
 export type StoreContext = {
   platform(): TablePlatform;
+  /** What writes a page's text, for the store's page writer alone (no feature nor the adapter is given it) */
+  writer(): DocumentWriter;
   readonly register: TableRegister;
   setting<K extends keyof typeof SETTINGS>(name: K): Promise<SettingValue<K>>;
   beforeWrite(

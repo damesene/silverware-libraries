@@ -133,6 +133,17 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(asked).toEqual([]);
   });
 
+  it("writes the open page by an edit of SilverBullet's editor and another page whole through its space", async () => {
+    const { host, handed } = silverBulletHost();
+    const { api, pages } = apiOf({ Page: "one two" });
+    handed(api);
+    await host.writer.replace(4, 7, "three");
+    expect(pages.Page).toBe("one three");
+    await host.writer.write("Other", "made");
+    expect(pages.Other).toBe("made");
+    expect(pages.Page).toBe("one three");
+  });
+
   it("names the configuration page, and tells SilverBullet's own pages by their place", () => {
     const { host } = silverBulletHost();
     expect(host.settingsDocument).toBe("Library/Config");

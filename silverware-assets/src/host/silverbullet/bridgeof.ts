@@ -13,11 +13,11 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
   return {
     getCurrentPage: async () => String(await editor.documentName()),
     getText: async () => String(await editor.text()),
-    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    replaceRange: (from, to, text) => given.writer.replace(from, to, text),
     // Files inserted: the selection they go into
     getSelection: () => editor.selection!(),
     readPage: async (name) => String(await space.read(name)),
-    writePage: (name, text) => space.write(name, text),
+    writePage: (name, text) => given.writer.write(name, text),
     listPages: () => space.list(),
     flash: (message, type) => ui.notify(message, type ? { type } : undefined),
     // Where an element of the editor is in the page's text: which embed or link a widget of the editor is

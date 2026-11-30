@@ -192,6 +192,17 @@ Read this first; the dated entries below are the record of what each item did an
   saves through the core's host; its three settings tests replaced by the core's: a page unreadable, a sync conflict,
   and one of the dialog saying why a save failed). The texts a user reads are the same. `LEAKS` keeps only
   CodeMirror's own `posAtDOM` (not SilverBullet's); pagewrites' `ALLOWED` loses `CONFIG_PAGE`. One review by a fresh agent: no bug; fixed: stale docs (Tags' and Table's CLAUDE.md, configpage.ts' comment). `test:ui:sb` of Tags, Toolbar, Table and the core 431 passed (the toolbar's gesture among them), of Database 234; `test:ui` of Tags 29; verify 3411. Step 4's unit 2 done: no leak left. **Next**: unit 3.
+- **Step 4, unit 3, the DocumentWriter (2026-11-30)**: shared/platform.ts' `Editor` has no `replace`, its `Space` no
+  `write`; `DocumentWriter` (both) is apart, the core's host's `writer`, handed by each binding to its page writer
+  (`WritingPlatform`, shared/pages/writer.ts) and editing tools alone: Tags' spaces build it, Database's `PagesStore`
+  is given a page writer, Table's `MarkdownStore` its writer through the binding's `StoreContext.writer()` (the
+  controller holds it beside its platform; `bridgeWriter` for a bridge's). Left for this unit's next parts: Database's
+  conversion writes its block through the host's writer from its binding (`app.pageWrites`), the bridges' own
+  `replaceRange`/`writePage` (Chart, Layout, Assets, Toolbar, Tags' bridges, Table's insertions). One review by a
+  fresh agent: no bug; done as it suggested: scripts/pagewrites.test.ts checks `DocumentWriter` too (the places
+  handing it on listed, category "handed on"), Table's store without a space still refuses a page other than the
+  open one (`openPageOnly`), Database's field named `pageWrites`, the core's `writer` tested. `test:ui:sb` whole 943
+  passed, `test:ui` whole 324 (the marked known failures aside, no flaky); verify 3413.
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's
   pages: `init(bridge, host)` lists them by the core's host where the bridge lists none (its isolation test lets it
   import `silverware-core`; the import is in its main file alone, not its CodeMirror's). Icons' pages hand nothing

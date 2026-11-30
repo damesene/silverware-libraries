@@ -36,7 +36,7 @@ const PLAIN = "# Plain\n\n```silverware-database\nid: tasks\nview: list\n```\n";
 
 function setup() {
   const memory = memoryPages({ "db-tasks": ROOT, "db-tasks/Fix login": ITEM, Notes: NOTES, Plain: PLAIN });
-  const store = new PagesStore(memory.platform);
+  const store = new PagesStore(memory.platform, pageWriter(memory.platform));
   const told: string[] = [];
   const meta = (view: string) => (view === "timeline" || view === "calendar" ? ["dateBy", "endBy"] : []);
   const core = new DatabaseCore(store, new TypeRegistry(), { notify: (message) => void told.push(message), ask: () => true }, memory.platform.space.noun, { store: blockPlaces(memory.platform.space, pageWriter(memory.platform)), propertyMeta: meta });
@@ -105,9 +105,9 @@ describe("the places of a database in its space's pages, as a key changes", () =
   it("says where the views could not be written at all, the items written standing", async () => {
     const { memory, core, told } = setup();
     const proposal = proposalOf(await core.rekeyProperty("tasks", "status", "stav"));
-    const write = memory.platform.space.write;
+    const write = memory.platform.writer.write;
     // (The space failing as the views' page is written, after the items)
-    (memory.platform.space as { write: typeof write }).write = (name, text) => {
+    (memory.platform.writer as { write: typeof write }).write = (name, text) => {
       if (name === "Notes") throw new Error("disk full");
       return write(name, text);
     };
@@ -184,7 +184,7 @@ describe("the places of a database in its space's pages, as a key changes", () =
   it("keeps an item removed from the database whose name was taken before its Undo as a page of its own, a second one numbered", async () => {
     const { memory, core } = setup();
     memory.writeOutside("Recovered/db-tasks/Fix login", "# An earlier one\n");
-    const item = (await new PagesStore(memory.platform).items("tasks")).value[0]!;
+    const item = (await new PagesStore(memory.platform, pageWriter(memory.platform)).items("tasks")).value[0]!;
     await core.remove("tasks", [item]);
     memory.writeOutside("db-tasks/Fix login", "# Someone else's\n");
     await core.undo();

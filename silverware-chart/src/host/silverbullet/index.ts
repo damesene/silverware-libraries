@@ -14,7 +14,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     getText: async () => String(await editor.text()),
     getCurrentPage: async () => String(await editor.documentName()),
     readPage: async (name) => String(await space.read(name)),
-    replaceRange: (from, to, text) => editor.replace(from, to, text),
+    replaceRange: (from, to, text) => given.writer.replace(from, to, text),
     getCursor: () => editor.cursor!(),
     moveCursor: (at) => editor.moveCursor!(at),
     flash: (message, type) => ui.notify(message, type ? { type } : undefined),

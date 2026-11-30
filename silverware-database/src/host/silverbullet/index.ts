@@ -21,7 +21,7 @@ import { type CodeBlock, codeBlocksOf, sameBody } from "../../../../shared/pages
 import { blockAt } from "../../../../shared/placed.ts";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
 import { pageWriter, type PageWriter } from "../../../../shared/pages/writer.ts";
-import type { Platform } from "../../../../shared/platform.ts";
+import type { DocumentWriter, Platform } from "../../../../shared/platform.ts";
 import { DatabaseCore } from "../../core/core.ts";
 import { Modules } from "../../core/module.ts";
 import { documentsHost, platformDocuments } from "../../core/documents.ts";
@@ -89,6 +89,9 @@ type App = {
   readonly calculated: CalculatingStore;
   readonly core: DatabaseCore;
   readonly writer: PageWriter;
+  // What writes a page's text: the conversion's block under its lines (to go through the page writer's codeBlocks part,
+  // docs/silverware-core-work.md step 4 unit 3)
+  readonly pageWrites: DocumentWriter;
   readonly modules: Modules;
   readonly shown: Map<HTMLElement, Shown>;
   // The files a value of files names, as SilverBullet and Silverware Assets give them (host/silverbullet/media.ts)
@@ -180,7 +183,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
   // cannot be: the editor's own)
   let sampled: Promise<string | undefined> | undefined;
   kept ??= keptParts(given);
-  const { platform, store, calculated, writer, core, ui, own } = kept;
+  const { platform, store, calculated, writer, pageWrites, core, ui, own } = kept;
   // The files a value of files names: Silverware Assets' where it is installed, else SilverBullet's own
   const media = silverBulletMedia(
     {
@@ -267,7 +270,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
     },
     platform.settings,
   );
-  app = Object.assign(own, { platform, store, calculated, core, writer, modules, media, shown: before });
+  app = Object.assign(own, { platform, store, calculated, core, writer, pageWrites, modules, media, shown: before });
   for (const [element, shown] of before) if (element.isConnected) start(element, shown);
   // The modules on started (their settings read), the places drawn with what they add
   void modules.start().then(redrawAll);
@@ -277,7 +280,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
 // What is kept as Space Lua loads again (a setting saved, a space-lua block edited): the platform, the store, the writer and
 // the core, so a change stays undoable while the window is open, and what a deletion removed, which only the writer's
 // reports hold, is not lost with them. The platform calls the host's API and the bridge handed over last.
-type Kept = Pick<App, "platform" | "store" | "calculated" | "writer" | "core"> & { readonly ui: Ui; readonly own: { home: string } };
+type Kept = Pick<App, "platform" | "store" | "calculated" | "writer" | "pageWrites" | "core"> & { readonly ui: Ui; readonly own: { home: string } };
 type Ui = { readonly notify: Platform["ui"]["notify"]; readonly ask: (message: string) => Promise<boolean> };
 let kept: Kept | undefined;
 
@@ -285,10 +288,12 @@ function keptParts(given: Host): Kept {
   // (The other plugins' APIs as the last load handed them over)
   const platform = databasePlatform(given, () => bridgeCalls ?? {});
   const own = { home: "" };
-  const store = new PagesStore(platform, { rootPage: (id) => (own.home ? `${own.home}/db-${id}` : `db-${id}`) });
+  // The host's writer handed to the page writers alone: the store's, and the one following a key changed
+  const writing = { ...platform, writer: given.writer };
+  const store = new PagesStore(platform, pageWriter(writing), { rootPage: (id) => (own.home ? `${own.home}/db-${id}` : `db-${id}`) });
   const ui: Ui = { notify: platform.ui.notify, ask: async (message: string) => (await platform.ui.ask?.(message)) ?? false };
   // A key changed is followed into the places of every page (their blocks), as the views say what of their state names one
-  const writer = pageWriter(platform);
+  const writer = pageWriter(writing);
   // A write left as it rests on what changed since it was shown: said until closed, its Show conflict the dialog of it
   const conflict = (one: ItemConflict) =>
     platform.ui.notify(one.problem, {
@@ -297,7 +302,7 @@ function keptParts(given: Host): Kept {
       actions: [{ name: "Show conflict", run: () => openConflict(conflictHost(platform, redrawAll), one) }],
     });
   const core = new DatabaseCore(store, types, { ...ui, conflict }, platform.space.noun, { store: blockPlaces(platform.space, writer), propertyMeta: (view) => views.named(view)?.propertyMeta ?? [] });
-  return { platform, store, calculated: calculatingStore(store, types), writer, core, ui, own };
+  return { platform, store, calculated: calculatingStore(store, types), writer, pageWrites: given.writer, core, ui, own };
 }
 
 /**
@@ -743,10 +748,10 @@ async function convertSelection(): Promise<void> {
   const now = await editor.text();
   if (now.slice(range.from, range.to) !== lines) return insertAtCursor(`\n${block}`);
   if (range.to < now.length) {
-    await editor.replace(range.to + 1, range.to + 1, `\n${block}`);
+    await app!.pageWrites.replace(range.to + 1, range.to + 1, `\n${block}`);
     await editor.select(range.from, range.to + 1);
   } else {
-    await editor.replace(range.to, range.to, `\n\n${block}`);
+    await app!.pageWrites.replace(range.to, range.to, `\n\n${block}`);
     await editor.select(range.from, range.to);
   }
 }

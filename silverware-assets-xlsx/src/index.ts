@@ -2,8 +2,8 @@
 // through Silverware Assets' API alone (its init page hands `silverware.assets.api` over): a type of file registered
 // with it. Without Silverware Assets nothing is drawn (its stand-in registers nothing).
 import { assetsOf } from "../../shared/assets.ts";
-import { keptKeys } from "../../shared/silverbullet/keptkeys.ts";
 import { host as coreHost, type Host } from "silverware-core";
+import { keyKeptOf } from "./host/silverbullet/index.ts";
 import { xlsxType } from "./type.ts";
 
 /** What the init page hands over: Silverware Assets' API (a test hands the rest; SilverBullet's are the core's host's) */
@@ -23,9 +23,7 @@ let registered: { readonly assets: unknown; readonly off: () => void } | undefin
 export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
   if (registered && registered.assets === bridge.assets) return;
   registered?.off();
-  // SilverBullet's shortcuts a reader keeps from it, told in its notification (shared/silverbullet/keptkeys.ts)
-  const flash = bridge.flash ?? (given && ((message: string) => given.platform.ui.notify(message)));
-  const listCommands = bridge.listCommands ?? (given && (() => given.commands()));
-  const keyKept = keptKeys(listCommands, flash && ((message) => void flash(message, "info")));
+  // SilverBullet's shortcuts a reader keeps from it, told in its notification (its binding)
+  const keyKept = keyKeptOf(bridge, given);
   registered = { assets: bridge.assets, off: assetsOf(bridge.assets).types.register(xlsxType(document, keyKept)) };
 }

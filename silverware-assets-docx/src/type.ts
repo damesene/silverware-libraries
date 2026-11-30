@@ -1,7 +1,7 @@
 // Silverware Assets DOCX's type of file, registered with Silverware Assets (shared/assets.ts): a Word document (.docx), its
 // preview its first page drawn smaller, the file shown full (and the side panel and the enlarged view, which draw a type's
 // `full`) a reader of the whole document.
-import type { KeptKeys } from "../../shared/silverbullet/keptkeys.ts";
+import type { KeyKept } from "../../shared/docreader.ts";
 import { assetName, type AssetType } from "../../shared/assets.ts";
 import { docxPreview } from "./preview.ts";
 import { docxReader } from "./reader.ts";
@@ -15,7 +15,7 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const LEAST_WIDTH = 40;
 
 /** The type; `keyKept`: told each key a reader keeps from the page (SilverBullet's shortcuts that do nothing there said so) */
-export function docxType(doc: Document, keyKept?: KeptKeys): AssetType {
+export function docxType(doc: Document, keyKept?: KeyKept): AssetType {
   return {
     name: "docx",
     label: "Word (DOCX)",

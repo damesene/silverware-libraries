@@ -36,6 +36,9 @@ export type ReaderShell = {
   state(state: string): void;
 };
 
+/** Told each key a reader keeps from the page (its binding says a host's shortcut that does nothing there) */
+export type KeyKept = (event: KeyboardEvent) => void;
+
 /**
  * A reader's shell; `height` its height in the page, none where it fills a panel; `zoom` false: no zoom in its bar;
  * `keyKept` told each key it keeps from the page (shared/silverbullet/keptkeys.ts: a shortcut that does nothing here said so)
@@ -43,7 +46,7 @@ export type ReaderShell = {
 export function readerShell(
   doc: Document,
   look: ReaderLook,
-  options: { readonly name: string; readonly height: number | undefined; readonly zoom?: boolean; readonly keyKept?: (event: KeyboardEvent) => void },
+  options: { readonly name: string; readonly height: number | undefined; readonly zoom?: boolean; readonly keyKept?: KeyKept },
 ): ReaderShell {
   const p = `${look.base}-reader`;
   const label = el(doc, "span", { class: `${p}-label`, text: "…" });

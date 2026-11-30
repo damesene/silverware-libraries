@@ -19,13 +19,7 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-assets/src/index.ts: imports ./host/silverbullet/insert.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-assets/src/model/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // silverware-assets-docx
-  "silverware-assets-docx/src/index.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-assets-docx/src/reader.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: into the plugin's binding",
-  "silverware-assets-docx/src/type.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: into the plugin's binding",
   // silverware-assets-xlsx
-  "silverware-assets-xlsx/src/index.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-assets-xlsx/src/reader.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: into the plugin's binding",
-  "silverware-assets-xlsx/src/type.ts: imports ../../shared/silverbullet/keptkeys.ts": "until step 4: into the plugin's binding",
   // silverware-chart
   "silverware-chart/src/bridge.ts: posAtDOM": "until step 4: into the plugin's binding",
   "silverware-chart/src/index.ts: imports ../../shared/silverbullet/position.ts": "until step 4: the entry only composing, its binding imported by it",

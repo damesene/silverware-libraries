@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 (Table) done (2026-11-30); next Layout |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout done (2026-11-30); next Assets with its viewers |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,16 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 3: Silverware Layout (2026-11-30)**: its init page hands only its own (`start`: `renderMarkdown`
+  with embeds expanded and positions, Silverware Editor's API); it keeps the events that need Lua's own data: a page
+  indexed (its grids' links indexed in Lua, `index.indexObjects`) and a page opened (its meta read in Lua, before the
+  page is painted). The page edited comes from the core's host (`onModified`, new, beside `runCommand` and
+  `uiOption`). Its code keeps its `Bridge`, made of the host (host/silverbullet/index.ts `bridgeOf`); its settings
+  through the bridge's `saveSettings` (the host's settings, or `settingsIn` for its own block), shared/configpage.ts
+  no longer imported; its widgets marked by the core's `ownWidget`. Layout's isolation test now lets it import
+  `silverware-core`. One review by a fresh agent: no regression; fixed: stale comments, `bridgeOf` tested.
+  `test:ui:sb` of Layout and the core 132 passed, Layout again 123; `test:ui` of Layout 13 passed; verify 3403.
+  The settings' failure notification now says "Silverware:" (the core's), as for Table and Database.
 - **Step 4, unit 2: Silverware Table (2026-11-30)**: its init page hands only its own (`start`: `evalExpression`,
   `markdownToHtml` with `${…}` expanded, Silverware Layout's API); SilverBullet's API and the events of a page
   opened and indexed are the core's host's (`hostTablePlatform`, the events subscribed once per window,

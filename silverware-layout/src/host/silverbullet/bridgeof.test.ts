@@ -50,7 +50,12 @@ describe("Silverware Layout's bridge, of the core's host", () => {
   });
 
   it("keeps what the init page hands over of its own", () => {
-    const renderMarkdown = (text: string) => text;
-    expect(bridgeOf(host().host, { renderMarkdown, editor: "editor" })).toMatchObject({ renderMarkdown, editor: "editor" });
+    expect(bridgeOf(host().host, { editor: "editor" })).toMatchObject({ editor: "editor" });
+  });
+
+  it("renders a cell's markdown as the core's host renders a page, expanded, its offsets marked; refuses where none was rendered", async () => {
+    const rendered = bridgeOf(host({ renderMarkdown: async (text: string, expand?: boolean, positions?: boolean) => `${text} ${expand} ${positions}` }).host, {});
+    expect(await rendered.renderMarkdown!("a")).toBe("a true true");
+    await expect(bridgeOf(host().host, {}).renderMarkdown!("a")).rejects.toThrow(/rendered no markdown/);
   });
 });

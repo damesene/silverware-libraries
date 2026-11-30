@@ -1,14 +1,13 @@
-// The SilverBullet API Silverware Tags uses: in SilverBullet the core's host and
-// what the init page hands over of its own (the index's tags queried there:
-// host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are
-// needed. Only host/silverbullet/space.ts reads it, making the Space the rest
+// The SilverBullet API Silverware Tags uses: in SilverBullet the core's host (the
+// index's tags read of its index too: host/silverbullet/index.ts `bridgeOf`), so
+// no SilverBullet internals are needed. Only host/silverbullet/space.ts reads it, making the Space the rest
 // works with.
 import type { HostPages } from "./space/space.ts";
 
 export type Bridge = {
   // Every page (space.listPages: page objects with their name, or names)
   readonly listPages: () => unknown;
-  // The index's tags (query[[from index.tag "tag"]]: { name, page, parent }; table rows' and headings' tags with parent "table", "header")
+  // The index's tags ({ name, page, parent }: its `tag` objects; table rows' tags with parent "table")
   readonly queryTags: () => unknown;
   readonly readPage: (name: string) => string | Promise<string>;
   readonly writePage: (name: string, text: string) => unknown;
@@ -34,7 +33,7 @@ export type Bridge = {
   readonly hostPages?: HostPages;
 };
 
-/** The bridge's functions it cannot work without, missing from what the init page gave */
+/** The bridge's functions it cannot work without, missing from what it was given (a test's, the playground's) */
 export function missingBridgeFunctions(bridge: Partial<Bridge>): string[] {
   return (["listPages", "queryTags", "readPage", "writePage", "getCurrentPage", "getText", "replaceRange", "navigate", "flash"] as const).filter((name) => typeof bridge[name] !== "function");
 }

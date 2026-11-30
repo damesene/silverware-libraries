@@ -32,7 +32,7 @@ export type Bridge = {
   // would lose: a list, a table); undefined: back to the default
   readonly saveSettings?: (values: Readonly<Record<string, unknown>>, marker?: string) => unknown;
   // Optional, for the grids: markdown rendered to HTML as SilverBullet renders a page, its embeds expanded, each
-  // element marked with its offset in the text (`markdown.markdownToHtml(text, { expand = true, annotationPositions = true })`)
+  // element marked with its offset in the text (the core's host's `renderMarkdown` with `expand` and `positions`)
   readonly renderMarkdown?: (text: string) => string | Promise<string>;
   // Optional, for a grid's Alt+click: the cursor put at an offset of the page's text, centred in view (`editor.moveCursor`)
   readonly moveCursor?: (at: number, center?: boolean) => unknown;

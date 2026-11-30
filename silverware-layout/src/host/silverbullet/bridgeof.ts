@@ -5,7 +5,7 @@ import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
 /** What the init page hands over of its own: what SilverBullet's API offers no plugin but this one */
-export type OwnBridge = Pick<Bridge, "renderMarkdown" | "editor">;
+export type OwnBridge = Pick<Bridge, "editor">;
 
 /** The bridge of the core's host and Silverware Layout's own (each member calling the host's API as the last load handed it over) */
 export function bridgeOf(given: Host, own: OwnBridge): Bridge {
@@ -39,6 +39,12 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     getUiOption: (name) => given.uiOption(name),
     navigate: (ref) => editor.open!(ref),
     listCommands: () => given.commands(),
+    // A grid's cell: rendered as a page, its embeds expanded, each element marked with its offset in the text
+    renderMarkdown: async (text) => {
+      const html = await given.renderMarkdown(text, { expand: true, positions: true });
+      if (html === undefined) throw new Error("SilverBullet rendered no markdown");
+      return html;
+    },
     ...own,
   };
 }

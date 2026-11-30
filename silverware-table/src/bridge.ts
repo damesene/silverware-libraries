@@ -34,7 +34,7 @@ export type Bridge = {
   // Optional: reloads the page, for modules turned on or off (else the browser reloads it)
   readonly reloadUI?: () => unknown;
   // Optional, for tables Silverware Table draws itself (the sheet): markdown rendered as
-  // SilverBullet renders its tables' cells, `${…}` evaluated (markdown.markdownToHtml with expand)
+  // SilverBullet renders its tables' cells, `${…}` evaluated (markdown.markdownToHtml with expand: in SilverBullet the core's host's renderMarkdown)
   readonly markdownToHtml?: (markdown: string) => string | Promise<string>;
   // Optional, for links in those tables: SilverBullet's navigation to a ref (a page, a hashtag's page)
   readonly navigate?: (ref: string) => unknown;

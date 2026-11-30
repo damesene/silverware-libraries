@@ -12,6 +12,9 @@ export type OwnDocuments = {
   readonly where: string;
 };
 
+/** How markdown is rendered: what it embeds drawn (`expand`), each element marked with its offset (`positions`) */
+export type RenderOptions = { readonly expand?: boolean; readonly positions?: boolean };
+
 /** What the host offers every plugin, one per window; each member calls the host's API as the last load handed it over */
 export type Host = {
   /** The document open, the space, the index (its changes told early: `onIndexSettled` says when it is whole), the user, the settings (the host's settings manager's) */
@@ -30,8 +33,11 @@ export type Host = {
   readonly positionOf: PositionOf;
   /** The host's commands as it lists them, with their keys (each plugin's binding reads them) */
   commands(): Promise<unknown>;
-  /** Markdown rendered as the host renders a document; none where it could not be */
-  renderMarkdown(text: string): Promise<string | undefined>;
+  /**
+   * Markdown rendered as the host renders a document; none where it could not be. `expand`: what it embeds and its
+   * expressions drawn too (a table's cell, a grid's); `positions`: each element marked with its offset in the text
+   */
+  renderMarkdown(text: string, options?: RenderOptions): Promise<string | undefined>;
   /** A text asked of the user, `value` in its field first; none where they cancelled */
   prompt(message: string, value?: string): Promise<string | undefined>;
   /** The space's files: those that are not its documents listed (`list`), one removed, a file's meta (size, time written; its content not read), one read and written whole; every file (`all`: their meta, those the host keeps out of `list` too) */

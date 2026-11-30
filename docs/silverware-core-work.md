@@ -120,12 +120,12 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | now: step 4, unit 3 |
 | silverware-table/src/controller.ts, core/binding.ts, store/markdown/store.ts | the page writer made inside the markdown store, its `DocumentWriter` carried through the controller and the store's context | the binding making the page writer and handing it to the store | 11, or with Table's insertions (step 4, unit 3) where cheaper |
 | `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
-| Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | now: step 4, unit 3 |
-| Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | now: step 4, unit 3 |
+| Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
+| Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | the order below, its first part |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
-1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above).
+1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above). Done (2026-11-30).
 2. The core's test host (row above); Silverware Database's tests moved onto it first, as their proof (they already run the core's host over an API in memory).
 3. Plugin by plugin, the thinnest first (Chart, Tags, Layout, Assets, Toolbar, then Table: its `tablePlatform` adapter gone, its tests through `testing/page.ts`): its code taking `Pick<Host, …>` and `Own`, its tests and playground page on the test host, its bridge's files removed, its `test:ui:sb` run. Each when the plugin is touched in steps 5 to 7, after step 8 for those whose `Own` is mostly other plugins' APIs (Assets, Chart, Layout): step 8's registry takes those from Lua.
 4. Step 11: what is left, and the isolation rule of the core's test entry.
@@ -161,6 +161,12 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 3, markdown rendered and tags read by the core's host (2026-11-30)**: the core's host renders with
+  options (`renderMarkdown(text, { expand, positions })`, its Lua given booleans, no options where neither); Silverware
+  Layout's grid cells and Table's sheet take it, their init pages handing no `markdownToHtml` of their own. Silverware
+  Tags reads its tags of the core's index (`tagRecordsIn`: the `tag` objects of a tag, a table's rows' `tags`), its init
+  page handing nothing (`start({})`). One review by a fresh agent: nothing breaking; fixed: no options table where none
+  is set, stale docs. `test:ui:sb` of Tags, Layout and Table's sheet 241 passed (2 skipped, as before); verify passed.
 - **Step 4, unit 2, Toolbar's dom.ts (2026-11-30)**: src/dom.ts (SilverBullet's DOM, all of it) moved into
   src/host/silverbullet/dom.ts, told to the toolbar's core as the host's page (src/core/page.ts `pageDom()`, set as
   the binding loads), as Table's. One review by a fresh agent: no bug; fixed: a style page's comment, the plan's text.

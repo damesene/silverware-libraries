@@ -172,7 +172,7 @@ describe("SilverBullet's API handed over once, one host of it", () => {
       posAtDOM: async (node) => (node === element ? 12 : -1),
       listDocuments: async () => [{ name: "a.png" }],
       listCommands: async () => ({ x: 1 }),
-      renderMarkdown: async () => "<b>a</b>",
+      renderMarkdown: async (_text, expand, positions) => (expand || positions ? `<b expand="${expand}" positions="${positions}">a</b>` : "<b>a</b>"),
       indexIdle: async () => false,
       invokeCommand: async (name) => void ran.push(name),
       awaitIndex: async () => void ran.push("indexed"),
@@ -187,6 +187,9 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(await host.files.list()).toEqual(["a.png"]);
     expect(await host.commands()).toEqual({ x: 1 });
     expect(await host.renderMarkdown("**a**")).toBe("<b>a</b>");
+    // (Its options handed over as booleans, each false where not given)
+    expect(await host.renderMarkdown("**a**", { expand: true })).toBe('<b expand="true" positions="false">a</b>');
+    expect(await host.renderMarkdown("**a**", { expand: true, positions: true })).toBe('<b expand="true" positions="true">a</b>');
     expect(await host.indexIdle()).toBe(false);
   });
 });

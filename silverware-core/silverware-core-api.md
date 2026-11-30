@@ -98,8 +98,15 @@ if js and js.window then
     end,
     getConfig = config.get,
     listCommands = system.listCommands,
-    renderMarkdown = function(text)
-      return markdown.markdownToHtml(text)
+    -- (Booleans handed over, not a JS object: each option set only where true, none given where neither is)
+    renderMarkdown = function(text, expand, positions)
+      if not expand and not positions then
+        return markdown.markdownToHtml(text)
+      end
+      local options = {}
+      if expand then options.expand = true end
+      if positions then options.annotationPositions = true end
+      return markdown.markdownToHtml(text, options)
     end,
     -- Written as the Configuration Manager writes it (synced, indexed, the configuration loaded again); `set`: indexed,
     -- not loaded again (which starts every plugin anew), these values set in the configuration as it is

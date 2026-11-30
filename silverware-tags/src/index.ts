@@ -1,5 +1,5 @@
 // Silverware Tags entry point, loaded by the init page's Space Lua:
-//   js.importFromSpace("Library/damesene/silverware-tags.js").start({ ... its own: the index's tags ... })
+//   js.importFromSpace("Library/damesene/silverware-tags.js").start({})
 // (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
 // then its commands defined by `commandNames()`, each running `runCommand(name)`.
 import { applyLayers } from "../../shared/layers.ts";
@@ -9,7 +9,7 @@ import { Controller } from "./core/controller.ts";
 import { PANEL_OFFER, type PanelActionInfo, type PanelOffer, type PanelRow } from "./core/offers.ts";
 import { createModules } from "./modules.ts";
 import type { Notifier, Space, WritingPlatform } from "./space/space.ts";
-import { bridgeOf, type OwnBridge, refocusNavigator, silverBulletNotifier, silverBulletPlatform, silverBulletSpace, watchNavigatorPresses } from "./host/silverbullet/index.ts";
+import { bridgeOf, refocusNavigator, silverBulletNotifier, silverBulletPlatform, silverBulletSpace, watchNavigatorPresses } from "./host/silverbullet/index.ts";
 import { SettingsDialog, type SettingsStore } from "./settings.ts";
 import { customOperationsAnew, defineCustomOperations, operationsOf, setNewTagsForm } from "./custom.ts";
 
@@ -19,10 +19,10 @@ export const version = "0.1.0";
 const GLOBAL_KEY = "__silverwareTags";
 const slot = globalThis as unknown as Record<string, Controller | undefined>;
 
-/** Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the index's tags queried in Lua (`own`) */
-export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+/** Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the index's tags too; nothing of its own handed over (`_own`, the init page's `{}`) */
+export function start(_own: object = {}, given: Host | undefined = coreHost()): Promise<void> {
   if (!given) throw new Error("Silverware Tags: Silverware Core gave no host (its API page did not run)");
-  return init(bridgeOf(given, own));
+  return init(bridgeOf(given));
 }
 
 /** Started on a bridge (SilverBullet's through `start`, a test's own) */

@@ -64,7 +64,7 @@ export { defineFunctions, defineSource, type DefinitionsReader, formulasAnew, re
  * functions beyond it, for every plugin's binding; none where the core's binding made none (a test, the playground)
  * @since 1.0
  */
-export { host, type Host, type OwnDocuments } from "./host.ts";
+export { host, type Host, type OwnDocuments, type RenderOptions } from "./host.ts";
 
 /**
  * A plugin's widget marked as ours and kept from what the host lays beside its own widgets (src/widgets.ts)

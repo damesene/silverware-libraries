@@ -479,11 +479,6 @@ if js and js.window and not silverware_internal.table.refused then
   silverwareTableJs.start({
     -- `${…}` cells evaluated again once the page index is up to date
     evalExpression = lua.evalExpression,
-    -- Tables Silverware Table draws itself (the sheet): cells rendered as SilverBullet's
-    -- tables render them, `${…}` evaluated
-    markdownToHtml = function(text)
-      return markdown.markdownToHtml(text, { expand = true })
-    end,
     -- Silverware Layout, where it is installed (its API page, priority 50, has run by now): the tables laid out at the
     -- width their metadata keeps
     layout = silverware.layout and silverware.layout.api,

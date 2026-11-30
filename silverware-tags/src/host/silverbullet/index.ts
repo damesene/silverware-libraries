@@ -1,19 +1,31 @@
 // Silverware Tags' binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
-// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of its own; and
-// SilverBullet's Space over it (space.ts).
+// host (SilverBullet's API handed over once, by the core's API page; the tags read of its index); and SilverBullet's
+// Space over it (space.ts).
+import type { IndexedObject } from "../../../../shared/platform.ts";
 import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
 export { refocusNavigator, silverBulletNotifier, silverBulletPlatform, silverBulletSpace, watchNavigatorPresses } from "./space.ts";
 
-/** What the init page hands over of its own: the index's tags, queried in Lua */
-export type OwnBridge = Pick<Bridge, "queryTags">;
+/**
+ * The tags' records of the index's objects: each `tag` object of a tag (the collection also holds objects tagged #tag,
+ * left out), and a table's rows' hashtags, which are in no `tag` object (SilverBullet 3.0 makes those of paragraphs,
+ * items, tasks and headings alone, probed 2026-11-25)
+ */
+export function tagRecordsIn(tags: readonly IndexedObject[], tables: readonly IndexedObject[]): unknown[] {
+  return [
+    ...tags.filter((one) => one.tag === "tag").map(({ name, page, parent }) => ({ name, page, parent })),
+    ...tables.flatMap((row) => (Array.isArray(row.tags) ? row.tags : []).map((name: unknown) => ({ name, page: row.page, parent: "table" }))),
+  ];
+}
 
-/** The bridge of the core's host and Silverware Tags' own (each member calling the host's API as the last load handed it over) */
-export function bridgeOf(given: Host, own: OwnBridge): Bridge {
-  const { editor, space, ui, settings } = given.platform;
+/** The bridge of the core's host (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host): Bridge {
+  const { editor, space, index, ui, settings } = given.platform;
   return {
     listPages: () => space.list(),
+    // The index's tags, read as the core's host reads any of its objects
+    queryTags: async () => tagRecordsIn(await index.objects("tag"), await index.objects("table")),
     readPage: async (name) => String(await space.read(name)),
     writePage: (name, text) => given.writer.write(name, text),
     getCurrentPage: async () => String(await editor.documentName()),
@@ -29,6 +41,5 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     saveSettings: (values) => settings.save!(values),
     reloadUI: () => ui.reload!(),
     hostPages: given.ownDocuments,
-    ...own,
   };
 }

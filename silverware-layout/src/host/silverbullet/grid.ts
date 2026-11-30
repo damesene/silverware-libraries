@@ -1,5 +1,5 @@
 // What a grid asks of SilverBullet (src/grid/grids.ts, `GridHost`): a cell's markdown rendered as SilverBullet renders
-// a page (`markdown.markdownToHtml`, handed over by the init page: on 2.12.1 there is no `renderToDom`), the page's
+// a page (`markdown.markdownToHtml`, the core's host's `renderMarkdown`: on 2.12.1 there is no `renderToDom`), the page's
 // text, and the button bar (Reload, Copy, Edit) of the frame SilverBullet draws a custom syntax's widget in hidden, as
 // Silverware Chart and Database leave theirs out. Set inline and important: on a touch screen SilverBullet shows it by
 // a rule naming `#sb-main`, also important, whose specificity no rule of a style page naming no SilverBullet element
@@ -79,7 +79,7 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     // (The page's editor's look of headings, code, a rule: shared/silverbullet/editorsample.ts)
     pageEditorLook: () => editorSampleLook(document),
     renderMarkdown: async (text: string): Promise<string> => {
-      if (!bridge.renderMarkdown) throw new Error("the init page hands over no renderMarkdown");
+      if (!bridge.renderMarkdown) throw new Error("no renderMarkdown is handed over");
       // (An embed SilverBullet's HTML draws none of, a PDF, a zip, kept as a place: the page's widget draws it)
       const page = String(await bridge.getCurrentPage());
       const kept = keepUndrawn(text, (embed) => documentUrl(resolvedTarget(embed, page)));

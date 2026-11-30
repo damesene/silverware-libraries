@@ -7,7 +7,7 @@ import { type Bridge, listOf } from "../../bridge.ts";
 import type { Notifier, Space, TagRecord, WritingPlatform } from "../../space/space.ts";
 
 /**
- * The tags' records as the init page reads them (the index's `tag` objects, and its tables' tags): a paragraph's
+ * The tags' records as the binding reads them (the index's `tag` objects, and its tables' tags): a paragraph's
  * hashtag counted on the page (SilverBullet says `paragraph`)
  */
 export function tagRecordsOf(records: readonly unknown[]): TagRecord[] {

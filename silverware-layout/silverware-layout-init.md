@@ -108,11 +108,6 @@ if js and js.window and not silverware_internal.layout.refused then
   -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
   -- event of the page edited); here what is Silverware Layout's own
   silverwareLayoutJs.start({
-    -- A grid's cell: its markdown rendered as SilverBullet renders a page, its embeds expanded, each element marked with
-    -- its offset in the text
-    renderMarkdown = function(text)
-      return markdown.markdownToHtml(text, { expand = true, annotationPositions = true })
-    end,
     -- A grid's cell edited in Silverware Editor's editor where it is installed (else a plain text field)
     editor = silverware.editor and silverware.editor.api,
   })

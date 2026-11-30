@@ -8,7 +8,7 @@ import type { TablePlatform } from "../../core/platform.ts";
 import type { Host } from "silverware-core";
 
 /** What the init page hands over of its own in SilverBullet: what its API offers no plugin but this one */
-export type OwnBridge = Pick<Bridge, "evalExpression" | "markdownToHtml" | "layout">;
+export type OwnBridge = Pick<Bridge, "evalExpression" | "layout">;
 
 /** The platform of the core's host (SilverBullet's API handed over once, by the core's API page) and the table's own */
 export function hostTablePlatform(given: Host, own: OwnBridge): TablePlatform {
@@ -19,7 +19,12 @@ export function hostTablePlatform(given: Host, own: OwnBridge): TablePlatform {
     ui,
     settings,
     renderer: {
-      ...(own.markdownToHtml ? { markdownToHtml: (markdown: string) => own.markdownToHtml!(markdown) } : {}),
+      // (Cells rendered as SilverBullet's tables render them, `${…}` evaluated)
+      markdownToHtml: async (markdown: string) => {
+        const html = await given.renderMarkdown(markdown, { expand: true });
+        if (html === undefined) throw new Error("SilverBullet rendered no markdown");
+        return html;
+      },
       ...(own.evalExpression ? { evaluate: (expression: string) => own.evalExpression!(expression) } : {}),
     },
     ...(own.layout === undefined ? {} : { layout: own.layout }),

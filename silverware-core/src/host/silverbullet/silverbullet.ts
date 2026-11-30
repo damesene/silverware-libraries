@@ -73,8 +73,9 @@ export type SilverBulletApi = {
   getConfig(path: string, fallback: unknown): Promise<unknown>;
   // SilverBullet's commands and their shortcuts (system.listCommands)
   listCommands?(): Promise<unknown>;
-  // Markdown rendered as the page renders it (markdown.markdownToHtml)
-  renderMarkdown?(text: string): Promise<string>;
+  // Markdown rendered as the page renders it (markdown.markdownToHtml; `expand`, `positions`: its options `expand`,
+  // `annotationPositions`, each set only where true)
+  renderMarkdown?(text: string, expand?: boolean, positions?: boolean): Promise<string>;
   // The configuration page written as the Configuration Manager writes it (synced, indexed, the configuration loaded
   // again); `set`: written and indexed, the configuration not loaded again, these values set in it as it is (config.set)
   saveConfigPage(text: string, set?: Readonly<Record<string, unknown>>): Promise<void>;
@@ -244,9 +245,9 @@ export function silverBulletHost(): {
     ownDocuments: { is: isLibraryPage, where: "under Library/" },
     positionOf: async (element) => (latest?.posAtDOM ? positionOf(latest.posAtDOM)!(element) : undefined),
     commands: async () => (latest?.listCommands ? latest.listCommands() : []),
-    renderMarkdown: async (text) => {
+    renderMarkdown: async (text, options) => {
       try {
-        return latest?.renderMarkdown ? String(await latest.renderMarkdown(text)) : undefined;
+        return latest?.renderMarkdown ? String(await latest.renderMarkdown(text, options?.expand === true, options?.positions === true)) : undefined;
       } catch {
         return undefined;
       }

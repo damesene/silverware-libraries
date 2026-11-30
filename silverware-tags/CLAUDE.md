@@ -1,6 +1,6 @@
 # Silverware Tags
 
-A manager of the space's tags (prefix `swg-`, settings and API under `silverware.tags`). The plan, its decisions and what was checked in SilverBullet: [docs/silverware-tags.md](../docs/silverware-tags.md) (*Status and next* last). User docs: `silverware-tags.md`; the code pages: `-init.md` (settings, the bridge, commands, the Tags panel's `view.define`), `-api.md` (priority-50 `defineOperations`), `-style.md`.
+A manager of the space's tags (prefix `swg-`, settings and API under `silverware.tags`). The plan, its decisions and what was checked in SilverBullet: [docs/silverware-tags.md](../docs/silverware-tags.md) (*Status and next* last). User docs: `silverware-tags.md`; the code pages: `-init.md` (settings, its start (SilverBullet's API and the index's tags the core's host's), commands, the Tags panel's `view.define`), `-api.md` (priority-50 `defineOperations`), `-style.md`.
 
 ## Mental model
 
@@ -23,7 +23,7 @@ A manager of the space's tags (prefix `swg-`, settings and API under `silverware
 
 ## Gotchas
 
-- **Table rows' hashtags are in no `tag` object** (SilverBullet 3.0 makes them of paragraphs, items, tasks and headings, probed 2026-11-25): the init page also reads `index.tag "table"` and its rows' `tags`, else a rename missed them.
+- **Table rows' hashtags are in no `tag` object** (SilverBullet 3.0 makes them of paragraphs, items, tasks and headings, probed 2026-11-25): the binding also reads the core's index's `table` objects and their `tags` (host/silverbullet/index.ts `tagRecordsIn`), else a rename missed them.
 - **Hashtags are found in the blocks lezer's parser reads** (shared/pages/tags/scan.ts on shared/markdown/parse.ts, since 2026-11-11), so the bundle carries lezer (about 60 kB). A difference from what SilverBullet finds is a bug of `parse.ts` (its blocks) or `inline.ts` (a line's marks), not of the scanner: fix it there, with a test.
 - Page tags are written into the frontmatter in the page's own form (a list of dash lines stays one, `a, b` a string); a page whose tags cannot be read safely is left alone and said in the review.
 - F2 in the panel: the navigator focuses its own filter field after the key is handled, so the window takes the focus back for a moment (`keepFocus` in ui/workspace.ts).

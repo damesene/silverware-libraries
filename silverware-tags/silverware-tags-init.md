@@ -51,30 +51,12 @@ config.define("silverware.tags", {
   },
 })
 
--- Silverware Tags takes SilverBullet's API from Silverware Core; here the index's tags, queried in Lua
+-- Silverware Tags takes SilverBullet's API from Silverware Core, the index's tags too
 if js and js.window and not silverware_internal.tags.refused then
   local silverwareTagsJs = js.importFromSpace("Library/damesene/silverware-tags.js")
-  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page; here what
-  -- is Silverware Tags' own
-  silverwareTagsJs.start({
-    -- The index's tags: one object per tag, page and context (the collection also holds objects tagged #tag)
-    queryTags = function()
-      local records = {}
-      for _, t in ipairs(query[[from index.tag "tag"]]) do
-        if t.tag == "tag" then
-          table.insert(records, { name = t.name, page = t.page, parent = t.parent })
-        end
-      end
-      -- A table's rows' hashtags are in no `tag` object (SilverBullet 3.0 makes them of paragraphs, items, tasks and
-      -- headings, probed 2026-11-25): the rows' own tags
-      for _, o in ipairs(query[[from index.tag "table"]]) do
-        for _, name in ipairs(o.tags or {}) do
-          table.insert(records, { name = name, page = o.page, parent = "table" })
-        end
-      end
-      return records
-    end,
-  })
+  -- SilverBullet's editor, space, index, config and UI API is Silverware Core's, handed over once by its API page:
+  -- nothing of Silverware Tags' own to hand over
+  silverwareTagsJs.start({})
   -- The commands of the core and of the modules turned on
   for _, name in ipairs(silverwareTagsJs.commandNames()) do
     command.define {

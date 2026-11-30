@@ -13,7 +13,7 @@ import type { Rendered, RenderedItem } from "../../../../shared/rendered.ts";
 import { ASSETS_PATH } from "../../model/settings.ts";
 import type { FileFacts } from "../../core/stored.ts";
 import { documentUrl, pageNamesOf } from "../../../../shared/silverbullet/platform.ts";
-import { editorSheetArea } from "../../../../shared/silverbullet/editorarea.ts";
+import { page } from "silverware-core";
 
 const FRAME = ".sb-inline-content";
 // A medium drawn outside the editor (a grid's cell) is a plain element: put in a frame of Silverware Assets' own, to
@@ -343,8 +343,9 @@ export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: D
         }
       : {}),
     open: (url: string): void => void (doc.defaultView ?? window).open(url, "_blank", "noopener"),
-    // (The side panel over the editor's area: under SilverBullet's top bar and a toolbar docked at the editor's edge)
-    sheetArea: editorSheetArea(doc),
+    // (The side panel over the editor's area: under SilverBullet's top bar and a toolbar docked at the editor's edge), as
+    // Silverware Core's page geometry gives it (none without its binding: the window then)
+    sheetArea: page.editor.sheetArea(),
     problem: (message: string): void => void bridge.flash(message, "error"),
   };
 }

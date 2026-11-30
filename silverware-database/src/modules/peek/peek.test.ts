@@ -3,7 +3,7 @@ import { editorsOf } from "../../../../shared/editor.ts";
 import { iconsOf } from "../../../../shared/icons.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCore } from "../../core/core.ts";
-import { Modules } from "../../core/module.ts";
+import { type ModuleHost, Modules } from "../../core/module.ts";
 import { DatabasePlace, VIEW_KEY } from "../../core/place.ts";
 import { ViewRegistry } from "../../core/views.ts";
 import { TypeRegistry } from "../../domain/types/registry.ts";
@@ -14,6 +14,9 @@ import { BUILT_IN_VIEWS } from "../../views/builtin/index.ts";
 import { PROPERTIES_MODULE } from "../properties/index.ts";
 import { PEEK_MODULE } from "./index.ts";
 import { CLICK_WAIT_MS } from "./panel.ts";
+import { editorAreaHost } from "../../host/silverbullet/platform.ts";
+import { providePage } from "../../../../silverware-core/src/page.ts";
+import { editorAreaOf } from "../../../../silverware-core/src/host/silverbullet/editorarea.ts";
 
 const TASKS: Database = {
   id: "tasks",
@@ -25,7 +28,7 @@ const TASKS: Database = {
   ],
 };
 
-async function setup(answer = true, withProperties = false, configured: Record<string, unknown> = {}, viewState: Record<string, unknown> = {}) {
+async function setup(answer = true, withProperties = false, configured: Record<string, unknown> = {}, viewState: Record<string, unknown> = {}, area: Pick<ModuleHost, "editorArea" | "onEditorAreaChanged"> = { editorArea: () => undefined }) {
   const saved: Record<string, unknown>[] = [];
   const store = new MemoryStore([{ database: TASKS, items: [{ name: "Fix login", values: { status: "Todo", estimate: 3 }, rank: "a0", body: "Steps" }, { name: "Write docs", values: {}, rank: "a1" }] }]);
   const types = new TypeRegistry();
@@ -66,7 +69,7 @@ async function setup(answer = true, withProperties = false, configured: Record<s
       openByName: async (name) => void opened.push(name),
       validateDocumentName: () => undefined,
       noun: { one: "page", many: "pages" },
-      editorArea: () => undefined,
+      ...area,
       onChanged: (listener) => store.onChanged((one) => listener(one.database)),
       onDocumentOpened: (listener) => {
         openedListeners.add(listener);
@@ -826,6 +829,68 @@ describe("the peek", () => {
     await peek("Fix login");
     modules.stop();
     expect(document.querySelector(".swd-peek")).toBeNull();
+  });
+});
+
+describe("the peek's place", () => {
+  /** SilverBullet's editor, its box on screen (jsdom measures nothing), padded at its bottom as a toolbar docked there pads it */
+  function editor(box: DOMRect): { moved(to: DOMRect): void } {
+    const element = Object.assign(document.createElement("div"), { id: "sb-editor" });
+    element.style.paddingBottom = "40px";
+    element.getBoundingClientRect = () => box;
+    document.body.append(element);
+    return { moved: (to) => void (box = to) };
+  }
+  const placed = () => {
+    const panel = document.querySelector<HTMLElement>(".swd-peek")!;
+    return [panel.style.top, panel.style.right, panel.style.height, panel.style.width, panel.classList.contains("swd-peek-whole")];
+  };
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  afterEach(() => {
+    providePage({});
+    document.documentElement.style.removeProperty("--swd-test");
+  });
+
+  it("is over the right of the editor's area as SilverBullet's binding gives it (Silverware Core's page geometry), placed again as it changes, watched no more once closed", async () => {
+    Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true });
+    // (SilverBullet's side as the core's binding hands it, its watch's end seen)
+    const side = editorAreaOf(document);
+    const ended = vi.fn();
+    const watch = (listener: () => void) => {
+      const stop = side.watch(listener);
+      return () => {
+        ended();
+        stop();
+      };
+    };
+    providePage({ editorArea: { rect: side.rect, watch } });
+    const box = editor(new DOMRect(200, 50, 1000, 700));
+    const { q, peek } = await setup(true, false, {}, {}, editorAreaHost());
+    await peek("Fix login");
+    // (Inside the editor's padding: its bottom 40px left out)
+    expect(placed()).toEqual(["50px", "400px", "660px", "600px", false]);
+    // Narrowed and moved down (a sidebar opened, a toolbar docked at its top): told as the root's style changes
+    box.moved(new DOMRect(400, 90, 600, 660));
+    document.documentElement.style.setProperty("--swd-test", "1");
+    await vi.waitFor(() => expect(placed()).toEqual(["90px", "600px", "620px", "600px", true]), { timeout: 5_000 });
+    expect(ended).not.toHaveBeenCalled();
+    key(q(".swd-peek-name"), "Escape");
+    await settle();
+    expect(document.querySelector(".swd-peek")).toBeNull();
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("is over the window's right without the core's binding (a test, the playground), the editor there or not", async () => {
+    Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true });
+    editor(new DOMRect(200, 50, 1000, 700));
+    const { peek } = await setup(true, false, {}, {}, editorAreaHost());
+    await peek("Fix login");
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", false]);
+    document.documentElement.style.setProperty("--swd-test", "1");
+    await frame();
+    await frame();
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", false]);
   });
 });
 

@@ -122,7 +122,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
-| shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Left: Database and Assets (editorarea.ts, Assets'), PDF (`contentScaleOf`) |
+| shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Left: PDF (`contentScaleOf`) |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; the other plugins' tests and playground pages follow, each with its item 3 below |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
@@ -142,7 +142,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 3 done; unit 4: Table, Layout and Toolbar done |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 3 done; unit 4: Table, Layout, Toolbar, Database and Assets done |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -161,6 +161,49 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 5, unit 4, Database and Assets (2026-11-30)**: Silverware Database and Silverware Assets read the editor's
+  area from the core's page geometry. Database: its binding's platform.ts gives `editorAreaHost()` (in place of its
+  re-export of shared/silverbullet/editorarea.ts), the modules' `ModuleHost.editorArea` and `onEditorAreaChanged` of
+  `page.editor.sheetArea()` (its `rect` the core binding's `#sb-editor` inside its padding, its `watch` told at most once
+  a frame as `page.editor.changed` ticks, not as it starts), spread into the module host by host/silverbullet/index.ts.
+  The peek (modules/peek/panel.ts) is unchanged: it asks its host as before, the window where the host gives none.
+  Assets: host/silverbullet/assets.ts' `sheetArea` is `page.editor.sheetArea()` (was `editorSheetArea(doc)`), the
+  `SheetArea` of shared/sheetarea.ts its API's `ActionContext.sheetArea` (shared/assets.ts) carries as before: the
+  API's shape unchanged. Behaviour: the same rect (the core binding's editorarea.ts is a copy of the shared one) and the
+  same watch (a `ResizeObserver` of `#sb-editor` and a `MutationObserver` of its and the root's `style` and `class`,
+  told once a frame), now one watcher for every plugin, started by the first subscriber; one difference, the core reads
+  the window's `document`, the host's `doc` before (the same document in SilverBullet). Both plugins import none of
+  shared/silverbullet/editorarea.ts, which is used by none now (kept until the unit's last commit removes the leftover
+  files). Layer rules: Database's src/isolation.test.ts gains a rule that the core's `page` (a named import from
+  `silverware-core`) is read in `host/silverbullet/` alone, a module asking its `ModuleHost` (its `imports` already kept
+  packages as written; `silverware-core` itself is imported below too, for the formulas); Assets' src/isolation.test.ts
+  now keeps a module named bare (`silverware-core`) as written (it read it as a path beside the file, as Layout's and
+  Toolbar's did, so the rules of model/, core/ and builtin/ let it pass) and a new rule keeps `silverware-core` out of
+  model/, core/, builtin/ and ui/ (each checked to fail with an import put in). scripts/preactlayers.ts needs nothing:
+  `silverware-core` is no module of Preact, and nothing of Preact is imported. Tests and the playground: without the
+  core's binding `page.editor.rect()` is none, as the shared file gave none where there was no `#sb-editor`; the
+  playground's database.ts makes its own module host (`editorArea: () => undefined`), Assets has no playground page,
+  and the existing tests give hand-made areas (peek.test.ts, fullscreen.test.ts, properties.test.ts `editorArea: () =>
+  undefined`; builtin/panels.test.ts a `sheetArea` of its own): none changed. New unit tests (the core's page handed
+  SilverBullet's editor's area by `providePage` and `editorAreaOf`, `#sb-editor` given a box and a bottom padding):
+  modules/peek/peek.test.ts "the peek's place" (over the right of the area by `editorAreaHost()`, inside the padding;
+  narrowed and moved down, placed again as the root's style changes, whole under 720px; the core's watch ended as the
+  peek closes; without the binding over the window's right, nothing told), host/silverbullet/assets.test.ts "the side
+  panel's area" (the host's `sheetArea` the editor's inside its padding, the side panel placed by it and again as it
+  changes, the watch ended as the panel closes; without the binding none, the panel over the window). Checked against
+  the code: without `onEditorAreaChanged` from `editorAreaHost` the peek's test fails, with a `sheetArea` that watches
+  nothing the side panel's fails. UI specs exercising it (not run here): silverware-database/ui-tests/database.spec.ts
+  ("the peek is 600px wide by default…": its width by `#sb-editor`'s), touch.spec.ts (the peek on a phone),
+  stacking.spec.ts, baselines/dialogs.spec.ts and baselines/overlays.spec.ts (the peek opened), files.spec.ts (a file
+  opened in the side panel from a cell); silverware-assets/ui-tests/assets.spec.ts ("the side panel's width dragged…":
+  over `#sb-editor`, under `#sb-top`; "the settings: … the side panel"), stacking.spec.ts, api.spec.ts;
+  cross-plugin/ui-tests/stacking/stacking.spec.ts (Assets' side panel over a database's peek, the toolbar over the
+  peek). Run: `test:ui:sb` of Database's database, touch, stacking, files and two baselines specs, Assets' assets,
+  stacking and api specs and cross-plugin stacking: 220 passed and the 6 known `test.fail`, no baseline changed (23:25
+  to 23:42 CET). One review by a fresh agent: fixed: Assets' isolation rule given its root files too (`decorate.ts`,
+  `provider.ts`, `bridge.ts`: no core but in the host and the entry). Next: unit 4, PDF (`contentScaleOf`), the last,
+  removing the leftover shared files.
 
 - **Silverware Toolbar, touch.spec.ts's gesture button docked no longer flaky (2026-11-30)**: two races of the test,
   none of the code (found by logging the events; the logging removed). (1) `selectByTouch` tapped the text and selected

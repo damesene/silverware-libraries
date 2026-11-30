@@ -95,6 +95,15 @@ describe("isolation", () => {
     }
   });
 
+  // Silverware Core's page geometry (the editor's area, where the peek goes) read by the binding alone: a module asks its
+  // host (`ModuleHost.editorArea`, `onEditorAreaChanged`), which a test or the playground gives its own way
+  it("reads Silverware Core's page geometry in its binding alone", () => {
+    const geometry = (file: string) => [...readFileSync(file, "utf8").matchAll(/^import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']silverware-core["']/gm)].some(([, names]) => /(^|[\s,])page\b/.test(names!));
+    const reading = scanned().filter(([, file]) => geometry(file)).map(([, file]) => relative(SRC, file).replace(/\\/g, "/"));
+    expect(reading).toContain("host/silverbullet/platform.ts");
+    expect(reading.filter((file) => !file.startsWith("host/silverbullet/"))).toEqual([]);
+  });
+
   it("leaves SilverBullet's names of its index and pages to its binding: the stores ask the platform", () => {
     for (const file of files(join(SRC, "store")).filter((one) => !/(\.test|testing)\.tsx?$/.test(one))) {
       const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

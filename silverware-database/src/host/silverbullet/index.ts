@@ -43,7 +43,7 @@ import { BLOCK_LANGUAGE, BlockState, readBlock, writeBlock as blockWithState } f
 import { blockPlaces } from "./places.ts";
 import { silverBulletMedia } from "./media.ts";
 import { layoutEntries, withLayout } from "./layout.ts";
-import { type Bridge, databasePlatform, editorArea, editorLook, fieldLook, watchEditorArea } from "./platform.ts";
+import { type Bridge, databasePlatform, editorAreaHost, editorLook, fieldLook } from "./platform.ts";
 import { LOOK_SAMPLE } from "../../../../shared/editorlook.ts";
 import { calculatingStore, type CalculatingStore } from "../../core/calculating.ts";
 import { onFunctionsDefined } from "silverware-core/formulas";
@@ -247,8 +247,8 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
       ...(modulesMedia ? { media: modulesMedia } : {}),
       // SilverBullet's own over the page: its dialog (a question asked), its notifications
       overPage: ".sb-modal-box, .sb-notifications, .sb-notification",
-      editorArea: () => editorArea(document),
-      onEditorAreaChanged: (listener) => watchEditorArea(document, listener),
+      // The editor's area, where the peek goes: Silverware Core's page geometry
+      ...editorAreaHost(),
       editorLook: () => editorLook(document),
       // What an item's content field draws in the page's look: its sample rendered once a load, read as an item is shown
       // (a theme or zoom changed since read as it is then)

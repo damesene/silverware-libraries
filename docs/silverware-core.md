@@ -419,8 +419,8 @@ One stack of what is laid over the page and closed again, across plugins:
   closed by a press beside or Esc. Entries stay data (`MenuEntry`, drawn by
   shared/menu.ts's markup); `menuslots.ts` stays in shared/.
 - **Side panels** (Silverware Assets' file panel, a database's peek): the frame
-  at the right of the editor's area (shared/silverbullet/editorarea.ts,
-  sheetarea.ts), the whole view on a phone, its width dragged or keyed and
+  at the right of the editor's area (the core's `page.editor.sheetArea()`,
+  shared/sheetarea.ts), the whole view on a phone, its width dragged or keyed and
   kept by its kind, Esc and a press beside. **A second panel goes on top of
   the first** (decided 2026-11-25), Esc or its back takes it off, the first as
   it was. The two panels' frames differ today (classes, structure): one frame

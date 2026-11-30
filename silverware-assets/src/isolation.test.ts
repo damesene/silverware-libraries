@@ -23,10 +23,14 @@ function files(dir: string): string[] {
   });
 }
 
-/** What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written) */
+/**
+ * What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written; a
+ * module by its name, `silverware-core`, as written)
+ */
 function imports(file: string): string[] {
   const text = readFileSync(file, "utf8");
   return [...text.matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => {
+    if (!spec!.startsWith(".")) return spec!;
     const path = relative(SRC, join(file, "..", spec!)).replace(/\\/g, "/");
     return path.startsWith("../../") ? path.slice("../../".length) : path.startsWith("..") ? spec! : path;
   });
@@ -82,6 +86,15 @@ describe("isolation", () => {
     const theirs = /swa-(pdf|docx|xlsx)-[a-z]/;
     expect(style.match(theirs)?.[0], "style page").toBeUndefined();
     for (const [file] of of(".")) expect(readFileSync(join(SRC, file), "utf8").match(theirs)?.[0], file).toBeUndefined();
+  });
+
+  // Silverware Core read by the host and the entry alone (its host, the side panel's area from its page geometry): the
+  // model and the core are pure, the built-in actions take the area from their context, the UI asks the host
+  it("reads Silverware Core in its host and its entry alone", () => {
+    expect(of("host").flatMap(([, list]) => list)).toContain("silverware-core");
+    const rootLayers = of(".").filter(([file]) => !file.includes("/") && file !== "index.ts");
+    expect(rootLayers.map(([file]) => file)).toContain("decorate.ts");
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("builtin"), ...of("ui"), ...rootLayers]) expect(list.filter((path) => path.startsWith("silverware-core")), file).toEqual([]);
   });
 
   it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {

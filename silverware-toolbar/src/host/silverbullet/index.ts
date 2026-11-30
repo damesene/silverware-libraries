@@ -2,6 +2,8 @@
 // host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of its own.
 import type { Host } from "silverware-core";
 import type { Bridge, Selection } from "../../bridge.ts";
+import type { HostCommand } from "../../core/action.ts";
+import { commandsOf } from "../../../../shared/silverbullet/commands.ts";
 // SilverBullet's page told to the toolbar's core as this binding loads (core/page.ts)
 import "./dom.ts";
 
@@ -33,4 +35,9 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     getUiOption: (key) => given.uiOption(key),
     ...own,
   };
+}
+
+/** SilverBullet's list of commands (system.listCommands: definitions by name, a bridge's) read: each command's name, those it hides marked */
+export async function hostCommands(listed: unknown): Promise<readonly HostCommand[]> {
+  return commandsOf(await listed).map((command) => ({ name: command.name, ...(command.hidden ? { hidden: true } : {}) }));
 }

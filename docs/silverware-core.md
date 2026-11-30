@@ -239,7 +239,7 @@ plugin's few own pieces.
   SilverBullet's classes (Database, modules/peek/panel.ts; since step 4 the
   binding's `ModuleHost.overPage`), the database's entry reading SilverBullet's
   line classes (src/index.ts `blockLine`: `sb-fenced-code-hide`; since step 4
-  in its binding), the toolbar's commands module (modules/commands.ts),
+  in its binding), the toolbar's commands module (modules/commands.ts; since step 4 its list read by its binding),
   the table's and toolbar's `dom.ts` (`sb-root`, `sb-viewport-tracked`; since step 4 each in its binding,
   told to its core as the host's page).
 - **Two homes, one rule**: SilverBullet's knowledge that must be one per

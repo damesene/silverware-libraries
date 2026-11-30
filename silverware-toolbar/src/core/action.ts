@@ -152,11 +152,15 @@ export type ToolbarModule = {
   readonly refresh?: () => Promise<void>;
 };
 
+/** One of the host's commands, as its binding reads its list: its name, and whether the host hides it */
+export type HostCommand = { readonly name: string; readonly hidden?: boolean };
+
 /** What a module may ask of the editor beyond the page's text: SilverBullet's commands (each optional: the init page hands them over) */
 export type ModuleHost = {
   // What draws and picks icons (Silverware Icons, or its stand-in: shared/icons.ts); none: the stand-in
   readonly icons?: Icons;
-  readonly listCommands?: () => unknown;
+  // The host's commands by name (its binding reads its list), those it hides marked
+  readonly listCommands?: () => Promise<readonly HostCommand[]>;
   readonly invokeCommand?: (name: string) => unknown;
   // A caret touching a word stands for the word, as if selected (the setting wordAtCaret)
   readonly wordAtCaret?: boolean;

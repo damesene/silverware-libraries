@@ -7,13 +7,12 @@
 // yet), again as the core asks (`refresh`: once Space Lua has loaded, and as
 // the toolbar first shows after each load of it) and every few seconds as the
 // actions are asked for (a plug's commands updated), one read after another.
-import { commandsOf } from "../../../shared/silverbullet/commands.ts";
-import type { Action, ModuleHost, ToolbarModule } from "../core/action.ts";
+import type { Action, HostCommand, ModuleHost, ToolbarModule } from "../core/action.ts";
 import { ICONS } from "../icons.ts";
 
-/** The commands of SilverBullet's list (system.listCommands, read by shared/silverbullet/commands.ts) as actions, by name; hidden ones left out */
-export function commandActions(list: unknown, invoke: (name: string) => unknown): Action[] {
-  const names = commandsOf(list).flatMap((command) => (command.hidden ? [] : [command.name]));
+/** The host's commands (SilverBullet's list, read by its binding) as actions, by name; hidden ones left out */
+export function commandActions(list: readonly HostCommand[] | undefined, invoke: (name: string) => unknown): Action[] {
+  const names = (list ?? []).flatMap((command) => (command.hidden ? [] : [command.name]));
   return [...new Set(names)]
     .sort((a, b) => a.localeCompare(b))
     .map((name) => ({

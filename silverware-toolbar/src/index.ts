@@ -5,7 +5,7 @@ import { applyLayers } from "../../shared/layers.ts";
 import { editorsOf } from "../../shared/editor.ts";
 import { iconsOf } from "../../shared/icons.ts";
 import { host as coreHost, type Host } from "silverware-core";
-import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
+import { bridgeOf, hostCommands, type OwnBridge } from "./host/silverbullet/index.ts";
 import { actionsOf, customActionsAnew, defineCustomActions } from "./actions.ts";
 import { type Bridge, missingBridgeFunctions, OWN_MARKER, PATHS, readSettings, type Settings } from "./bridge.ts";
 import type { Action } from "./core/action.ts";
@@ -76,7 +76,8 @@ export async function init(bridge: Bridge): Promise<void> {
   const { actions, kinds, refresh } = createModules(settings.modules, {
     icons,
     // (A bridge without them: the first one's, which has them)
-    ...(bridge.listCommands ? { listCommands: () => (latest().listCommands ?? bridge.listCommands!)() } : {}),
+    // (SilverBullet's list read by the binding: the commands by name, those it hides marked)
+    ...(bridge.listCommands ? { listCommands: () => hostCommands((latest().listCommands ?? bridge.listCommands!)()) } : {}),
     ...(bridge.invokeCommand ? { invokeCommand: (name: string) => (latest().invokeCommand ?? bridge.invokeCommand!)(name) } : {}),
     wordAtCaret: settings.wordAtCaret,
   });

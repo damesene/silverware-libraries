@@ -16,11 +16,23 @@ function files(dir: string): string[] {
   });
 }
 
+/** What a file imports, as written */
+function imports(file: string): string[] {
+  return [...readFileSync(file, "utf8").matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => spec!);
+}
+
 describe("isolation", () => {
-  it("imports no other plugin's code: Silverware Icons' API only through shared/icons.ts", () => {
+  it("imports no other plugin's code: Silverware Icons' API only through shared/icons.ts (Silverware Core's public module is every plugin's)", () => {
     for (const file of files(SRC)) {
-      const specs = [...readFileSync(file, "utf8").matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => spec!);
-      expect(specs.filter((spec) => /silverware-(?!toolbar)[a-z]+\//.test(spec)), relative(SRC, file)).toEqual([]);
+      expect(imports(file).filter((spec) => /silverware-(?!toolbar\/|core$)[a-z]+/.test(spec)), relative(SRC, file)).toEqual([]);
+    }
+  });
+
+  // Silverware Core (its page geometry, its host) read where the page is shown over and bound: the core, the binding,
+  // index.ts. The formats and the migrations are pure: they read no page and no host
+  it("reads Silverware Core nowhere in the formats and the migrations", () => {
+    for (const file of [...files(join(SRC, "formats")), ...files(join(SRC, "migrations"))]) {
+      expect(imports(file).filter((spec) => /^silverware-core/.test(spec)), relative(SRC, file)).toEqual([]);
     }
   });
 });

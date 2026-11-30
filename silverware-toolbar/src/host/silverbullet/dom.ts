@@ -1,8 +1,6 @@
 // Everything Silverware Toolbar assumes about SilverBullet's DOM lives here, so
 // a SilverBullet update that changes it has one place to fix.
 
-// SilverBullet's panels over the page (its space tree on a phone): the toolbar stands back while one lies over it
-import { navPanelOverPage, watchNavPanels } from "../../../../shared/silverbullet/navpanels.ts";
 import { type PageDom, setPageDom } from "../../core/page.ts";
 
 // CodeMirror's editable area of a page
@@ -97,8 +95,6 @@ export const SILVERBULLET_PAGE: PageDom = {
   editorBox,
   inEditor,
   viewTopOf,
-  navPanelOverPage: (doc) => navPanelOverPage(doc),
-  watchNavPanels: (doc, listener) => watchNavPanels(doc, listener),
 };
 
 setPageDom(SILVERBULLET_PAGE);

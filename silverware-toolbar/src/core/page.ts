@@ -1,7 +1,7 @@
 // What Silverware Toolbar reads of the page it is shown over that is the host's (in SilverBullet: its editor's box, its
-// dialogs, its keyboard bar, its panels lying over the page): told by the host's binding as it loads
-// (host/silverbullet/dom.ts), so nothing outside the binding names them (docs/silverware-core.md, *SilverBullet kept
-// apart*).
+// dialogs, its keyboard bar): told by the host's binding as it loads (host/silverbullet/dom.ts), so nothing outside the
+// binding names them (docs/silverware-core.md, *SilverBullet kept apart*). The host's panels lying over the page and the
+// room a docked bar takes are Silverware Core's page geometry (`page` from `silverware-core`).
 
 export type PageDom = {
   /** The editor's editable area of a page (a selector) */
@@ -18,10 +18,6 @@ export type PageDom = {
   inEditor(node: Node | null): boolean;
   /** The top of the page's view around a node (the toolbar goes below it there), else the window's */
   viewTopOf(node: Node | null): number;
-  /** Whether a panel of the host lies over the page now (the toolbar stands back) */
-  navPanelOverPage(doc: Document): boolean;
-  /** Told as such a panel comes, goes or moves; the function given back stops it */
-  watchNavPanels(doc: Document, listener: () => void): () => void;
 };
 
 let dom: PageDom | undefined;

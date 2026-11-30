@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Bridge, Settings } from "../bridge.ts";
+import { Controller, MORE_ACTION } from "./controller.ts";
+import type { Toolbar } from "./toolbars.ts";
+// (SilverBullet's page as the binding tells it, as it loads)
+import "../host/silverbullet/dom.ts";
+// (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
+import { page, providePage } from "../../../silverware-core/src/page.ts";
+import { navPanelsOf } from "../../../silverware-core/src/host/silverbullet/navpanels.ts";
+
+// Docked at the bottom, shown always: shown as the controller starts, room kept for it
+const DOCKED: Toolbar = { name: "Docked", useFor: ["click", "touch"], placement: "bottom", show: "always", rows: [[{ id: MORE_ACTION.id }]] };
+const SETTINGS: Settings = { toolbars: [DOCKED], modules: new Set(), wordAtCaret: false, migrated: {} };
+// The docked bar's height (jsdom lays nothing out)
+const HEIGHT = 48;
+
+const placed = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 0, right - left, 700));
+
+function bridgeOf(): Bridge {
+  return {
+    getSelection: vi.fn(() => ({ from: 0, to: 0, text: "" })),
+    setSelection: () => {},
+    replaceRange: () => {},
+    getText: () => "",
+    flash: () => {},
+  };
+}
+
+/** SilverBullet's space tree over the left part of the page's editor (a phone's) */
+function spaceTree(): HTMLElement {
+  const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+  placed(tree, 0, 300);
+  return tree;
+}
+
+const bar = () => document.querySelector(".swb-bar");
+const shown = () => !!bar()?.classList.contains("swb-visible");
+const rootVariable = (name: string) => document.documentElement.style.getPropertyValue(name);
+
+describe("The toolbar and the core's page geometry", () => {
+  let controller: Controller | undefined;
+
+  beforeEach(() => {
+    // The page's editor laid out, as the core's panels measure what lies over it, the caret in its text (shown always,
+    // the toolbar is shown again at the caret as the modules' actions are read)
+    document.body.innerHTML = `<div id="sb-main"><div id="sb-editor"><div class="cm-editor"><div class="cm-content">The end</div></div></div></div>`;
+    placed(document.querySelector(".cm-editor")!, 0, 400);
+    const caret = document.createRange();
+    caret.setStart(document.querySelector(".cm-content")!.firstChild!, 4);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(caret);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(HEIGHT);
+    providePage({ panels: navPanelsOf(document) });
+  });
+
+  afterEach(() => {
+    controller?.stop();
+    controller = undefined;
+    providePage({});
+    vi.restoreAllMocks();
+    page.setRoom("top", undefined);
+    page.setRoom("bottom", undefined);
+    document.getSelection()!.removeAllRanges();
+    document.body.innerHTML = "";
+  });
+
+  function start(bridge = bridgeOf()): Bridge {
+    controller = new Controller(document, bridge, SETTINGS, () => [MORE_ACTION], () => [], async () => {});
+    controller.start();
+    return bridge;
+  }
+
+  it("keeps the room of the bar docked on the core's page, and gives it back as it stops", async () => {
+    start();
+    await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });
+    // The variables the other plugins read (--sw-room-bottom) and the style page's own, both its height
+    expect(rootVariable("--sw-room-bottom")).toBe(`${HEIGHT}px`);
+    expect(rootVariable("--swb-docked-bottom")).toBe(`${HEIGHT}px`);
+    expect(rootVariable("--sw-room-top")).toBe("");
+    expect(page.room.bottom.value).toBe(HEIGHT);
+    controller!.stop();
+    controller = undefined;
+    expect(rootVariable("--sw-room-bottom")).toBe("");
+    expect(page.room.bottom.value).toBeUndefined();
+  });
+
+  it("stands back as the core's page tells a panel came over the page, its room given back, and shows again as it goes, nothing else told", async () => {
+    start();
+    await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });
+    const tree = spaceTree();
+    document.body.append(tree);
+    await vi.waitFor(() => expect(shown()).toBe(false), { timeout: 5_000 });
+    expect(rootVariable("--sw-room-bottom")).toBe("");
+    tree.remove();
+    await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });
+    expect(rootVariable("--sw-room-bottom")).toBe(`${HEIGHT}px`);
+  });
+
+  it("shows nothing, nor reads the page for it, while a panel lies over the page as it starts", async () => {
+    document.body.append(spaceTree());
+    const bridge = start();
+    // (Its read of the page, shown always, comes as it starts: none there)
+    expect(bridge.getSelection).not.toHaveBeenCalled();
+    expect(shown()).toBe(false);
+    expect(rootVariable("--sw-room-bottom")).toBe("");
+  });
+
+  it("shows without the core's binding (the playground): no panels then", async () => {
+    providePage({});
+    document.body.append(spaceTree());
+    start();
+    await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });
+  });
+
+  it("follows the core's panels while it runs, and no more once stopped", () => {
+    start();
+    const watch = vi.fn<(listener: () => void) => () => void>();
+    const end = vi.fn();
+    watch.mockReturnValue(end);
+    // (Handed while the controller watches: the core's page watches the new panels at once)
+    providePage({ panels: { beside: (view) => view, overPage: () => false, watch } });
+    expect(watch).toHaveBeenCalledTimes(1);
+    controller!.stop();
+    controller = undefined;
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+});

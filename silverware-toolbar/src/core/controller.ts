@@ -22,6 +22,7 @@ import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
 import { type Bridge, readShortcut, type Settings } from "../bridge.ts";
 import { pageDom } from "./page.ts";
+import { page } from "silverware-core";
 import { ICONS } from "../icons.ts";
 import { type Action, type ActionEditor, type Change, type Context, NO_ARGS, withArgs } from "./action.ts";
 import { Bar, type Dock, type Shown } from "./bar.ts";
@@ -106,7 +107,7 @@ export class Controller {
   private retryAt = 0;
   // Watching for something shown over the whole window (shared/overwindow.ts), while started
   private stopWatchingWindow: (() => void) | undefined;
-  // Watching SilverBullet's panels over the page (its space tree on a phone), while started
+  // Watching the host's panels over the page (Silverware Core's `page.panels`: SilverBullet's space tree on a phone), while started
   private stopWatchingPanels: (() => void) | undefined;
   // The editing surface the toolbar acts on (where the focus last was in text: kept while the toolbar's own fields
   // have it), none: the page's editor
@@ -165,11 +166,17 @@ export class Controller {
     this.doc.addEventListener("focusout", this.onBlur);
     this.docking.start();
     this.stopWatchingWindow = watchOverWindow(this.doc, this.windowChanged);
-    // (A panel of SilverBullet's over the page stands it back as what shows over the window does: told as that changes,
-    // not on every move in the panel, a transition of its items' hover among them)
-    let panelOver = pageDom().navPanelOverPage(this.doc);
-    this.stopWatchingPanels = pageDom().watchNavPanels(this.doc, () => {
-      const over = pageDom().navPanelOverPage(this.doc);
+    // (A panel of the host's over the page, Silverware Core's `page.panels`, stands it back as what shows over the
+    // window does: told as that changes, not on every move in the panel, a transition of its items' hover among them,
+    // nor as the subscription starts: nothing has moved then)
+    let panelOver = page.panels.overPage();
+    let panelsSeen = false;
+    this.stopWatchingPanels = page.panels.changed.subscribe(() => {
+      if (!panelsSeen) {
+        panelsSeen = true;
+        return;
+      }
+      const over = page.panels.overPage();
       if (over === panelOver) return;
       panelOver = over;
       this.windowChanged(over || overWindowShown(this.doc));
@@ -333,7 +340,7 @@ export class Controller {
    * space tree on a phone, whose items the toolbar docked at the bottom lay over)
    */
   private standsBack(): boolean {
-    if (pageDom().navPanelOverPage(this.doc)) return true;
+    if (page.panels.overPage()) return true;
     const over = overWindowShown(this.doc);
     let inside = false;
     if (over) {

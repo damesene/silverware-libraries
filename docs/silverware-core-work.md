@@ -122,7 +122,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
-| shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Left: Toolbar (navpanels.ts, `setRoom`), Database and Assets (editorarea.ts, Assets'), PDF (`contentScaleOf`) |
+| shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Left: Database and Assets (editorarea.ts, Assets'), PDF (`contentScaleOf`) |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; the other plugins' tests and playground pages follow, each with its item 3 below |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
@@ -142,7 +142,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 3 done; unit 4: Table and Layout done |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 3 done; unit 4: Table, Layout and Toolbar done |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -161,6 +161,43 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 5, unit 4, Toolbar (2026-11-30)**: Silverware Toolbar reads the core's page geometry. The controller
+  (core/controller.ts) stands back by `page.panels.overPage()` (`standsBack`) and follows `page.panels.changed` while it
+  runs (subscribed in `start()`, the call made as it subscribes skipped as Table and Layout do, ended by `stop()`; told
+  only as `overPage()` changes, as before); the bar (core/bar.ts `keepRoom`) writes the room it takes docked by
+  `page.setRoom(edge, px)`, both importing `page` from `silverware-core`. The variables written are the same:
+  shared/room.ts' `setRoom` and the core's both write `--sw-room-<edge>` as `<px>px` on the root and remove it for none
+  (the core's names it by shared/room.ts' `roomVariable`); one difference, the core writes on the window's
+  `document.documentElement`, the bar's own `this.doc` before (the same document in SilverBullet and the playground).
+  The bar's own `--swb-docked-*` (the style page's padding) stay the bar's. `PageDom` (core/page.ts) lost
+  `navPanelOverPage` and `watchNavPanels`, so the binding's dom.ts no longer imports shared/silverbullet/navpanels.ts;
+  shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are now used by no plugin (their own tests alone), kept
+  until the unit's last commit removes them. Toolbar's `Bridge` untouched (unit 6). Layer rules: src/isolation.test.ts'
+  check of other plugins' imports now reads a spec as written and lets `silverware-core` alone pass by name (it passed
+  before only because its pattern wanted a `/`), and a new rule keeps the core out of the formats and the migrations
+  (pure; the core, the binding and index.ts read it). scripts/preactlayers.ts needs nothing: `silverware-core` is no
+  module of Preact, and the controller calls a signal's `subscribe` with no Preact import (Toolbar's layers that draw
+  nothing, formats and migrations, import neither). The playground (playground/toolbar.ts) has no core binding, so
+  `page.panels.overPage()` is false and the room is written as before; it needs no change. Unit tests
+  (src/core/controller.test.ts, new; the core's page handed SilverBullet's panels by `providePage` and `navPanelsOf`):
+  docked at the bottom and shown always, its room on the core's page (`--sw-room-bottom`, `--swb-docked-bottom` and
+  `page.room.bottom` its height) and given back as it stops; the space tree put over the editor: hidden, the room given
+  back, nothing else told, and back as it goes; a tree there as it starts: nothing shown and the page not read; without
+  the core's binding a tree changes nothing; the core's watch running while the controller runs, ended by `stop()`.
+  Checked against the code: with `standsBack` not asking `page.panels` two fail, with `keepRoom` not calling
+  `page.setRoom` two fail. Found, not fixed: the controller's `again()` (after the modules' actions are read anew) shows
+  a toolbar shown always at `watcher.caret()` alone, not at `showStaying`'s empty range where no caret is in the text, so
+  a toolbar docked and shown always with no caret in the page is hidden once the actions are read (seen in jsdom; not
+  checked in SilverBullet, where the editor usually has the caret; the test sets one). UI specs exercising it (not run
+  here): silverware-toolbar/ui-tests/touch.spec.ts (the space tree over the docked toolbar; docked lines), settings.spec.ts
+  (shown always and docked: room kept, `--sw-room-bottom`; given back under a full screen), toolbar.spec.ts,
+  gestures.spec.ts and baselines/toolbar.spec.ts (docked toolbars), silverware-layout/ui-tests/fontsize.spec.ts (the
+  label above `--sw-room-bottom`, set by the test itself, not by the toolbar). Run: `test:ui:sb` of those six files,
+  88 passed and the known `test.fail` (22:14 to 22:21 CET); `test:ui` of the toolbar beside it, 77 passed and its known
+  one. One review by a fresh agent: fixed: a pause in the new test (its read is synchronous). It confirmed the bug
+  noted above in the code (`again()` without `showStaying`'s fallback): fixed in a commit of its own after this one.
+  Next: unit 4, Database and Assets.
 
 - **Step 5, unit 4, Layout (2026-11-30)**: Silverware Layout reads the core's page geometry. SilverBullet's host
   (src/host/silverbullet/dom.ts) gives `PageHost.view` less the panels by `page.panels.beside(...)` and `watchView` by

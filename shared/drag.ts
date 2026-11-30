@@ -36,9 +36,13 @@ export type Reorder = {
 
 // How far the pointer goes before it is a drag (a press without it is a click or a focus)
 const THRESHOLD = 4;
-// Near a scrolling container's top or bottom (px), it scrolls, by up to SCROLL_STEP a frame
+// Near a scrolling container's top or bottom (px), it scrolls, by up to SCROLL_SPEED px a millisecond (12 a frame at
+// 60 a second): by the time a frame took, so a slow machine's few frames scroll it as fast as many
 const SCROLL_EDGE = 28;
-const SCROLL_STEP = 12;
+const SCROLL_SPEED = 0.72;
+// A frame's time taken for the first, and the most taken for one (a stall scrolls no further than a frame of 10 a second)
+const FRAME_MS = 1000 / 60;
+const MOST_FRAME_MS = 100;
 // The others sliding aside
 const SLIDE_MS = 150;
 // A finger held this long, moved less than HOLD_PX, takes the element (`hold`)
@@ -102,8 +106,14 @@ export function reorder(e: PointerEvent, options: Reorder): void {
   const scrollerOf = scrollers();
   let last = start;
   let scrolling = 0;
-  const scroll = () => {
+  // The last frame's time, while it scrolls on; none as it starts
+  let scrolled: number | undefined;
+  const scroll = (time?: number) => {
     scrolling = 0;
+    // (A frame's time may be before the move that started it: its frame begun first, taken as a frame)
+    const since = time !== undefined && scrolled !== undefined ? time - scrolled : 0;
+    const took = since > 0 ? Math.min(since, MOST_FRAME_MS) : FRAME_MS;
+    scrolled = undefined;
     if (!ghost) return;
     const found = containerAt(options.containers(), last.x, last.y, scrollerOf);
     const container = found && scrollerOf(found);
@@ -116,8 +126,9 @@ export function reorder(e: PointerEvent, options: Reorder): void {
     // above what shows, scrolled none, and the list stopped short of its top under load)
     const end = by < 0 ? 0 : container.scrollHeight - container.clientHeight;
     if (by < 0 ? container.scrollTop <= end : container.scrollTop >= end - 1) return;
-    container.scrollTop += by * Math.ceil((SCROLL_STEP * Math.min(edge, SCROLL_EDGE)) / SCROLL_EDGE);
+    container.scrollTop += by * Math.ceil((SCROLL_SPEED * took * Math.min(edge, SCROLL_EDGE)) / SCROLL_EDGE);
     place(last.x, last.y);
+    scrolled = time ?? win.performance.now();
     scrolling = win.requestAnimationFrame(scroll);
   };
 

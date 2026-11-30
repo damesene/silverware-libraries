@@ -141,7 +141,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | not started |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); unit 1 next |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -1156,6 +1156,36 @@ Editor 3). The rest of the plan leans on this step.
   through the core (its UI tests over a grid's cell and the peek); the host test's
   `LEAKS` empty: Silverware Editor's two `posAtDOM` (CodeMirror's own `view.posAtDOM`, not SilverBullet's, carried
   from step 4 by the user's decision, 2026-11-30) read by the scanner as CodeMirror's or the place read otherwise.
+- **Its units** (planned 2026-11-30, as it started, by a fresh agent; the user's decisions in docs/silverware-core.md,
+  *Decided*, 2026-11-30), each a commit or a few, pushed as the others:
+  1. **The core's test host** (the bridge's removal, item 2): a second entry, `silverware-core/src/testing.ts`
+     (`silverware-core/testing`), the real `silverBulletHost()` over a SilverBullet API in memory (pages, the open
+     page's text, selection and edits, settings and the configuration page, notifications recorded, events told, an
+     index optional), taken from Database's hand-made API in its `src/index.test.ts`. Allowed in tests and the
+     playground alone (aliases in tsconfig.json, vitest.config.ts, the playground's resolver; scripts/coreexternal.mjs
+     refuses it in a bundle; coreneeds and the core's isolation test name it). Database's tests move onto it first, as
+     its proof; the other plugins' with their item 3. Its unit tests; `verify`; the core's `ui-tests/`.
+  2. **CodeMirror's `posAtDOM` told apart**: scripts/hostisolation.test.ts reads `.posAtDOM(` in a file importing
+     `EditorView` from `@codemirror/view` as CodeMirror's; a bare one, or one elsewhere, is still a hit. `LEAKS` empty.
+  3. **The page's geometry in the core** (D): `silverware-core/src/page.ts`, `@since 1.0` in api.ts: the panels over
+     the page (`beside(view)`, `overPage()` measured when asked, a `changed` signal), the editor's area (`rect()`,
+     `changed`, `sheetArea()`), `room` and `contentScale` as signals with their setters (the CSS variables written as
+     today, one observer of the root's `style` following them whoever sets them). One DOM watcher each, started by the
+     first subscriber. shared/silverbullet/navpanels.ts and editorarea.ts move into the core's binding (planned by step
+     4's unit 1 and not done there: found as this step was planned). The variables' names and pure helpers stay in
+     shared/. Unit tests (three subscribers, one observer) and a core UI test (the space tree opened at 600 px).
+  4. **The plugins onto the geometry, one a commit**: Table (`viewBounds`, the controller), Layout (`view`, the zoom),
+     Toolbar (the panels, the room), Database and Assets (the editor's and sheet's area), PDF (the zoom); the last
+     removes what shared/ held of it. Each its plugin's UI tests on `test:ui:sb` and `test:ui`.
+  5. **Editing surfaces in the core** (E): `silverware-core/src/surfaces.ts`: `register`, `at(node)`, `focused` (kept
+     through any companion), `markCompanion`. Silverware Editor registers its editors (its `surfaceOf` kept for plugins
+     of before); Toolbar and Assets ask the core, their init pages hand `editor` no more; Toolbar's and Layout's
+     companions marked by the core. A new scenario: the toolbar over a database's peek. UI: Toolbar's surface and
+     stacking, Layout's grid, Database's peek, Assets', Editor's, cross-plugin stacking.
+  6. **Silverware Toolbar without its `Bridge`** (item 3): `Pick<Host, …>` and `Own`; bridge.ts gone; its tests and
+     playground on the test host (the playground's 77 tests unchanged); its pagewrites entry gone.
+  7. **The suites**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`, whole.
+- **Size**: nearer two weeks than one (units 1 and 6). Silverware Table's `Bridge` in step 7 (the user, 2026-11-30).
 
 ### 6. Overlays in the core (2 to 3 weeks)
 

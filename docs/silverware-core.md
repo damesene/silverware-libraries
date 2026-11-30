@@ -646,3 +646,9 @@ Weighed for what they bring; each changes only with the step that needs it.
   (`insertAtCursor`) is no part of it: a plugin hands it itself until step 4's page writes by type (Silverware
   Database's gone 2026-11-30: its blocks put in by the page writer's `codeBlocks.insert`). An entry
   importing its own binding's `index.ts` is no leak for scripts/hostisolation.test.ts.
+- 2026-11-30: editing surfaces (E) are the editors Silverware Editor makes, each registered by it as made and ended
+  as destroyed; its `<textarea>` stand-in registers none (the toolbar acts in no cell or peek without it, as before).
+  The core keeps the surface focused; the toolbar asks it. The surface stays focused while the focus is in a
+  companion of any plugin (`data-silverware-editor-companion`: the toolbar's own, Layout's handle, Assets' dialogs),
+  not only the toolbar's: the core knows no plugin by name. Focus anywhere else (the page's text, another field) ends it.
+- 2026-11-30: Silverware Table's `Bridge` goes in step 7 (its dialogs and menus reworked there), not step 5.

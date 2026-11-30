@@ -94,12 +94,17 @@ export const api: Editors = {
   },
 };
 
+/** The bridge with the space's pages listed: its own, else the core's host's where there is one */
+export function withPages(bridge: Bridge, given: Host | undefined): Bridge {
+  return bridge.listPages || !given ? bridge : { ...bridge, listPages: async () => given.platform.space.list() };
+}
+
 /**
  * Started by the init page (again as Space Lua loads again), CodeMirror loaded when idle: the space's pages the core's
  * host's (`given`) where the bridge lists none (SilverBullet's API is the core's, handed over once by its API page)
  */
 export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
-  current = bridge.listPages || !given ? bridge : { ...bridge, listPages: async () => given.platform.space.list() };
+  current = withPages(bridge, given);
   const win = globalThis as typeof globalThis & { requestIdleCallback?: (run: () => void) => void };
   const load = () => void loadCodeMirror().catch((error: unknown) => console.error("Silverware Editor: CodeMirror could not be loaded", error));
   if (win.requestIdleCallback) win.requestIdleCallback(load);

@@ -84,8 +84,8 @@ describe("isolation", () => {
     for (const [file] of of(".")) expect(readFileSync(join(SRC, file), "utf8").match(theirs)?.[0], file).toBeUndefined();
   });
 
-  it("imports no other plugin's code", () => {
-    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!assets\/)/.test(path)), file).toEqual([]);
+  it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {
+    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!assets\/|core$)/.test(path)), file).toEqual([]);
   });
 });
 

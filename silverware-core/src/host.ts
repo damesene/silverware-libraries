@@ -20,8 +20,20 @@ export type Host = {
   renderMarkdown(text: string): Promise<string | undefined>;
   /** A text asked of the user, `value` in its field first; none where they cancelled */
   prompt(message: string, value?: string): Promise<string | undefined>;
-  /** The space's files that are not its documents: their paths, one removed */
-  readonly files: { list(): Promise<readonly string[]>; remove(path: string): Promise<void> };
+  /** The space's files: those that are not its documents listed (`list`), one removed, a file's meta (size, time written; its content not read), one read and written whole; every file (`all`: their meta, those the host keeps out of `list` too) */
+  readonly files: {
+    list(): Promise<readonly string[]>;
+    remove(path: string): Promise<void>;
+    meta(path: string): Promise<unknown>;
+    changed(path: string): Promise<unknown>;
+    read(path: string): Promise<unknown>;
+    write(path: string, data: Uint8Array): Promise<void>;
+    all(): Promise<unknown>;
+  };
+  /** One of the host's own functions run by its name (SilverBullet's plugs' `system.invokeFunction`) */
+  invokeFunction(name: string, ...args: unknown[]): Promise<unknown>;
+  /** The open document read again from the space (written there past the editor) */
+  reloadDocument(): Promise<void>;
   /** One of the host's commands run by its name */
   runCommand(name: string): Promise<void>;
   /** One of the host's UI options (SilverBullet's `markdownSyntaxRendering`, the markdown shown as written) */

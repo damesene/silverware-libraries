@@ -55,6 +55,13 @@ if js and js.window then
       return names
     end,
     deleteDocument = space.deleteDocument,
+    getDocumentMeta = space.getDocumentMeta,
+    getFileMeta = space.getFileMeta,
+    readDocument = space.readDocument,
+    writeDocument = space.writeDocument,
+    listFiles = space.listFiles,
+    invokeFunction = system.invokeFunction,
+    reloadPage = editor.reloadPage,
     renamePage = function(from, to)
       return system.invokeFunction("index.renamePageCommand", { oldPage = from, page = to })
     end,

@@ -1,6 +1,6 @@
-// The SilverBullet API Silverware Assets uses, handed over by the init page's Space Lua (`editor.*`, `space.*`,
-// `config.get`), so no SilverBullet internals are needed; and Silverware Layout's API, where it is installed. Only
-// index.ts and host/silverbullet/ read it.
+// The SilverBullet API Silverware Assets uses: in SilverBullet the core's host and what the init page hands over of its
+// own (host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API,
+// where it is installed. Only index.ts and host/silverbullet/ read it.
 
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
@@ -21,9 +21,9 @@ export type Bridge = {
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Optional, for the settings window: asks before closing it with changes (else the browser's confirm)
   readonly confirm?: (message: string) => boolean | Promise<boolean>;
-  // Optional, for the settings window: the configuration page saved as SilverBullet's Configuration Manager saves it, the
-  // configuration loaded again (readPage reads it)
-  readonly saveConfigPage?: (text: string) => unknown;
+  // Optional, for the settings window: saved where the user keeps them, the configuration loaded again (in SilverBullet
+  // the configuration page as its Configuration Manager saves it; `marker` a block of Silverware Assets' own)
+  readonly saveSettings?: (values: Readonly<Record<string, unknown>>, marker?: string) => unknown;
   // Optional: one of SilverBullet's UI options (`editor.getUiOption`: `markdownSyntaxRendering`, the markdown shown as written)
   readonly getUiOption?: (name: string) => unknown;
   // Optional, for a file's card: a document's meta (`space.getDocumentMeta`: its `size` in bytes, `lastModified`)

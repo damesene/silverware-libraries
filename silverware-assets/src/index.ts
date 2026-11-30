@@ -3,8 +3,9 @@
 // others through `api`, shared/assets.ts). Silverware Layout, where it is installed, is used through its API alone
 // (handed over by the init page): a medium's width by its handle (a provider registered, shared/layout.ts), what its
 // grids draw outside the editor (shared/rendered.ts).
-import { saveConfigPage, withConfigSettings } from "../../shared/configpage.ts";
 import { layoutOf } from "../../shared/layout.ts";
+import { host as coreHost, type Host } from "silverware-core";
+import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import type { AddedFile, Assets, FilesPlace, GivenFiles } from "../../shared/assets.ts";
 import { applyLayers } from "../../shared/layers.ts";
 import { pageWriter } from "../../shared/pages/writer.ts";
@@ -225,18 +226,39 @@ export function toolbarActions(): unknown[] {
   ];
 }
 
-/** The page opened, handed over by the init page as it loads (`editor:pageLoaded`): where files inserted go */
-export function pageLoaded(page: unknown): void {
+// The core's host's events followed once per window (a module evaluated again stops those of before)
+const EVENTS_KEY = "__silverwareAssetsEvents";
+
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the other plugins' APIs handed over
+ * (`own`); the page opened followed from the host, once per window, and read now (where files inserted go)
+ */
+export function start(own: OwnBridge, given: Host | undefined = coreHost()): void {
+  if (!given) throw new Error("Silverware Assets: Silverware Core gave no host (its API page did not run)");
+  const held = globalThis as unknown as Record<string, (() => void) | undefined>;
+  held[EVENTS_KEY]?.();
+  // (The page read now taken only where no page opened was told meanwhile: that one is newer)
+  let told = false;
+  held[EVENTS_KEY] = given.platform.editor.onOpened!((name) => {
+    told = true;
+    pageLoaded(name);
+  });
+  void Promise.resolve(given.platform.editor.documentName()).then((name) => told || pageLoaded(name), () => {});
+  init(bridgeOf(given, own));
+}
+
+/** The page opened (the core's host: `editor:pageLoaded`, and as Silverware Assets starts): where files inserted go */
+function pageLoaded(page: unknown): void {
   if (typeof page === "string" && page) lastPage = page;
 }
 
-/** Started by the init page (again as Space Lua loads again): SilverBullet's API handed over, Silverware Layout's where it is installed */
+/** Started on a bridge (SilverBullet's through `start`, a test's own), again as Space Lua loads again */
 export function init(bridge: Bridge): void {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
-    console.error(`Silverware Assets: the init page did not hand over ${missing.join(", ")}`);
+    console.error(`Silverware Assets: its bridge lacks ${missing.join(", ")}`);
     return;
   }
   current = bridge;
@@ -401,8 +423,7 @@ async function openSettings(): Promise<void> {
   const bridge = current;
   const shown = decorator;
   if (!bridge || !shown) return;
-  const save = (values: Readonly<Record<string, unknown>>, marker?: string) =>
-    saveConfigPage({ readPage: (page) => bridge.readPage(page), saveConfigPage: (text) => bridge.saveConfigPage!(text) }, (text) => withConfigSettings(text, values, marker));
+  const save = async (values: Readonly<Record<string, unknown>>, marker?: string) => void (await bridge.saveSettings!(values, marker));
   const [settings, syntax] = await Promise.all([readAssetSettings(bridge.getConfig ? await bridge.getConfig(ASSETS_PATH, undefined) : undefined).settings, readSyntaxSettings(bridge)]);
   const input = {
     settings,
@@ -440,6 +461,6 @@ async function openSettings(): Promise<void> {
         return undefined;
       }),
     ],
-    { canSave: !!bridge.saveConfigPage, confirm: async (question) => (bridge.confirm ? !!(await bridge.confirm(question)) : globalThis.confirm(question)) },
+    { canSave: !!bridge.saveSettings, confirm: async (question) => (bridge.confirm ? !!(await bridge.confirm(question)) : globalThis.confirm(question)) },
   );
 }

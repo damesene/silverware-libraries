@@ -41,6 +41,17 @@ export type SilverBulletApi = {
   listPages(): Promise<unknown>;
   listDocuments?(): Promise<unknown>;
   deleteDocument?(path: string): Promise<void>;
+  // A document's meta (space.getDocumentMeta: its size, lastModified), a file's (space.getFileMeta: its time of change, its
+  // content not read), a document read and written (space.readDocument, space.writeDocument: a Uint8Array), every file
+  // (space.listFiles: their meta, the folders listDocuments leaves out too)
+  getDocumentMeta?(path: string): Promise<unknown>;
+  getFileMeta?(path: string): Promise<unknown>;
+  readDocument?(path: string): Promise<unknown>;
+  writeDocument?(path: string, data: Uint8Array): Promise<void>;
+  listFiles?(): Promise<unknown>;
+  // A plug's function run (system.invokeFunction); the page open read again from the space (editor.reloadPage)
+  invokeFunction?(name: string, ...args: unknown[]): Promise<unknown>;
+  reloadPage?(): Promise<void>;
   // index.renamePageCommand (links followed), index.renamePrefixCommand without asking: the same answer whether renamed or not
   renamePage(from: string, to: string): Promise<unknown>;
   renamePrefix(from: string, to: string): Promise<unknown>;
@@ -228,7 +239,14 @@ export function silverBulletHost(): {
         if (!latest?.deleteDocument) throw new Error("SilverBullet deletes no file here");
         await latest.deleteDocument(path);
       },
+      meta: (path) => api.getDocumentMeta!(path),
+      changed: (path) => api.getFileMeta!(path),
+      read: (path) => api.readDocument!(path),
+      write: async (path, data) => void (await api.writeDocument!(path, data)),
+      all: () => api.listFiles!(),
     },
+    invokeFunction: (name, ...args) => api.invokeFunction!(name, ...args),
+    reloadDocument: async () => void (await api.reloadPage!()),
     indexIdle: async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
     onIndexSettled: (listener) => settled.add(listener),
     onReady: (listener) => ready.add(listener),

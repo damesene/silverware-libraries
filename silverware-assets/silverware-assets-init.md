@@ -3,12 +3,9 @@ tags: meta
 ---
 # Silverware Assets init
 
-What starts [Silverware Assets](silverware-assets.md) in SilverBullet: its settings, the JavaScript loaded and handed SilverBullet's space and editor API, its command. It is installed with the library; its Space Lua API is [silverware-assets-api](silverware-assets-api.md).
+What starts [Silverware Assets](silverware-assets.md) in SilverBullet: its settings, the JavaScript loaded (SilverBullet's API it takes from Silverware Core), its command. It is installed with the library; its Space Lua API is [silverware-assets-api](silverware-assets-api.md).
 
 ```space-lua
--- The configuration page, where SilverBullet keeps the space's settings (shared/configpage.ts names it alike)
-local configPage = "Library/Config"
-
 -- Settings: how files are shown (tables, kept in Silverware Assets' own block of the configuration page: the Configuration Manager
 -- would lose them), and the markdown as written (shown in the Configuration Manager)
 config.defineCategory({
@@ -45,64 +42,16 @@ config.define("silverware.assets", {
   },
 })
 
--- Silverware Assets only uses the public space, editor and config API, handed over here; Silverware Layout's API
--- where it is installed (silverware.layout.api: a file's width by its handle, what its grids draw)
+-- Silverware Assets takes SilverBullet's API from Silverware Core; here Silverware Layout's API where it is installed
+-- (silverware.layout.api: a file's width by its handle, what its grids draw)
 if js and js.window and not silverware_internal.assets.refused then
   local silverwareAssetsJs = js.importFromSpace("Library/damesene/silverware-assets.js")
-  silverwareAssetsJs.init({
-    getCurrentPage = editor.getCurrentPage,
-    getText = editor.getText,
-    -- Where an element of the editor is in the page's text: which embed or link a widget of the editor is
-    posAtDOM = editor.posAtDOM,
-    replaceRange = editor.replaceRange,
-    -- Files inserted: the selection they go into
-    getSelection = editor.getSelection,
-    readPage = space.readPage,
-    writePage = space.writePage,
-    listPages = space.listPages,
-    flash = function(message, type)
-      editor.flashNotification(message, type)
-    end,
-    getConfig = config.get,
-    confirm = editor.confirm,
-    -- Whether SilverBullet shows the markdown's syntax (Editor: Toggle Markdown Syntax Rendering)
-    getUiOption = editor.getUiOption,
-    -- A file's card: its size and date (an error where it is not in the space: the card shows its name alone)
-    documentMeta = space.getDocumentMeta,
-    -- A file's Delete (in its menu, once confirmed): the document deleted from the space, asked first in SilverBullet's
-    -- dialog, its OK button the danger's
-    deleteDocument = space.deleteDocument,
-    -- Previews kept in the space (in _silverware-assets-previews/, made once): a file's time of change, a document read and written
-    fileMeta = space.getFileMeta,
-    readDocument = space.readDocument,
-    writeDocument = space.writeDocument,
-    -- Clean up previews: every file of the space (its previews' folder too)
-    listFiles = space.listFiles,
-    confirmDelete = function(message)
-      return editor.confirm(message, { destructive = true })
-    end,
-    -- The settings window: saved as SilverBullet's Configuration Manager saves (the configuration page, indexed, the
-    -- configuration loaded again)
-    saveConfigPage = function(text)
-      space.writePage(configPage, text)
-      -- Written: the rest only loads it; a failure there says so, the page is saved
-      local ok, err = pcall(function()
-        sync.performFileSync(configPage .. ".md")
-        mq.send("indexQueue", configPage .. ".md")
-        mq.awaitEmptyQueue("indexQueue")
-        editor.reloadConfigAndCommands()
-      end)
-      if not ok then
-        editor.flashNotification("Silverware Assets: the setting is saved in " .. configPage .. ", but loading it failed (" .. tostring(err) .. "): reload the page", "error")
-      end
-    end,
+  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
+  -- event of a page opened); here the other plugins' APIs
+  silverwareAssetsJs.start({
     layout = silverware.layout and silverware.layout.api,
     -- Silverware Editor's API, where it is installed: a file pasted or dropped into another plugin's field (a grid's cell)
     editor = silverware.editor and silverware.editor.api,
-    -- File: Upload turned off in the settings: SilverBullet's own, its plug's function
-    invokeFunction = system.invokeFunction,
-    -- A file renamed from its menu: the page read again, SilverBullet's rename having rewritten its links on disk
-    reloadPage = editor.reloadPage,
   })
   -- File: Upload (the toolbar's paperclip, /upload, the File menu's Insert File…) through Silverware Assets' dialog
   -- (docs/silverware-assets-insert.md): a command of Space Lua replaces SilverBullet's of the same name. Turned off in
@@ -118,14 +67,6 @@ if js and js.window and not silverware_internal.assets.refused then
   if silverware.toolbar and silverware.toolbar.defineActions and not (silverware_internal.toolbar and silverware_internal.toolbar.refused) then
     silverware.toolbar.defineActions(silverwareAssetsJs.toolbarActions)
   end
-  -- The page opened, handed over as it loads: where files inserted go, known at once (not asked as they are pasted)
-  silverwareAssetsJs.pageLoaded(editor.getCurrentPage())
-  event.listen({
-    name = "editor:pageLoaded",
-    run = function()
-      silverwareAssetsJs.pageLoaded(editor.getCurrentPage())
-    end,
-  })
   for _, name in ipairs(silverwareAssetsJs.commandNames()) do
     command.define({
       name = name,

@@ -105,7 +105,8 @@ Seen in SilverBullet's main (2026-11-15, d:\git\silverbullet: `client/codemirror
   the text by `positionOf` (`host/silverbullet/editorposition.ts`, the one exception to SilverBullet's internals that
   is allowed: no new one). Where none is found: the cursor.
 - **Writing**:
-  - Each file by the space's API (`space.writeDocument`, handed over by the init page).
+  - Each file by the space's API (`space.writeDocument`, handed over by the init page; since step 4 of
+    docs/silverware-core-work.md by Silverware Core's host, `files.write`).
   - Then the markdown in one edit:
     - A paste replaces the selection.
     - Several embeds go one under another (a line each).
@@ -247,8 +248,8 @@ Steps 1 to 7 are done: the settings (`insert`), `core/insert.ts`, the contract's
 - **A paste is taken where SilverBullet would upload** (files, no HTML; plain text beside them too: SilverBullet uploads
   a file copied in a file manager, its name beside it, as well), and a web page's image. Not "no plain text": with it,
   SilverBullet's own prompt came instead of the dialog.
-- **The page a file goes into** is handed over by the init page as a page loads (`pageLoaded`, `editor:pageLoaded`), not
-  asked as it is pasted: the event cannot wait, and the decorator, which reads it otherwise, reads none on a page of no
+- **The page a file goes into** is told as a page loads (since step 4 of docs/silverware-core-work.md by Silverware Core's
+  host, `onOpened`, and read as Silverware Assets starts; before, the init page's `pageLoaded`), not asked as it is pasted: the event cannot wait, and the decorator, which reads it otherwise, reads none on a page of no
   file.
 - ***File: Upload***: its Space Lua calls one function of the bundle that decides (`upload`), as Settings does; a choice
   made in Space Lua by a value of the bundle's left the command waiting. SilverBullet runs a command by the commands its

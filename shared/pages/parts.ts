@@ -11,7 +11,7 @@
 import { validateAttributeName, writeAttributes } from "../markdown/attributes.ts";
 import { embedAsLink, type EmbedChanges, linkAsEmbed, linkAsText, linkWithText, readEmbeds, readLinks, writeEmbed } from "../markdown/embed.ts";
 import { readGrids } from "../markdown/grid.ts";
-import { blocksIn, type GridColumns, type GridMode, gridOfBlocks, type GridPlace, type MoveMode, movedIntoGrid, ungridded } from "../markdown/gridbuild.ts";
+import { blocksIn, type GridColumns, type GridMode, gridInsertion, gridOfBlocks, type GridPlace, type MoveMode, movedIntoGrid, ungridded } from "../markdown/gridbuild.ts";
 import { codeBlocksAlike, sameBody } from "./blocks.ts";
 import type { PageBuilder } from "./changes.ts";
 import { type FrontmatterValue, readFrontmatter, readKey, validateFrontmatterKey, writeKey } from "./frontmatter.ts";
@@ -75,6 +75,8 @@ export interface PageChangeKinds {
   readonly putIntoGrid: { readonly from: number; readonly to: number; readonly was: string; readonly mode: GridMode; readonly columns: GridColumns };
   // The blocks of a range moved into a grid (found as a cell's grid is) at a place, by a mode
   readonly moveIntoGrid: { readonly from: number; readonly to: number; readonly was: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly mode: MoveMode; readonly place: GridPlace };
+  // A new grid of `cells` empty cells put at a place of the page's text as the plugin read it (`read`)
+  readonly insertGrid: { readonly at: number; readonly read: string; readonly cells: number };
   // An embed (shared/markdown/embed.ts) given an alt text, a size or metadata: the embed of that text (the
   // `occurrence`-th of those alike), written in its own style
   readonly setEmbed: { readonly text: string; readonly occurrence: number; readonly of?: number; readonly changes: EmbedChanges };
@@ -183,6 +185,12 @@ export interface PageSections {
      * or the grid, is left alone
      */
     moveInto(from: number, to: number, was: string, body: string, mode: MoveMode, place: GridPlace, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * A new grid of `cells` empty cells (2 where not given) put at `at` of the page's text as the plugin read it
+     * (`read`), where a block may start, a blank line after it (shared/markdown/gridbuild.ts `gridInsertion`, which
+     * also says where its first cell's content is); a page changed since is left alone
+     */
+    insert(at: number, read: string, cells?: number): PageBuilder;
   };
   readonly embeds: {
     /**
@@ -502,7 +510,7 @@ const BUILT_IN: readonly Part[] = [
     },
   }),
   definePart({
-    kinds: ["replaceGridCell", "replaceGridCells", "setGridAttributes", "changeGridCells", "putIntoGrid", "moveIntoGrid"],
+    kinds: ["replaceGridCell", "replaceGridCells", "setGridAttributes", "changeGridCells", "putIntoGrid", "moveIntoGrid", "insertGrid"],
     section: {
       name: "grids",
       make: (add) => ({
@@ -514,11 +522,19 @@ const BUILT_IN: readonly Part[] = [
         put: (from, to, was, mode, columns) => add({ kind: "putIntoGrid", from, to, was, mode, columns }),
         moveInto: (from, to, was, body, mode, place, where = {}) =>
           add({ kind: "moveIntoGrid", from, to, was, body, mode, place: { ...place }, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        insert: (at, read, cells = 2) => add({ kind: "insertGrid", at, read, cells }),
         replaceCells: (body, contents, where = {}) =>
           add({ kind: "replaceGridCells", body, contents: { ...contents }, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
       }),
     },
     write: (text, change) => {
+      if (change.kind === "insertGrid") {
+        if (text !== change.read) return { text, changes: 0, problem: "the page changed since it was read: left alone" };
+        if (change.at < 0 || change.at > text.length) return { text, changes: 0, problem: "its place is not in the page" };
+        // (Its lines written with the page's line break)
+        const edit = gridInsertion(text, change.at, change.cells);
+        return { text: text.slice(0, edit.from) + edit.insert.replace(/\n/g, lineBreakOf(text)) + text.slice(edit.to), changes: 1 };
+      }
       if (change.kind === "putIntoGrid") {
         if (text.slice(change.from, change.to) !== change.was) return { text, changes: 0, problem: "the text changed since it was read: left alone" };
         const edit = gridOfBlocks(text, blocksIn(text, change.from, change.to, readGrids(text)), change.mode, change.columns);

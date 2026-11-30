@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readGrids } from "../../../../shared/markdown/grid.ts";
-import { gridInsertion } from "./insert.ts";
+import { readGrids } from "./grid.ts";
+import { gridInsertion } from "./gridbuild.ts";
 
 /** The text after the insertion, the cursor marked | */
 function inserted(text: string, at: number, cells?: number): string {

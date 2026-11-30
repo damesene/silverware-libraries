@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
 import type { Bridge } from "../../bridge.ts";
 import { silverBulletPlatform } from "../../../../shared/silverbullet/platform.ts";
-import { silverBulletGridHost } from "./grid.ts";
+import { insertGridAtCursor, silverBulletGridHost } from "./grid.ts";
 
 /** A bridge over one page open in memory */
 function bridgeOf(text: string, extra: Partial<Bridge> = {}) {
@@ -25,6 +25,31 @@ function bridgeOf(text: string, extra: Partial<Bridge> = {}) {
 }
 
 afterEach(() => document.body.replaceChildren());
+
+describe("/grid", () => {
+  const EMPTY = "<grid>\n<cell>\n\n\n\n</cell>\n<cell>\n\n\n\n</cell>\n</grid>";
+
+  it("puts a grid at the cursor through the page writer, a blank line after a paragraph, the cursor in its first cell", async () => {
+    const { state, bridge } = bridgeOf("Para\n", { getCursor: () => 5 });
+    await insertGridAtCursor(bridge, pageWriter(silverBulletPlatform(bridge)));
+    expect(state.text).toBe(`Para\n\n${EMPTY}\n`);
+    expect(state.moved).toEqual([[`Para\n\n<grid>\n<cell>\n\n`.length]]);
+    expect(state.text.slice(state.moved[0]![0] as number)).toMatch(/^\n\n<\/cell>/);
+    expect(state.flashed).toEqual([]);
+  });
+
+  it("leaves a page changed since it was read alone, says so, the cursor where it was", async () => {
+    const { state, bridge } = bridgeOf("Para\n", { getCursor: () => 5 });
+    // (The page edited between the read and the write)
+    let reads = 0;
+    const read = bridge.getText;
+    const changing = { ...bridge, getText: () => (reads++ ? "Para\nmore\n" : read()) } as Bridge;
+    await insertGridAtCursor(changing, pageWriter(silverBulletPlatform(changing)));
+    expect(state.text).toBe("Para\n");
+    expect(state.moved).toEqual([]);
+    expect(state.flashed).toEqual(["Silverware Layout: the page changed since it was read: left alone: no grid was put in"]);
+  });
+});
 
 describe("SilverBullet's grid host", () => {
   it("renders a cell through what the init page hands over, and says so where it hands nothing", async () => {

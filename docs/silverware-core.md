@@ -334,9 +334,11 @@ in the surface being edited, as the user would; so are a field's own edits
 - **Silverware Chart** reads its block through its formats' codec, then writes
   the text it made by `replaceRange` of the block's offsets
   (src/core/controller.ts:203, src/modules/insert.ts:36): to be written by the
-  `codeBlocks` part, as Silverware Database writes its block.
+  `codeBlocks` part, as Silverware Database writes its block. Done (2026-11-30,
+  step 4, unit 3: `rewrite`, `insert`).
 - **Silverware Layout**'s `/grid` puts a grid in by `replaceRange` (src/index.ts,
-  since step 4 src/host/silverbullet/index.ts, `runSlashCommand`): to go through the `grids` part.
+  since step 4 src/host/silverbullet/index.ts, `runSlashCommand`): to go through the `grids` part. Done
+  (2026-11-30, step 4, unit 3: `grids.insert`).
 - **Silverware Tags** composes page changes in its UI (src/ui/chips.ts,
   workspace.ts) beside its modules: the UI to call its modules alone.
 - **Silverware Database**'s conversion puts the database's block in after the

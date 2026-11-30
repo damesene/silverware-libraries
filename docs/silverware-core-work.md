@@ -140,7 +140,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter` and Chart's writes done; Layout's `/grid`, Database's conversion, Table's insertions and the bridges' entries left |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid` done; Database's conversion, Table's insertions and the bridges' entries left |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -161,6 +161,12 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 3, Layout's `/grid` (2026-11-30)**: put in by the page writer's new `grids.insert(at, read, cells)`
+  (a page changed since it was read left alone, said: "…: no grid was put in"; the page's line break kept), where it goes
+  `gridInsertion`, moved from Layout's grid/core/insert.ts into shared/markdown/gridbuild.ts; the binding's
+  `insertGridAtCursor` (host/silverbullet/grid.ts), its one page writer kept for Wrap in grid and Move to grid too. One
+  review by a fresh agent: no bug; fixed: CRLF pages, a place outside the page told apart, a write's throw said, stale
+  docs, the binding's test. `test:ui:sb` of Layout 123 passed (2 skipped, as before); verify 3424.
 - **Step 4, unit 3, markdown rendered and tags read by the core's host (2026-11-30)**: the core's host renders with
   options (`renderMarkdown(text, { expand, positions })`, its Lua given booleans, no options where neither); Silverware
   Layout's grid cells and Table's sheet take it, their init pages handing no `markdownToHtml` of their own. Silverware
@@ -178,7 +184,7 @@ Read this first; the dated entries below are the record of what each item did an
   verify 3408. **For unit 3, no longer flagged by scripts/pagewrites.test.ts** (a binding is exempt by its rule):
   Layout's `/grid` (`runSlashCommand`, `replaceRange`) and Database's conversion (`insertAtCursor`) still write past
   the page writer, now from their bindings; unit 3 moves them to the `grids` and `codeBlocks` parts as planned (Chart's
-  moved: *Step 4, unit 3, Chart's writes*).
+  moved: *Step 4, unit 3, Chart's writes*; Layout's: *Step 4, unit 3, Layout's `/grid`*).
 - **Step 4, unit 2, Database's binding (2026-11-30)**: its entry's body moved into src/host/silverbullet/index.ts
   (the entry re-exports it; src/isolation.test.ts lets that one file import what the root may), so its SilverBullet
   code and its insertion at the cursor leave the lists; the peek's press beside takes SilverBullet's dialog and

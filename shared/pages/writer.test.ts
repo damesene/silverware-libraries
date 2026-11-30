@@ -521,6 +521,24 @@ describe("the page writer", () => {
     expect(stale.skipped.map((one) => one.reason)).toEqual(["the text changed since it was read: left alone"]);
   });
 
+  it("puts a new grid at a place of the page as read, where a block may start; a page changed since left alone", async () => {
+    const text = "Para\nmore\n";
+    const { map, writer } = memory({ A: text });
+    await writer.write(pageChanges().page("A", (p) => p.grids.insert(4, text)).build());
+    expect(map.get("A")).toBe("Para\n\n<grid>\n<cell>\n\n\n\n</cell>\n<cell>\n\n\n\n</cell>\n</grid>\n\nmore\n");
+    const stale = await writer.plan(pageChanges().page("A", (p) => p.grids.insert(4, text, 3)).build());
+    expect(stale.skipped.map((one) => one.reason)).toEqual(["the page changed since it was read: left alone"]);
+    const { map: other, writer: three } = memory({ B: "" });
+    await three.write(pageChanges().page("B", (p) => p.grids.insert(0, "", 3)).build());
+    expect(other.get("B")!.match(/<cell>/g)).toHaveLength(3);
+    const outside = await writer.plan(pageChanges().page("A", (p) => p.grids.insert(999, map.get("A")!)).build());
+    expect(outside.skipped.map((one) => one.reason)).toEqual(["its place is not in the page"]);
+    // A page of CRLF lines: its lines written with CRLF
+    const { map: crlf, writer: windows } = memory({ C: "Para\r\nmore\r\n" });
+    await windows.write(pageChanges().page("C", (p) => p.grids.insert(4, "Para\r\nmore\r\n")).build());
+    expect(crlf.get("C")).toBe("Para\r\n\r\n<grid>\r\n<cell>\r\n\r\n\r\n\r\n</cell>\r\n<cell>\r\n\r\n\r\n\r\n</cell>\r\n</grid>\r\n\r\nmore\r\n");
+  });
+
   it("moves a selection's blocks into a grid as one edit, the text and the grid as read alone", async () => {
     const grid = "<grid>\n<cell>\n\nA\n\n</cell>\n</grid>";
     const text = `One\n\nTwo\n\n${grid}\n`;

@@ -11,7 +11,6 @@ import { LayoutApp, type LayoutStore } from "../../app.ts";
 import { type Bridge, missingBridgeFunctions } from "../../bridge.ts";
 import { Registry } from "../../core/registry.ts";
 import { type FieldDrawer, RENDERED_VERSION, type Rendered, type RenderedItem } from "../../../../shared/rendered.ts";
-import { gridInsertion } from "../../grid/core/insert.ts";
 import { gridLinks } from "../../grid/core/links.ts";
 import { GRID_MODES, isGridMode, isMoveMode, MOVE_MODES, moveIntoGrid, wrapInGrid } from "../../grid/build.ts";
 import { gridTags } from "../../grid/core/tags.ts";
@@ -24,7 +23,7 @@ import { watchSyntaxMode, type SyntaxModeWatcher } from "../../../../shared/synt
 import { isNarrow } from "../marks.ts";
 import { holdShownLinkClicks } from "./links.ts";
 import { SILVERBULLET_SYNTAX_PAGE, SYNTAX_OPTION } from "./syntaxmode.ts";
-import { silverBulletGridHost, silverBulletPutHost } from "./grid.ts";
+import { insertGridAtCursor, silverBulletGridHost, silverBulletPutHost } from "./grid.ts";
 import { keepCursorOutOfGrids } from "./cursor.ts";
 import { keepDeviceZoom, readDeviceZoom } from "../devicezoom.ts";
 import { silverBulletPage } from "./dom.ts";
@@ -107,6 +106,7 @@ export async function init(bridge: Bridge): Promise<void> {
   }
   current = bridge;
   const writer = pageWriter(silverBulletPlatform(bridge));
+  pages = writer;
   // One per window (its listeners live as long); its host the bridge handed over now, again with each start
   const host = silverBulletGridHost(bridge, writer, () => fieldDrawer);
   if (grids) grids.useHost(host);
@@ -196,8 +196,9 @@ function pageEdited(): void {
   grids?.refreshSoon();
 }
 
-// The bridge handed over last (for the slash commands)
+// The bridge handed over last, and its page writer (for the slash commands)
 let current: Bridge | undefined;
+let pages: PageWriter | undefined;
 // What follows SilverBullet's markdown shown as written (its settings read as it checks the mode)
 let syntaxWatcher: SyntaxModeWatcher<SyntaxModeSettings> | undefined;
 
@@ -244,14 +245,12 @@ export function slashCommands(): { name: string; description: string }[] {
   return [{ name: "grid", description: "Columns: a grid of two cells side by side" }];
 }
 
-/** A slash command run: `/grid` puts a new grid at the cursor, the cursor in its first cell */
+/**
+ * A slash command run: `/grid` puts a new grid at the cursor through the page writer (the page as read: one changed
+ * meanwhile is left alone, said), the cursor in its first cell
+ */
 export async function runSlashCommand(name: string): Promise<void> {
-  const bridge = current;
-  if (name !== "grid" || !bridge?.getCursor) return;
-  const [text, at] = await Promise.all([bridge.getText(), bridge.getCursor()]);
-  const edit = gridInsertion(String(text), Number(at) || 0);
-  await bridge.replaceRange(edit.from, edit.to, edit.insert);
-  await bridge.moveCursor?.(edit.cursor);
+  if (name === "grid" && current && pages) await insertGridAtCursor(current, pages);
 }
 
 /** The commands, as the init page defines them */
@@ -267,14 +266,14 @@ export async function runCommand(name: string): Promise<void> {
 
 /** Move to grid: the selection's blocks, the mode given (a toolbar's button) or asked, the place picked in a grid */
 function moveTo(given?: Parameters<typeof moveIntoGrid>[2]): Promise<void> {
-  if (!current || !grids) return Promise.resolve();
-  return moveIntoGrid(silverBulletPutHost(current, pageWriter(silverBulletPlatform(current))), grids, given);
+  if (!current || !grids || !pages) return Promise.resolve();
+  return moveIntoGrid(silverBulletPutHost(current, pages), grids, given);
 }
 
 /** Wrap in grid: the selection's blocks, the mode given (a toolbar's button) or asked */
 function wrapIn(given?: Parameters<typeof wrapInGrid>[1]): Promise<void> {
-  if (!current) return Promise.resolve();
-  return wrapInGrid(silverBulletPutHost(current, pageWriter(silverBulletPlatform(current))), given);
+  if (!current || !pages) return Promise.resolve();
+  return wrapInGrid(silverBulletPutHost(current, pages), given);
 }
 
 /** Silverware Toolbar's actions (its public API's definitions, handed over by the init page): Wrap in grid and Move to grid, their mode a parameter */

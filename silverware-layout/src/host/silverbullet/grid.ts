@@ -12,6 +12,7 @@ import type { FieldDrawing, LinkOpening } from "../../../../shared/editor.ts";
 import type { FieldDrawer } from "../../../../shared/rendered.ts";
 import { followLink } from "../../../../shared/silverbullet/links.ts";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
+import { gridInsertion } from "../../../../shared/markdown/gridbuild.ts";
 import type { PageWriter } from "../../../../shared/pages/writer.ts";
 import type { Bridge } from "../../bridge.ts";
 import { documentUrl } from "../../../../shared/silverbullet/platform.ts";
@@ -216,6 +217,24 @@ function settleGridFrames(doc: Document): void {
 const watched = new WeakSet<Document>();
 
 /** What Wrap in grid asks of SilverBullet (src/grid/build.ts' `PutHost`): its selection, its filter box, the page writer */
+/**
+ * `/grid`: a new grid put at the cursor through the page writer (the page as read: one changed meanwhile is left alone,
+ * said), the cursor in its first cell
+ */
+export async function insertGridAtCursor(bridge: Bridge, writer: PageWriter): Promise<void> {
+  if (!bridge.getCursor) return;
+  const [page, text, at] = await Promise.all([bridge.getCurrentPage(), bridge.getText(), bridge.getCursor()]);
+  const [read, place] = [String(text), Number(at) || 0];
+  let problem: string | undefined;
+  try {
+    problem = (await writer.write(pageChanges().page(String(page), (p) => p.grids.insert(place, read)).build())).skipped[0]?.reason;
+  } catch (error) {
+    problem = error instanceof Error ? error.message : String(error);
+  }
+  if (problem) return void bridge.flash(`Silverware Layout: ${problem}: no grid was put in`, "error");
+  await bridge.moveCursor?.(gridInsertion(read, place).cursor);
+}
+
 export function silverBulletPutHost(bridge: Bridge, writer: PageWriter) {
   return {
     selection: async (): Promise<{ readonly from: number; readonly to: number }> => {

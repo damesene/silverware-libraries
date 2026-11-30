@@ -162,6 +162,22 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Silverware Toolbar, touch.spec.ts's gesture button docked no longer flaky (2026-11-30)**: two races of the test,
+  none of the code (found by logging the events; the logging removed). (1) `selectByTouch` tapped the text and selected
+  at once: the tap's mousedown came after Playwright's tap returned, and the editor read the caret the browser placed
+  from the next `selectionchange`, after the selection was made, so the tap's bold ran on a caret. It now waits for the
+  editor's caret in the line tapped (`caretAt`, the line by `posAtCoords`) before selecting; first the place itself,
+  which failed on SilverBullet (two tests of the file, also on retry): where it hides a format's marks (`~~struck~~`)
+  the browser's caret (113) and `posAtCoords` (111) differ by them. (2) That wait showed a second
+  one: `swipe` lifted the finger while moving, Chrome started a fling, and a tap within about 60 ms of it stopped the
+  fling and was dropped (no click; seen in 4 of 40). `swipe` now holds the finger still before lifting (its CDP events
+  stamped a frame apart and a hold of 200 ms, in the past), so no fling starts. The test's `waitForTimeout(300)` after
+  the sideways swipe is gone: the button is tapped after it and the text must be the tap's bold alone. Not a user's
+  bug: a real tap is not followed by a selection made in the same instant, and a tap stopping a fling is Chrome's to
+  drop. Runs: before, 1 to 5 of 40 failed (`--repeat-each 40 --workers 6`); after, the line's check: 3 runs of 40
+  passed, none flaky (and 6 of 40 with the place's); the toolbar's playground suite 77 passed; on SilverBullet,
+  touch.spec.ts whole 18 passed and the gesture test `--repeat-each 10` 10 passed; build and verify (3476) passed. The 250 ms pause in `selectByTouch` (the
+  toolbar drawn anew once the selection settled) is still there, a pause to replace by a wait of its own.
 - **Silverware Toolbar, a bar shown always and docked kept with no caret (2026-11-30)**: `again()` (after an action, or
   the actions read anew on `system:ready`) gave `showBar` the caret alone, so with none in the page's text the bar hid
   and gave its room back; now `caretOrDock()`, `showStaying`'s fallback, for a toolbar shown always and docked alone.

@@ -3,21 +3,54 @@ import type { Page } from "@playwright/test";
 import { runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
 import { addGesture, bar, barButton, caret, expect, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
 
-/** A finger moved from one point to another and lifted, as Chrome gets it (Playwright's touchscreen only taps) */
+/**
+ * A finger moved from one point to another, held there and lifted, as Chrome gets it (Playwright's touchscreen only
+ * taps). Held, so Chrome starts no fling as it is lifted: a tap soon after would stop that fling and Chrome would drop
+ * the tap (no click). The events are stamped a frame apart and the hold a while, in the past, as no real time passes.
+ */
 async function swipe(page: Page, x: number, y: number, toX: number, toY: number, steps = 10): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  const frame = 0.016;
+  const hold = 0.2;
+  const start = Date.now() / 1000 - (steps * frame + hold) - 1;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: start });
   for (let i = 1; i <= steps; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((toX - x) * i) / steps, y: y + ((toY - y) * i) / steps }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((toX - x) * i) / steps, y: y + ((toY - y) * i) / steps }], timestamp: start + i * frame });
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const end = start + steps * frame + hold;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: toX, y: toY }], timestamp: end });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: end });
   await cdp.detach();
+}
+
+/**
+ * Whether the editor's selection is a caret in the line at the point (in the page, so its helpers are not at hand).
+ * The line, not the place: where SilverBullet hides a format's marks (`~~` and the like) the browser's caret and
+ * `posAtCoords` differ by them, and the marks shown once the caret is by them move the text.
+ */
+function caretAt(at: { x: number; y: number }): boolean {
+  type Editor = {
+    state: { doc: { lineAt(pos: number): { from: number; to: number } }; selection: { main: { from: number; to: number } } };
+    posAtCoords(point: { x: number; y: number }): number | null;
+  };
+  const w = window as unknown as { playgroundView?: Editor; client?: { editorView: Editor } };
+  const view = w.playgroundView ?? w.client!.editorView;
+  const { from, to } = view.state.selection.main;
+  const pos = view.posAtCoords(at);
+  if (from !== to || pos === null) return false;
+  const line = view.state.doc.lineAt(pos);
+  return from >= line.from && from <= line.to;
 }
 
 /** Text selected after a touch in the page, as a phone selects it (a long press, then its handles) */
 async function selectByTouch(page: Page, needle: string): Promise<void> {
   const line = await lineBox(page, "in this page");
-  await page.touchscreen.tap(line.x + 4, line.y + line.height / 2);
+  const at = { x: line.x + 4, y: line.y + line.height / 2 };
+  await page.touchscreen.tap(at.x, at.y);
+  // The tap's caret taken by the editor first: the browser places it in the page's selection, which the editor reads
+  // as that changes, a moment after the tap; selected before, the selection was lost to that caret. (No test comes
+  // here with a caret in that line already, which would pass this at once.)
+  await expect.poll(() => page.evaluate(caretAt, at)).toBe(true);
   await select(page, needle);
   // Told once settled (SETTLE_MS after the keys): the docked toolbar, shown already while writing, is drawn anew
   // then, which would end a gesture begun on it before
@@ -204,8 +237,10 @@ test.describe("The toolbar on a phone", () => {
     await selectByTouch(page, "some text");
     const at = (await gestureButton(page).boundingBox())!;
     await swipe(page, at.x + at.width / 2, at.y + at.height / 2, at.x + at.width / 2 + 120, at.y + at.height / 2 - 4);
-    await page.waitForTimeout(300);
-    expect(await text(page)).toBe(before);
+    // Tapped after it, the tap's bold alone: the swipe's events are handled before the tap's, so had it run bold, the
+    // two would leave the text as it was
+    await gestureButton(page).tap();
+    await expect.poll(() => text(page)).toBe(before.replace("_**some text**_", "_some text_"));
   });
 
   test("the settings' search of actions stays in view with its list as the keyboard takes the window's bottom", async ({ page }) => {

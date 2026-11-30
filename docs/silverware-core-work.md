@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: unit 1 done (2026-11-30) |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 (Table) done (2026-11-30); next Layout |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,19 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2: Silverware Table (2026-11-30)**: its init page hands only its own (`start`: `evalExpression`,
+  `markdownToHtml` with `${…}` expanded, Silverware Layout's API); SilverBullet's API and the events of a page
+  opened and indexed are the core's host's (`hostTablePlatform`, the events subscribed once per window,
+  `__silverwareTableEvents`); `init(bridge)` stays for the playground and the tests. The core's host gained the
+  editor's undo and redo, the UI's reload and a confirmation's `destructive`. The entry imports its binding's
+  `index.ts` alone. One review by a fresh agent; fixed: the layers set on `start` too (a table alone in a space had
+  none), the destructive confirmation passed on, a stale comment; tested (start.test.ts, the layers'
+  mutation-checked). `test:ui:sb` of the table, the core and cross-plugin 314 passed, again after the fixes 301 of
+  the table and the core; `test:ui` 322 passed, 2 flaky as it ran beside the SilverBullet run (28 min, 9 alone):
+  Choices' long list dragged (5 runs alone green) and **the toolbar's gesture button on a phone, a swipe sideways**
+  (touch.spec.ts:188: 1 of 5 runs alone failed, 5 of 5 on the commit before passed once; a gesture's timing, the
+  toolbar untouched here): the toolbar's unit looks at it. Left: the table's `saveConfigPage` path in
+  `tablePlatform` (the playground's and its settings tests'), until shared/configpage.ts moves.
 - **Step 4, unit 1 (2026-11-30)**: the core's host (`host()`, silverware-core/src/host.ts; its binding
   src/host/silverbullet/silverbullet.ts): SilverBullet's API handed over once by the core's API page, first in its
   block, and the six shared events told once; one `Platform` of them and `settingsIn`, `positionOf`, `commands`,
@@ -150,7 +163,6 @@ Read this first; the dated entries below are the record of what each item did an
   the Mention Inbox now never fire (SilverBullet 3.0 has them all). Seen twice: codec.fuzz.test (Silverware Table)
   timing out at 5 s in `verify` while a UI run loads the machine, green alone; a test given a time of its own needs
   the user's permission, so it is left as it is.
-  **Next**: unit 2, Silverware Table.
 - **Step 3 (2026-11-29)**: its *Scope* done in one commit (part 1, the engine's move, and part 2, the definitions,
   were written in one working tree before part 1 was committed: one `feat(core)` commit, its bundles its own).
   - **The engine**: shared/formulas moved to silverware-core/src/formulas (`git mv`), built as

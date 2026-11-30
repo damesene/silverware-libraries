@@ -113,7 +113,7 @@ export function render(language: string, text: string, page: string, still = fal
   return (controller?.render(String(language), String(text), String(page), undefined, still) ?? Promise.resolve(undefined)).then((element) => {
     // (Space Lua loaded again while it was drawn: drawn by the controller started since, the one the page's charts are)
     if (slot[GLOBAL_KEY] !== controller) return render(language, text, page, still);
-    // (SilverBullet's ⋮ beside a widget offers nothing that fits a chart: shared/silverbullet/widgetmenu.ts)
+    // (SilverBullet's ⋮ beside a widget offers nothing that fits a chart: the core's `ownWidget`, silverware-core/src/host/silverbullet/widgetmenu.ts)
     if (element) ownWidget(element);
     return element;
   });

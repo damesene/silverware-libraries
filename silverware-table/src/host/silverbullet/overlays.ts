@@ -4,7 +4,8 @@
 // part of a whole row or column in view), and what a pointer is on among
 // them. Pieces and handles are Silverware Table's own elements in the cells
 // (UI_CLASS, OUT_OF_LINE_CLASS), so they scroll, stick and are cut with them.
-import { OUT_OF_LINE_CLASS, UI_CLASS, WIDGET_SELECTOR } from "../../dom.ts";
+import { OUT_OF_LINE_CLASS, UI_CLASS } from "../../dom.ts";
+import { WIDGET_SELECTOR } from "./dom.ts";
 import type { HandlePlace, PointerTarget, Side, WidgetInfo } from "../../core/feature.ts";
 import { intersect, isEmpty, shownRect, viewBounds } from "../../core/geometry.ts";
 import { Outline } from "../../core/outline.ts";

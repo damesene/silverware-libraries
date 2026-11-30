@@ -13,7 +13,8 @@
 import { SETTINGS } from "../../../bridge.ts";
 import type { AdapterFeature, TableHost, WidgetInfo } from "../../../core/feature.ts";
 import { oncePerFrame } from "../../../core/frame.ts";
-import { renderedTable, WIDGET_SELECTOR } from "../../../dom.ts";
+import { renderedTable } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
 
 type Limits = { readonly overflow: "wrap" | "ellipsis"; readonly maxWidth: number; readonly maxHeight: number };
 

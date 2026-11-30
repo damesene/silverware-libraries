@@ -326,7 +326,7 @@ function registerLayout(bridge: Bridge): void {
 export function render(body: string, page: string): HTMLElement {
   const element = document.createElement("div");
   element.className = "swd-place";
-  // (SilverBullet's ⋮ beside a widget offers nothing that fits a place: shared/silverbullet/widgetmenu.ts)
+  // (SilverBullet's ⋮ beside a widget offers nothing that fits a place: the core's `ownWidget`, silverware-core/src/host/silverbullet/widgetmenu.ts)
   ownWidget(element);
   if (!app) {
     element.append(note("Silverware Database is not started (its init page did not run)"));

@@ -3,7 +3,9 @@
 // the modules (turned on or off by `silverware.table.modules.<name>.enabled`)
 // and those always there. The controller creates those turned on from this
 // list and knows none of them.
-import { keepFromWidgetMenu } from "../../../../shared/silverbullet/widgetmenu.ts";
+import { ownWidget } from "silverware-core";
+// SilverBullet's page told to the core as this binding loads (the page's marks, core/page.ts)
+import "./dom.ts";
 import type { FeatureName } from "../../bridge.ts";
 import type { AdapterFeature, Feature, TableHost } from "../../core/feature.ts";
 import type { FeatureEntry, TableBinding } from "../../core/binding.ts";
@@ -109,7 +111,7 @@ export const silverBulletBinding: TableBinding<MarkdownStore> = {
   features: featureEntries,
   markRendered: (widget, rows, look) => markTable(widget, look(renderedModel(rows))),
   // (SilverBullet's ⋮ beside a table offers what Silverware Table's own menus do: kept from it as it is found, registered
-  // before it is in the page; shared/silverbullet/widgetmenu.ts)
-  tableFound: (widget) => keepFromWidgetMenu(widget),
+  // before it is in the page; the core's `ownWidget`, silverware-core/src/host/silverbullet/widgetmenu.ts)
+  tableFound: (widget) => ownWidget(widget),
   layoutProvider: tablesLayoutProvider,
 };

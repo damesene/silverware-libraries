@@ -14,7 +14,8 @@
 // swallowed: the table rendered anew puts something else under the pointer (a
 // link the click would follow).
 import { ICONS } from "../icons.ts";
-import { inTextLine, renderedTable, WIDGET_SELECTOR } from "../dom.ts";
+import { inTextLine, renderedTable } from "../dom.ts";
+import { widgetSelector } from "./page.ts";
 import { coveredAt, underWindow } from "./overwindow.ts";
 import { appendColumnAt, appendRowAt } from "../pins.ts";
 import type { RowHold, TableHost, WidgetInfo } from "./feature.ts";
@@ -213,7 +214,7 @@ export class InsertControls {
     if (e.target instanceof Node && this.mark.contains(e.target)) return true;
     if (e.target instanceof Node && host.isFloating(e.target)) return this.hide();
     // Over another table (it is hovered next), or over what is laid over the window above this one (the sheet's board)
-    if (e.target instanceof Element && e.target.closest(WIDGET_SELECTOR) && e.target.closest(WIDGET_SELECTOR) !== widget) return this.hide();
+    if (e.target instanceof Element && e.target.closest(widgetSelector()) && e.target.closest(widgetSelector()) !== widget) return this.hide();
     if (e.target instanceof Node && coveredAt(widget, e.target)) return this.hide();
     // Over a dialog laid over the page (the host's own: SilverBullet's confirm), its presses its own
     if (e.target instanceof Element && e.target.closest("dialog")) return this.hide();

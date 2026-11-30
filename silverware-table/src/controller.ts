@@ -41,12 +41,10 @@ import {
   INTERACTIVE_SELECTOR,
   layOutHeaderCell,
   OUT_OF_LINE_CLASS,
-  NATIVE_ACTION_SELECTOR,
   renderedTable,
   UI_CLASS,
-  watchNavPanels,
-  WIDGET_SELECTOR,
 } from "./dom.ts";
+import { pageMarks, widgetSelector } from "./core/page.ts";
 import { ICONS } from "./icons.ts";
 import type { MenuBack, MenuEntry, MenuNaming } from "./menu.ts";
 import { floatingMenu, focusMenu } from "./core/menu.ts";
@@ -420,7 +418,7 @@ export class Controller implements TableHost {
     this.observer.observe(this.doc.body, { childList: true, subtree: true });
     // A panel of SilverBullet's opened over the page (its space tree) scrolls and resizes nothing: the controls placed
     // again, out of it
-    this.stopNavPanels = watchNavPanels(this.doc, this.queueStickyUpdate);
+    this.stopNavPanels = pageMarks().watchPanels(this.doc, this.queueStickyUpdate);
     this.featuresStarted = this.startFeatures();
     void this.scan();
     void this.refreshSettings();
@@ -1050,7 +1048,7 @@ export class Controller implements TableHost {
     }
     if (this.stopped || maxHeight === this.maxHeight) return;
     this.maxHeight = maxHeight;
-    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(`${WIDGET_SELECTOR}.swt-table`))) {
+    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(`${widgetSelector()}.swt-table`))) {
       const info = this.infos.get(widget);
       if (info && renderedTable(widget) === info.table) this.applyView(widget, info);
     }
@@ -1076,7 +1074,7 @@ export class Controller implements TableHost {
         // Inside a table: its own content (Silverware Table's decorations), not a new table
         const tables = node instanceof HTMLTableElement ? [node] : node.closest("table") ? [] : Array.from(node.getElementsByTagName("table"));
         for (const table of tables) {
-          const widget = table.closest<HTMLElement>(WIDGET_SELECTOR);
+          const widget = table.closest<HTMLElement>(widgetSelector());
           if (!widget || this.rows.knows(table) || this.ownTable(widget)) continue;
           const rows = this.rows.renderedRows(table);
           // How it looks as a whole, from its metadata as rendered, before the browser lays it out
@@ -1100,7 +1098,7 @@ export class Controller implements TableHost {
     await this.featuresStarted;
     if (this.stopped) return;
     const pending: Promise<void>[] = [];
-    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(WIDGET_SELECTOR))) {
+    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(widgetSelector()))) {
       const table = renderedTable(widget);
       if (!table || table.rows.length === 0 || this.ownTable(widget)) continue;
       if (this.infos.get(widget)?.table === table || widget.dataset.swtUnsupported) continue;
@@ -1547,7 +1545,7 @@ export class Controller implements TableHost {
 
   /** The tables enhanced and shown as rendered now, in the document's order */
   private enhancedWidgets(): HTMLElement[] {
-    return Array.from(this.doc.querySelectorAll<HTMLElement>(`${WIDGET_SELECTOR}.swt-table`)).filter((widget) => {
+    return Array.from(this.doc.querySelectorAll<HTMLElement>(`${widgetSelector()}.swt-table`)).filter((widget) => {
       const info = this.infos.get(widget);
       return !!info && renderedTable(widget) === info.table;
     });
@@ -1816,7 +1814,7 @@ export class Controller implements TableHost {
 
   /** The element a table's info was rendered in (the hooks that still take it: docs/silverware-table-isolation.md) */
   widgetOf(info: WidgetInfo): HTMLElement {
-    return info.table.closest<HTMLElement>(WIDGET_SELECTOR) ?? info.table;
+    return info.table.closest<HTMLElement>(widgetSelector()) ?? info.table;
   }
 
   rectOf(info: WidgetInfo, part: { readonly row: number; readonly column: number } | { readonly row: number } | { readonly column: number } | "table" | "view"): Rect | undefined {
@@ -2184,7 +2182,7 @@ export class Controller implements TableHost {
 
   enhancedWidgetOf(target: EventTarget | null): [HTMLElement, WidgetInfo] | undefined {
     if (!(target instanceof Element)) return undefined;
-    const widget = target.closest<HTMLElement>(WIDGET_SELECTOR);
+    const widget = target.closest<HTMLElement>(widgetSelector());
     const info = widget && this.infos.get(widget);
     return widget && info && renderedTable(widget) === info.table ? [widget, info] : undefined;
   }
@@ -2234,7 +2232,7 @@ export class Controller implements TableHost {
     if (!hit) return;
     const [widget, info] = hit;
     const element = e.target as Element;
-    if (element.closest(NATIVE_ACTION_SELECTOR)) return;
+    if (element.closest(pageMarks().nativeActionSelector)) return;
     // Keep SilverBullet from moving the cursor into the table, which shows its markdown
     e.stopPropagation();
     if (element.closest("[data-swt-action]")) {
@@ -2320,7 +2318,7 @@ export class Controller implements TableHost {
       }
       return;
     }
-    if (target.closest(NATIVE_ACTION_SELECTOR)) return;
+    if (target.closest(pageMarks().nativeActionSelector)) return;
     e.stopPropagation();
     const action = target.closest<HTMLElement>("[data-swt-action]");
     if (action?.dataset.swtAction === "sort") {
@@ -2335,7 +2333,7 @@ export class Controller implements TableHost {
   private onDoubleClick = (e: MouseEvent): void => {
     if (e.altKey) return;
     const hit = this.enhancedWidgetOf(e.target);
-    if (hit && !(e.target as Element).closest(NATIVE_ACTION_SELECTOR)) e.stopPropagation();
+    if (hit && !(e.target as Element).closest(pageMarks().nativeActionSelector)) e.stopPropagation();
   };
 
   private onScroll = (e: Event): void => {
@@ -2505,7 +2503,7 @@ export class Controller implements TableHost {
   private markNavigating(): void {
     const pointer = this.lastPointer;
     const under = this.navigating && pointer ? this.doc.elementFromPoint?.(pointer.clientX, pointer.clientY) : null;
-    const table = `${WIDGET_SELECTOR}.swt-table`;
+    const table = `${widgetSelector()}.swt-table`;
     const target = under?.closest<HTMLElement>(`${table} td, ${table} th`) ?? under?.closest<HTMLElement>(table) ?? undefined;
     if (target === this.navigatingAt) return;
     this.navigatingAt?.classList.remove(NAVIGATING_CLASS);
@@ -2528,7 +2526,7 @@ export class Controller implements TableHost {
    */
   private underOthers(target: EventTarget | null): boolean {
     const over = overWindowOf(target);
-    return !!over && !over.matches(WIDGET_SELECTOR) && !over.querySelector(WIDGET_SELECTOR);
+    return !!over && !over.matches(widgetSelector()) && !over.querySelector(widgetSelector());
   }
 
   private onMouseMove = (e: MouseEvent): void => {
@@ -3181,7 +3179,7 @@ export class Controller implements TableHost {
       return;
     }
     // Its press saved a cell being edited and the table was rendered anew, not enhanced yet: the menu once it is
-    const widget = !hit && e.target instanceof Element ? e.target.closest<HTMLElement>(WIDGET_SELECTOR) : null;
+    const widget = !hit && e.target instanceof Element ? e.target.closest<HTMLElement>(widgetSelector()) : null;
     const table = widget && renderedTable(widget);
     if (!widget || !table || this.infos.get(widget)?.table === table || this.ownTable(widget) || widget.dataset.swtUnsupported) return;
     e.preventDefault();

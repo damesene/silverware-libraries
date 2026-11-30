@@ -1,7 +1,8 @@
 // The adapter to SilverBullet's rendered tables (core/adapter.ts): what the
 // core asks of the rendering, done on the DOM SilverBullet renders tables to.
-// Everything assumed about that DOM is in ../../dom.ts and in this folder.
-import { caretTextOffset, cellText, UI_CLASS, WIDGET_SELECTOR } from "../../dom.ts";
+// Everything assumed about that DOM is in this folder (./dom.ts: SilverBullet's classes) and ../../dom.ts (CodeMirror's).
+import { caretTextOffset, cellText, UI_CLASS } from "../../dom.ts";
+import { WIDGET_CLASS, WIDGET_SELECTOR } from "./dom.ts";
 import { cellSourceOffset, parseTable } from "../../markdown.ts";
 import { EVERYWHERE, heldBounds, innerBox, intersect, isEmpty, scrollNearEdge, shownPart, shownRect, viewBounds } from "../../core/geometry.ts";
 import { dragLines } from "./linedrag.ts";
@@ -466,7 +467,7 @@ export class SilverBulletAdapter implements TableAdapter {
   previewTable(header: readonly string[], rows: readonly (readonly string[])[], look: TableLook): TablePreview {
     const doc = this.doc;
     const widget = doc.createElement("div");
-    widget.className = "sb-table-widget swt-table-preview";
+    widget.className = `${WIDGET_CLASS} swt-table-preview`;
     widget.setAttribute("aria-hidden", "true");
     const table = doc.createElement("table");
     const row = (section: HTMLTableSectionElement, cells: readonly string[]) => {

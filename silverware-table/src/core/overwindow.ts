@@ -21,7 +21,8 @@
 // the same room right of the table (`numbersRight`: full screen), numbered too,
 // so the + of a new column and its line are in view, clear of the toolbar.
 import { markOverWindow } from "../../../shared/overwindow.ts";
-import { OUT_OF_LINE_CLASS, UI_CLASS, WIDGET_SELECTOR } from "../dom.ts";
+import { OUT_OF_LINE_CLASS, UI_CLASS } from "../dom.ts";
+import { widgetSelector } from "./page.ts";
 import { columnLetters } from "silverware-core/formulas";
 import type { TableHost, TableKey, WidgetInfo } from "./feature.ts";
 import { oncePerFrame } from "./frame.ts";
@@ -240,7 +241,7 @@ export class OverWindow {
   }
 
   private widgets(): HTMLElement[] {
-    return Array.from(this.host.doc.querySelectorAll<HTMLElement>(WIDGET_SELECTOR));
+    return Array.from(this.host.doc.querySelectorAll<HTMLElement>(widgetSelector()));
   }
 
   // Rendered anew (an edit): the replacement of the table shown over the window shows so at once, before it is laid

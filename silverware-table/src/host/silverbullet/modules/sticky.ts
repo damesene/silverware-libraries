@@ -28,7 +28,8 @@
 import { type AdapterFeature, type TableHost, type TableInfo, tablePartsOf } from "../../../core/feature.ts";
 import { STICKY_GAP } from "../../../core/layout.ts";
 import type { TableKey } from "../../../core/tables.ts";
-import { DRAWN_CLASS, renderedTable, WIDGET_SELECTOR } from "../../../dom.ts";
+import { DRAWN_CLASS, renderedTable } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
 
 // A box's table whose header the page holds, above the box's top: its scrollbar hidden (the CSS)
 const HELD_BY_PAGE = "swt-held-by-page";

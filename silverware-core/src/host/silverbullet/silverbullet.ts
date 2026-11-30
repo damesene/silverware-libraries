@@ -6,7 +6,7 @@
 import { saveConfigPage, withConfigSettings } from "../../../../shared/configpage.ts";
 import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../../../../shared/platform.ts";
 import { positionOf } from "../../../../shared/silverbullet/position.ts";
-import { keepFromWidgetMenu } from "../../../../shared/silverbullet/widgetmenu.ts";
+import { keepFromWidgetMenu } from "./widgetmenu.ts";
 import type { Host } from "../../host.ts";
 
 type Actions = readonly { readonly name: string; readonly run: () => unknown }[];
@@ -287,5 +287,5 @@ export function silverBulletHost(): {
   };
 }
 
-/** SilverBullet's widget menu kept off a widget of ours (shared/silverbullet/widgetmenu.ts: one watcher of the document) */
+/** SilverBullet's widget menu kept off a widget of ours (widgetmenu.ts: one watcher of the document) */
 export const keepWidget = (widget: Element): void => keepFromWidgetMenu(widget);

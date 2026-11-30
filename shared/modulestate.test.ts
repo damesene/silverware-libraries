@@ -17,7 +17,6 @@ const SHARED = import.meta.dirname;
  */
 const ALLOWED: Readonly<Record<string, string>> = {
   // One per window, to the core
-  "silverbullet/widgetmenu.ts: watched": "until step 4: SilverBullet's widget menu's watcher of the document, the core's binding's",
   "menu.ts: problemIds": "until step 6: the menus' counter of ids, with the menus",
   // Each plugin's own
   "pages/parts.ts: parts": "a plugin's page parts are its own: no other plugin's types see them",

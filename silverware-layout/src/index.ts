@@ -161,7 +161,7 @@ export async function init(bridge: Bridge): Promise<void> {
  * Layout is started (no API handed over yet), its cells' markdown shown as text
  */
 export function renderGrid(body: unknown): Promise<HTMLElement> | HTMLElement {
-  // (SilverBullet's ⋮ beside a widget offers nothing that fits a grid: shared/silverbullet/widgetmenu.ts)
+  // (SilverBullet's ⋮ beside a widget offers nothing that fits a grid: the core's `ownWidget`, silverware-core/src/host/silverbullet/widgetmenu.ts)
   if (grids) {
     const drawn = grids.render(String(body));
     if (drawn instanceof Promise) return drawn.then((element) => (ownWidget(element), element));

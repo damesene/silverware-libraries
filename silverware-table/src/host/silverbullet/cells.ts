@@ -11,7 +11,7 @@
 // result static), each a row of a table of their own, as a cell is inline text
 // (rendered alone, "# x" would be a heading).
 
-import { renderedTableRows } from "../../dom.ts";
+import { renderedTableRows } from "./dom.ts";
 
 /** What a renderer gives for a table's cells */
 export type RenderedCells = {

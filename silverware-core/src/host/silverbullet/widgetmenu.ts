@@ -9,16 +9,15 @@
 // Watched in the document for that attribute alone (a code block's widget is registered once it is in the page, after
 // its content is drawn); a card registered before it is put in the page (a table) is taken out as its widget is found.
 
+import { OWN_WIDGET_ATTRIBUTE } from "../../widgets.ts";
+
 /** The attribute SilverBullet marks a widget's card with as it registers its widget menu */
 export const WIDGET_MENU_ATTRIBUTE = "data-sb-widget-menu";
-
-/** The attribute a widget of ours carries, so its card is known as ours */
-export const OWN_WIDGET_ATTRIBUTE = "data-silverware-widget";
 
 const MENU_SELECTOR = `[${WIDGET_MENU_ATTRIBUTE}]`;
 const OWN_SELECTOR = `[${OWN_WIDGET_ATTRIBUTE}]`;
 
-// The documents watched (each plugin's bundle watches its own once; several doing so take the same attribute off)
+// The documents watched (the core's binding, one module per window: one watcher for every plugin)
 const watched = new WeakSet<Document>();
 
 /**

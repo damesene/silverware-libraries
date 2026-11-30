@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout, Assets done (2026-11-30); next Chart |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout, Assets, Chart done (2026-11-30); next Tags |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,13 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 5: Silverware Chart (2026-11-30)**: its init page hands only Silverware Table's and Layout's APIs
+  (`start`); its `Bridge` made of the core's host (host/silverbullet/index.ts `bridgeOf`); the page's edits from the
+  host's `onModified`, its text and name read together; its widgets marked by `ownWidget`; the old exported
+  `start(doc, …)` named `startOn`. The shared `Choice` gained `hint` (the filter box's word beside an option, Chart's
+  tables' places). One review by a fresh agent: no regression; fixed: the text and the name read together, stale
+  comments, `bridgeOf` tested. `test:ui:sb` of Chart, cross-plugin and the core 59 passed (and its known mark),
+  Chart again 37; verify 3405.
 - **Step 4, unit 4: Silverware Assets and its viewers (2026-11-30)**: Assets' init page hands only the other
   plugins' APIs (`start`); its code keeps its `Bridge`, made of the core's host (host/silverbullet/index.ts
   `bridgeOf`), which gained the files' meta, read and write, every file, `invokeFunction` and `reloadDocument`; its

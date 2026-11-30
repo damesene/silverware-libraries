@@ -169,7 +169,7 @@ Read this first; the dated entries below are the record of what each item did an
   API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
   done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
   entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
-  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since, the bridges' `posAtDOM`, Database's, Layout's and Assets' entries, Toolbar's dom.ts: 6 left; an entry importing several of its
+  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since, the bridges' `posAtDOM`, Database's, Layout's and Assets' entries, Toolbar's dom.ts, Assets' settings.ts (a false hit: the scanner, scripts/sourcecode.ts, read a regular expression's quote as a string's start, and the comments after it as code; it reads such literals now): 5 left; an entry importing several of its
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
   `posAtDOM` in the bridges). Moved since: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding (every
   plugin marking its widgets by `ownWidget`, every bridge's place of a widget the host's `positionOf`). Left:

@@ -140,7 +140,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 (`test:ui:sb:edge`) next |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); its *Done when* short of two, for the user: the bridges' entries in the page writes test (until the bridge's removal) and CodeMirror's two `posAtDOM` leaks |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -161,6 +161,18 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 4, done (2026-11-30)**: run 17:15 to 19:19 CET (scripts detached: the playground beside
+  `test:ui:sb:edge`, then `test:ui:sb`). Edge: 945 passed, 34 skipped; SilverBullet: 945 passed, 34 skipped; every ✘ a
+  known `test.fail` (16 of them, alike on both). The playground: 323 passed, one flaky: Silverware Table's Choices, a
+  long list scrolled while a value is held near its top. Not of step 4: shared/drag.ts scrolled 12 px a frame, so a
+  loaded machine's few frames scrolled it slowly and the test's 5 s ran out (14 to 493 px short; alone 40 of 40 passed,
+  with 6 workers nearly every run failed; 24 workers ran out of memory, the machine has 3 CPUs and 8 GB). Fixed by
+  the time frames take (0.72 px a ms, a frame at most 100 ms: 12 px a frame at 60 a second as before; on a display of
+  120 or 144 a second it scrolls slower than it did, as fast as at 60), shared/drag.test.ts its unit test; then 60 of
+  60 under the same load. One review by a fresh agent: nothing to fix; its test made to run the scroll's frame, not a
+  slide's. Step 4's *Done when* is short of two, told to the user: the bridges' entries in scripts/pagewrites.test.ts
+  (gone with the bridge's removal, its order in *Own ways found*) and CodeMirror's two `posAtDOM` leaks in the host
+  test's `LEAKS`. Next: step 5, once the user has said how these two are taken.
 - **Step 4, unit 3, done (2026-11-30)**: Silverware Table's tables were inserted through its store (the page writer)
   already: `insertAtCursor` there was a name alike (the store's place at the cursor, the modules' commands), renamed
   `placeAtCursor` and `insertAtTheCursor`, their five entries gone from scripts/pagewrites.test.ts. Its entries left are

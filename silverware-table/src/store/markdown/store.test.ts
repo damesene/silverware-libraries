@@ -218,7 +218,7 @@ describe("the markdown store", () => {
       const { pages, platform } = pagesOf({ Shop: [table(["A"], ["1"])] }, "Shop");
       const store = storeOf(platform);
       (platform.editor as { cursor?: () => number }).cursor = () => 3;
-      const at = await store.insertAtCursor("Shop");
+      const at = await store.placeAtCursor("Shop");
       expect(at).toBeDefined();
       const report = await store.apply(await store.plan({ document: "Shop", edits: [{ kind: "insert", model: table(["N"], ["n"]), at }] }));
       expect(pages.get("Shop")).toBe("Intro.\n\n| N |\n|---|\n| n |\n\n| A |\n|---|\n| 1 |\n");

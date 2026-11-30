@@ -2672,7 +2672,7 @@ export class Controller implements TableHost {
       // After the table (where it is now; gone: at the page's end), at the cursor as it is now (the editor moved it with
       // any edit made meanwhile, a dialog open), else at the page's end; an empty line around it
       const after = place && "after" in place && tables.some((table) => table.key === place.after.key) ? place.after.key : undefined;
-      const at = place && "at" in place ? await this.store.insertAtCursor?.(document) : undefined;
+      const at = place && "at" in place ? await this.store.placeAtCursor?.(document) : undefined;
       const changed = also && tables.find((table) => table.key === also.key);
       if (also && !changed) {
         this.notify(NOT_SAVED, "error");

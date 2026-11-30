@@ -140,7 +140,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) in progress: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks done; Table's insertions and the bridges' entries left |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 (`test:ui:sb:edge`) next |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -161,6 +161,12 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 3, done (2026-11-30)**: Silverware Table's tables were inserted through its store (the page writer)
+  already: `insertAtCursor` there was a name alike (the store's place at the cursor, the modules' commands), renamed
+  `placeAtCursor` and `insertAtTheCursor`, their five entries gone from scripts/pagewrites.test.ts. Its entries left are
+  the editing tools, what hands a `DocumentWriter` on, Database's `writeFile` and the plugins' bridges, now listed
+  "until the bridge's removal" (*Own ways found*, its order). Table's page writer made in its store stays a row of
+  *Own ways found* for step 11. Next: unit 4, `test:ui:sb:edge`.
 - **Step 4, unit 3, Database's blocks put in (2026-11-30)**: one page writer (the store's, the places' and the inserts');
   New database, Insert database and Convert selection to database put their block in by `codeBlocks.insert` (the
   binding's `insertAtTheCursor`, `insertBlock`: a page changed since it was read left alone, said; the cursor put past

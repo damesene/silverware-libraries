@@ -162,5 +162,5 @@ export interface TableStore {
    */
   asRead(model: TableModel): TableModel;
   /** Where a new table goes in a document where its cursor is (a store's editor's), for an insert's `at`; undefined: none */
-  insertAtCursor?(document: string): Promise<InsertAt | undefined>;
+  placeAtCursor?(document: string): Promise<InsertAt | undefined>;
 }

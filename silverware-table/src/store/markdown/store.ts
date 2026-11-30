@@ -482,7 +482,7 @@ export class MarkdownStore implements TableStore, PageFormulaStore {
   }
 
   /** Where a new table goes in the open page: where its cursor is (insert's `at`); undefined: not open, or no cursor */
-  async insertAtCursor(document: string): Promise<InsertAt | undefined> {
+  async placeAtCursor(document: string): Promise<InsertAt | undefined> {
     const { editor } = this.platform();
     if ((await editor.documentName()) !== document || !editor.cursor) return undefined;
     // The cursor as it is with the text (the editor moved it with any edit made meanwhile)

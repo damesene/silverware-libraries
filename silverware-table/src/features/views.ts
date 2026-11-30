@@ -161,7 +161,7 @@ export class Views implements Feature {
 
   /** Insert view, the command (and /view): the dialog for a view of the page's first named table (none: an empty formula), inserted at the cursor */
   commands(): PageCommand[] {
-    return [{ name: "Silverware Table: Insert view", slash: "view", description: "A view at the cursor: a table made by a formula (FILTER, SORT, UNIQUE…)", run: () => this.insertAtCursor() }];
+    return [{ name: "Silverware Table: Insert view", slash: "view", description: "A view at the cursor: a table made by a formula (FILTER, SORT, UNIQUE…)", run: () => this.insertAtTheCursor() }];
   }
 
   /** The table to insert: its formula and its name, its body the result */
@@ -242,7 +242,7 @@ export class Views implements Feature {
   }
 
   /** Insert view at the cursor: the page's first named table's body to start from, else an empty formula */
-  private insertAtCursor(): void {
+  private insertAtTheCursor(): void {
     const first = this.host
       .documentTables()
       .map(({ model }) => this.host.tableName(model)?.trim())

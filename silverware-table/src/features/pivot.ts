@@ -490,10 +490,10 @@ export class Pivot implements Feature {
 
   /** Insert pivot table, the command (and /pivot): the dialog for a pivot of the page's first named table (none: of another page), inserted at the cursor */
   commands(): PageCommand[] {
-    return [{ name: "Silverware Table: Insert pivot table", slash: "pivot", description: "A pivot table at the cursor: a summary of a table of this page or another", run: () => this.insertAtCursor() }];
+    return [{ name: "Silverware Table: Insert pivot table", slash: "pivot", description: "A pivot table at the cursor: a summary of a table of this page or another", run: () => this.insertAtTheCursor() }];
   }
 
-  private insertAtCursor(): void {
+  private insertAtTheCursor(): void {
     const sources = this.sources();
     const first = sources[0];
     // No named table on the page: the first source of the space, its table as the sources module offers it

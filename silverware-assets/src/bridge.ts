@@ -1,5 +1,5 @@
 // The SilverBullet API Silverware Assets uses: in SilverBullet the core's host and what the init page hands over of its
-// own (host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API,
+// own (host/silverbullet/bridgeof.ts `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API,
 // where it is installed. Only index.ts and host/silverbullet/ read it.
 
 import type { PositionOf } from "../../shared/placed.ts";

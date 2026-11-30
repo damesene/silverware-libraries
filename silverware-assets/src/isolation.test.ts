@@ -3,7 +3,7 @@
 // an embed found in the text) the model and shared/'s pure parts; `builtin/` (the types and actions of its own)
 // registers through the contract alone (shared/assets.ts, and the shared contracts of panels and elements: where a panel
 // goes, that it is a side panel or over the window, how an element is made), as anyone's; `ui/` (the card, the menus, the Media tab)
-// never the host, the bridge or the page writer; `host/silverbullet/` alone knows SilverBullet, used by index.ts, its
+// never the host, the bridge or the page writer; `host/silverbullet/` alone knows SilverBullet, used by its own index.ts, its
 // binding. No other plugin's code: Silverware Layout only through its API, handed over by the init page, by the
 // contracts in shared/ (shared/layout.ts, shared/rendered.ts). And no name of SilverBullet's page in the code but
 // host/silverbullet/'s.

@@ -65,7 +65,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-layout/src/host/silverbullet/codeblocks.ts": "decoration: nodes in SilverBullet's code blocks",
   "silverware-layout/src/host/silverbullet/embeddedgrids.ts": "decoration: grids embedded in SilverBullet's page",
   "silverware-layout/src/host/silverbullet/tasks.ts": "decoration: nodes in SilverBullet's tasks",
-  "silverware-layout/src/index.ts": "decoration: a problem shown in a widget",
+  "silverware-layout/src/host/silverbullet/index.ts": "decoration: a problem shown in a widget",
   "silverware-layout/src/ui/fontzoom.ts": "decoration: the zoom's label at the page's edge",
   "silverware-layout/src/ui/guidelines.ts": "decoration: guides laid over the page",
   "silverware-layout/src/ui/handle.ts": "decoration: a block's handle laid on the page",

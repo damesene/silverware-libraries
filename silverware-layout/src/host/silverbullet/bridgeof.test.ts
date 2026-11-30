@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
-import { bridgeOf } from "./index.ts";
+import { bridgeOf } from "./bridgeof.ts";
 
 /** The core's host over SilverBullet's API in memory, what it was asked kept */
 function host(more: Partial<SilverBulletApi> = {}) {

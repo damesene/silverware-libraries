@@ -2,7 +2,7 @@
 // placing the cursor alone, as in a text editor: SilverBullet follows a link on its click wherever it is clicked
 // (2.12.1), so a link being edited could not be clicked into. A link drawn as a link (the caret away) is followed as
 // ever, Ctrl or Cmd held is too. While SilverBullet shows all the markdown as written, every link is its markdown:
-// that mode's clicks are held back by shared/syntaxmode.ts, with this setting (src/index.ts).
+// that mode's clicks are held back by shared/syntaxmode.ts, with this setting (host/silverbullet/index.ts).
 //
 // SilverBullet's elements (2.12.1, probed 2026-11-15): a link drawn as a link is an `<a>` (`a.sb-wiki-link`, a widget;
 // `a.sb-link` round a markdown link's text; `a.sb-hashtag`, a hashtag always drawn so); a link shown as its markdown is
@@ -13,7 +13,7 @@ import { SILVERBULLET_SYNTAX_PAGE } from "./syntaxmode.ts";
 // The editor's text, and a link's part shown as its markdown there (never within a link drawn as a link)
 const TEXT = "#sb-main .cm-content";
 const SHOWN_LINK = "span.sb-wiki-link, span.sb-link";
-// The root's mark while SilverBullet shows the markdown as written and its clicks place the cursor (src/index.ts)
+// The root's mark while SilverBullet shows the markdown as written and its clicks place the cursor (host/silverbullet/index.ts)
 const ALL_SHOWN = "data-swl-syntax-clicks";
 // The root's mark while the pointer is over such a link or text (the style page's text pointer)
 const TEXT_POINTER = "data-swl-text-pointer";

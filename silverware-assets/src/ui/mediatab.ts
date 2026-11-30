@@ -173,7 +173,7 @@ export function mediaTabs(doc: Document, input: MediaTabInput, save: (settings: 
   // what was kept of files gone taken away (also with saving off: what was kept before)
   const storePreviews = el(doc, "input", { attrs: { type: "checkbox" } });
   storePreviews.checked = settings.storePreviews;
-  // The folder they are kept in, moved there with what it holds as it is saved (src/index.ts)
+  // The folder they are kept in, moved there with what it holds as it is saved (host/silverbullet/index.ts)
   const previewFolder = el(doc, "input", { class: "swa-settings-folder", attrs: { type: "text", spellcheck: "false", "aria-label": "Folder of the saved previews", placeholder: DEFAULT_ASSET_SETTINGS.previewFolder } });
   previewFolder.value = settings.previewFolder;
   const folderLive = () => void (previewFolder.disabled = !storePreviews.checked);

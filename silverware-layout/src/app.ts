@@ -3,7 +3,7 @@
 // docs/silverware-layout-text-align.md) and its font size (this device's zoom, the setting's, the host's) shown as pages open and change,
 // the widgets laid out with their handle (widgetlayout.ts), the font zoom, and the settings dialog. What it asks of
 // the page is a PageHost (host/page.ts); what it reads and saves (settings, a page's own width, this device's zoom) a
-// LayoutStore. SilverBullet's binding (index.ts) gives both; another host would give its own.
+// LayoutStore. SilverBullet's binding (host/silverbullet/index.ts) gives both; another host would give its own.
 import { fontSizeShown } from "./core/fontsize.ts";
 import type { Registry } from "./core/registry.ts";
 import { textAlignShown } from "./core/textalign.ts";

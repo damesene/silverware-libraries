@@ -335,11 +335,12 @@ in the surface being edited, as the user would; so are a field's own edits
   (src/core/controller.ts:203, src/modules/insert.ts:36): to be written by the
   `codeBlocks` part, as Silverware Database writes its block.
 - **Silverware Layout**'s `/grid` puts a grid in by `replaceRange` (src/index.ts,
-  `runSlashCommand`): to go through the `grids` part.
+  since step 4 src/host/silverbullet/index.ts, `runSlashCommand`): to go through the `grids` part.
 - **Silverware Tags** composes page changes in its UI (src/ui/chips.ts,
   workspace.ts) beside its modules: the UI to call its modules alone.
 - **Silverware Database**'s conversion puts the database's block in after the
-  converted lines by `editor.replace` (src/index.ts, after `range.to`): to go
+  converted lines by `editor.replace` (src/index.ts, since step 4
+  src/host/silverbullet/index.ts, after `range.to`): to go
   through the `codeBlocks` part (an insertion).
 - **Settings**: every plugin reads them through its bridge and writes its block
   of `Library/Config` through shared/configpage.ts; Silverware Database alone

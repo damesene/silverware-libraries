@@ -203,7 +203,7 @@ export class Grids {
   private lookChanges = 0;
   private readonly lookTaken = new WeakMap<HTMLElement, number>();
   private readonly listeners = new Set<(items: readonly RenderedItem[]) => void>();
-  /** What the grids drew in their cells and where it is in the page, for another to decorate (shared/rendered.ts; what draws embeds in their fields is the API's, src/index.ts) */
+  /** What the grids drew in their cells and where it is in the page, for another to decorate (shared/rendered.ts; what draws embeds in their fields is the API's, host/silverbullet/index.ts) */
   readonly rendered: Rendered = {
     version: RENDERED_VERSION,
     items: () => this.items(),

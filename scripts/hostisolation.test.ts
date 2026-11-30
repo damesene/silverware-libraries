@@ -12,10 +12,6 @@ import { allSources, codeOf, read } from "./sourcecode.ts";
 /** Today's leaks, `<file>: <marker>` with the step that moves it */
 const LEAKS: Readonly<Record<string, string>> = {
   // silverware-assets
-  "silverware-assets/src/index.ts: imports ./host/silverbullet/assets.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-assets/src/index.ts: imports ../../shared/silverbullet/platform.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-assets/src/index.ts: imports ./host/silverbullet/syntaxmode.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-assets/src/index.ts: imports ./host/silverbullet/insert.ts": "until step 4: the entry only composing, its binding imported by it",
   "silverware-assets/src/model/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",
   // silverware-assets-docx
   // silverware-assets-xlsx
@@ -25,16 +21,6 @@ const LEAKS: Readonly<Record<string, string>> = {
   "silverware-editor/src/codemirror.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
   "silverware-editor/src/livepreview.ts: posAtDOM": "not SilverBullet's: CodeMirror's own view.posAtDOM",
   // silverware-layout
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/behaviour.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/gridindex.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/embeddedgrids.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/links.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/syntaxmode.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/grid.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/cursor.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/dom.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ./host/silverbullet/page.ts": "until step 4: the entry only composing, its binding imported by it",
-  "silverware-layout/src/index.ts: imports ../../shared/silverbullet/platform.ts": "until step 4: the entry only composing, its binding imported by it",
   // silverware-table
   // silverware-tags
   "silverware-tags/src/settings.ts: \"Library/\"": "until step 4: into the plugin's binding",

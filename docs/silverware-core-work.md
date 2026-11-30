@@ -134,14 +134,22 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2, Table's binding (2026-11-30)**: SilverBullet's widget class, a cell's alignment, the elements it
+  acts on itself and its panels moved from src/dom.ts into src/host/silverbullet/dom.ts, told to the controller and the
+  core as the page's marks (src/core/page.ts, set as the binding loads, `import "./dom.ts"` in binding.ts); its widgets
+  marked by the core's `ownWidget`, and shared/silverbullet/widgetmenu.ts moved into the core's binding (one watcher
+  per window, no plugin's bundle keeping its own). The UI tests' titles still name the old path (a test's name
+  changed is a test changed: left). One review by a fresh agent: no bug; fixed: the binding's import made explicit,
+  the preview's class from the binding, stale docs. `test:ui:sb` of the table, the core and the widget menus of
+  Chart and Layout 325 passed, `test:ui` of the table 200 (twice); verify 3408.
 - **Step 4, unit 2, where it stands (2026-11-30)**: every plugin's init page hands only what is its own, SilverBullet's
   API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
   done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
   entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
-  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2: an entry importing several of its
+  11, Toolbar 8, Assets 6, Table 4 (moved since: 48 left), Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2: an entry importing several of its
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
-  `posAtDOM` in the bridges). Also left: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding
-  (every plugin now marks its widgets by `ownWidget` but Table, whose binding still calls `keepFromWidgetMenu`), and
+  `posAtDOM` in the bridges). Also left: shared/silverbullet/position.ts into the core's binding (widgetmenu.ts moved
+  since, every plugin marking its widgets by `ownWidget`), and
   shared/configpage.ts (still Table's `tablePlatform` and the core's binding's). **Next**: those moves, plugin by
   plugin, then unit 3.
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's

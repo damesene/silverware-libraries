@@ -140,7 +140,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); its *Done when* short of two, for the user: the bridges' entries in the page writes test (until the bridge's removal) and CodeMirror's two `posAtDOM` leaks |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -172,7 +172,8 @@ Read this first; the dated entries below are the record of what each item did an
   60 under the same load. One review by a fresh agent: nothing to fix; its test made to run the scroll's frame, not a
   slide's. Step 4's *Done when* is short of two, told to the user: the bridges' entries in scripts/pagewrites.test.ts
   (gone with the bridge's removal, its order in *Own ways found*) and CodeMirror's two `posAtDOM` leaks in the host
-  test's `LEAKS`. Next: step 5, once the user has said how these two are taken.
+  test's `LEAKS`. The user's decision (2026-11-30): step 4 done, the bridges' entries left to the bridge's removal,
+  the two leaks carried to step 5 (*Done when* there). Next: step 5.
 - **Step 4, unit 3, done (2026-11-30)**: Silverware Table's tables were inserted through its store (the page writer)
   already: `insertAtCursor` there was a name alike (the store's place at the cursor, the modules' commands), renamed
   `placeAtCursor` and `insertAtTheCursor`, their five entries gone from scripts/pagewrites.test.ts. Its entries left are
@@ -1152,7 +1153,9 @@ Editor 3). The rest of the plan leans on this step.
 - **Scope**: D and E of the core's services; the plugins read them; the
   per-plugin watchers of SilverBullet's panels gone.
 - **Done when**: one watcher of the navigator; the toolbar finds surfaces
-  through the core (its UI tests over a grid's cell and the peek).
+  through the core (its UI tests over a grid's cell and the peek); the host test's
+  `LEAKS` empty: Silverware Editor's two `posAtDOM` (CodeMirror's own `view.posAtDOM`, not SilverBullet's, carried
+  from step 4 by the user's decision, 2026-11-30) read by the scanner as CodeMirror's or the place read otherwise.
 
 ### 6. Overlays in the core (2 to 3 weeks)
 

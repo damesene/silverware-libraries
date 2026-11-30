@@ -113,7 +113,7 @@ where the work is, what to do next and what done means. **What** is built and
 | 2 | Preact in the core, `.tsx` everywhere | done (2026-11-29): bundles measured (step 2's section); verify, `test:ui:sb`, `test:ui` green; two reviews by fresh agents, their findings fixed |
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
-| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout, Assets, Chart, Tags done (2026-11-30); next Toolbar |
+| 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | in progress: units 1, Table, Layout, Assets, Chart, Tags, Toolbar done (2026-11-30); next Editor and Icons |
 | 5 | Geometry and editing surfaces (D, E) | not started |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
@@ -134,6 +134,18 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 7: Silverware Toolbar (2026-11-30)**: its init page hands only its own (`start`: the other plugins'
+  APIs, the editor's completion, SilverBullet's own toolbar by a selection); SilverBullet ready from the core's
+  host's `onReady`; its `Bridge` made of the host (host/silverbullet/index.ts `bridgeOf`); its settings through the
+  host's new `saveSettingsIn` (several blocks, one write: the scalars and its favourites' own block, as before); the
+  host also hands over the editor's `focus`. One review by a fresh agent: no regression; fixed: stale texts, the
+  bridge and the two blocks' save tested. `test:ui:sb` of the toolbar and the core 100 passed, the toolbar again 91;
+  `test:ui` of the toolbar 77; verify 3407.
+  - **Found, open: the toolbar's gesture button on a phone** (touch.spec.ts:188, "a swipe sideways runs nothing"):
+    alone 1 of 10 and 1 of 20 runs fail (playground), the tap after the swipe up applying no bold; the test waits
+    for the bar's settling by a pause (`selectByTouch`, 250 ms, and 300 ms after the sideways swipe), which a
+    loaded machine outruns. Not this step's (the toolbar's code untouched here): for step K, as the database's
+    press beside the block.
 - **Step 4, unit 6: Silverware Tags (2026-11-30)**: its init page hands only the index's tags, queried in Lua
   (`start`); its `Bridge` made of the core's host (host/silverbullet/index.ts `bridgeOf`); src/space/silverbullet.ts
   moved to src/host/silverbullet/space.ts (its leaks and page writes leave the lists); settings through

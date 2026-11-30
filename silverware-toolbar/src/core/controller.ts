@@ -667,7 +667,15 @@ export class Controller {
     }
     const context = await this.read();
     if (!context || this.stopped || !this.atCaret) return;
-    this.showBar(context, this.watcher.caret());
+    this.showBar(context, this.caretOrDock());
+  }
+
+  /**
+   * Where a toolbar at the caret shows: the caret, else, shown always and docked, nowhere in the text (its place is its
+   * edge's: shown again after an action or the actions read anew, the page's text without the focus, it stays)
+   */
+  private caretOrDock(): Range | undefined {
+    return this.watcher.caret() ?? (this.stays() && this.docks() ? this.doc.createRange() : undefined);
   }
 
   private focusEditor(): void {
@@ -729,7 +737,7 @@ export class Controller {
     const show = ++this.shows;
     const context = await this.read();
     if (!context || show !== this.shows || this.stopped || this.bar.shown) return;
-    const range = this.watcher.caret() ?? (this.docks() ? this.doc.createRange() : undefined);
+    const range = this.caretOrDock();
     if (!range) return;
     this.atCaret = context.from === context.to;
     this.showBar(context, range);

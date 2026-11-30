@@ -85,6 +85,19 @@ describe("The toolbar and the core's page geometry", () => {
     expect(page.room.bottom.value).toBeUndefined();
   });
 
+  it("stays, shown always and docked, as its actions are read anew with no caret in the page's text", async () => {
+    start();
+    await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });
+    // The page's text without the focus (SilverBullet's editor not focused yet, a command's action done elsewhere)
+    document.getSelection()!.removeAllRanges();
+    const showBar = vi.spyOn(Controller.prototype as unknown as { showBar: () => void }, "showBar");
+    controller!.refreshActions();
+    // Shown again at its edge: the bar kept, its room too
+    await vi.waitFor(() => expect(showBar).toHaveBeenCalled(), { timeout: 5_000 });
+    expect(shown()).toBe(true);
+    expect(rootVariable("--sw-room-bottom")).toBe(`${HEIGHT}px`);
+  });
+
   it("stands back as the core's page tells a panel came over the page, its room given back, and shows again as it goes, nothing else told", async () => {
     start();
     await vi.waitFor(() => expect(shown()).toBe(true), { timeout: 5_000 });

@@ -162,6 +162,13 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Silverware Toolbar, a bar shown always and docked kept with no caret (2026-11-30)**: `again()` (after an action, or
+  the actions read anew on `system:ready`) gave `showBar` the caret alone, so with none in the page's text the bar hid
+  and gave its room back; now `caretOrDock()`, `showStaying`'s fallback, for a toolbar shown always and docked alone.
+  Its unit test fails without it. One review by a fresh agent: nothing to fix. verify 3476; `test:ui:sb` of the
+  toolbar's settings, touch and toolbar specs 61 passed; `test:ui` of the toolbar 76 and one flaky: touch.spec.ts:188
+  (a gesture button docked, its swipe sideways), flaky on the code before it too (1 of 40 with 6 workers): a race of
+  its own, looked into next.
 - **Step 5, unit 4, Toolbar (2026-11-30)**: Silverware Toolbar reads the core's page geometry. The controller
   (core/controller.ts) stands back by `page.panels.overPage()` (`standsBack`) and follows `page.panels.changed` while it
   runs (subscribed in `start()`, the call made as it subscribes skipped as Table and Layout do, ended by `stop()`; told

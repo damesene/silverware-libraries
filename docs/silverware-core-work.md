@@ -134,6 +134,10 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 4, unit 2, a widget's place (2026-11-30)**: Chart's, Layout's and Assets' bridges take `positionOf` (a
+  `PositionOf`, the core's host's) instead of SilverBullet's `posAtDOM`; shared/silverbullet/position.ts moved into
+  the core's binding. One review by a fresh agent: fine; fixed: stale docs (a UI test's comment still names the old
+  path: left). `test:ui:sb` of Chart, Layout and Assets 233 passed (and the chart's known mark); verify 3408.
 - **Step 4, unit 2, the viewers' bindings (2026-11-30)**: DOCX's and XLSX's kept keys made in a binding each
   (`src/host/silverbullet/index.ts` `keyKeptOf`), their reader and type typed by shared/docreader.ts' new `KeyKept`.
   One review by a fresh agent: fine. `test:ui:sb` of both 14 passed; verify 3408.
@@ -149,10 +153,10 @@ Read this first; the dated entries below are the record of what each item did an
   API and the shared events the core's host's (units 1 to 9 below). Said done too soon in the commit "step 4 unit 2
   done" (corrected here): unit 2 also moves each plugin's SilverBullet code into its `src/host/silverbullet/`, its
   entry only composing, and that is left: 52 entries of scripts/hostisolation.test.ts' `LEAKS` (Database 11, Layout
-  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since: 42 left; an entry importing several of its
+  11, Toolbar 8, Assets 6, Table 4, Chart 3, DOCX 3, XLSX 3, Tags 1, shared 2; Table's, DOCX's and XLSX's moved since, and the bridges' `posAtDOM`: 37 left; an entry importing several of its
   binding's files or shared/silverbullet/ directly, `sb-` classes in `dom.ts` files, `Library/` in settings,
-  `posAtDOM` in the bridges). Also left: shared/silverbullet/position.ts into the core's binding (widgetmenu.ts moved
-  since, every plugin marking its widgets by `ownWidget`), and
+  `posAtDOM` in the bridges). Moved since: shared/silverbullet/widgetmenu.ts and position.ts into the core's binding (every
+  plugin marking its widgets by `ownWidget`, every bridge's place of a widget the host's `positionOf`). Left:
   shared/configpage.ts (still Table's `tablePlatform` and the core's binding's). **Next**: those moves, plugin by
   plugin, then unit 3.
 - **Step 4, units 8 and 9: Silverware Editor and Icons (2026-11-30)**: Editor's init page no longer hands the space's

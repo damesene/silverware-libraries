@@ -526,7 +526,7 @@ describe("the editors' API", () => {
     const palette = document.createElement("input");
     const elsewhere = document.createElement("input");
     document.body.append(palette, elsewhere);
-    provideSurfaces({ pageOf: () => undefined, pageElement: () => undefined, focusPage: () => {}, holds: (node) => node === palette });
+    provideSurfaces({ pageOf: () => undefined, pageElement: () => undefined, focusPage: () => {}, holds: (node) => node === palette, stillHolds: (node) => node.isConnected });
     try {
       const left = vi.fn();
       const editor = api.create(document, { text: "x", onBlur: left });

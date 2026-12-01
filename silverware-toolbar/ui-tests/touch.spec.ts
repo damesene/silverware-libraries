@@ -1,7 +1,7 @@
 // The toolbar on a phone (the "touch" project: a Pixel 7): text selected by touch docks it at the bottom, over the keyboard
 import type { Page } from "@playwright/test";
 import { runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
-import { addGesture, bar, barButton, caret, expect, expectNoPageErrorsYet, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
+import { addGesture, bar, barButton, caret, expect, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
 
 /**
  * A finger moved from one point to another, held there and lifted, as Chrome gets it (Playwright's touchscreen only
@@ -510,8 +510,6 @@ test.describe("A grid's cell by finger", () => {
     // (SilverBullet focuses a hidden field of its own first on a phone, so the keyboard stays, then its palette)
     const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
     await expect(palette).toBeFocused();
-    expectNoPageErrorsYet(page);
-    test.fail(true, "Known (2026-12-01): on a phone SilverBullet's hidden field taking the focus as it runs a command leaves the cell, and the popup acts on the page");
     await expect(cellEditor(page)).toHaveCount(1);
     await palette.fill("Silverware Toolbar: Show actions");
     await page.locator(".sb-nav-root-modal").getByText("Silverware Toolbar: Show actions", { exact: true }).tap();

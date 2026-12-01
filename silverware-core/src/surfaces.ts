@@ -43,8 +43,13 @@ export type SurfacesSide = {
   pageElement(): HTMLElement | undefined;
   /** The keyboard's focus given to the page's editor */
   focusPage(): void;
-  /** Whether a node is in an element of the host's that takes the focus for a while and gives it back (its command palette, its filter box) */
+  /**
+   * Whether a node is in an element of the host's that takes the focus for a while and gives it back (its command
+   * palette, its filter box, a hidden field keeping a phone's keyboard up as it runs a command)
+   */
   holds(node: Node): boolean;
+  /** Whether such an element still holds the focus it took (its palette still in the page, its keyboard's keeper still focused) */
+  stillHolds(node: Node): boolean;
 };
 
 let side: SurfacesSide | undefined;
@@ -60,7 +65,8 @@ const fields = new Map<EditingSurface, { readonly surface: FieldSurface; count: 
 const focusedSurface = signal<Surface>(PAGE, { name: "surfaces.focused" });
 // The focus taken by the host's own element (its palette) from a field focused: given back to it as the host gives it
 // to its page's editor; the element holding it, looked at every `HELD_LOOK_MS` while the hold lasts, and since when it
-// is seen gone from the page (the hold ends `HELD_GONE_MS` after: the host then gave the focus to nothing)
+// is seen holding it no more (gone from the page, or a keeper of the keyboard blurred; the hold ends `HELD_GONE_MS`
+// after: the host then gave the focus to nothing)
 let heldFrom: FieldSurface | undefined;
 let heldBy: Node | undefined;
 let heldGoneAt: number | undefined;
@@ -91,7 +97,7 @@ function endHold(): void {
 /** The field the host holds the focus for now, where its hold has not ended (its element gone `HELD_GONE_MS` ago) */
 function held(): FieldSurface | undefined {
   if (!heldFrom) return undefined;
-  if (heldBy?.isConnected) heldGoneAt = undefined;
+  if (heldBy && side?.stillHolds(heldBy)) heldGoneAt = undefined;
   else {
     heldGoneAt ??= Date.now();
     if (Date.now() - heldGoneAt > HELD_GONE_MS) endHold();

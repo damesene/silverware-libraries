@@ -309,6 +309,74 @@ describe("over SilverBullet (its binding's side)", () => {
     }
   });
 
+  /** SilverBullet's keeper of a phone's keyboard, focused as it runs a command before its palette takes the focus */
+  const keeper = () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("aria-hidden", "true");
+    input.tabIndex = -1;
+    document.body.append(input);
+    return input;
+  };
+
+  it("keeps a field focused through SilverBullet's keeper of a phone's keyboard, then its palette, and gives it back from there", () => {
+    const sb = silverBullet();
+    const one = field(true);
+    registered(one);
+    one.focus();
+    const kept = keeper();
+    kept.focus();
+    expect(surfaces.keeps(kept)).toBe(true);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    sb.palette.focus();
+    // (A command picked in the palette by a tap)
+    press(sb.palette, true);
+    sb.palette.blur();
+    expect(surfaces.keeps(null)).toBe(true);
+    sb.content.focus();
+    expect(one.focused).toBe(2);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+  });
+
+  it("takes no field of the body's own for the keeper but a hidden one out of Tab's way", () => {
+    silverBullet();
+    const one = field();
+    registered(one);
+    const plain = document.createElement("input");
+    document.body.append(plain);
+    const kept = keeper();
+    expect(surfaces.keeps(kept)).toBe(true);
+    expect(surfaces.keeps(plain)).toBe(false);
+    // (Nor one hidden elsewhere than in the body itself)
+    const inside = keeper();
+    document.querySelector("#sb-main")!.append(inside);
+    expect(surfaces.keeps(inside)).toBe(false);
+  });
+
+  it("ends the hold of the keeper a while after SilverBullet blurs it, the keeper kept in the page; the field left then", () => {
+    vi.useFakeTimers();
+    try {
+      const sb = silverBullet();
+      const one = field();
+      registered(one);
+      one.focus();
+      const kept = keeper();
+      kept.focus();
+      vi.advanceTimersByTime(500);
+      expect(surfaces.keeps(null)).toBe(true);
+      // (Blurred, no palette after it: the focus at nothing)
+      kept.blur();
+      vi.advanceTimersByTime(1600);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(surfaces.keeps(null)).toBe(false);
+      sb.content.focus();
+      expect(one.focused).toBe(1);
+      expect(surfaces.focused.value.kind).toBe("page");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives back no field ended while the palette had the focus", () => {
     const sb = silverBullet();
     const one = field();

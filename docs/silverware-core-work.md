@@ -1339,12 +1339,6 @@ Editor 3). The rest of the plan leans on this step.
     them; what was typed in it is written once as it closes (2026-11-26;
     silverware-database/ui-tests/reload.spec.ts, "the peek kept open (known: closed)"). Expected kept once the peek's
     state is the core's (steps 6 and 10).
-  - On a phone, a command of SilverBullet's run from a grid's cell (the toolbar's popup's *Open Command Palette*
-    tapped) leaves the cell: SilverBullet focuses a hidden field of its own in the body first (its keyboard kept up,
-    where the pointer is not fine), which the core's editing surfaces do not take for its own element holding the focus,
-    so the palette's command acts on the page, `****` written at its start (the user, 2026-12-01; by the mouse it acts
-    on the cell) (2026-12-01; silverware-toolbar/ui-tests/touch.spec.ts, "… tapped, Open Command Palette tapped in its
-    popup, Show actions tapped in SilverBullet's palette: …"). Expected fixed at once (step 5's follow-up).
 
 ### 1. The core's skeleton (1 week)
 

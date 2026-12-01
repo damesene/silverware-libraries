@@ -1,55 +1,13 @@
-// The SilverBullet API Silverware Toolbar uses: in SilverBullet the core's host
-// and what the init page hands over of its own (host/silverbullet/index.ts
-// `bridgeOf`), so no SilverBullet internals are needed.
+// Silverware Toolbar's settings as configured: where each is (`PATHS`), the modules, the key, and the settings read
+// once it starts, through the platform's settings (in SilverBullet the core's host's: its configuration).
+import type { Platform } from "../../shared/platform.ts";
 import { favoriteItemOf, type FavoriteItem, type Favorites } from "./core/favorites.ts";
 import { defaultToolbars, type Toolbar, INPUTS, MAX_TOOLBARS, normalizedToolbars, type Placement, PLACEMENTS, type ShowWhen, SHOWS, validateToolbarName } from "./core/toolbars.ts";
 import { listOf } from "./lists.ts";
 import { migrate, VERSION_PATH } from "./migrations/index.ts";
 
-export type Bridge = {
-  // Silverware Icons' API where it is installed (`silverware.icons.api`; shared/icons.ts `iconsOf` reads it)
-  readonly icons?: unknown;
-  // The main selection: where it is in the page's text, and its text
-  readonly getSelection: () => Selection | Promise<Selection>;
-  readonly setSelection: (from: number, to: number) => unknown;
-  readonly replaceRange: (from: number, to: number, text: string) => unknown;
-  readonly getText: () => string | Promise<string>;
-  readonly flash: (message: string, type?: "info" | "error") => unknown;
-  // Optional: the keyboard back to the editor after the popup (else its editable area is focused)
-  readonly focus?: () => unknown;
-  // Optional: without it, settings keep their defaults
-  readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
-  // Optional, for the settings dialog: asks before closing it with changes (else the browser's confirm)
-  readonly confirm?: (message: string) => boolean | Promise<boolean>;
-  // Optional, for the settings dialog: settings saved into several blocks of where the user keeps them, in one write (in
-  // SilverBullet the configuration page as its Configuration Manager saves it; a part's `marker` the toolbar's own block)
-  readonly saveSettingsIn?: (parts: readonly { readonly values: Readonly<Record<string, unknown>>; readonly marker?: string }[]) => unknown;
-  // Optional: a store of its own instead of the configuration page (the playground's); values by path, undefined removes one
-  readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
-  // Optional: the page loaded anew, as a module turned on or off and the key need (else the window reloaded)
-  readonly reloadUI?: () => unknown;
-  // Optional: the document the settings are saved in, by its name as the user knows it (the core's host's: SilverBullet's configuration page)
-  readonly settingsDocument?: string;
-  // Optional, for the commands module: SilverBullet's commands (system.listCommands: definitions by name) and running one
-  readonly listCommands?: () => unknown;
-  readonly invokeCommand?: (name: string) => unknown;
-  // Optional, for actions that open a page: editor.navigate
-  readonly navigate?: (page: string) => unknown;
-  // Optional, for the slash module: the editor's completion started at the caret (editor.startCompletion)
-  readonly startCompletion?: () => unknown;
-  // Optional: one of SilverBullet's UI options (editor.getUiOption: `keyboardBar`, its bar over the on-screen keyboard)
-  readonly getUiOption?: (key: string) => unknown;
-  // Optional: the host's own toolbar by a selection, where it has one that can be turned off for every device: whether
-  // it is on, and its turning off (none: the host has none, or none to turn off)
-  readonly hostSelectionBar?: { readonly shown: () => unknown; readonly turnOff: () => unknown };
-};
-
-export type Selection = { readonly from: number; readonly to: number; readonly text: string };
-
-/** The bridge's functions it cannot work without, missing from what the init page gave */
-export function missingBridgeFunctions(bridge: Partial<Bridge>): string[] {
-  return (["getSelection", "setSelection", "replaceRange", "getText", "flash"] as const).filter((name) => typeof bridge[name] !== "function");
-}
+/** Where the settings are read from: the platform's settings (SilverBullet's configuration) */
+export type Configured = Pick<Platform["settings"], "get">;
 
 /** The modules: the parts that can be turned off with `silverware.toolbar.modules.<name>.enabled` (default on) */
 export const MODULE_NAMES = ["inline", "blocks", "clear", "commands", "slash", "keyboard", "gestures", "snippets", "emoji"] as const;
@@ -101,10 +59,10 @@ export type Settings = {
 };
 
 /** The settings as configured, each its default where it is not set or not valid */
-export async function readSettings(bridge: Bridge): Promise<Settings> {
+export async function readSettings(settings: Configured): Promise<Settings> {
   const configured = async (path: string, fallback: unknown) => {
     try {
-      return await bridge.getConfig?.(path, fallback);
+      return await settings.get(path, fallback);
     } catch {
       return fallback;
     }
@@ -126,9 +84,9 @@ export async function readSettings(bridge: Bridge): Promise<Settings> {
 }
 
 /** The key as configured (the command's: SilverBullet takes it as the init page defines the command) */
-export async function readShortcut(bridge: Bridge): Promise<string> {
+export async function readShortcut(settings: Configured): Promise<string> {
   try {
-    const key = await bridge.getConfig?.(PATHS.shortcut, DEFAULT_SHORTCUT);
+    const key = await settings.get(PATHS.shortcut, DEFAULT_SHORTCUT);
     return typeof key === "string" && key.trim() ? key : DEFAULT_SHORTCUT;
   } catch {
     return DEFAULT_SHORTCUT;

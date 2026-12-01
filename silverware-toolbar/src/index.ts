@@ -4,9 +4,10 @@
 import { applyLayers } from "../../shared/layers.ts";
 import { iconsOf } from "../../shared/icons.ts";
 import { host as coreHost, type Host } from "silverware-core";
-import { bridgeOf, hostCommands, type OwnBridge } from "./host/silverbullet/index.ts";
+import { hostCommands } from "./host/silverbullet/index.ts";
+import type { Own, ToolbarHost } from "./host.ts";
 import { actionsOf, customActionsAnew, defineCustomActions } from "./actions.ts";
-import { type Bridge, missingBridgeFunctions, OWN_MARKER, PATHS, readSettings, type Settings } from "./bridge.ts";
+import { OWN_MARKER, PATHS, readSettings, type Settings } from "./config.ts";
 import type { Action } from "./core/action.ts";
 import type { ItemKind } from "./core/items.ts";
 import { switchToolbarAction } from "./core/switch.ts";
@@ -23,8 +24,8 @@ const GLOBAL_KEY = "__silverwareToolbar";
 
 const slot = globalThis as unknown as Record<string, Controller | undefined>;
 
-// The bridge and the actions of the toolbar started last, for the settings dialog
-let current: { readonly bridge: Bridge; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
+// The host, what the init page handed over last and the actions of the toolbar started last, for the settings dialog
+let current: { readonly host: ToolbarHost; readonly own: Own; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
 let settingsDialog: SettingsDialog | undefined;
 
 // The core's host's events followed once per window (a module evaluated again stops those of before)
@@ -34,61 +35,50 @@ const EVENTS_KEY = "__silverwareToolbarEvents";
  * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the toolbar's own handed over (`own`);
  * SilverBullet ready followed from the host, once per window
  */
-export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+export function start(own: Own, given: Host | undefined = coreHost()): Promise<void> {
   if (!given) throw new Error("Silverware Toolbar: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
   held[EVENTS_KEY] = given.onReady(() => scriptsLoaded());
-  return init(bridgeOf(given, own));
+  return init(given, own);
 }
 
-/** Started on a bridge (SilverBullet's through `start`, the playground's own) */
-export async function init(bridge: Bridge): Promise<void> {
+/** Started on a host (SilverBullet's, the core's, through `start`; the playground's the core's test host) with what is its own */
+export async function init(host: ToolbarHost, own: Own = {}): Promise<void> {
   // The layers its style page lays its elements in (shared/layers.ts)
   applyLayers(document);
-  const missing = missingBridgeFunctions(bridge);
-  if (missing.length) {
-    console.error(`Silverware Toolbar: its bridge lacks ${missing.join(", ")}`);
-    return;
-  }
-  const read = await readSettings(bridge);
+  const read = await readSettings(host.platform.settings);
   // (A switch being written: the configuration read may not have it yet, the switch's toolbars count)
   const settings = pendingSwitch ? { ...read, toolbars: pendingSwitch } : read;
   const running = slot[GLOBAL_KEY];
-  // SilverBullet loads its configuration again (Library/Config saved) and hands a new bridge over: with the same settings
-  // the toolbar as it is takes it, a popup open staying open
+  // SilverBullet loads its configuration again (Library/Config saved) and the init page hands its own over anew: with the
+  // same settings the toolbar as it is takes it, a popup open staying open
   if (running && current && sameSettings(running, settings)) {
-    running.bridge = bridge;
+    running.own = own;
     // (Space Lua loaded again: commands may be new)
     running.reloaded();
-    current = { ...current, bridge };
+    current = { ...current, own };
     return;
   }
   // The one before stopped only now: init may be called again meanwhile (Space Lua loaded twice), each stops the last
   running?.stop();
-  // The editor's commands through the bridge this toolbar has now (SilverBullet hands a new one as it loads Space Lua
-  // again: the controller's); before it is made, the one given
-  let made: Controller | undefined;
-  const latest = () => made?.bridge ?? bridge;
   // What draws and picks the favourites' icons: Silverware Icons where it is installed, else its stand-in
-  const icons = iconsOf(bridge.icons);
+  const icons = iconsOf(own.icons);
   const { actions, kinds, refresh } = createModules(settings.modules, {
     icons,
-    // (A bridge without them: the first one's, which has them)
     // (SilverBullet's list read by the binding: the commands by name, those it hides marked)
-    ...(bridge.listCommands ? { listCommands: () => hostCommands((latest().listCommands ?? bridge.listCommands!)()) } : {}),
-    ...(bridge.invokeCommand ? { invokeCommand: (name: string) => (latest().invokeCommand ?? bridge.invokeCommand!)(name) } : {}),
+    listCommands: () => hostCommands(host.commands()),
+    invokeCommand: (name: string) => host.runCommand(name),
     wordAtCaret: settings.wordAtCaret,
   });
   // The toolbar's: those for a touch screen only where this is one (the settings get every action)
   const touch = touchScreen();
   const offered = () => actions().filter((action) => touch || !action.touchOnly);
-  const controller = new Controller(document, bridge, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(made?.bridge ?? bridge, toolbars), icons);
-  made = controller;
+  const controller = new Controller(document, host, own, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(host, toolbars), icons);
   slot[GLOBAL_KEY] = controller;
-  current = { bridge, actions, kinds };
+  current = { host, own, actions, kinds };
   controller.start();
-  if (Object.keys(settings.migrated).length) void writeMigrated(bridge, settings.migrated);
+  if (Object.keys(settings.migrated).length) void writeMigrated(host, settings.migrated);
 }
 
 // The toolbars of the last switch not written yet (a reload meanwhile reads them in place of the configuration's)
@@ -103,11 +93,9 @@ let switchQueued = false;
  * again and the toolbar started for it finds the settings it runs
  * (`sameSettings`, a switch not written yet counting), so it goes on as it is.
  * The toolbars alone: what else a migration changed is the migration's to
- * write. Where nothing can be written, the switch holds for this visit; a
- * failed write is said
+ * write. A failed write is said; the switch holds for this visit
  */
-function keepSwitched(bridge: Bridge, toolbars: readonly Toolbar[]): void {
-  if (!canSaveIn(bridge)) return;
+function keepSwitched(host: ToolbarHost, toolbars: readonly Toolbar[]): void {
   pendingSwitch = toolbars;
   if (switchQueued) return;
   switchQueued = true;
@@ -116,9 +104,9 @@ function keepSwitched(bridge: Bridge, toolbars: readonly Toolbar[]): void {
     const write = pendingSwitch;
     if (!write) return;
     try {
-      await saveSettings(bridge, { [PATHS.favorites]: toolbarsSetting(write) });
+      await saveSettings(host, { [PATHS.favorites]: toolbarsSetting(write) });
     } catch (e) {
-      void bridge.flash(`Silverware Toolbar: the toolbar switched to could not be kept (${String(e)})`, "error");
+      host.platform.ui.notify(`Silverware Toolbar: the toolbar switched to could not be kept (${String(e)})`, { type: "error" });
     } finally {
       // (A later switch meanwhile: its own write is queued, it stays pending)
       if (pendingSwitch === write) pendingSwitch = undefined;
@@ -141,14 +129,14 @@ let migrating = false;
 /**
  * Settings of an older model, migrated as they were read, written back with
  * the model's version, so they are migrated once (migrations/index.ts); where
- * nothing can be written, they are migrated again as they are read
+ * they could not be written, they are migrated again as they are read
  */
-async function writeMigrated(bridge: Bridge, values: Readonly<Record<string, unknown>>): Promise<void> {
-  if (migrating || !canSaveIn(bridge)) return;
+async function writeMigrated(host: ToolbarHost, values: Readonly<Record<string, unknown>>): Promise<void> {
+  if (migrating) return;
   migrating = true;
   try {
-    await queued(() => saveSettings(bridge, values));
-    void bridge.flash(`Silverware Toolbar: your settings were updated to its version ${String(values[PATHS.version])}${bridge.settingsDocument ? ` (${bridge.settingsDocument})` : ""}`, "info");
+    await queued(() => saveSettings(host, values));
+    host.platform.ui.notify(`Silverware Toolbar: your settings were updated to its version ${String(values[PATHS.version])}${host.settingsDocument ? ` (${host.settingsDocument})` : ""}`, { type: "info" });
   } catch (e) {
     console.error("Silverware Toolbar: the settings migrated could not be written", e);
   } finally {
@@ -159,11 +147,6 @@ async function writeMigrated(bridge: Bridge, values: Readonly<Record<string, unk
 /** Whether this is a touch screen (an on-screen keyboard to hide), as the toolbar starts */
 function touchScreen(): boolean {
   return !!globalThis.matchMedia?.("(pointer: coarse)").matches || (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
-}
-
-/** Whether settings can be saved through the bridge (the configuration page, or a store of its own) */
-function canSaveIn(bridge: Bridge): boolean {
-  return !!bridge.saveSettings || !!bridge.saveSettingsIn;
 }
 
 /** Whether the toolbar running has the settings read */
@@ -196,41 +179,36 @@ export function showActions(): void {
 /** The "Silverware Toolbar: Settings" command (the popup's last item too): the settings dialog */
 export async function openSettings(): Promise<void> {
   if (!current || settingsDialog?.isOpen) return;
-  const { bridge, actions, kinds } = current;
+  const { host, own, actions, kinds } = current;
   settingsDialog = new SettingsDialog({
     doc: document,
-    bridge,
-    icons: iconsOf(bridge.icons),
+    host,
+    own,
+    icons: iconsOf(own.icons),
     // The modules' and the core's own (the switch over the toolbars the dialog edits, … and the settings: favourites too)
     actions: (toolbars) => [...actions(), switchToolbarAction(toolbars, undefined, () => undefined), MORE_ACTION, SETTINGS_ACTION],
     kinds,
-    canSave: canSaveIn(bridge),
-    // Through the bridge handed over last: the host may run the init page again as the settings are saved (a new bridge
-    // then), and a bridge of before reads the settings as they were
-    save: (values) => queued(() => saveSettings(current?.bridge ?? bridge, values)),
-    // The toolbar started anew with them (favourites need no reload)
-    saved: () => void init(current?.bridge ?? bridge),
+    canSave: true,
+    save: (values) => queued(() => saveSettings(host, values)),
+    // The toolbar started anew with them (favourites need no reload), with what the init page handed over last (the host
+    // may run it again as the settings are saved)
+    saved: () => void init(host, current?.own ?? own),
   });
   await settingsDialog.open();
 }
 
 /**
- * Settings saved where SilverBullet keeps them: the configuration page, values in the
+ * Settings saved where SilverBullet keeps them, in one write: the configuration page, values in the
  * Configuration Manager's block (it shows them, Ctrl-,), the favourites in the
- * toolbar's own; or the bridge's own store (the playground's)
+ * toolbar's own (the core's host's; the playground's test host keeps the page in memory)
  */
-export async function saveSettings(bridge: Bridge, values: Readonly<Record<string, unknown>>): Promise<void> {
-  if (bridge.saveSettings) {
-    await bridge.saveSettings(values);
-    return;
-  }
-  if (!bridge.saveSettingsIn) throw new Error("no configuration page to save to");
+export async function saveSettings(host: Pick<ToolbarHost, "saveSettingsIn">, values: Readonly<Record<string, unknown>>): Promise<void> {
   // Tables (the toolbars) in the toolbar's own block, the rest in the Configuration Manager's; a setting taken out
   // (undefined: a key of before, migrated) out of either, wherever it was written
   const { [PATHS.favorites]: favorites, ...scalars } = values;
   const gone = Object.fromEntries(Object.entries(values).filter(([, value]) => value === undefined));
   const tables = { ...gone, ...(PATHS.favorites in values ? { [PATHS.favorites]: favorites } : {}) };
-  await bridge.saveSettingsIn([{ values: scalars }, { values: tables, marker: OWN_MARKER }]);
+  await host.saveSettingsIn([{ values: scalars }, { values: tables, marker: OWN_MARKER }]);
 }
 
 /**

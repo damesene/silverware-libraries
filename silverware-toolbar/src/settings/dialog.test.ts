@@ -1,19 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import type { Bridge } from "../bridge.ts";
+import { testHost } from "silverware-core/testing";
 import { gesturesModule } from "../modules/gestures.ts";
 import { snippetsModule } from "../modules/snippets.ts";
 import { SettingsDialog } from "./dialog.ts";
 
-const bridge = (uiOptions: Record<string, unknown>): Bridge => ({
-  getSelection: () => ({ from: 0, to: 0, text: "" }),
-  setSelection: () => undefined,
-  replaceRange: () => undefined,
-  getText: () => "",
-  flash: () => undefined,
-  getConfig: (_path, fallback) => fallback,
-  getUiOption: (name: string) => uiOptions[name],
-});
+/** The core's test host: SilverBullet's UI options, its configuration by path, the user's answer to a question */
+const hostOf = (uiOptions: Record<string, unknown>, config: Record<string, unknown> = {}, confirm = true) =>
+  testHost({ config, answers: { confirm }, overrides: { getUiOption: async (name: string) => uiOptions[name] } }).host;
 
 /** A touch screen (the main pointer coarse), as a phone */
 function byFinger(coarse: boolean): void {
@@ -21,7 +15,7 @@ function byFinger(coarse: boolean): void {
 }
 
 async function opened(uiOptions: Record<string, unknown>): Promise<SettingsDialog> {
-  const dialog = new SettingsDialog({ doc: document, bridge: bridge(uiOptions), actions: () => [], kinds: () => [], canSave: false, save: async () => undefined, saved: () => undefined });
+  const dialog = new SettingsDialog({ doc: document, host: hostOf(uiOptions), own: {}, actions: () => [], kinds: () => [], canSave: false, save: async () => undefined, saved: () => undefined });
   await dialog.open();
   return dialog;
 }
@@ -57,7 +51,8 @@ describe("The settings dialog's Favorites tab", () => {
     const favorites = [[{ type: "gesture", tap: { type: "snippet", icon: "💬" } }]];
     const dialog = new SettingsDialog({
       doc: document,
-      bridge: { ...bridge({}), getConfig: (path, fallback) => (path === "silverware.toolbar.favorites" ? [{ name: "Mine", useFor: ["click", "touch"], rows: favorites }] : fallback) },
+      host: hostOf({}, { "silverware.toolbar.favorites": [{ name: "Mine", useFor: ["click", "touch"], rows: favorites }] }),
+      own: {},
       actions: () => [],
       kinds,
       canSave: false,
@@ -92,7 +87,7 @@ describe("The settings dialog's saving", () => {
   it("writes the toolbars as { name, useFor, placement, show, rows } with the model's version, as it saves any", async () => {
     byFinger(false);
     let saved: Readonly<Record<string, unknown>> | undefined;
-    const dialog = new SettingsDialog({ doc: document, bridge: bridge({}), actions: () => [], kinds: () => [], canSave: true, save: async (values) => void (saved = values), saved: () => undefined });
+    const dialog = new SettingsDialog({ doc: document, host: hostOf({}), own: {}, actions: () => [], kinds: () => [], canSave: true, save: async (values) => void (saved = values), saved: () => undefined });
     await dialog.open();
     // Float (Click's, the one edited first): its first row's item removed
     document.querySelector<HTMLElement>('[data-swb-panel="toolbars"] [data-swb-item="0:0"] .swb-settings-remove')!.click();
@@ -108,8 +103,7 @@ describe("The settings dialog's saving", () => {
   it("makes, renames, uses and deletes lists: a new one used for nothing, a name taken refused, Click given to it, deleted back to the first", async () => {
     byFinger(false);
     let saved: Readonly<Record<string, unknown>> | undefined;
-    const confirm = () => true;
-    const dialog = new SettingsDialog({ doc: document, bridge: { ...bridge({}), confirm }, actions: () => [], kinds: () => [], canSave: true, save: async (values) => void (saved = values), saved: () => undefined });
+    const dialog = new SettingsDialog({ doc: document, host: hostOf({}, {}, true), own: {}, actions: () => [], kinds: () => [], canSave: true, save: async (values) => void (saved = values), saved: () => undefined });
     await dialog.open();
     const panel = () => document.querySelector('[data-swb-panel="toolbars"]')!;
     panel().querySelector<HTMLElement>(".swb-settings-toolbar-new")!.click();
@@ -136,7 +130,8 @@ describe("The settings dialog's item panel", () => {
     const favorites = [[{ id: "formats.bold" }, { id: "formats.italic" }, { id: "formats.code" }]];
     const dialog = new SettingsDialog({
       doc: document,
-      bridge: { ...bridge({}), getConfig: (path, fallback) => (path === "silverware.toolbar.favorites" ? [{ name: "Mine", useFor: ["click", "touch"], rows: favorites }] : fallback) },
+      host: hostOf({}, { "silverware.toolbar.favorites": [{ name: "Mine", useFor: ["click", "touch"], rows: favorites }] }),
+      own: {},
       actions: () => [],
       kinds: () => [],
       canSave: false,

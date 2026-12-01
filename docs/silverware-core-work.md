@@ -119,12 +119,12 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | silverware-chart/src/core/blocks.ts | its own reader of fenced blocks beside shared/pages/blocks.ts (their CRLF bodies differed: a write found no block, fixed by reading the shared one in `writeBlock`) | `codeBlocksOf` | done (2026-11-30): core/blocks.ts removed; the shared `codeBlocksAlike` (Chart, Database, the codeBlocks part) |
 | silverware-database/src/host/silverbullet/index.ts | two page writers (`PagesStore`'s and the binding's), and the conversion's block written by the host's writer (`pageWrites`) | one page writer; `codeBlocks.insert` | done (2026-11-30): one page writer; New database, Insert database and the conversion put their block in by `codeBlocks.insert`, the init page's `insertAtCursor` gone |
 | silverware-table/src/controller.ts, core/binding.ts, store/markdown/store.ts | the page writer made inside the markdown store, its `DocumentWriter` carried through the controller and the store's context | the binding making the page writer and handing it to the store | 11, or with Table's insertions (step 4, unit 3) where cheaper |
-| `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
+| `bridge.ts` and the binding's `bridgeOf` of Assets, Chart, Layout, Tags, Toolbar (Toolbar's done, 2026-12-01: step 5, unit 6; Table's `Bridge` is a test and playground adapter of its `TablePlatform` alone; Editor's two members are its own) | a `Bridge` of its own, made of the core's host member by member, its optional members there only for hand-made bridges, `listOf` again (Chart, Tags, Table) | the plugin's code taking `Pick<Host, …>` and what is truly its own (`Own`: other plugins' APIs, Toolbar's `startCompletion` and `hostSelectionBar`, Table's `evalExpression`); `bridge.ts`, `bridgeOf`, `missingBridgeFunctions`, `readSettings(bridge)` removed | the order below |
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
 | shared/popupmenu.ts, silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
-| a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; the other plugins' tests and playground pages follow, each with its item 3 below |
+| a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
 1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above). Done (2026-11-30).
@@ -143,7 +143,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 5 done (unit 5 2026-12-01); unit 6 next |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 6 done (units 5 and 6 2026-12-01); unit 7 next |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -163,7 +163,38 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
-- **Step 5, unit 5: editing surfaces in the core (2026-12-01)**. Next: unit 6, Silverware Toolbar without its `Bridge`.
+- **Step 5, unit 6: Silverware Toolbar without its `Bridge` (2026-12-01)**. Next: unit 7, the suites whole.
+  (1) The toolbar takes Silverware Core's host whole (`ToolbarHost`, src/host.ts: `Pick<Host, "platform" | "writer" |
+  "saveSettingsIn" | "settingsDocument" | "commands" | "runCommand" | "uiOption">`) and what its init page hands over of
+  its own (`Own`: Silverware Icons' API, `startCompletion`, `hostSelectionBar`; the init page unchanged): `start(own,
+  host)`, `init(host, own)`. src/bridge.ts is gone: what was not the bridge (the modules, `PATHS`, `OWN_MARKER`, the
+  settings read, `readSettings` and `readShortcut` now of the platform's settings) is src/config.ts; `bridgeOf`,
+  `OwnBridge`, `missingBridgeFunctions` and the playground's own `saveSettings` path are gone; the binding keeps
+  `hostCommands` (and dom.ts). The controller reads and writes the page through the host (its editor's selection, text,
+  select and focus; `writer.replace`, still its editing tool alone), tells the user by `ui.notify`, runs commands by
+  `runCommand`, opens pages by `editor.open`; the one it runs takes a new `Own` on a load of Space Lua with the same
+  settings (`Controller.own`), where it took a new bridge (the host's members call the last load's API, as the bridge's
+  `latest()` did). The dialog asks by `ui.ask`, reloads by `ui.reload`, reads the keyboard bar by `uiOption` and turns
+  it off by `runCommand`. `canSaveIn` went (always true). scripts/pagewrites.test.ts' entry of the toolbar's bridge is
+  gone. (2) Its tests on the core's test host: config.test.ts (was bridge.test.ts, the settings read of a configuration
+  by path; the tests of `missingBridgeFunctions` and of a bridge without `getConfig` went with them), controller.test.ts
+  and dialog.test.ts, and index.test.ts (was the binding's test of `bridgeOf`): the settings saved in one write, settings
+  of an older model written back with the notification naming Library/Config, `Own` taken by the toolbar running, the
+  host's commands read. (3) The playground (playground/toolbar.ts) on the test host: its CodeMirror editor handed to the
+  test host's API by `overrides` (text, selection, edits, focus, notifications, the browser's confirm, a reload, a page
+  opened said, a few commands); its store (`silverware.toolbar.playground.settings`, values by path, which the UI
+  tests set and read) written into the configuration page in memory as it starts and read back after each save, so a
+  value goes through Lua as in SilverBullet (an empty list comes back an empty table). Differences of the playground
+  alone, no test reading them: the migration's notification names Library/Config; a key of spaces is the default, as
+  in SilverBullet. The key read before the editor is made (`readShortcut`, a top-level await). Own ways found: none
+  new. One review by a fresh agent: no behaviour changed in SilverBullet; fixed: a store that is no object of settings
+  read as none (the page started no editor), the dialog's answer made a boolean, index.test.ts' controller slot
+  cleared between tests and the first controller's `Own` checked, the docs. Runs: verify 3502 passed; `test:ui` of the
+  toolbar 77 passed and its known `test.fail` (13:40 to 13:42 CET; a first run failed the switch's test, which reads the
+  playground's store: fixed by the store kept as values by path); `test:ui:sb` of the toolbar whole 93 passed and its
+  2 known `test.fail` (13:42 to 13:48 CET); after the review's fixes (the dialog, the playground, a test): `test:ui:sb` of cross-plugin and the toolbar's settings.spec.ts 35 passed and 3 known `test.fail` (13:48 to 13:50 CET), `test:ui` of the toolbar 77 passed and its known one (13:50 to 13:53 CET).
+
+- **Step 5, unit 5: editing surfaces in the core (2026-12-01)**. Next: unit 6, Silverware Toolbar without its `Bridge` (done, above).
   (1) A UI scenario of today first (silverware-toolbar/ui-tests/surface.spec.ts, "SilverBullet's command palette opened
   from it"): a grid's cell edited, the palette opened from it by the toolbar's command *Open Command Palette* (its own
   key is kept from a cell; a press on the top bar's Run command button leaves the cell as any press beside it, Layout's

@@ -14,7 +14,8 @@ import { settingRow, switchControl } from "../../../shared/controls.ts";
 import { type Dialog, Dialogs } from "../../../shared/dialog.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { tabs } from "../../../shared/tabs.ts";
-import { type Bridge, DEFAULT_SHORTCUT, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, type ModuleName, PATHS, readSettings, readShortcut } from "../bridge.ts";
+import { DEFAULT_SHORTCUT, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, type ModuleName, PATHS, readSettings, readShortcut } from "../config.ts";
+import type { Own, ToolbarHost } from "../host.ts";
 import { type Action, type ActionParam, withArgs } from "../core/action.ts";
 import { type FavoriteItem, type Favorites, hasAction, pinOf, isActionItem, isKindItem, isSeparator, type KindItem, MAX_ICON, MAX_WIDTH, MIN_WIDTH, OWN_ICON, type Pin, type Show as ItemShow, slotItemOf, slotOf, widthOf } from "../core/favorites.ts";
 import type { ItemField, ItemKind, ItemSlot } from "../core/items.ts";
@@ -42,7 +43,10 @@ const KEYBOARD_BAR_COMMAND = "Editor: Toggle Keyboard Bar";
 
 export type SettingsContext = {
   readonly doc: Document;
-  readonly bridge: Bridge;
+  // Silverware Core's host: the settings read, the user asked and told, the host's UI option and command (its keyboard bar), the page loaded anew
+  readonly host: Pick<ToolbarHost, "platform" | "uiOption" | "runCommand">;
+  // What the init page hands over of its own (SilverBullet's own toolbar by a selection)
+  readonly own: Pick<Own, "hostSelectionBar">;
   // Every action offered now (the modules turned on, the custom ones, the core's), over the toolbars edited (the
   // switch of toolbars offering and naming them: made or renamed here, before they are saved)
   readonly actions: (toolbars: readonly Toolbar[]) => readonly Action[];
@@ -89,7 +93,7 @@ export class SettingsDialog {
   private naming: { readonly toolbar: number; readonly text: string; readonly problem: string } | undefined;
   // SilverBullet's keyboard bar on, on a touch screen: the docked toolbar goes over it, its turning off offered
   private keyboardBar = false;
-  // The host's own toolbar by a selection on (`bridge.hostSelectionBar`)
+  // The host's own toolbar by a selection on (`own.hostSelectionBar`)
   private hostBar = false;
 
   constructor(private readonly context: SettingsContext) {
@@ -111,11 +115,11 @@ export class SettingsDialog {
   /** Reads the settings as configured now and shows them */
   async open(): Promise<void> {
     if (this.isOpen) return;
-    const { bridge } = this.context;
-    const settings = await readSettings(bridge);
+    const { settings: configured } = this.context.host.platform;
+    const settings = await readSettings(configured);
     const modules = Object.fromEntries(MODULE_NAMES.map((name) => [name, settings.modules.has(name)])) as Record<ModuleName, boolean>;
     this.migrated = settings.migrated;
-    this.initial = { shortcut: await readShortcut(bridge), wordAtCaret: settings.wordAtCaret, toolbars: settings.toolbars, modules };
+    this.initial = { shortcut: await readShortcut(configured), wordAtCaret: settings.wordAtCaret, toolbars: settings.toolbars, modules };
     // The toolbar this device shows first
     this.toolbarIndex = Math.max(0, settings.toolbars.indexOf(toolbarFor(settings.toolbars, inputOf(this.context.doc.defaultView))));
     this.naming = undefined;
@@ -139,8 +143,9 @@ export class SettingsDialog {
 
   /** A question answered yes or no: SilverBullet's confirm, else the browser's */
   private async ask(question: string): Promise<boolean> {
-    const { bridge, doc } = this.context;
-    return bridge.confirm ? await bridge.confirm(question) : doc.defaultView!.confirm(question);
+    const { host, doc } = this.context;
+    const { ui } = host.platform;
+    return ui.ask ? Boolean(await ui.ask(question)) : doc.defaultView!.confirm(question);
   }
 
   private el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -239,10 +244,10 @@ export class SettingsDialog {
 
   /** Whether SilverBullet's keyboard bar is on, on a touch screen (its UI option; a release without it: off) */
   private async keyboardBarOn(): Promise<boolean> {
-    const { bridge, doc } = this.context;
-    if (!bridge.getUiOption || !doc.defaultView?.matchMedia?.("(pointer: coarse)").matches) return false;
+    const { host, doc } = this.context;
+    if (!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches) return false;
     try {
-      return (await bridge.getUiOption("keyboardBar")) === true;
+      return (await host.uiOption("keyboardBar")) === true;
     } catch {
       return false;
     }
@@ -250,7 +255,7 @@ export class SettingsDialog {
 
   /** Whether the host's own toolbar by a selection is on, on a computer, where the host draws it (none to ask: off) */
   private async hostBarOn(): Promise<boolean> {
-    const host = this.context.bridge.hostSelectionBar;
+    const host = this.context.own.hostSelectionBar;
     if (!host || this.context.doc.defaultView?.matchMedia?.("(pointer: coarse)").matches) return false;
     try {
       return (await host.shown()) === true;
@@ -261,18 +266,18 @@ export class SettingsDialog {
 
   /** The host's own toolbar by a selection is on: hidden (one toolbar by the selection), its turning off offered, so it is not drawn at all */
   private hostBarNote(): HTMLElement {
-    const { bridge, doc } = this.context;
+    const { host, own, doc } = this.context;
     const card = this.el("div", `${BASE}-card ${BASE}-advice`);
     card.dataset.swbAdvice = "host-selection-bar";
     const hint = "Silverware Toolbar hides it, so one toolbar shows by the text you select; turned off, SilverBullet does not draw it at all. For every device (SilverBullet's Configuration turns it on again).";
     const control = this.button(`${BASE}-advice-button`, "Turn it off", () => {
       void (async () => {
         try {
-          await bridge.hostSelectionBar!.turnOff();
+          await own.hostSelectionBar!.turnOff();
           this.hostBar = false;
           card.remove();
         } catch (e) {
-          void bridge.flash(`Silverware Toolbar: SilverBullet's toolbar by the selection could not be turned off (${String(e)})`, "error");
+          host.platform.ui.notify(`Silverware Toolbar: SilverBullet's toolbar by the selection could not be turned off (${String(e)})`, { type: "error" });
         }
       })();
     });
@@ -282,22 +287,20 @@ export class SettingsDialog {
 
   /** SilverBullet's keyboard bar is on: one bar over the keyboard is enough, its turning off offered (on this device, at once: its own command) */
   private keyboardBarNote(): HTMLElement {
-    const { bridge, doc } = this.context;
+    const { host, doc } = this.context;
     const card = this.el("div", `${BASE}-card ${BASE}-advice`);
     const hint = "It shows over the keyboard too: the docked toolbar goes over it. Turned off here, on this device, at once (SilverBullet's command Editor: Toggle Keyboard Bar turns it on again).";
-    const control = bridge.invokeCommand
-      ? this.button(`${BASE}-advice-button`, "Turn it off", () => {
-          void (async () => {
-            try {
-              await bridge.invokeCommand!(KEYBOARD_BAR_COMMAND);
-              this.keyboardBar = false;
-              card.remove();
-            } catch (e) {
-              void bridge.flash(`Silverware Toolbar: SilverBullet's keyboard bar could not be turned off (${String(e)})`, "error");
-            }
-          })();
-        })
-      : this.el("span");
+    const control = this.button(`${BASE}-advice-button`, "Turn it off", () => {
+      void (async () => {
+        try {
+          await host.runCommand(KEYBOARD_BAR_COMMAND);
+          this.keyboardBar = false;
+          card.remove();
+        } catch (e) {
+          host.platform.ui.notify(`Silverware Toolbar: SilverBullet's keyboard bar could not be turned off (${String(e)})`, { type: "error" });
+        }
+      })();
+    });
     card.append(settingRow(doc, BASE, "SilverBullet's keyboard bar is on", hint, control));
     return card;
   }
@@ -1566,14 +1569,15 @@ export class SettingsDialog {
       await this.context.save(changed);
     } catch (e) {
       this.saving = false;
-      void this.context.bridge.flash(`Silverware Toolbar: the settings could not be saved (${String(e)})`, "error");
+      this.context.host.platform.ui.notify(`Silverware Toolbar: the settings could not be saved (${String(e)})`, { type: "error" });
       this.update();
       return;
     }
     this.saving = false;
     this.close();
     if (reload) {
-      if (this.context.bridge.reloadUI) await this.context.bridge.reloadUI();
+      const { ui } = this.context.host.platform;
+      if (ui.reload) await ui.reload();
       else this.context.doc.defaultView?.location.reload();
       return;
     }

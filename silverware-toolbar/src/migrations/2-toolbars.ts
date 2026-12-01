@@ -42,7 +42,7 @@ export const toolbars: Migration = {
     const [touchValue, touchOn, placement, placementTouch, show, showTouch] = before;
     const touch = rowsOf(touchValue);
     const gestures = (await read(GESTURES)) !== false;
-    // As the settings of before read them (bridge.ts readSettings then)
+    // As the settings of before read them (readSettings then)
     const clickRows = click ?? DEFAULT_FAVORITES;
     const touchRows = touch ?? (gestures ? DEFAULT_TOUCH_FAVORITES : undefined);
     const touchShown = (touchOn == null ? !(click && !touch) : touchOn !== false) && !!touchRows;

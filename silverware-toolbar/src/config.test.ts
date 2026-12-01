@@ -1,53 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { type Bridge, DEFAULT_SHORTCUT, missingBridgeFunctions, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, readSettings, readShortcut } from "./bridge.ts";
+import { type SilverBulletApi, testHost } from "silverware-core/testing";
+import { DEFAULT_SHORTCUT, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, readSettings, readShortcut } from "./config.ts";
 import initPage from "../silverware-toolbar-init.md?raw";
 import { DEFAULT_FAVORITES, DEFAULT_TOUCH_FAVORITES } from "./core/favorites.ts";
 import { defaultToolbars } from "./core/toolbars.ts";
 
-const bridge = (config: Record<string, unknown>, extra: Partial<Bridge> = {}): Bridge => ({
-  getSelection: () => ({ from: 0, to: 0, text: "" }),
-  setSelection: () => undefined,
-  replaceRange: () => undefined,
-  getText: () => "",
-  flash: () => undefined,
-  getConfig: (path, fallback) => (path in config ? config[path] : fallback),
-  ...extra,
-});
+/** The settings as the core's test host reads them, of a configuration by path (`overrides`: SilverBullet's API's members replaced) */
+const configured = (config: Record<string, unknown>, overrides: Partial<SilverBulletApi> = {}) => testHost({ config, overrides }).host.platform.settings;
 
 /** One toolbar configured, used for both ways of working */
 const one = (rows: unknown) => ({ "silverware.toolbar.favorites": [{ name: "Mine", useFor: ["click", "touch"], rows }] });
 /** The rows of the first toolbar read */
-const rowsOf = async (config: Record<string, unknown>) => (await readSettings(bridge(config))).toolbars[0]!.rows;
+const rowsOf = async (config: Record<string, unknown>) => (await readSettings(configured(config))).toolbars[0]!.rows;
 
 describe("Settings", () => {
   it("are the defaults where nothing is configured, every module on: a toolbar by the selection for Click, one docked for Touch", async () => {
-    const settings = await readSettings(bridge({}));
+    const settings = await readSettings(configured({}));
     expect(settings.toolbars).toEqual(defaultToolbars());
     expect(settings.toolbars.map((list) => [list.name, list.useFor])).toEqual([["Float", ["click"]], ["Docked", ["touch"]]]);
     expect(settings.toolbars[0]!.rows).toEqual(DEFAULT_FAVORITES);
     expect(settings.toolbars[1]!.rows).toEqual(DEFAULT_TOUCH_FAVORITES);
     expect([...settings.modules]).toEqual([...MODULE_NAMES]);
     // Without the Gestures module the docked one shows none of them: the first for both
-    expect((await readSettings(bridge({ "silverware.toolbar.modules.gestures.enabled": false }))).toolbars.map((list) => list.useFor)).toEqual([["click", "touch"], []]);
+    expect((await readSettings(configured({ "silverware.toolbar.modules.gestures.enabled": false }))).toolbars.map((list) => list.useFor)).toEqual([["click", "touch"], []]);
   });
 
   it("take what is configured, a module turned off left out; what is not valid is its default", async () => {
-    const settings = await readSettings(bridge({ ...one([[{ id: "formats.bold" }]]), "silverware.toolbar.modules.clear.enabled": false }));
+    const settings = await readSettings(configured({ ...one([[{ id: "formats.bold" }]]), "silverware.toolbar.modules.clear.enabled": false }));
     expect(settings.toolbars).toEqual([{ name: "Mine", useFor: ["click", "touch"], placement: "selection", show: "selection", rows: [[{ id: "formats.bold" }]] }]);
     expect(settings.modules.has("clear")).toBe(false);
-    expect((await readSettings(bridge(one([1, 2])))).toolbars).toEqual(defaultToolbars());
+    expect((await readSettings(configured(one([1, 2])))).toolbars).toEqual(defaultToolbars());
     // The rows of before (the model of 1): migrated to toolbars, said to be written back with the version
-    const before = await readSettings(bridge({ "silverware.toolbar.favorites": [[{ id: "formats.bold" }]] }));
+    const before = await readSettings(configured({ "silverware.toolbar.favorites": [[{ id: "formats.bold" }]] }));
     expect(before.toolbars.map((toolbar) => [toolbar.name, toolbar.useFor, toolbar.rows])).toEqual([["Float", ["click"], [[{ id: "formats.bold" }]]], ["Docked", ["touch"], [[{ id: "formats.bold" }]]]]);
     expect(before.migrated["silverware.toolbar.version"]).toBe(2);
   });
 
   it("read lists leniently: a name taken, one without a name or rows, more than 5 left out; what each is used for normalized", async () => {
     const list = (name: unknown, useFor?: unknown) => ({ name, ...(useFor === undefined ? {} : { useFor }), rows: [[{ id: "formats.bold" }]] });
-    const settings = await readSettings(bridge({ "silverware.toolbar.favorites": [list(" A ", ["click", "pen"]), list("a", ["touch"]), list(3), { name: "No rows" }, list("B", ["click", "touch"]), list("C"), list("D"), list("E"), list("F")] }));
+    const settings = await readSettings(configured({ "silverware.toolbar.favorites": [list(" A ", ["click", "pen"]), list("a", ["touch"]), list(3), { name: "No rows" }, list("B", ["click", "touch"]), list("C"), list("D"), list("E"), list("F")] }));
     expect(settings.toolbars.map((one) => [one.name, one.useFor])).toEqual([["A", ["click"]], ["B", ["touch"]], ["C", []], ["D", []], ["E", []]]);
     // None used for a way of working: the first is
-    expect((await readSettings(bridge({ "silverware.toolbar.favorites": [list("A"), list("B", ["touch"])] }))).toolbars.map((one) => one.useFor)).toEqual([["click"], ["touch"]]);
+    expect((await readSettings(configured({ "silverware.toolbar.favorites": [list("A"), list("B", ["touch"])] }))).toolbars.map((one) => one.useFor)).toEqual([["click"], ["touch"]]);
   });
 
   it("take a list handed over from Lua as an object of 1, 2, …", async () => {
@@ -103,15 +97,10 @@ describe("Settings", () => {
     expect(await rowsOf(one([[gesture, { type: "gesture", show: "big" }, { type: "" }]]))).toEqual([[gesture]]);
   });
 
-  it("are the defaults when reading them fails, or without getConfig", async () => {
-    const failing = bridge({}, { getConfig: () => Promise.reject(new Error("no config")) });
+  it("are the defaults when reading them fails", async () => {
+    const failing = configured({}, { getConfig: () => Promise.reject(new Error("no config")) });
     expect((await readSettings(failing)).toolbars).toEqual(defaultToolbars());
-    const { getConfig: _, ...without } = bridge({});
-    expect((await readSettings(without)).toolbars).toEqual(defaultToolbars());
-  });
-
-  it("names what the init page did not hand over", () => {
-    expect(missingBridgeFunctions({ getText: () => "" })).toEqual(["getSelection", "setSelection", "replaceRange", "flash"]);
+    expect(await readShortcut(failing)).toBe(DEFAULT_SHORTCUT);
   });
 });
 
@@ -140,19 +129,19 @@ describe("The init page", () => {
   });
 
   it("read where and when each toolbar shows: Float by the selection after selecting text, Docked at the bottom always; unknown or none: by the selection, after selecting text", async () => {
-    expect((await readSettings(bridge({}))).toolbars.map((list) => [list.name, list.placement, list.show])).toEqual([["Float", "selection", "selection"], ["Docked", "bottom", "always"]]);
-    const read = await readSettings(bridge({ "silverware.toolbar.favorites": [{ name: "A", useFor: ["click"], placement: "top", show: "always", rows: [] }, { name: "B", placement: "auto", show: "mobile", rows: [] }] }));
+    expect((await readSettings(configured({}))).toolbars.map((list) => [list.name, list.placement, list.show])).toEqual([["Float", "selection", "selection"], ["Docked", "bottom", "always"]]);
+    const read = await readSettings(configured({ "silverware.toolbar.favorites": [{ name: "A", useFor: ["click"], placement: "top", show: "always", rows: [] }, { name: "B", placement: "auto", show: "mobile", rows: [] }] }));
     expect(read.toolbars.map((list) => [list.placement, list.show])).toEqual([["top", "always"], ["selection", "selection"]]);
   });
 
   it("read a word at the caret as if selected: on by default", async () => {
-    expect((await readSettings(bridge({}))).wordAtCaret).toBe(true);
-    expect((await readSettings(bridge({ "silverware.toolbar.wordAtCaret": false }))).wordAtCaret).toBe(false);
+    expect((await readSettings(configured({}))).wordAtCaret).toBe(true);
+    expect((await readSettings(configured({ "silverware.toolbar.wordAtCaret": false }))).wordAtCaret).toBe(false);
   });
 
   it("read the key as configured; an empty one or not a text is the default", async () => {
-    expect(await readShortcut(bridge({ "silverware.toolbar.shortcut": "Alt-k" }))).toBe("Alt-k");
-    expect(await readShortcut(bridge({ "silverware.toolbar.shortcut": " " }))).toBe(DEFAULT_SHORTCUT);
-    expect(await readShortcut(bridge({ "silverware.toolbar.shortcut": 3 }))).toBe(DEFAULT_SHORTCUT);
+    expect(await readShortcut(configured({ "silverware.toolbar.shortcut": "Alt-k" }))).toBe("Alt-k");
+    expect(await readShortcut(configured({ "silverware.toolbar.shortcut": " " }))).toBe(DEFAULT_SHORTCUT);
+    expect(await readShortcut(configured({ "silverware.toolbar.shortcut": 3 }))).toBe(DEFAULT_SHORTCUT);
   });
 });

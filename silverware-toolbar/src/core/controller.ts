@@ -20,7 +20,8 @@ import type { EditingSurface } from "../../../shared/editor.ts";
 import { keyMatches } from "../../../shared/keys.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
-import { type Bridge, readShortcut, type Settings } from "../bridge.ts";
+import { readShortcut, type Settings } from "../config.ts";
+import type { Own, ToolbarHost } from "../host.ts";
 import { pageDom } from "./page.ts";
 import { page, surfaces } from "silverware-core";
 import { ICONS } from "../icons.ts";
@@ -41,7 +42,7 @@ import { SelectionWatcher } from "./selection.ts";
 
 type State = { readonly active: boolean; readonly enabled: boolean };
 
-/** What the toolbar reads and writes: the page's editor (the bridge), or an editing surface */
+/** What the toolbar reads and writes: the page's editor (the core's host's), or an editing surface */
 type Target = {
   getSelection(): { readonly from: number; readonly to: number } | Promise<{ readonly from: number; readonly to: number }>;
   getText(): string | Promise<string>;
@@ -114,8 +115,10 @@ export class Controller {
 
   constructor(
     readonly doc: Document,
-    // Handed over anew when SilverBullet loads its configuration again (the settings the same)
-    public bridge: Bridge,
+    // Silverware Core's host: the page's editor, the user, the host's commands
+    private readonly host: ToolbarHost,
+    // What the init page hands over of its own, anew when SilverBullet loads its configuration again (the settings the same)
+    public own: Own,
     // (Its toolbars changed by a switch, the rest as read)
     public settings: Settings,
     // The actions offered, asked for each time they show (definitions made later count)
@@ -152,7 +155,7 @@ export class Controller {
   start(): void {
     const win = this.doc.defaultView!;
     this.watcher.start();
-    void readShortcut(this.bridge).then((key) => (this.shortcut = key));
+    void readShortcut(this.host.platform.settings).then((key) => (this.shortcut = key));
     win.addEventListener("keydown", this.onKey, true);
     win.addEventListener("mousedown", this.onPress, true);
     win.addEventListener("scroll", this.onScroll, { capture: true, passive: true });
@@ -370,7 +373,17 @@ export class Controller {
    * page's editor
    */
   private target(surface = this.field()): Target {
-    if (!surface) return this.bridge;
+    if (!surface) {
+      const { editor } = this.host.platform;
+      return {
+        getSelection: () => editor.selection!(),
+        getText: () => editor.text(),
+        setSelection: (from, to) => editor.select!(from, to),
+        // (The page's text written as the user would: the toolbar's editing tool)
+        replaceRange: (from, to, text) => this.host.writer.replace(from, to, text),
+        focus: () => editor.focus!(),
+      };
+    }
     return {
       getSelection: () => surface.getSelection(),
       getText: () => surface.getText(),
@@ -393,10 +406,11 @@ export class Controller {
   /** The selection's context, read anew (undefined: reading failed) */
   private async read(): Promise<Context | undefined> {
     try {
-      const target = this.target();
+      const field = this.field();
+      const target = this.target(field);
       const selection = await target.getSelection();
       const text = await target.getText();
-      return { ...contextOf(text, selection.from, selection.to), ...(target !== this.bridge ? { inField: true } : {}) };
+      return { ...contextOf(text, selection.from, selection.to), ...(field ? { inField: true } : {}) };
     } catch (e) {
       console.error("Silverware Toolbar: could not read the selection", e);
       return undefined;
@@ -536,7 +550,7 @@ export class Controller {
       const change = action.edit(context, NO_ARGS);
       if (change) await this.write(change, context);
     } catch (e) {
-      void this.bridge.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+      this.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
     }
     this.focusEditor();
     // The toolbar shows what the change made (a format now on), once the editor has the selection set
@@ -580,7 +594,7 @@ export class Controller {
         const change = edit(context);
         if (change) await this.write(change, context);
       } catch (e) {
-        void this.bridge.flash(`Silverware Toolbar: writing failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+        this.flash(`Silverware Toolbar: writing failed: ${e instanceof Error ? e.message : String(e)}`, "error");
       }
     }
     this.focusEditor();
@@ -591,26 +605,23 @@ export class Controller {
   private async perform(action: Action, context: Context): Promise<void> {
     this.hideBar();
     this.focusEditor();
-    const { bridge } = this;
+    const { host, own } = this;
     const field = this.field();
     const target = this.target(field);
     // (SilverBullet's completion is its editor's alone)
-    const surface = target !== bridge;
+    const surface = !!field;
     // The selection set again once the editor has the keyboard back (from the popup's search): a phone did not show
     // it selected again by itself, which an action done on it (the keyboard hidden) then lost
     await new Promise((resolve) => this.doc.defaultView!.requestAnimationFrame(resolve));
     await target.setSelection(context.from, context.to);
     const missing = (what: string) => new Error(`the init page did not hand over ${what}`);
     const editor: ActionEditor = {
-      invokeCommand: async (name) => {
-        if (!bridge.invokeCommand) throw missing("invokeCommand");
-        await bridge.invokeCommand(name);
-      },
+      invokeCommand: (name) => host.runCommand(name),
       navigate: async (page) => {
-        if (!bridge.navigate) throw missing("navigate");
-        await bridge.navigate(page);
+        if (!host.platform.editor.open) throw new Error("the host opens no page here");
+        await host.platform.editor.open(page);
       },
-      flash: (message, type) => void bridge.flash(message, type),
+      flash: (message, type) => this.flash(message, type),
       select: (from, to) => void target.setSelection(from, to),
       // (The selection set again once the keyboard has gone: a phone may drop it as it goes)
       hideKeyboard: () =>
@@ -624,16 +635,16 @@ export class Controller {
       },
       startCompletion: async () => {
         if (surface) throw new Error("completion is the page's editor's alone");
-        if (!bridge.startCompletion) throw missing("startCompletion");
-        await bridge.startCompletion();
+        if (!own.startCompletion) throw missing("startCompletion");
+        await own.startCompletion();
       },
-      completes: !surface && !!bridge.startCompletion,
+      completes: !surface && !!own.startCompletion,
       ...(surface && field ? { field } : {}),
     };
     try {
       await action.perform!(context, editor, NO_ARGS);
     } catch (e) {
-      void this.bridge.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+      this.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
     }
     this.doc.defaultView!.requestAnimationFrame(() => void this.again());
   }
@@ -643,7 +654,7 @@ export class Controller {
     const { text, select: marks } = marked(change.insert);
     const target = this.target();
     if ((await target.getText()) !== context.text) {
-      void this.bridge.flash("Silverware Toolbar: the page changed meanwhile, nothing was written: try again", "error");
+      this.flash("Silverware Toolbar: the page changed meanwhile, nothing was written: try again", "error");
       return;
     }
     await target.replaceRange(change.from, change.to, text);
@@ -676,6 +687,11 @@ export class Controller {
     const target = this.target();
     if (target.focus) void target.focus();
     else this.doc.querySelector<HTMLElement>(pageDom().contentSelector)?.focus({ preventScroll: true });
+  }
+
+  /** The user told (the host's notification) */
+  private flash(message: string, type?: "info" | "error"): void {
+    this.host.platform.ui.notify(message, type ? { type } : undefined);
   }
 
   private hideBar(keepRoom = false): void {

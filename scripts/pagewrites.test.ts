@@ -22,7 +22,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "silverware-table/src/bridge.ts: writePage": "until the bridge's removal: the bridge, into the binding",
   "silverware-tags/src/bridge.ts: replaceRange": "until the bridge's removal: the bridge, into the binding",
   "silverware-tags/src/bridge.ts: writePage": "until the bridge's removal: the bridge, into the binding",
-  "silverware-toolbar/src/bridge.ts: replaceRange": "until the bridge's removal: the bridge, into the binding",
   // The bridge's edit handed to Silverware Chart's page writer (its `init` takes a bridge: a test's, the playground's)
   "silverware-chart/src/index.ts: replaceRange": "until the bridge's removal: the bridge's edit handed to the controller's page writer, into the binding",
   // The editing tools, for good: the user's text changed in the surface edited, as the user would

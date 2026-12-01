@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Bridge, Settings } from "../bridge.ts";
+import { type TestHost, testHost } from "silverware-core/testing";
+import type { Settings } from "../config.ts";
 import { Controller, MORE_ACTION } from "./controller.ts";
 import type { Toolbar } from "./toolbars.ts";
 // (SilverBullet's page as the binding tells it, as it loads)
@@ -22,14 +23,9 @@ const HEIGHT = 48;
 
 const placed = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 0, right - left, 700));
 
-function bridgeOf(): Bridge {
-  return {
-    getSelection: vi.fn(() => ({ from: 0, to: 0, text: "" })),
-    setSelection: () => {},
-    replaceRange: () => {},
-    getText: () => "",
-    flash: () => {},
-  };
+/** The core's test host, an empty page open, its selection read by a spy */
+function hostOf(): TestHost {
+  return testHost({ pages: { Page: "" }, open: "Page", overrides: { getSelection: vi.fn(async () => ({ from: 0, to: 0 })) } });
 }
 
 /** SilverBullet's space tree over the left part of the page's editor (a phone's) */
@@ -70,10 +66,10 @@ describe("The toolbar and the core's page geometry", () => {
     document.body.innerHTML = "";
   });
 
-  function start(bridge = bridgeOf()): Bridge {
-    controller = new Controller(document, bridge, SETTINGS, () => [MORE_ACTION], () => [], async () => {});
+  function start(made = hostOf()): TestHost {
+    controller = new Controller(document, made.host, {}, SETTINGS, () => [MORE_ACTION], () => [], async () => {});
     controller.start();
-    return bridge;
+    return made;
   }
 
   it("keeps the room of the bar docked on the core's page, and gives it back as it stops", async () => {
@@ -117,9 +113,9 @@ describe("The toolbar and the core's page geometry", () => {
 
   it("shows nothing, nor reads the page for it, while a panel lies over the page as it starts", async () => {
     document.body.append(spaceTree());
-    const bridge = start();
+    const made = start();
     // (Its read of the page, shown always, comes as it starts: none there)
-    expect(bridge.getSelection).not.toHaveBeenCalled();
+    expect(made.api.getSelection).not.toHaveBeenCalled();
     expect(shown()).toBe(false);
     expect(rootVariable("--sw-room-bottom")).toBe("");
   });
@@ -172,19 +168,19 @@ describe("The toolbar and the core's editing surfaces", () => {
     document.body.innerHTML = "";
   });
 
-  function start(bridge = bridgeOf()): Bridge {
+  function start(made = hostOf()): TestHost {
     const settings: Settings = { ...SETTINGS, toolbars: [{ ...DOCKED, show: "selection" }] };
-    controller = new Controller(document, bridge, settings, () => [X, MORE_ACTION], () => [], async () => {});
+    controller = new Controller(document, made.host, {}, settings, () => [X, MORE_ACTION], () => [], async () => {});
     controller.start();
-    return bridge;
+    return made;
   }
 
   const run = (action: Action) => (controller as unknown as { run(action: Action): Promise<void> }).run(action);
   const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 
   it("writes an action into the field the core says is focused, not the page", async () => {
-    const bridge = start();
-    const replace = vi.spyOn(bridge, "replaceRange");
+    const made = start();
+    const replace = vi.spyOn(made.api, "replaceRange");
     field.focus();
     field.setSelection(0, 4);
     await run(X);
@@ -211,12 +207,13 @@ describe("The toolbar and the core's editing surfaces", () => {
   });
 
   it("writes into the page's text once the focus went anywhere else", async () => {
-    const bridge = start();
-    const replace = vi.spyOn(bridge, "replaceRange");
+    const made = start();
+    const replace = vi.spyOn(made.api, "replaceRange");
     field.focus();
     $(".elsewhere").focus();
     await run(X);
     expect(field.getText()).toBe("Cell text");
     expect(replace).toHaveBeenCalledWith(0, 0, "X");
+    expect(made.pages.get("Page")).toBe("X");
   });
 });

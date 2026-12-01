@@ -2,7 +2,7 @@
 // follow it): the core creates only those turned on, and knows none of them.
 // The custom actions (actions.ts) join theirs.
 import { withCustomActions } from "./actions.ts";
-import type { ModuleName } from "./bridge.ts";
+import type { ModuleName } from "./config.ts";
 import type { Action, ModuleHost, ToolbarModule } from "./core/action.ts";
 import type { ItemKind } from "./core/items.ts";
 import { OWN_ICON } from "./core/favorites.ts";

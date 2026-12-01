@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { effect } from "@preact/signals";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
 import { surfacesSideOf } from "./host/silverbullet/surfaces.ts";
 import { provideSurfaces, surfaces } from "./surfaces.ts";
@@ -42,7 +42,12 @@ function silverBullet() {
   return { content: $(".cm-content"), line: $(".cm-line"), widget: $("input.widget"), palette: $("input.sb-nav-input"), elsewhere: $("input.elsewhere") };
 }
 
-const pointer = (type: string) => window.dispatchEvent(new Event(type));
+/** A press of the pointer on an element, as the window's capture has it (its click after, where `click`) */
+const press = (element: Element, click = false) => {
+  element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  element.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  if (click) element.dispatchEvent(new Event("click", { bubbles: true }));
+};
 
 let ends: (() => void)[] = [];
 beforeEach(() => {
@@ -133,6 +138,21 @@ describe("the surface focused", () => {
     expect(surfaces.focused.value).toEqual({ kind: "field", field: two });
   });
 
+  it("keeps a field registered twice until its second end; finds none taken out of the page", () => {
+    const one = field();
+    const first = surfaces.register(one);
+    const second = registered(one);
+    first();
+    first();
+    expect(surfaces.at(one.element)).toEqual({ kind: "field", field: one });
+    second();
+    expect(surfaces.at(one.element)).toBeUndefined();
+    const two = field();
+    registered(two);
+    two.element.remove();
+    expect(surfaces.at(two.element)).toBeUndefined();
+  });
+
   it("tells its subscribers as it changes, not as the focus moves within it", () => {
     const one = field();
     registered(one);
@@ -190,16 +210,50 @@ describe("over SilverBullet (its binding's side)", () => {
     registered(one);
     one.focus();
     sb.palette.focus();
-    pointer("pointerdown");
+    // (A touch's focus moves after its pointerup, at its mousedown: the press still counts)
+    press(sb.line);
     sb.content.focus();
     expect(one.focused).toBe(1);
     expect(surfaces.focused.value.kind).toBe("page");
-    pointer("pointerup");
     one.focus();
     sb.palette.focus();
     sb.elsewhere.focus();
     sb.content.focus();
     expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("gives the focus back where a command was picked in the palette by a press, its click done", () => {
+    const sb = silverBullet();
+    const one = field();
+    registered(one);
+    one.focus();
+    sb.palette.focus();
+    press(sb.palette, true);
+    sb.content.focus();
+    expect(one.focused).toBe(2);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+  });
+
+  it("ends the hold a while after the palette is gone with the focus at nothing, the field left then", () => {
+    vi.useFakeTimers();
+    try {
+      const sb = silverBullet();
+      const one = field();
+      registered(one);
+      one.focus();
+      sb.palette.focus();
+      sb.palette.closest(".sb-modal")!.remove();
+      expect(surfaces.keeps(null)).toBe(true);
+      vi.advanceTimersByTime(500);
+      expect(surfaces.keeps(null)).toBe(true);
+      vi.advanceTimersByTime(600);
+      expect(surfaces.keeps(null)).toBe(false);
+      sb.content.focus();
+      expect(one.focused).toBe(1);
+      expect(surfaces.focused.value.kind).toBe("page");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives back no field ended while the palette had the focus", () => {

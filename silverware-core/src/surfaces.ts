@@ -14,7 +14,8 @@
 // Host-free: the core's binding hands what knows the host's DOM (`provideSurfaces`, as it loads); without one (a unit
 // test, the playground) the page's editor is a surface with no element, and nothing is the host's.
 // One listener of the document's `focusin` (capture), added as this module is evaluated in a document, before any
-// plugin's: an editor's own blur listener (shared/editor.ts `companionBlur`) sees the surface given back first.
+// plugin's: the `focusin` listener an editor's blur adds as it waits (shared/editor.ts `companionBlur`) sees the field
+// given back first. The hold of the host's element ends with the next focus, or a while after the element is gone.
 import { type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
 import { composedClosest, composedContains } from "../../shared/shadow.ts";
@@ -54,20 +55,40 @@ const PAGE: PageSurface = {
   focus: () => side?.focusPage(),
 };
 
-const fields = new Map<EditingSurface, FieldSurface>();
+// Each field registered, with how many registrations of it are not ended yet
+const fields = new Map<EditingSurface, { readonly surface: FieldSurface; count: number }>();
 const focusedSurface = signal<Surface>(PAGE, { name: "surfaces.focused" });
 // The focus taken by the host's own element (its palette) from a field focused: given back to it as the host gives it
-// to its page's editor
+// to its page's editor; the element holding it, and since when it is gone from the page (the hold ends `HELD_GONE_MS`
+// after: the host then gave the focus to nothing)
 let heldFrom: FieldSurface | undefined;
-// A press of the pointer going on (pointerdown to a task after its release): the focus it moves is the user's
-let pressing = false;
+let heldBy: Node | undefined;
+let heldGoneAt: number | undefined;
+// How long a hold outlives the host's element holding it: the palette taken out, the focus at nothing until the host
+// gives it to its editor (some 25 ms in SilverBullet 3.0.0, 2026-12-01)
+const HELD_GONE_MS = 1000;
+// Where the last press of the pointer was, until the focus moves next or a task after its click: a press into the
+// page's text is the user's going there, never the host giving the focus back (a press in the palette, picking a
+// command, is none)
+let pressedAt: Node | undefined;
 
 const elementOf = (node: Node): Element | undefined => (node.nodeType === 1 ? (node as Element) : (node.parentElement ?? undefined));
 
-/** The field a node is in (its element's shadow root too), none where it is in none */
+/** The field a node is in (its element's shadow root too; not one taken out of the page), none where it is in none */
 function fieldAt(node: Node): FieldSurface | undefined {
-  for (const surface of fields.values()) if (composedContains(surface.field.element, node)) return surface;
+  for (const { surface } of fields.values()) if (surface.field.element.isConnected && composedContains(surface.field.element, node)) return surface;
   return undefined;
+}
+
+/** The field the host holds the focus for now, where its hold has not ended (its element gone `HELD_GONE_MS` ago) */
+function held(): FieldSurface | undefined {
+  if (!heldFrom) return undefined;
+  if (heldBy?.isConnected) heldGoneAt = undefined;
+  else {
+    heldGoneAt ??= Date.now();
+    if (Date.now() - heldGoneAt > HELD_GONE_MS) heldFrom = heldBy = heldGoneAt = undefined;
+  }
+  return heldFrom;
 }
 
 /**
@@ -79,7 +100,7 @@ function keeps(target: EventTarget | null | undefined): boolean {
   const node = target && typeof (target as Partial<Node>).nodeType === "number" ? (target as Node) : undefined;
   // (Nothing, the focus gone to the document's body: kept while the host holds it, its palette going before it gives
   // the focus back)
-  if (!node || node === node.ownerDocument?.body) return heldFrom !== undefined;
+  if (!node || node === node.ownerDocument?.body) return held() !== undefined;
   const element = elementOf(node);
   if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
   return !!side?.holds(node);
@@ -87,21 +108,24 @@ function keeps(target: EventTarget | null | undefined): boolean {
 
 /** The focus come to a node: the surface focused by the rules above */
 function focusedAt(node: Node): void {
+  const pressed = pressedAt;
+  pressedAt = undefined;
   const field = fieldAt(node);
   if (field) {
-    heldFrom = undefined;
+    heldFrom = heldBy = heldGoneAt = undefined;
     focusedSurface.value = field;
     return;
   }
   if (keeps(node)) {
     const now = focusedSurface.peek();
-    if (side?.holds(node) && now.kind === "field") heldFrom = now;
+    if (side?.holds(node) && now.kind === "field") [heldFrom, heldBy, heldGoneAt] = [now, node, undefined];
     return;
   }
-  const from = heldFrom;
-  heldFrom = undefined;
+  const from = held();
+  heldFrom = heldBy = heldGoneAt = undefined;
   // (Given back by the host to its page's editor, not pressed into: the field it was taken from focused again)
-  if (from && !pressing && fields.has(from.field) && from.field.element.isConnected && side?.pageOf(node)) {
+  const pressedIntoPage = !!pressed && !!side?.pageOf(pressed);
+  if (from && !pressedIntoPage && fields.has(from.field) && from.field.element.isConnected && side?.pageOf(node)) {
     from.field.focus();
     return;
   }
@@ -113,27 +137,39 @@ function focusedAt(node: Node): void {
   const win = doc?.defaultView;
   if (doc && win) {
     doc.addEventListener("focusin", (event) => event.target instanceof win.Node && focusedAt(event.target), true);
-    win.addEventListener("pointerdown", () => void (pressing = true), true);
-    for (const type of ["pointerup", "pointercancel"]) win.addEventListener(type, () => setTimeout(() => (pressing = false), 0), true);
+    // (A touch's focus moves at its emulated mousedown, after its pointerup: kept until a task after its click)
+    win.addEventListener("pointerdown", (event) => void (pressedAt = event.target instanceof win.Node ? event.target : undefined), true);
+    win.addEventListener("click", () => {
+      const was = pressedAt;
+      setTimeout(() => pressedAt === was && (pressedAt = undefined), 0);
+    }, true);
   }
 }
 
 /** The host's side handed by its binding (once, as it loads; a test anew, undefined for none) */
 export function provideSurfaces(given: SurfacesSide | undefined): void {
   side = given;
-  heldFrom = undefined;
+  heldFrom = heldBy = heldGoneAt = pressedAt = undefined;
 }
 
-/** A field registered (as it is made): the surface focused while the focus is in it; what ends it given back (as it is destroyed) */
+/**
+ * A field registered (as it is made): the surface focused while the focus is in it; what ends it given back (as it is
+ * destroyed), once each. Registered twice, it is ended by the second end alone
+ */
 function register(field: EditingSurface): () => void {
-  const surface: FieldSurface = fields.get(field) ?? { kind: "field", field };
-  fields.set(field, surface);
+  const entry = fields.get(field) ?? { surface: { kind: "field", field } as FieldSurface, count: 0 };
+  entry.count++;
+  fields.set(field, entry);
+  const { surface } = entry;
   const active = field.element.ownerDocument.activeElement;
   if (active && composedContains(field.element, active)) focusedSurface.value = surface;
+  let ended = false;
   return () => {
-    if (fields.get(field) !== surface) return;
+    if (ended || fields.get(field) !== entry) return;
+    ended = true;
+    if (--entry.count > 0) return;
     fields.delete(field);
-    if (heldFrom === surface) heldFrom = undefined;
+    if (heldFrom === surface) heldFrom = heldBy = heldGoneAt = undefined;
     if (focusedSurface.peek() === surface) focusedSurface.value = PAGE;
   };
 }
@@ -152,7 +188,7 @@ function markCompanion(element: Element, on = true): void {
 export const surfaces = {
   register,
   at,
-  /** The surface focused, always one: the page's editor where no field is */
+  /** The surface focused, always one: the page's editor where no field is (a field taken out of the page without its end may stay: check its element) */
   focused: focusedSurface as ReadonlySignal<Surface>,
   markCompanion,
   /**

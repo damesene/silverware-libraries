@@ -143,7 +143,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 6 done (units 5 and 6 2026-12-01); unit 7 next |
+| 5 | Geometry and editing surfaces (D, E) | done (2026-12-01): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -162,6 +162,15 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 5, unit 7: the suites whole; step 5 done (2026-12-01)**. On 64ffce9f, one after another (never two runs of
+  one target): `test:ui:sb` (3 workers) 955 passed, 34 skipped, 13:57 to 14:57 CET; `npm run test:ui` (the
+  playground, 6 workers) 324 passed, 685 skipped, 14:57 to 15:01 CET; `test:ui:sb:edge` (3 workers) 955 passed, 34
+  skipped, 15:01 to 16:03 CET. None failed, none flaky; the known `test.fail` counted as passed, as Playwright counts
+  them. Step 5's *Done when* holds: one watcher of SilverBullet's panels (the core's, unit 3); the toolbar finds its
+  surfaces through the core, its UI tests over a grid's cell (the palette's scenario) and a database's peek (unit 5);
+  the host test's `LEAKS` empty (unit 2). Next: the user's checkpoint, then step 6 (its first task, the baselines'
+  seen, covered or clipped lines, written anew once and shown to the user).
 
 - **Step 5, unit 6: Silverware Toolbar without its `Bridge` (2026-12-01)**. Next: unit 7, the suites whole.
   (1) The toolbar takes Silverware Core's host whole (`ToolbarHost`, src/host.ts: `Pick<Host, "platform" | "writer" |

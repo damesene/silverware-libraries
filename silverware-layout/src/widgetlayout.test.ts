@@ -10,6 +10,8 @@ import { layOutWidgets } from "./widgetlayout.ts";
 // (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
 import { page as pageGeometry, providePage } from "../../silverware-core/src/page.ts";
 import { navPanelsOf } from "../../silverware-core/src/host/silverbullet/navpanels.ts";
+import { surfaces } from "silverware-core";
+import { COMPANION_ATTRIBUTE } from "../../shared/editor.ts";
 
 const at = (element: Element, left: number, top: number, right: number, bottom: number) => (element.getBoundingClientRect = () => new DOMRect(left, top, right - left, bottom - top));
 
@@ -31,6 +33,7 @@ function laidOut(provider: Partial<LayoutProvider> = {}) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   providePage({});
   pageGeometry.setContentScale(1);
   document.body.innerHTML = "";
@@ -51,6 +54,26 @@ describe("the widgets' layout over the core's page geometry", () => {
     // Closed: the handle back beside its widget, kept meanwhile
     tree.remove();
     await vi.waitFor(() => expect(handle.shownFor).toBe(widget), { timeout: 5_000 });
+  });
+
+  it("marks its handle a companion of an editor through the core for a widget in an editor's field alone", async () => {
+    const mark = vi.spyOn(surfaces, "markCompanion");
+    const { widget, handle, point } = laidOut();
+    point();
+    expect(handle.shownFor).toBe(widget);
+    const box = mark.mock.calls.at(-1)![0];
+    expect(mark).toHaveBeenLastCalledWith(box, false);
+    expect(box.hasAttribute(COMPANION_ATTRIBUTE)).toBe(false);
+    // The same widget drawn in a field's shadow root (a grid's cell edited): pointed at, the handle its editor's companion
+    const field = document.createElement("div");
+    widget.replaceWith(field);
+    field.attachShadow({ mode: "open" }).append(widget);
+    await vi.waitFor(() => expect(widget.hasAttribute("data-swl-in-shadow")).toBe(true), { timeout: 5_000 });
+    // (Out of its shadow root to the document's listener)
+    widget.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, composed: true, clientX: 300, clientY: 200 }));
+    expect(mark).toHaveBeenLastCalledWith(box, true);
+    expect(box.hasAttribute(COMPANION_ATTRIBUTE)).toBe(true);
+    expect(surfaces.keeps(box)).toBe(true);
   });
 
   it("without the core's binding (the playground) no panel narrows the view: the handle stays", async () => {

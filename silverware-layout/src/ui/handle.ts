@@ -14,7 +14,6 @@ import { el } from "../../../shared/elements.ts";
 import { ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT } from "../../../shared/glyphs.ts";
 import type { LayoutAlign, LayoutMenuEntry } from "../../../shared/layout.ts";
 import { type PopupMenu, showPopup } from "../../../shared/popupmenu.ts";
-import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { composedTarget, deepElementFromPoint, inShadow } from "../../../shared/shadow.ts";
 import { ALIGN_NAMES, ALIGNS, type Guide } from "../model/settings.ts";
 import { draggedAtLeft, offsetAtLeft, draggedRoomWidth, draggedWidth, type LayoutAnchor, MIN_ROOM_WIDTH, MIN_WIDGET_WIDTH, PANE_GUTTER, roomTargets, type SnapTarget, snapped, snapTargets, type WidgetWidth, widestAtLeft, widestWidth, widthName } from "../core/widgetwidth.ts";
@@ -84,6 +83,9 @@ export type HandleHost<W> = {
   // title, the widget's kind's name (none: Widget)
   menu?(widget: W): readonly (readonly LayoutMenuEntry[])[];
   title?(widget: W): string | undefined;
+  // An element of the handle's marked a companion of an editor (`on`; else unmarked): the focus or a press there not the
+  // field left (Silverware Core's editing surfaces)
+  markCompanion(element: HTMLElement, on: boolean): void;
 };
 
 // (`anchor`: where the widget stays, settled as the drag starts: with the text at the left, one at its end wider than the
@@ -231,8 +233,8 @@ export class WidthHandle<W> {
     if (!this.widget || this.host.element(widget) !== this.host.element(this.widget)) this.closeMenu?.();
     this.widget = widget;
     // (For a widget in an editor's field, a grid's cell edited: the handle acts on that editor, so a press on it, its
-    // menu, is not the field left: shared/editor.ts' companions)
-    this.box.toggleAttribute(COMPANION_ATTRIBUTE, inShadow(this.host.element(widget)));
+    // menu, is not the field left: an editor's companion, marked by its host through Silverware Core)
+    this.host.markCompanion(this.box, inShadow(this.host.element(widget)));
     this.box.hidden = false;
     this.place();
     this.label();

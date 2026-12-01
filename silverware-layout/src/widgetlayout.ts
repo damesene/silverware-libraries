@@ -8,7 +8,7 @@ import type { PageHost } from "./host/page.ts";
 import { type Widget, Widgets } from "./host/widgets.ts";
 import type { Guide } from "./model/settings.ts";
 import { WidthHandle } from "./ui/handle.ts";
-import { page as pageGeometry } from "silverware-core";
+import { page as pageGeometry, surfaces } from "silverware-core";
 
 export type WidgetLayoutOptions = {
   readonly guides: () => readonly Guide[];
@@ -44,6 +44,7 @@ export function layOutWidgets(doc: Document, page: PageHost, registry: Registry,
     paneWidth: () => paneWidth(page),
     guides: options.guides,
     view: () => page.view(),
+    markCompanion: (element, on) => surfaces.markCompanion(element, on),
     watchView: (listener) => page.watchView?.(listener) ?? (() => {}),
     guideLayer: () => page.guideLayer(),
     seen: (widget) => widgets.seen(widget),

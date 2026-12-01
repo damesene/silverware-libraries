@@ -163,6 +163,34 @@ P1 to P3 and I1 to I6 its *API changes*.
 
 Read this first; the dated entries below are the record of what each item did and found.
 
+- **Step 5's follow-up: the user's checks by hand (2026-12-01)**, in SilverBullet 3.0.0 on a phone and a PC, a page with
+  a grid of two cells ("Left text in a cell", "Right cell"). (1) A toolbar command from SilverBullet's palette opened
+  from a cell acted on the page (`****` at its start): the cell's text selected, the bar's … pressed, *Open Command
+  Palette* pressed in its popup, *Silverware Toolbar: Show actions* pressed in the palette, Bold. Reproduced by touch
+  only (silverware-toolbar/ui-tests/touch.spec.ts, "… tapped, Open Command Palette tapped in its popup, …"; by the
+  mouse, the new surface.spec.ts "… pressed on the bar, …", it acts on the cell, as with the toolbar's defaults, a
+  selection by a drag or a double click): where the pointer is not fine SilverBullet's `runCommandByName` focuses a
+  hidden field of its own (an `<input aria-hidden="true" tabindex="-1">` it keeps in the body, blurred 1.5 s after,
+  so a phone's keyboard stays up) before its palette takes the focus, and the core took that for the focus gone
+  elsewhere: the page focused, the cell left. Fixed in the core: the binding's side takes the keeper for SilverBullet's
+  own element holding the focus, and `stillHolds` (new in `SurfacesSide`, the binding's alone) ends its hold once it is
+  blurred, as the palette's once it is gone. The user's PC case is not reproduced by the mouse: a PC whose primary
+  pointer is coarse (a touch screen) would take this path; to check by hand there. (2) A grid's next cell drawn empty:
+  reproduced (by the mouse and by touch, Bold by the bar or `**` typed): the first cell set bold and left by a press
+  into the next, then the page below pressed; then set plain the same way: the next cell's rendering holds only its
+  grip. The same at 46c1ba8c and 05d40af6 (a worktree each, run one after the other): older than step 5, not fixed,
+  recorded in *Known* (silverware-layout/ui-tests/grid.spec.ts). The next cell taking no press, not reproduced. (3)
+  Silverware Layout's width handle beside a grid at the text's width (the "Page width" guide while dragged): its box
+  at the grid's box's right edge plus 6 px (`ui/handle.ts` `place`, `rect.right + 6`), its visible line (`::after`,
+  6 px in, 4 px wide) 12 to 16 px right of the guide (a page of `_layout.width` 900 in a 1400 px window: the grid's box
+  ends at 1122.5, the guide at 1123, the bar's box 1129 to 1141, its line 1135 to 1139), on the grid's frame, which is
+  drawn some 13 px beyond the grid's box on each side (to about 1136): the handle looks glued to the frame and past the
+  guide. Measured alike at HEAD and at 05d40af6: older than step 5, not fixed; for the user to decide (the handle
+  placed from the frame's edge, or the guide drawn at it). One review by a fresh agent of the diff: nothing to fix. Runs
+  (on 232c55e7's fix): the new scenarios `--repeat-each 10`, 40 passed (23:09 to 23:11 CET); `test:ui:sb` (3 workers) of
+  the toolbar whole, Layout's grid.spec.ts and grid-touch.spec.ts and cross-plugin, 177 passed, the known `test.fail`
+  among them (23:24 to 23:34 CET); `test:ui` of the toolbar 77 passed (23:34 to 23:36 CET).
+
 - **Step 5, unit 7: the suites whole; step 5 done (2026-12-01)**. On 64ffce9f, one after another (never two runs of
   one target): `test:ui:sb` (3 workers) 955 passed, 34 skipped, 13:57 to 14:57 CET; `npm run test:ui` (the
   playground, 6 workers) 324 passed, 685 skipped, 14:57 to 15:01 CET; `test:ui:sb:edge` (3 workers) 955 passed, 34

@@ -82,7 +82,9 @@ A spec of its own, `silverware-editor/ui-tests/look/surfaces.spec.ts` (Silverwar
 the peek share; the folder makes it a CI job of its own by `scripts/ui-test-groups.mjs`), its helpers beside it
 (`look/helpers.ts`: the fixture, find a block on a surface, measure it, crop it). It needs Layout, Database and Assets
 in the space, as the test servers have (every plugin deployed). Mouse project only; a phone's layout is another
-question.
+question. Each surface is a test of its own, the page read again in each (and each again with the font zoomed): the four
+surfaces in one test took 25 to 36 s alone and ran out of a test's 60 s beside other workers (the user's decision,
+2026-12-01: lighter tests, no time of their own).
 
 ### What it found (2026-11-17), and what was done
 

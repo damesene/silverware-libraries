@@ -182,12 +182,17 @@ Read this first; the dated entries below are the record of what each item did an
   recorded in *Known* (silverware-layout/ui-tests/grid.spec.ts). The next cell taking no press, not reproduced. (3)
   Silverware Layout's width handle beside a grid at the text's width (the "Page width" guide while dragged): its box
   at the grid's box's right edge plus 6 px (`ui/handle.ts` `place`, `rect.right + 6`), its visible line (`::after`,
-  6 px in, 4 px wide) 12 to 16 px right of the guide (a page of `_layout.width` 900 in a 1400 px window: the grid's box
-  ends at 1122.5, the guide at 1123, the bar's box 1129 to 1141, its line 1135 to 1139), on the grid's frame, which is
+  4 px wide, its `left: 50%` less half its width by `translate(-50%, -50%)`: 4 px in) 10 to 14 px right of the guide (a
+  page of `_layout.width` 900 in a 1400 px window: the grid's box ends at 1122.5, the guide at 1123, the bar's box 1129
+  to 1141, its line 1133 to 1137), on the grid's frame, which is
   drawn some 13 px beyond the grid's box on each side (to about 1136): the handle looks glued to the frame and past the
   guide. Measured alike at HEAD and at 05d40af6: older than step 5, not fixed; for the user to decide (the handle
-  placed from the frame's edge, or the guide drawn at it). One review by a fresh agent of the diff: nothing to fix. Runs
-  (on 232c55e7's fix): the new scenarios `--repeat-each 10`, 40 passed (23:09 to 23:11 CET); `test:ui:sb` (3 workers) of
+  placed from the frame's edge, or the guide drawn at it). A fresh review of the fix's diff found nothing to fix; a later
+  review of the unreviewed commits (2026-12-01) left nits, fixed in the follow-up commits (2dde5ea4: the editor's look
+  tests' folders named with the test's id; 52c73000: the codec's fuzz test's floor near its 1,891 edits; 0f66c08f: the
+  keeper's hold blurred with no palette after it, unit-tested; and this entry's corrections). Runs: the three new
+  scenarios (grid.spec.ts' known `test.fail` and surface.spec.ts' by the mouse, touch.spec.ts' by touch) `--repeat-each
+  10`, 3 workers, on 0f66c08f (the fix unchanged): 30 passed (23:50 to 23:52 CET); on 232c55e7: `test:ui:sb` (3 workers) of
   the toolbar whole, Layout's grid.spec.ts and grid-touch.spec.ts and cross-plugin, 177 passed, the known `test.fail`
   among them (23:24 to 23:34 CET); `test:ui` of the toolbar 77 passed (23:34 to 23:36 CET).
 

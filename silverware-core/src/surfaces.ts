@@ -71,7 +71,9 @@ function fieldAt(node: Node): FieldSurface | undefined {
 }
 
 /** Whether the focus at a node keeps the surface focused: a companion of an editor's, or the host's own element holding it a while */
-function keeps(node: Node | null | undefined): boolean {
+function keeps(target: EventTarget | null | undefined): boolean {
+  // (Asked by its type, not its class: a node of another window's realm)
+  const node = target && typeof (target as Partial<Node>).nodeType === "number" ? (target as Node) : undefined;
   if (!node) return false;
   const element = elementOf(node);
   if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
@@ -149,5 +151,5 @@ export const surfaces = {
   focused: focusedSurface as ReadonlySignal<Surface>,
   markCompanion,
   /** Whether the focus at a node keeps the surface focused (a companion, the host's palette): not a surface left */
-  keeps: (node: Node | null | undefined): boolean => keeps(node),
+  keeps: (node: EventTarget | null | undefined): boolean => keeps(node),
 };

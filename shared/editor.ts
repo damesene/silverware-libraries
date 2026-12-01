@@ -179,12 +179,13 @@ export function inCompanion(node: EventTarget | null): boolean {
 /**
  * An editor's blur told to its user as the editor is left: at once, or, the focus gone to a companion, once it goes
  * from there elsewhere (not back into the editor: then nothing), or to nothing. What the editor's own blur listener
- * calls with its event; `inside` says whether a node is the editor's
+ * calls with its event; `inside` says whether a node is the editor's; `keeps` whether the focus at a node is no editor
+ * left (a companion; Silverware Editor's, by Silverware Core's surfaces: its host's command palette too)
  */
-export function companionBlur(doc: Document, inside: (node: EventTarget | null) => boolean, told: () => void, signal: AbortSignal): (event: FocusEvent) => void {
+export function companionBlur(doc: Document, inside: (node: EventTarget | null) => boolean, told: () => void, signal: AbortSignal, keeps: (node: EventTarget | null) => boolean = inCompanion): (event: FocusEvent) => void {
   let waiting: AbortController | undefined;
   return (event) => {
-    if (!inCompanion(event.relatedTarget)) {
+    if (!keeps(event.relatedTarget)) {
       told();
       return;
     }
@@ -197,14 +198,14 @@ export function companionBlur(doc: Document, inside: (node: EventTarget | null) 
       waiting = undefined;
       if (left) told();
     };
-    doc.addEventListener("focusin", (focus) => !inCompanion(focus.target) && done(!inside(focus.target)), { capture: true, signal: wait.signal });
+    doc.addEventListener("focusin", (focus) => !keeps(focus.target) && done(!inside(focus.target)), { capture: true, signal: wait.signal });
     // Where the focus is, looked at as it leaves an element and a while after: gone to nothing (a press beside the
     // companion; the companion taken away while it had the focus, which tells nothing at all), the editor left
     const check = () => {
       const active = doc.activeElement;
       if (!active || active === doc.body) done(true);
       else if (inside(active)) done(false);
-      else if (!inCompanion(active)) done(true);
+      else if (!keeps(active)) done(true);
     };
     doc.addEventListener("focusout", () => setTimeout(check, 0), { capture: true, signal: wait.signal });
     const look = setInterval(check, COMPANION_LOOK_MS);

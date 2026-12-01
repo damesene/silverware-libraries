@@ -7,6 +7,8 @@ import { COMPANION_ATTRIBUTE, COMPANION_LOOK_MS, EDITOR_VERSION, editorsOf, text
 import { codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import * as cm from "./vendor.ts";
 import { forceParsing } from "@codemirror/language";
+import { surfaces } from "silverware-core";
+import { provideSurfaces } from "../../silverware-core/src/surfaces.ts";
 
 /**
  * A CodeMirror editor made as the module makes it, its text parsed whole before a test reads what it draws: CodeMirror
@@ -494,5 +496,56 @@ describe("the editors' API", () => {
     expect(api.surfaceOf(document.body)).toBeUndefined();
     editor.destroy();
     expect(api.surfaceOf(inside)).toBeUndefined();
+  });
+
+  it("registers CodeMirror's editors with Silverware Core as made, ended as destroyed; the stand-in's none", async () => {
+    const { api, loadCodeMirror } = await import("./index.ts");
+    await loadCodeMirror(async () => cm);
+    const editor = api.create(document, { text: "x" });
+    document.body.append(editor.element);
+    const inside = editor.element.shadowRoot!.querySelector(".cm-line")!;
+    expect(surfaces.at(inside)).toEqual({ kind: "field", field: editor });
+    editor.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: editor });
+    editor.destroy();
+    expect(surfaces.at(inside)).toBeUndefined();
+    expect(surfaces.focused.value.kind).toBe("page");
+    const standIn = textareaEditor(document, { text: "x" });
+    document.body.append(standIn.element);
+    standIn.focus();
+    expect(surfaces.at(standIn.element)).toBeUndefined();
+    expect(surfaces.focused.value.kind).toBe("page");
+    standIn.destroy();
+    editor.element.remove();
+    standIn.element.remove();
+  });
+
+  it("tells a CodeMirror editor left as Silverware Core's surface focused leaves it: not while the host's command palette or a companion has the focus", async () => {
+    const { api, loadCodeMirror } = await import("./index.ts");
+    await loadCodeMirror(async () => cm);
+    const palette = document.createElement("input");
+    const elsewhere = document.createElement("input");
+    document.body.append(palette, elsewhere);
+    provideSurfaces({ pageOf: () => undefined, pageElement: () => undefined, focusPage: () => {}, holds: (node) => node === palette });
+    try {
+      const left = vi.fn();
+      const editor = api.create(document, { text: "x", onBlur: left });
+      document.body.append(editor.element);
+      // (Its content focused as a press would: CodeMirror's own focus reads the selection by what jsdom lacks)
+      const content = editor.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!;
+      content.focus();
+      palette.focus();
+      expect(left).not.toHaveBeenCalled();
+      content.focus();
+      palette.focus();
+      elsewhere.focus();
+      expect(left).toHaveBeenCalledTimes(1);
+      editor.destroy();
+      editor.element.remove();
+    } finally {
+      provideSurfaces(undefined);
+      palette.remove();
+      elsewhere.remove();
+    }
   });
 });

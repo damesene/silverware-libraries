@@ -1,11 +1,13 @@
 // Silverware Editor (docs/silverware-editor.md): a markdown editor for the other plugins, through its API alone
 // (`silverware.editor.api`, its API page hands it over; shared/editor.ts). CodeMirror is a file beside the bundle,
 // loaded as Space Lua starts, once the browser is idle: an editor asked for before it is loaded is the stand-in's
-// (a `<textarea>`), after it CodeMirror's. The editors made are the editing surfaces Silverware Toolbar acts on.
+// (a `<textarea>`), after it CodeMirror's. CodeMirror's editors are the editing surfaces, each registered with Silverware
+// Core as made and ended as destroyed (`surfaces`: what Silverware Toolbar and Assets act on), their blur told as the core
+// says the focus left them (its host's command palette keeping them focused too); the stand-in's none.
 import { EDITOR_VERSION, type EditingSurface, type Editors, ownHistory, textareaEditor, type TextEditor } from "../../shared/editor.ts";
 import { type CodeMirror, codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import type { EditorView } from "@codemirror/view";
-import { host as coreHost, type Host } from "silverware-core";
+import { host as coreHost, type Host, surfaces } from "silverware-core";
 
 const CODEMIRROR_FILE = "./silverware-editor-codemirror.js";
 // How long CodeMirror not loaded is believed before it is asked again (ms)
@@ -33,8 +35,10 @@ export function loadCodeMirror(from: () => Promise<CodeMirror> = () => import(ne
   return loading;
 }
 
-// The editors drawn by CodeMirror, live: their views, for their history at the window and Silverware Toolbar's surfaces
+// The editors drawn by CodeMirror, live: their views, for their history at the window and `surfaceOf`; and what ends
+// each one's registration with the core
 const live = new Map<TextEditor, EditorView>();
+const registered = new Map<TextEditor, () => void>();
 let current: Bridge = {};
 
 // How long the pages' names read are used again: each `[[` read them all across the bridge, slow in a large space
@@ -79,10 +83,19 @@ export const api: Editors = {
     if (doc.defaultView && current.historyAtWindow) takeHistory(doc.defaultView);
     return codeMirrorEditor(cm, doc, options, {
       pages,
-      made: (editor, view) => void live.set(editor, view),
-      gone: (editor) => void live.delete(editor),
+      made: (editor, view) => {
+        live.set(editor, view);
+        registered.set(editor, surfaces.register(editor));
+      },
+      gone: (editor) => {
+        live.delete(editor);
+        registered.get(editor)?.();
+        registered.delete(editor);
+      },
+      keeps: surfaces.keeps,
     });
   },
+  // (For plugins of before, until step 11: Silverware Core's `surfaces.at` is the one asked now)
   surfaceOf(node): EditingSurface | undefined {
     // (A node in an editor's shadow root is in its element's: the root's host is the element)
     for (const editor of live.keys()) if (editor.element.contains(node) || editor.element.shadowRoot?.contains(node)) return editor;

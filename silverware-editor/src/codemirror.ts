@@ -21,9 +21,12 @@ export type CodeMirror = typeof import("./vendor.ts");
 export type CodeMirrorHost = {
   // The space's pages, for `[[links]]` (none: nothing completed)
   readonly pages?: () => Promise<readonly string[]>;
-  // Told of an editor made and taken off (the surfaces Silverware Toolbar finds)
+  // Told of an editor made and taken off (the editing surfaces, registered with Silverware Core)
   readonly made: (editor: TextEditor, view: View) => void;
   readonly gone: (editor: TextEditor) => void;
+  // Whether the focus at a node is no editor left (a companion, the host's command palette: Silverware Core's
+  // `surfaces.keeps`; none: a companion alone)
+  readonly keeps?: (node: EventTarget | null) => boolean;
 };
 
 /** The look: the page's font, colours and selection (SilverBullet's CSS variables where it has them), no frame of its own */
@@ -121,8 +124,9 @@ export function codeMirrorEditor(cm: CodeMirror, doc: Document, options: EditorO
   const look = options.look ? lookRules(doc, options.look) : "";
   if (look) shadow.append(Object.assign(doc.createElement("style"), { textContent: look }));
   const control = new AbortController();
-  // (Left where the focus goes out of it and of what acts on it from outside: Silverware Toolbar's popup is not)
-  const blurred = companionBlur(doc, (node) => node instanceof Node && (element.contains(node) || shadow.contains(node)), () => options.onBlur?.(), control.signal);
+  // (Left where the focus goes out of it and of what keeps it focused: Silverware Toolbar's popup is not, nor the host's
+  // command palette)
+  const blurred = companionBlur(doc, (node) => node instanceof Node && (element.contains(node) || shadow.contains(node)), () => options.onBlur?.(), control.signal, host.keeps);
   const readOnly = new cm.Compartment();
   const shownEmpty = new cm.Compartment();
   // The plugin's keys first, then a list continued on Enter, the history, the rest of the usual keys (Ctrl+/ toggling a

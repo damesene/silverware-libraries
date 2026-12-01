@@ -79,3 +79,11 @@ export { ownWidget, OWN_WIDGET_ATTRIBUTE } from "./widgets.ts";
  * @since 1.0
  */
 export { page, type RoomEdge, type ScreenRect } from "./page.ts";
+
+/**
+ * The editing surfaces (src/surfaces.ts), one registry per window: a plugin's fields registered (`register`, Silverware
+ * Editor's editors), the surface a node is in (`at`), the surface focused, always one, the page's editor where no field
+ * is (`focused`), what keeps it focused (`keeps`: a companion, `markCompanion`, the host's command palette)
+ * @since 1.0
+ */
+export { type FieldSurface, type PageSurface, type Surface, surfaces } from "./surfaces.ts";

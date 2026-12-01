@@ -1,0 +1,153 @@
+// The editing surfaces (docs/silverware-core.md, *Services* E), one registry per window for every plugin: the fields a
+// plugin edits markdown in (Silverware Editor's editors: a grid's cell, a database's peek), each registered as it is
+// made and ended as it is destroyed, and the page's own editor, the host's. The core keeps the surface focused, always
+// one of them, so a tool acting on the text edited (Silverware Toolbar, Silverware Assets) asks it and picks none of its
+// own. The surface focused stays while the focus is, in this order:
+//   (a) within the surface's element (its shadow root too);
+//   (b) in a companion of an editor, any plugin's (`data-silverware-editor-companion`, shared/editor.ts: a toolbar's
+//       bar, a handle, a dialog acting on the field), until step 7's overlays;
+//   (c) in the host's own elements that take the focus for a while and give it back (SilverBullet's command palette,
+//       its filter box: the binding knows them), and as the host gives it back to its page's editor from there, the
+//       surface focused again (a press into the page meanwhile is the user's: the page then).
+// Focus anywhere else (the page's text, another field, a plugin's own input) makes the page's editor the surface
+// focused; focus gone to nothing (a press beside, the window left) keeps it.
+// Host-free: the core's binding hands what knows the host's DOM (`provideSurfaces`, as it loads); without one (a unit
+// test, the playground) the page's editor is a surface with no element, and nothing is the host's.
+// One listener of the document's `focusin` (capture), added as this module is evaluated in a document, before any
+// plugin's: an editor's own blur listener (shared/editor.ts `companionBlur`) sees the surface given back first.
+import { type ReadonlySignal, signal } from "@preact/signals";
+import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
+import { composedClosest, composedContains } from "../../shared/shadow.ts";
+
+/** The host's own editor of the page */
+export type PageSurface = {
+  readonly kind: "page";
+  /** Its text's element (none: the host has none drawn, or no binding) */
+  element(): HTMLElement | undefined;
+  /** The keyboard's focus given to it */
+  focus(): void;
+};
+
+/** A plugin's field registered by the plugin making it (Silverware Editor's editors) */
+export type FieldSurface = { readonly kind: "field"; readonly field: EditingSurface };
+
+/** What the text edited is in: the page's editor or a field */
+export type Surface = PageSurface | FieldSurface;
+
+/** What the host's binding hands the surfaces: its page's editor and its own elements holding the focus a while */
+export type SurfacesSide = {
+  /** The page's editor's text element a node is in (not a widget's in it, not a dialog's); none where it is in none */
+  pageOf(node: Node): HTMLElement | undefined;
+  /** The page's editor's text element, none where none is drawn */
+  pageElement(): HTMLElement | undefined;
+  /** The keyboard's focus given to the page's editor */
+  focusPage(): void;
+  /** Whether a node is in an element of the host's that takes the focus for a while and gives it back (its command palette, its filter box) */
+  holds(node: Node): boolean;
+};
+
+let side: SurfacesSide | undefined;
+
+const PAGE: PageSurface = {
+  kind: "page",
+  element: () => side?.pageElement(),
+  focus: () => side?.focusPage(),
+};
+
+const fields = new Map<EditingSurface, FieldSurface>();
+const focusedSurface = signal<Surface>(PAGE, { name: "surfaces.focused" });
+// The focus taken by the host's own element (its palette) from a field focused: given back to it as the host gives it
+// to its page's editor
+let heldFrom: FieldSurface | undefined;
+// A press of the pointer going on (pointerdown to a task after its release): the focus it moves is the user's
+let pressing = false;
+
+const elementOf = (node: Node): Element | undefined => (node.nodeType === 1 ? (node as Element) : (node.parentElement ?? undefined));
+
+/** The field a node is in (its element's shadow root too), none where it is in none */
+function fieldAt(node: Node): FieldSurface | undefined {
+  for (const surface of fields.values()) if (composedContains(surface.field.element, node)) return surface;
+  return undefined;
+}
+
+/** Whether the focus at a node keeps the surface focused: a companion of an editor's, or the host's own element holding it a while */
+function keeps(node: Node | null | undefined): boolean {
+  if (!node) return false;
+  const element = elementOf(node);
+  if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
+  return !!side?.holds(node);
+}
+
+/** The focus come to a node: the surface focused by the rules above */
+function focusedAt(node: Node): void {
+  const field = fieldAt(node);
+  if (field) {
+    heldFrom = undefined;
+    focusedSurface.value = field;
+    return;
+  }
+  if (keeps(node)) {
+    const now = focusedSurface.peek();
+    if (side?.holds(node) && now.kind === "field") heldFrom = now;
+    return;
+  }
+  const from = heldFrom;
+  heldFrom = undefined;
+  // (Given back by the host to its page's editor, not pressed into: the field it was taken from focused again)
+  if (from && !pressing && fields.has(from.field) && from.field.element.isConnected && side?.pageOf(node)) {
+    from.field.focus();
+    return;
+  }
+  focusedSurface.value = PAGE;
+}
+
+{
+  const doc = typeof document === "undefined" ? undefined : document;
+  const win = doc?.defaultView;
+  if (doc && win) {
+    doc.addEventListener("focusin", (event) => event.target instanceof win.Node && focusedAt(event.target), true);
+    win.addEventListener("pointerdown", () => void (pressing = true), true);
+    for (const type of ["pointerup", "pointercancel"]) win.addEventListener(type, () => setTimeout(() => (pressing = false), 0), true);
+  }
+}
+
+/** The host's side handed by its binding (once, as it loads; a test anew, undefined for none) */
+export function provideSurfaces(given: SurfacesSide | undefined): void {
+  side = given;
+  heldFrom = undefined;
+}
+
+/** A field registered (as it is made): the surface focused while the focus is in it; what ends it given back (as it is destroyed) */
+function register(field: EditingSurface): () => void {
+  const surface: FieldSurface = fields.get(field) ?? { kind: "field", field };
+  fields.set(field, surface);
+  const active = field.element.ownerDocument.activeElement;
+  if (active && composedContains(field.element, active)) focusedSurface.value = surface;
+  return () => {
+    if (fields.get(field) !== surface) return;
+    fields.delete(field);
+    if (heldFrom === surface) heldFrom = undefined;
+    if (focusedSurface.peek() === surface) focusedSurface.value = PAGE;
+  };
+}
+
+/** The surface a node is in: a field registered (its shadow root too), else the page's editor's text; none where it is in neither */
+function at(node: Node): Surface | undefined {
+  return fieldAt(node) ?? (side?.pageOf(node) ? PAGE : undefined);
+}
+
+/** An element marked a companion of an editor (`on`; else unmarked): the focus there keeps the surface focused */
+function markCompanion(element: Element, on = true): void {
+  element.toggleAttribute(COMPANION_ATTRIBUTE, on);
+}
+
+/** The editing surfaces, one registry per window */
+export const surfaces = {
+  register,
+  at,
+  /** The surface focused, always one: the page's editor where no field is */
+  focused: focusedSurface as ReadonlySignal<Surface>,
+  markCompanion,
+  /** Whether the focus at a node keeps the surface focused (a companion, the host's palette): not a surface left */
+  keeps: (node: Node | null | undefined): boolean => keeps(node),
+};

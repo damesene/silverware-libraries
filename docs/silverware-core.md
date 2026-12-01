@@ -471,6 +471,14 @@ One stack of what is laid over the page and closed again, across plugins:
   surface focused instead of finding it in the DOM (shared/editor.ts
   `surfaceOf`). Kept keys (keptkeys.ts) stay in shared/: pure once
   `listCommands` comes from the bridge.
+- Built (2026-12-01, step 5, unit 5): the core's `surfaces` (src/surfaces.ts:
+  `register`, `at`, `focused`, `markCompanion`, and `keeps`, what keeps the
+  surface focused, which an editor's blur asks too), SilverBullet's page's
+  editor and modal navigator in the core's binding (surfaces.ts there). The
+  palette's rule needed one more step than planned: SilverBullet gives its
+  editor the focus as the palette closes, before the command run there reads
+  anything, so the core gives the field the focus back then (not where a
+  press moved it).
 
 ### F. Services of the plugins to each other
 

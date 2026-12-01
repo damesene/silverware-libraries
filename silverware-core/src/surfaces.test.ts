@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+import { effect } from "@preact/signals";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
+import { surfacesSideOf } from "./host/silverbullet/surfaces.ts";
+import { provideSurfaces, surfaces } from "./surfaces.ts";
+
+/** A field as Silverware Editor's: an element taking the focus (a shadow root's where `shadow`), counted as focused by its `focus` */
+function field(shadow = false): EditingSurface & { inner: HTMLElement; focused: number } {
+  const element = document.createElement("div");
+  document.body.append(element);
+  let inner: HTMLElement = element;
+  if (shadow) {
+    inner = document.createElement("div");
+    inner.tabIndex = 0;
+    element.attachShadow({ mode: "open" }).append(inner);
+  } else element.tabIndex = 0;
+  const made = {
+    element,
+    inner,
+    focused: 0,
+    getText: () => "",
+    getSelection: () => ({ from: 0, to: 0 }),
+    setSelection: () => {},
+    replaceRange: () => {},
+    selectionRect: () => undefined,
+    focus: () => {
+      made.focused++;
+      inner.focus();
+    },
+  };
+  return made;
+}
+
+/** SilverBullet's page's editor, a widget in it, and its command palette as 3.0 draws them */
+function silverBullet() {
+  document.body.innerHTML = `
+    <div id="sb-main"><div class="cm-editor"><div class="cm-content" contenteditable="true" tabindex="0"><div class="cm-line">Text</div><div contenteditable="false"><input class="widget"></div></div></div></div>
+    <div class="sb-modal"><div class="sb-nav-root sb-nav-root-modal"><input class="sb-nav-input"></div></div>
+    <input class="elsewhere">`;
+  const $ = <E extends HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
+  return { content: $(".cm-content"), line: $(".cm-line"), widget: $("input.widget"), palette: $("input.sb-nav-input"), elsewhere: $("input.elsewhere") };
+}
+
+const pointer = (type: string) => window.dispatchEvent(new Event(type));
+
+let ends: (() => void)[] = [];
+beforeEach(() => {
+  provideSurfaces(undefined);
+  document.body.innerHTML = "";
+});
+afterEach(() => {
+  for (const end of ends) end();
+  ends = [];
+  (document.activeElement as HTMLElement | null)?.blur();
+});
+const registered = (made: EditingSurface) => {
+  const end = surfaces.register(made);
+  ends.push(end);
+  return end;
+};
+
+describe("the surface focused", () => {
+  it("is the page's editor where no field is, with no element without a binding", () => {
+    const focused = surfaces.focused.value;
+    expect(focused.kind).toBe("page");
+    if (focused.kind === "page") expect(focused.element()).toBeUndefined();
+  });
+
+  it("is a field registered as the focus comes in it, the page's editor as it goes anywhere else", () => {
+    const one = field();
+    registered(one);
+    one.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("is a field drawn in a shadow root as the focus comes in it there", () => {
+    const one = field(true);
+    registered(one);
+    one.inner.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    expect(surfaces.at(one.inner)).toEqual({ kind: "field", field: one });
+  });
+
+  it("stays as the focus goes into a companion of any plugin's, marked through the core, and from one field to another", () => {
+    const [one, two] = [field(), field()];
+    registered(one);
+    registered(two);
+    one.focus();
+    const companion = document.createElement("div");
+    const search = document.createElement("input");
+    companion.append(search);
+    document.body.append(companion);
+    surfaces.markCompanion(companion);
+    expect(companion.hasAttribute(COMPANION_ATTRIBUTE)).toBe(true);
+    search.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    expect(surfaces.keeps(search)).toBe(true);
+    two.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: two });
+    // (Unmarked: the focus there is elsewhere)
+    surfaces.markCompanion(companion, false);
+    expect(companion.hasAttribute(COMPANION_ATTRIBUTE)).toBe(false);
+    search.focus();
+    expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("stays as the focus goes to nothing (a press beside, the window left)", () => {
+    const one = field();
+    registered(one);
+    one.focus();
+    one.element.blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+  });
+
+  it("is a field registered with the focus in it already, and the page's editor once it is ended; ended twice, nothing", () => {
+    const one = field();
+    one.element.focus();
+    const end = registered(one);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    end();
+    expect(surfaces.focused.value.kind).toBe("page");
+    expect(surfaces.at(one.element)).toBeUndefined();
+    const two = field();
+    registered(two);
+    two.focus();
+    end();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: two });
+  });
+
+  it("tells its subscribers as it changes, not as the focus moves within it", () => {
+    const one = field();
+    registered(one);
+    let told = 0;
+    ends.push(effect(() => void (surfaces.focused.value, told++)));
+    one.focus();
+    const companion = document.createElement("button");
+    document.body.append(companion);
+    surfaces.markCompanion(companion);
+    companion.focus();
+    one.focus();
+    expect(told).toBe(2);
+  });
+});
+
+describe("over SilverBullet (its binding's side)", () => {
+  beforeEach(() => provideSurfaces(surfacesSideOf(document)));
+
+  it("finds the page's editor's text, not a widget's in it, nor what is elsewhere", () => {
+    const sb = silverBullet();
+    expect(surfaces.at(sb.line)).toMatchObject({ kind: "page" });
+    expect(surfaces.at(sb.line.firstChild!)).toMatchObject({ kind: "page" });
+    expect(surfaces.at(sb.widget)).toBeUndefined();
+    expect(surfaces.at(sb.elsewhere)).toBeUndefined();
+    const focused = surfaces.focused.value;
+    if (focused.kind === "page") expect(focused.element()).toBe(sb.content);
+  });
+
+  it("keeps a field focused while its command palette has the focus, and gives it back as SilverBullet gives its editor the focus from there", () => {
+    const sb = silverBullet();
+    const one = field(true);
+    registered(one);
+    one.focus();
+    sb.palette.focus();
+    expect(surfaces.keeps(sb.palette)).toBe(true);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    // (SilverBullet's editor focused as the palette closes)
+    sb.content.focus();
+    expect(one.focused).toBe(2);
+    expect(one.element.shadowRoot!.activeElement).toBe(one.inner);
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    // Once given back, the page's text focused again is the page's
+    sb.content.focus();
+    expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("makes the page's editor focused where the focus goes from the palette into the page by a press, or elsewhere", () => {
+    const sb = silverBullet();
+    const one = field();
+    registered(one);
+    one.focus();
+    sb.palette.focus();
+    pointer("pointerdown");
+    sb.content.focus();
+    expect(one.focused).toBe(1);
+    expect(surfaces.focused.value.kind).toBe("page");
+    pointer("pointerup");
+    one.focus();
+    sb.palette.focus();
+    sb.elsewhere.focus();
+    sb.content.focus();
+    expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("gives back no field ended while the palette had the focus", () => {
+    const sb = silverBullet();
+    const one = field();
+    const end = registered(one);
+    one.focus();
+    sb.palette.focus();
+    end();
+    sb.content.focus();
+    expect(one.focused).toBe(1);
+    expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("gives the page's editor the focus as its surface asks", () => {
+    const sb = silverBullet();
+    const page = surfaces.focused.value;
+    expect(page.kind).toBe("page");
+    if (page.kind === "page") page.focus();
+    expect(document.activeElement).toBe(sb.content);
+  });
+});

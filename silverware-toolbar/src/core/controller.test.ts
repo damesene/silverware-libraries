@@ -8,6 +8,11 @@ import "../host/silverbullet/dom.ts";
 // (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
 import { page, providePage } from "../../../silverware-core/src/page.ts";
 import { navPanelsOf } from "../../../silverware-core/src/host/silverbullet/navpanels.ts";
+import { surfaces } from "silverware-core";
+import { provideSurfaces } from "../../../silverware-core/src/surfaces.ts";
+import { surfacesSideOf } from "../../../silverware-core/src/host/silverbullet/surfaces.ts";
+import { COMPANION_ATTRIBUTE, textareaEditor, type TextEditor } from "../../../shared/editor.ts";
+import type { Action } from "./action.ts";
 
 // Docked at the bottom, shown always: shown as the controller starts, room kept for it
 const DOCKED: Toolbar = { name: "Docked", useFor: ["click", "touch"], placement: "bottom", show: "always", rows: [[{ id: MORE_ACTION.id }]] };
@@ -137,5 +142,81 @@ describe("The toolbar and the core's page geometry", () => {
     controller!.stop();
     controller = undefined;
     expect(end).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("The toolbar and the core's editing surfaces", () => {
+  let controller: Controller | undefined;
+  let field: TextEditor;
+  let ends: (() => void)[] = [];
+  // An action writing X in place of the selection
+  const X: Action = { id: "formats.x", label: "X", icon: "", group: "Test", edit: (context) => ({ from: context.from, to: context.to, insert: "X" }) };
+
+  beforeEach(() => {
+    // SilverBullet's page's editor, its command palette open, a field of a plugin's (a grid's cell), an input elsewhere
+    document.body.innerHTML = `<div id="sb-main"><div id="sb-editor"><div class="cm-editor"><div class="cm-content" tabindex="0">Page text</div></div></div></div><div class="sb-nav-root sb-nav-root-modal"><input class="palette"></div><input class="elsewhere">`;
+    provideSurfaces(surfacesSideOf(document));
+    field = textareaEditor(document, { text: "Cell text", selection: { from: 0, to: 4 } });
+    document.body.append(field.element);
+    // (Silverware Editor registers its own editors; this one stands for them)
+    ends.push(surfaces.register(field));
+  });
+
+  afterEach(() => {
+    controller?.stop();
+    controller = undefined;
+    for (const end of ends) end();
+    ends = [];
+    provideSurfaces(undefined);
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+  });
+
+  function start(bridge = bridgeOf()): Bridge {
+    const settings: Settings = { ...SETTINGS, toolbars: [{ ...DOCKED, show: "selection" }] };
+    controller = new Controller(document, bridge, settings, () => [X, MORE_ACTION], () => [], async () => {});
+    controller.start();
+    return bridge;
+  }
+
+  const run = (action: Action) => (controller as unknown as { run(action: Action): Promise<void> }).run(action);
+  const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+
+  it("writes an action into the field the core says is focused, not the page", async () => {
+    const bridge = start();
+    const replace = vi.spyOn(bridge, "replaceRange");
+    field.focus();
+    field.setSelection(0, 4);
+    await run(X);
+    expect(field.getText()).toBe("X text");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps writing into the field while the focus is in its bar, its popup, any companion or SilverBullet's command palette", async () => {
+    start();
+    // (Its own elements marked companions through the core)
+    for (const element of document.querySelectorAll(".swb-bar, .swb-popup")) expect(element.hasAttribute(COMPANION_ATTRIBUTE)).toBe(true);
+    field.focus();
+    field.setSelection(0, 4);
+    const companion = document.createElement("button");
+    document.body.append(companion);
+    surfaces.markCompanion(companion);
+    companion.focus();
+    await run(X);
+    expect(field.getText()).toBe("X text");
+    field.setSelection(2, 6);
+    $(".palette").focus();
+    await run(X);
+    expect(field.getText()).toBe("X X");
+  });
+
+  it("writes into the page's text once the focus went anywhere else", async () => {
+    const bridge = start();
+    const replace = vi.spyOn(bridge, "replaceRange");
+    field.focus();
+    $(".elsewhere").focus();
+    await run(X);
+    expect(field.getText()).toBe("Cell text");
+    expect(replace).toHaveBeenCalledWith(0, 0, "X");
   });
 });

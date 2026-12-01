@@ -1197,10 +1197,6 @@ Editor 3). The rest of the plan leans on this step.
   - In a grid's cell edited, the Esc that hides Silverware Toolbar leaves the cell too, for the same reason
     (2026-11-26; cross-plugin/ui-tests/stacking/stacking.spec.ts, "then leaves the cell (known: …)"). Expected fixed
     by steps 4 and 6.
-  - SilverBullet's command palette opened from a grid's cell edited (by the toolbar's command of it: its own key is
-    kept from a cell) leaves the cell as it takes the focus, and *Silverware Toolbar: Show actions* run there acts on
-    the page, its formats off (2026-12-01; silverware-toolbar/ui-tests/surface.spec.ts, "SilverBullet's command
-    palette opened from it"). Expected fixed by step 5, unit 5 (the surface kept while the palette has the focus).
   - Esc in Silverware Toolbar's Turn into list hides the bar too, where the popup's and a panel's Esc close them
     alone: the list has no key handler and takes no focus, so the controller's key listener hides the bar and the
     Esc goes on to the editor, whose Escape collapses the selection; both halves to fix (2026-11-26;

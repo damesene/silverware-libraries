@@ -8,7 +8,7 @@ import { commandsOf } from "../../../../shared/silverbullet/commands.ts";
 import "./dom.ts";
 
 /** What the init page hands over of its own: the other plugins' APIs, the editor's completion, SilverBullet's own toolbar by a selection */
-export type OwnBridge = Pick<Bridge, "icons" | "editor" | "startCompletion" | "hostSelectionBar">;
+export type OwnBridge = Pick<Bridge, "icons" | "startCompletion" | "hostSelectionBar">;
 
 /** The bridge of the core's host and the toolbar's own (each member calling the host's API as the last load handed it over) */
 export function bridgeOf(given: Host, own: OwnBridge): Bridge {

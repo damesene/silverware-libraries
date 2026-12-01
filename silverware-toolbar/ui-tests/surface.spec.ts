@@ -2,7 +2,7 @@
 // against SilverBullet alone (the test spaces have every plugin). Its selection read in the editor's shadow root, its
 // actions written there, the popup's search focused not leaving the cell.
 import type { Page } from "@playwright/test";
-import { barButton, expect, expectNoPageErrorsYet, onSilverBullet, popup, test, text } from "./helpers.ts";
+import { barButton, expect, onSilverBullet, popup, test, text } from "./helpers.ts";
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
@@ -113,9 +113,8 @@ test("over a grid's cell: SilverBullet's command palette opened from it, Show ac
   await page.keyboard.press("Enter");
   const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
   await expect(palette).toBeFocused();
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-12-01): SilverBullet's command palette taking the focus leaves a grid's cell edited, and the toolbar's command run there acts on the page; fixed by the core's editing surfaces kept through the palette (step 5, unit 5)");
-  await expect(cellEditor(page)).toHaveCount(1, { timeout: 5_000 });
+  // The cell kept as the palette has the focus; the command run there acting on it
+  await expect(cellEditor(page)).toHaveCount(1);
   await palette.fill("Silverware Toolbar: Show actions");
   await page.keyboard.press("Enter");
   await expect(popup(page)).toBeVisible();

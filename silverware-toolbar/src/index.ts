@@ -2,7 +2,6 @@
 //   js.importFromSpace("Library/damesene/silverware-toolbar.js").start({ ... what is its own ... })
 // (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
 import { applyLayers } from "../../shared/layers.ts";
-import { editorsOf } from "../../shared/editor.ts";
 import { iconsOf } from "../../shared/icons.ts";
 import { host as coreHost, type Host } from "silverware-core";
 import { bridgeOf, hostCommands, type OwnBridge } from "./host/silverbullet/index.ts";
@@ -84,7 +83,7 @@ export async function init(bridge: Bridge): Promise<void> {
   // The toolbar's: those for a touch screen only where this is one (the settings get every action)
   const touch = touchScreen();
   const offered = () => actions().filter((action) => touch || !action.touchOnly);
-  const controller = new Controller(document, bridge, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(made?.bridge ?? bridge, toolbars), icons, editorsOf(bridge.editor));
+  const controller = new Controller(document, bridge, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(made?.bridge ?? bridge, toolbars), icons);
   made = controller;
   slot[GLOBAL_KEY] = controller;
   current = { bridge, actions, kinds };

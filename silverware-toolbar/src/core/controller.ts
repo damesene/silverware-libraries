@@ -13,16 +13,16 @@
 // database in full screen: shared/overwindow.ts), no toolbar, popup or panel
 // shows, docked or not, and the page is not read for one; once it ends, a
 // toolbar shown always or while writing shows again (one by a selection, as
-// the next selection is made). Where the focus is in an editing surface
-// (Silverware Editor's editor in a grid's cell or a database's peek,
-// shared/editor.ts), the toolbar reads and writes it in place of the page.
-import { type EditingSurface, type Editors, editorsOf } from "../../../shared/editor.ts";
+// the next selection is made). Where Silverware Core's surface focused is a
+// field (Silverware Editor's editor in a grid's cell or a database's peek,
+// registered with the core), the toolbar reads and writes it in place of the page.
+import type { EditingSurface } from "../../../shared/editor.ts";
 import { keyMatches } from "../../../shared/keys.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
 import { type Bridge, readShortcut, type Settings } from "../bridge.ts";
 import { pageDom } from "./page.ts";
-import { page } from "silverware-core";
+import { page, surfaces } from "silverware-core";
 import { ICONS } from "../icons.ts";
 import { type Action, type ActionEditor, type Change, type Context, NO_ARGS, withArgs } from "./action.ts";
 import { Bar, type Dock, type Shown } from "./bar.ts";
@@ -109,9 +109,6 @@ export class Controller {
   private stopWatchingWindow: (() => void) | undefined;
   // Watching the host's panels over the page (Silverware Core's `page.panels`: SilverBullet's space tree on a phone), while started
   private stopWatchingPanels: (() => void) | undefined;
-  // The editing surface the toolbar acts on (where the focus last was in text: kept while the toolbar's own fields
-  // have it), none: the page's editor
-  private surface: EditingSurface | undefined;
   // The key of every action (the command's, which the page's editor runs): taken here in a surface, which keeps keys from it
   private shortcut: string | undefined;
 
@@ -133,13 +130,11 @@ export class Controller {
     private readonly switched?: (toolbars: readonly Toolbar[]) => void,
     // What draws the favourites' own icons (Silverware Icons, or its stand-in: shared/icons.ts)
     private readonly icons: Icons = iconsOf(undefined),
-    // The editing surfaces besides the page (Silverware Editor's API, or the stand-in's none: shared/editor.ts)
-    private readonly editors: Editors = editorsOf(undefined),
   ) {
     this.watcher = new SelectionWatcher(
       doc,
       (range) => void this.selected(range),
-      (node) => this.owns(node),
+      (node) => surfaces.keeps(node),
       (range) => void this.caretMoved(range),
       (node) => this.surfaceAt(node),
     );
@@ -344,22 +339,24 @@ export class Controller {
     const over = overWindowShown(this.doc);
     let inside = false;
     if (over) {
-      // (The field the focus is in now, as the target reads it)
-      this.target();
-      const surface = this.surface?.element.isConnected ? this.surface : undefined;
-      inside = !!surface && !!overWindowOf(surface.element);
+      // (The field focused now, as the target reads it)
+      const field = this.field();
+      inside = !!field && !!overWindowOf(field.element);
     }
     this.doc.documentElement.toggleAttribute("data-swb-over-sheet", inside);
     return over && !inside;
   }
 
-  private owns(node: Node): boolean {
-    return this.bar.owns(node) || this.popup.owns(node) || this.panel.owns(node);
+  /** The field a node is in (Silverware Core's editing surfaces: Silverware Editor's editor), none where it is in none */
+  private surfaceAt(node: Node | null): EditingSurface | undefined {
+    const surface = node ? surfaces.at(node) : undefined;
+    return surface?.kind === "field" ? surface.field : undefined;
   }
 
-  /** The editing surface a node is in (Silverware Editor's editor), none where it is in none */
-  private surfaceAt(node: Node | null): EditingSurface | undefined {
-    return node ? this.editors.surfaceOf(node) : undefined;
+  /** The field Silverware Core says is focused, where it is still in the page; none: the page's editor */
+  private field(): EditingSurface | undefined {
+    const focused = surfaces.focused.peek();
+    return focused.kind === "field" && focused.field.element.isConnected ? focused.field : undefined;
   }
 
   /** Whether a node is in text the toolbar acts on: the page's, or an editing surface's */
@@ -368,15 +365,12 @@ export class Controller {
   }
 
   /**
-   * What the toolbar reads and writes now: the surface the focus is in, or was last in text (the popup's search has it
-   * meanwhile), while it is in the page; else the page's editor
+   * What the toolbar reads and writes now: Silverware Core's surface focused (kept while the focus is in the toolbar's
+   * own fields, any companion, the host's command palette, or nothing), a field while it is in the page; else the
+   * page's editor
    */
   private target(): Target {
-    // (The focus in the toolbar's own fields, or in nothing (a press beside, the window's): the surface kept; anywhere
-    // else, the surface it is in, none (the page) where it is in none: not a surface the focus left for a field)
-    const active = this.doc.activeElement;
-    if (active && active !== this.doc.body && !this.owns(active)) this.surface = this.surfaceAt(active);
-    const surface = this.surface?.element.isConnected ? this.surface : undefined;
+    const surface = this.field();
     if (!surface) return this.bridge;
     return {
       getSelection: () => surface.getSelection(),
@@ -602,6 +596,7 @@ export class Controller {
     const target = this.target();
     // (SilverBullet's completion is its editor's alone)
     const surface = target !== bridge;
+    const field = surface ? this.field() : undefined;
     // The selection set again once the editor has the keyboard back (from the popup's search): a phone did not show
     // it selected again by itself, which an action done on it (the keyboard hidden) then lost
     await new Promise((resolve) => this.doc.defaultView!.requestAnimationFrame(resolve));
@@ -621,7 +616,7 @@ export class Controller {
       // (The selection set again once the keyboard has gone: a phone may drop it as it goes)
       hideKeyboard: () =>
         hideKeyboard(
-          (surface ? this.surface?.element : undefined) ?? pageDom().pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(pageDom().contentSelector),
+          (surface ? field?.element : undefined) ?? pageDom().pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(pageDom().contentSelector),
           () => void target.setSelection(context.from, context.to),
         ),
       write: async (from, to, text) => {
@@ -634,7 +629,7 @@ export class Controller {
         await bridge.startCompletion();
       },
       completes: !surface && !!bridge.startCompletion,
-      ...(surface && this.surface ? { field: this.surface } : {}),
+      ...(surface && field ? { field } : {}),
     };
     try {
       await action.perform!(context, editor, NO_ARGS);
@@ -714,7 +709,7 @@ export class Controller {
 
   // Shown at the caret, a press elsewhere hides it (shown always: it stays)
   private onPress = (e: MouseEvent): void => {
-    if (!this.atCaret || !this.bar.shown || this.stays() || (e.target instanceof Node && this.owns(e.target))) return;
+    if (!this.atCaret || !this.bar.shown || this.stays() || (e.target instanceof Node && surfaces.keeps(e.target))) return;
     // Shown always, a press in the page's text moves the caret it follows
     if (this.persistent() && e.target instanceof Node && this.inText(e.target)) return;
     // (Docked, a press elsewhere in the editor, a table's: the room kept for it stays, the editor does not jump)
@@ -779,7 +774,7 @@ export class Controller {
         if (!this.docking.stillEditing(active)) this.bar.dropRoom();
         return;
       }
-      if (!this.persistent() || this.stays() || this.writing() || this.popup.isOpen || (active && this.owns(active))) return;
+      if (!this.persistent() || this.stays() || this.writing() || this.popup.isOpen || surfaces.keeps(active)) return;
       this.hideBar(this.docking.stillEditing(active));
     });
   };

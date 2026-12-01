@@ -102,8 +102,6 @@ if js and js.window and not silverware_internal.toolbar.refused then
     -- Silverware Icons, where it is installed (its API page, priority 50, has run by now): the icons and emoji of
     -- the favourites drawn and picked
     icons = silverware.icons and silverware.icons.api,
-    -- Silverware Editor, where it is installed: the toolbar over its editors too (a grid's cell, a database's peek)
-    editor = silverware.editor and silverware.editor.api,
     -- The slash module: SilverBullet's completion started at the cursor (its slash commands after a "/")
     startCompletion = editor.startCompletion,
     -- SilverBullet's own toolbar by a selection (its markup bar's bubble, a space's setting), which the style page hides:

@@ -7,7 +7,8 @@ import type { StoredPreview } from "../../shared/assets.ts";
 import { fileVersion, readTurns } from "../../shared/reads.ts";
 import { el } from "../../shared/elements.ts";
 import { drawPage, openPdf, screenRatio } from "./pdfjs/load.ts";
-import { contentScaleOf, scaledPx } from "../../shared/contentscale.ts";
+import { scaledPx } from "../../shared/contentscale.ts";
+import { page as pageGeometry } from "silverware-core";
 
 // At most so many PDFs read at once: a page of many previews does not read them all together
 const AT_ONCE = 2;
@@ -136,8 +137,9 @@ async function firstPage(doc: Document, address: string, box: PageBox, signal: A
   const url = new URL(address, doc.baseURI).href;
   const version = `${await fileVersion(url, doc.baseURI)} ${url}`;
   // (Drawn sharper than the screen asks: the image is shown at its own size within the box, which grows with the
-  // content's scale (shared/contentscale.ts) without the page drawn again; as large as the scale now, twice the box at least)
-  const ratio = Math.max(2, screenRatio(doc)) * Math.max(1, contentScaleOf(doc));
+  // content's scale (Silverware Core's `page.contentScale`, read as the page is drawn: nothing followed) without the page
+  // drawn again; as large as the scale now, twice the box at least)
+  const ratio = Math.max(2, screenRatio(doc)) * Math.max(1, pageGeometry.contentScale.peek());
   const key = keyOf(version, box, ratio);
   const known = kept.get(key);
   if (known) {

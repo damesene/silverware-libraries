@@ -16,6 +16,7 @@ PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.asse
 
 ## Tests
 
-- `src/isolation.test.ts`: Silverware Assets only through `shared/assets.ts`; of shared/ the reads (`shared/reads.ts`) and elements; no other plugin's code.
+- `src/isolation.test.ts`: Silverware Assets only through `shared/assets.ts`; of shared/ the reads (`shared/reads.ts`), elements and the content's scale's CSS (`scaledPx`); Silverware Core by its name, in `src/preview.ts` alone (`page.contentScale`, read as a page is drawn); no other plugin's code.
+- `src/preview.test.ts`: the preview's box following the content's scale as CSS and its page drawn sharp for the core's `page.contentScale` (pdf.js stood in for by a mock of `src/pdfjs/load.ts`).
 - Unit tests (jsdom: pdf.js is not beside `src/`, so the viewer in its place) for the sizes and the fallback.
 - `ui-tests/` against SilverBullet only (`helpers.ts`: a test's pages and files under `UiPdf/<test>/`; `pdfOf(colours)`, a PDF of coloured rectangles written by hand): the preview's page drawn, a PDF shown full and in the side panel the browser's viewer, the viewer for a file pdf.js cannot read.

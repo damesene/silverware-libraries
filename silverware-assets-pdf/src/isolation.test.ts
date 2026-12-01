@@ -1,5 +1,6 @@
 // What Silverware Assets PDF imports: Silverware Assets only through the contract (shared/assets.ts), handed over by the init
-// page; shared/'s elements and the content's scale (its sizes following it); no other plugin's code.
+// page; shared/'s elements and the content's scale (its sizes following it), Silverware Core's page (the content's scale
+// as a page is drawn) by its name alone; no other plugin's code.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,21 +15,27 @@ function files(dir: string): string[] {
   });
 }
 
-/** What a file imports, as paths from the repository's root where outside src/ */
+/** What a file imports, as paths from the repository's root where outside src/ (a module by its name, `silverware-core`, as written) */
 function imports(file: string): string[] {
   const text = readFileSync(file, "utf8");
   return [...text.matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => {
+    if (!spec!.startsWith(".")) return spec!;
     const path = relative(SRC, join(file, "..", spec!)).replace(/\\/g, "/");
     return path.startsWith("../../") ? path.slice("../../".length) : path;
   });
 }
 
 describe("isolation", () => {
-  it("imports of shared/ the assets' contract, the reads and the elements alone, no other plugin's code", () => {
-    const allowed = ["shared/assets.ts", "shared/reads.ts", "shared/elements.ts", "shared/contentscale.ts"];
+  it("imports of shared/ the assets' contract, the reads, the elements and the content's scale alone, of plugins the core alone", () => {
+    const allowed = ["shared/assets.ts", "shared/reads.ts", "shared/elements.ts", "shared/contentscale.ts", "silverware-core"];
     for (const file of files(SRC)) {
       const outside = imports(file).filter((path) => path.startsWith("shared/") || path.startsWith("silverware-") || path.startsWith(".."));
       expect(outside.filter((path) => !allowed.includes(path)), relative(SRC, file)).toEqual([]);
+    }
+  });
+  it("reads the core in the preview alone: pdf.js' loader and the type's registration need none", () => {
+    for (const file of files(SRC).filter((one) => relative(SRC, one).replace(/\\/g, "/") !== "preview.ts")) {
+      expect(imports(file).filter((path) => path === "silverware-core"), relative(SRC, file)).toEqual([]);
     }
   });
   it("names its classes, attributes and variables under its own prefix, swa-pdf- (Silverware Assets' swa- before it: none of Assets' names nor another type's)", () => {

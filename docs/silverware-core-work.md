@@ -187,8 +187,9 @@ Read this first; the dated entries below are the record of what each item did an
   page of `_layout.width` 900 in a 1400 px window: the grid's box ends at 1122.5, the guide at 1123, the bar's box 1129
   to 1141, its line 1133 to 1137), on the grid's frame, which is
   drawn some 13 px beyond the grid's box on each side (to about 1136): the handle looks glued to the frame and past the
-  guide. Measured alike at HEAD and at 05d40af6: older than step 5, not fixed; for the user to decide (the handle
-  placed from the frame's edge, or the guide drawn at it). A fresh review of the fix's diff found nothing to fix; a later
+  guide. Measured alike at HEAD and at 05d40af6: older than step 5, not fixed. **The user's decision (2026-12-02)**:
+  a grid's handle placed as a database's view places its own (beside the guide, clear of its frame), the database's
+  being right. A fresh review of the fix's diff found nothing to fix; a later
   review of the unreviewed commits (2026-12-01) left nits, fixed in the follow-up commits (2dde5ea4: the editor's look
   tests' folders named with the test's id; 52c73000: the codec's fuzz test's floor near its 1,891 edits; 0f66c08f: the
   keeper's hold blurred with no palette after it, unit-tested; and this entry's corrections). Runs: the three new

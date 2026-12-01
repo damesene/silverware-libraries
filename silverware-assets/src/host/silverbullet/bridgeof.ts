@@ -4,8 +4,8 @@
 import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
-/** What the init page hands over of its own: the other plugins' APIs */
-export type OwnBridge = Pick<Bridge, "layout" | "editor">;
+/** What the init page hands over of its own: Silverware Layout's API */
+export type OwnBridge = Pick<Bridge, "layout">;
 
 /** The bridge of the core's host and Silverware Assets' own (each member calling the host's API as the last load handed it over) */
 export function bridgeOf(given: Host, own: OwnBridge): Bridge {

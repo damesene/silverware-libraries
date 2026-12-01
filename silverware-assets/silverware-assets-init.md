@@ -50,8 +50,6 @@ if js and js.window and not silverware_internal.assets.refused then
   -- event of a page opened); here the other plugins' APIs
   silverwareAssetsJs.start({
     layout = silverware.layout and silverware.layout.api,
-    -- Silverware Editor's API, where it is installed: a file pasted or dropped into another plugin's field (a grid's cell)
-    editor = silverware.editor and silverware.editor.api,
   })
   -- File: Upload (the toolbar's paperclip, /upload, the File menu's Insert File…) through Silverware Assets' dialog
   -- (docs/silverware-assets-insert.md): a command of Space Lua replaces SilverBullet's of the same name. Turned off in

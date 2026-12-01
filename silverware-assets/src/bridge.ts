@@ -46,9 +46,6 @@ export type Bridge = {
   // Optional: Silverware Layout's API (`silverware.layout.api`), where it is installed: a medium's width by its handle
   // (shared/layout.ts), what its grids draw outside the editor (its `rendered`, shared/rendered.ts)
   readonly layout?: unknown;
-  // Optional: Silverware Editor's API (`silverware.editor.api`), where it is installed: the fields of other plugins
-  // (a grid's cell) a file is pasted or dropped into (shared/editor.ts `surfaceOf`)
-  readonly editor?: unknown;
   // Optional: a plug's function run (`system.invokeFunction`): SilverBullet's own *File: Upload* where Silverware
   // Assets' is turned off; its *Document: Rename* for a file renamed from its menu (`index.renameDocumentCommand`)
   readonly invokeFunction?: (name: string, ...args: unknown[]) => unknown;

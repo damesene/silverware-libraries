@@ -16,6 +16,7 @@ import type { Bridge } from "../../bridge.ts";
 import { joinedMarkdown, type LinkStyle, mappedPlace, markdownOf, placeIn, takesPaste, webMarkdownOf, webNameOf, webUrlOf } from "../../core/insert.ts";
 import type { InsertChoice, InsertFile } from "../../ui/insertdialog.ts";
 import { editorPositionAt } from "./editorposition.ts";
+import { surfaces } from "silverware-core";
 
 // SilverBullet's elements: its page's editor's text, a line of fenced code, an indented one, the front matter
 const PAGE_TEXT = "#sb-main .cm-editor .cm-content";
@@ -42,6 +43,12 @@ export type InsertWatch = {
   // The dialog opened for these files, to put them there
   open(files: readonly InsertFile[], target: InsertTarget): void;
 };
+
+/** The field of another plugin's a node is in (Silverware Core's editing surfaces: Silverware Editor's, registered there), none where it is in none */
+export function fieldAt(node: Node): EditingSurface | undefined {
+  const surface = surfaces.at(node);
+  return surface?.kind === "field" ? surface.field : undefined;
+}
 
 /** Whether the page's editor takes edits now (SilverBullet's read-only mode makes its text not editable) */
 const pageEditable = (doc: Document): boolean => doc.querySelector(PAGE_TEXT)?.getAttribute("contenteditable") !== "false";

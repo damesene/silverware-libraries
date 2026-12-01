@@ -24,9 +24,9 @@ import { assetProvider } from "../../provider.ts";
 import { mediaTabs } from "../../ui/mediatab.ts";
 import { markdownTab, SettingsWindow } from "../../ui/settingswindow.ts";
 import { Dialogs } from "../../../../shared/dialog.ts";
-import { type EditingSurface, editorsOf } from "../../../../shared/editor.ts";
+import type { EditingSurface } from "../../../../shared/editor.ts";
 import { folderOf, webNameOf, webUrlOf } from "../../core/insert.ts";
-import { insertChosen, type InsertTarget, uploadBy, watchInserts, writeChosen } from "./insert.ts";
+import { fieldAt, insertChosen, type InsertTarget, uploadBy, watchInserts, writeChosen } from "./insert.ts";
 import { DIALOG_LOOK } from "../../ui/dialoglook.ts";
 import { type InsertChoice, type InsertFile, openInsertDialog } from "../../ui/insertdialog.ts";
 import { showUploadProgress } from "../../ui/uploadprogress.ts";
@@ -292,7 +292,7 @@ export function init(bridge: Bridge): void {
       document,
       {
         enabled: () => lastSettings?.insert.enabled ?? true,
-        surfaceOf: (node) => editorsOf(current?.editor).surfaceOf(node),
+        surfaceOf: fieldAt,
         page: () => lastPage,
         open: (files, target) => void openInsert(files, target).catch((error: unknown) => problem(`Silverware Assets: ${error instanceof Error ? error.message : String(error)}`)),
       },

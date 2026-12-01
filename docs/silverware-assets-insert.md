@@ -98,8 +98,8 @@ Seen in SilverBullet's main (2026-11-15, d:\git\silverbullet: `client/codemirror
   - It takes files where the clipboard has no plain text. Copied from a document (Word gives an image of the text
     beside it), text stays text and goes to SilverBullet.
   - It takes them in the page's editor, and in a field of another plugin (a grid's cell: Silverware Editor). That
-    field is found by `surfaceOf` (`shared/editor.ts`), its markdown put in through its `EditingSurface`, never
-    through another plugin's code.
+    field is found by `surfaceOf` (`shared/editor.ts`; since 2026-12-01 Silverware Core's `surfaces.at`), its
+    markdown put in through its `EditingSurface`, never through another plugin's code.
   - The event `silverbullet:upload-files` is taken the same way.
 - **A drop's place**: the drop's point made a DOM position (`document.caretPositionFromPoint`) and that a position of
   the text by `positionOf` (`host/silverbullet/editorposition.ts`, the one exception to SilverBullet's internals that
@@ -146,7 +146,8 @@ Seen in SilverBullet's main (2026-11-15, d:\git\silverbullet: `client/codemirror
   - The page's editor is found by SilverBullet's elements in `host/silverbullet/` (not `surfaceOf`: Silverware
     Editor's knows its own editors alone), told apart from SilverBullet's prompt's and palette's CodeMirrors.
   - A grid's cell field by `surfaceOf`, with Silverware Editor's API handed over by the init page (`editorsOf`; the
-    stand-in's `<textarea>` has no surface: a file pasted there is SilverBullet's or nothing's).
+    stand-in's `<textarea>` has no surface: a file pasted there is SilverBullet's or nothing's). Since 2026-12-01 by
+    Silverware Core's editing surfaces (`surfaces.at`, Silverware Editor's fields registered there), nothing handed.
   - `EditingSurface` gets an optional `readOnly`.
 - **The events**:
   - A `DataTransfer` is read in the event alone and `preventDefault` is synchronous: the files copied and the decision

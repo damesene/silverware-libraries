@@ -2,7 +2,7 @@
 // What Silverware Editor's interaction tests share. Its editor is no surface of its own: it is used in Silverware
 // Layout's grid cells and Silverware Database's peek, so these tests run against a real SilverBullet only (npm run
 // test:ui:sb, every plugin deployed in the test servers' spaces) and are skipped on the playground. A test's pages are
-// written into its worker's space (UiEditor/<test>/<name>), the first opened, and removed after; Library/Config is put back as
+// written into its worker's space (UiEditor/<test> <id>/<name>), the first opened, and removed after; Library/Config is put back as
 // it was.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -20,7 +20,7 @@ const server = () => silverbulletServer(test.info().parallelIndex, process.env.S
 const FOLDER = "UiEditor";
 
 export type Space = {
-  /** The folder of this test's pages in the space (`UiEditor/<test>`) */
+  /** The folder of this test's pages in the space (`UiEditor/<test's title> <id>`) */
   readonly folder: string;
   /** Pages written (by their names under the folder), and files beside them (an image: its name with its extension), the page `open` of them opened, the plugins started */
   open(pages: Readonly<Record<string, string>>, open: string, files?: Readonly<Record<string, Uint8Array | string>>): Promise<void>;
@@ -50,7 +50,8 @@ export const test = base.extend<{ space: Space }>({
     }
   },
   space: async ({ page }, use) => {
-    const folder = `${FOLDER}/${test.info().title.replace(/[^\w ]/g, "").slice(0, 40).trim()}`;
+    // (Its title's start and its id's end: two titles alike in their first words are two folders)
+    const folder = `${FOLDER}/${test.info().title.replace(/[^\w ]/g, "").slice(0, 40).trim()} ${test.info().testId.slice(-6)}`;
     const path = (name: string) => join(server().space, folder, `${name}.md`);
     const configPath = configFile(server().space);
     const configBefore = existsSync(configPath) ? await readFile(configPath, "utf8") : undefined;

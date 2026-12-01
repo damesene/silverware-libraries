@@ -243,7 +243,9 @@ describe("over SilverBullet (its binding's side)", () => {
       one.focus();
       sb.palette.focus();
       sb.palette.closest(".sb-modal")!.remove();
-      vi.advanceTimersByTime(1300);
+      // (Its own look ends it, a second or so after, and stops: no timer left)
+      vi.advanceTimersByTime(1600);
+      expect(vi.getTimerCount()).toBe(0);
       expect(surfaces.keeps(null)).toBe(false);
       sb.content.focus();
       expect(one.focused).toBe(1);

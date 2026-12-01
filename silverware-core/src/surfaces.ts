@@ -60,7 +60,7 @@ const fields = new Map<EditingSurface, { readonly surface: FieldSurface; count: 
 const focusedSurface = signal<Surface>(PAGE, { name: "surfaces.focused" });
 // The focus taken by the host's own element (its palette) from a field focused: given back to it as the host gives it
 // to its page's editor; the element holding it, looked at every `HELD_LOOK_MS` while the hold lasts, and since when it
-// is gone from the page (the hold ends `HELD_GONE_MS` after: the host then gave the focus to nothing)
+// is seen gone from the page (the hold ends `HELD_GONE_MS` after: the host then gave the focus to nothing)
 let heldFrom: FieldSurface | undefined;
 let heldBy: Node | undefined;
 let heldGoneAt: number | undefined;

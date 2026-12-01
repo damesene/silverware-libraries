@@ -34,7 +34,7 @@ test("a document's preview grows with the content's scale (files zoomed with the
   const shown = page.locator("#sb-main [data-swa-type='docx'][data-swa-view='preview'] .swa-docx-preview[data-swa-docx-state='page'] .swa-docx-preview-page");
   await expect(shown).toBeVisible();
   expect(Math.round((await shown.boundingBox())!.height)).toBe(160);
-  // (As Silverware Layout sets it where the files zoom with the font: shared/contentscale.ts)
+  // (As Silverware Layout sets it where the files zoom with the font: Silverware Core's page.setContentScale)
   // (A frame later, nothing drawn again: its sizes CSS following the scale, as an image's)
   const nextFrame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const drawn = await shown.elementHandle();

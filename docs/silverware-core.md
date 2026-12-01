@@ -458,6 +458,10 @@ One stack of what is laid over the page and closed again, across plugins:
   one observer of its `style`, kept for the window's life. The
   variables' names and the pure helpers (`scaledPx`, `SheetArea`, `sheetRect`)
   stay in shared/.
+- Every plugin on it (2026-11-30, step 5, unit 4): Table, Layout, Toolbar,
+  Database, Assets and Assets PDF read `page`; shared/'s copies
+  (silverbullet/navpanels.ts, silverbullet/editorarea.ts, room.ts' `setRoom`,
+  contentscale.ts' `contentScaleOf` and `showContentScale`) removed.
 
 ### E. Editing surfaces
 

@@ -428,7 +428,7 @@ test.describe("The settings dialog", () => {
     const height = (await bar(page).boundingBox())!.height;
     const room = await page.evaluate(() => document.documentElement.style.getPropertyValue("--swb-docked-bottom"));
     expect(Math.abs(parseFloat(room) - height)).toBeLessThan(1);
-    // Told to the other plugins too (shared/room.ts: what they lay at the bottom stands clear of it)
+    // Told to the other plugins too (Silverware Core's page.setRoom: what they lay at the bottom stands clear of it)
     const shared = await page.evaluate(() => document.documentElement.style.getPropertyValue("--sw-room-bottom"));
     expect(Math.abs(parseFloat(shared) - height)).toBeLessThan(1);
   });

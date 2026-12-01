@@ -540,9 +540,20 @@ describe("the editors' API", () => {
       palette.focus();
       elsewhere.focus();
       expect(left).toHaveBeenCalledTimes(1);
+      // The palette closing, the focus gone to nothing before the host gives it back: not left, looked at as long
+      // (Fake timers: the editor's look at where the focus is comes as the test moves the time)
+      vi.useFakeTimers();
+      content.focus();
+      palette.focus();
+      palette.blur();
+      await vi.advanceTimersByTimeAsync(COMPANION_LOOK_MS * 2);
+      expect(left).toHaveBeenCalledTimes(1);
+      content.focus();
+      expect(left).toHaveBeenCalledTimes(1);
       editor.destroy();
       editor.element.remove();
     } finally {
+      vi.useRealTimers();
       provideSurfaces(undefined);
       palette.remove();
       elsewhere.remove();

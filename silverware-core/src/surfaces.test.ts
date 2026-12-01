@@ -169,12 +169,17 @@ describe("over SilverBullet (its binding's side)", () => {
     sb.palette.focus();
     expect(surfaces.keeps(sb.palette)).toBe(true);
     expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    // (The palette gone first, the focus at nothing: kept, as the host holds it)
+    sb.palette.blur();
+    expect(surfaces.keeps(null)).toBe(true);
+    expect(surfaces.keeps(document.body)).toBe(true);
     // (SilverBullet's editor focused as the palette closes)
     sb.content.focus();
     expect(one.focused).toBe(2);
     expect(one.element.shadowRoot!.activeElement).toBe(one.inner);
     expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
-    // Once given back, the page's text focused again is the page's
+    // Once given back, nothing is kept by nothing, and the page's text focused again is the page's
+    expect(surfaces.keeps(null)).toBe(false);
     sb.content.focus();
     expect(surfaces.focused.value.kind).toBe("page");
   });

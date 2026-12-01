@@ -203,9 +203,10 @@ export function companionBlur(doc: Document, inside: (node: EventTarget | null) 
     // companion; the companion taken away while it had the focus, which tells nothing at all), the editor left
     const check = () => {
       const active = doc.activeElement;
-      if (!active || active === doc.body) done(true);
-      else if (inside(active)) done(false);
-      else if (!keeps(active)) done(true);
+      const at = active && active !== doc.body ? active : null;
+      if (at && inside(at)) done(false);
+      // (Nothing kept by `keeps` alone: Silverware Core's host's palette closing, before it gives the focus back)
+      else if (!keeps(at)) done(true);
     };
     doc.addEventListener("focusout", () => setTimeout(check, 0), { capture: true, signal: wait.signal });
     const look = setInterval(check, COMPANION_LOOK_MS);

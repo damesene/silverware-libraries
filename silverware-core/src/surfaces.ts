@@ -70,11 +70,16 @@ function fieldAt(node: Node): FieldSurface | undefined {
   return undefined;
 }
 
-/** Whether the focus at a node keeps the surface focused: a companion of an editor's, or the host's own element holding it a while */
+/**
+ * Whether the focus at a node keeps the surface focused: a companion of an editor's, or the host's own element holding
+ * it a while; at nothing (none, the body), while the host holds it
+ */
 function keeps(target: EventTarget | null | undefined): boolean {
   // (Asked by its type, not its class: a node of another window's realm)
   const node = target && typeof (target as Partial<Node>).nodeType === "number" ? (target as Node) : undefined;
-  if (!node) return false;
+  // (Nothing, the focus gone to the document's body: kept while the host holds it, its palette going before it gives
+  // the focus back)
+  if (!node || node === node.ownerDocument?.body) return heldFrom !== undefined;
   const element = elementOf(node);
   if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
   return !!side?.holds(node);
@@ -150,6 +155,9 @@ export const surfaces = {
   /** The surface focused, always one: the page's editor where no field is */
   focused: focusedSurface as ReadonlySignal<Surface>,
   markCompanion,
-  /** Whether the focus at a node keeps the surface focused (a companion, the host's palette): not a surface left */
+  /**
+   * Whether the focus at a node keeps the surface focused (a companion, the host's palette; nothing or the body while the
+   * palette holds the focus, as it closes): not a surface left
+   */
   keeps: (node: EventTarget | null | undefined): boolean => keeps(node),
 };

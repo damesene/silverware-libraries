@@ -2,7 +2,7 @@
 // against SilverBullet alone (the test spaces have every plugin). Its selection read in the editor's shadow root, its
 // actions written there, the popup's search focused not leaving the cell.
 import type { Page } from "@playwright/test";
-import { barButton, expect, onSilverBullet, popup, test, text } from "./helpers.ts";
+import { barButton, expect, expectNoPageErrorsYet, onSilverBullet, popup, test, text } from "./helpers.ts";
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
@@ -89,4 +89,43 @@ test("other plugins' actions in a grid's cell: Upload file puts the file into th
     const cell = written.slice(written.indexOf("<cell>"), written.indexOf("</cell>"));
     return cell.includes("Left text") && cell.includes(`![[${path}`);
   }).toBe(true);
+});
+
+test("over a grid's cell: SilverBullet's command palette opened from it, Show actions run there acts on the cell, not the page", async ({ page }) => {
+  test.skip(!onSilverBullet, "the grid, the editor and the command palette are SilverBullet's and its plugins'");
+  await page.evaluate((grid) => {
+    const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
+  }, GRID);
+  await expect(async () => {
+    if (await cellEditor(page).count()) await page.keyboard.press("Escape");
+    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
+    await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("Shift+End");
+  // The palette opened from the cell by the keyboard alone (its own key is kept from a cell: the toolbar's command of
+  // it); a press elsewhere, as on the top bar's button, leaves the cell as any press beside it does
+  await page.keyboard.press("Control+Shift+Q");
+  await expect(popup(page)).toBeVisible();
+  await popup(page).locator(".swb-search-field").fill("Open Command Palette");
+  await expect(popup(page).locator('[data-swb-action="commands.Open Command Palette"]')).toBeVisible();
+  await page.keyboard.press("Enter");
+  const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
+  await expect(palette).toBeFocused();
+  expectNoPageErrorsYet(page);
+  test.fail(true, "Known (2026-12-01): SilverBullet's command palette taking the focus leaves a grid's cell edited, and the toolbar's command run there acts on the page; fixed by the core's editing surfaces kept through the palette (step 5, unit 5)");
+  await expect(cellEditor(page)).toHaveCount(1, { timeout: 5_000 });
+  await palette.fill("Silverware Toolbar: Show actions");
+  await page.keyboard.press("Enter");
+  await expect(popup(page)).toBeVisible();
+  await expect(cellEditor(page)).toHaveCount(1);
+  await popup(page).locator(".swb-search-field").fill("bold");
+  await popup(page).locator('[data-swb-action="formats.bold"]').click();
+  await expect.poll(() => cellText(page)).toBe("**Left text**");
+  // Nothing in the page until the cell is left; then the cell's text written there
+  expect(await text(page)).toBe(GRID);
+  await page.keyboard.press("Escape");
+  await expect(cellEditor(page)).toHaveCount(0);
+  await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text**\n\n</cell>");
 });

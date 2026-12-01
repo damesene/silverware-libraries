@@ -1339,6 +1339,13 @@ Editor 3). The rest of the plan leans on this step.
     them; what was typed in it is written once as it closes (2026-11-26;
     silverware-database/ui-tests/reload.spec.ts, "the peek kept open (known: closed)"). Expected kept once the peek's
     state is the core's (steps 6 and 10).
+  - Silverware Layout's grid: a cell's text set bold and written (the next cell pressed, then the page below the
+    grid), then set plain again the same way, leaves the next cell drawn empty: its rendering holds only its grip, its
+    markdown and the page unchanged; edited, its text shows in its field, left, it is empty again (the user on a phone
+    and a PC, 2026-12-01; by the mouse and by touch, the toolbar's Bold or `**` typed alike; none without the edit;
+    the same at 46c1ba8c and 05d40af6, before step 5) (2026-12-01; silverware-layout/ui-tests/grid.spec.ts, "a cell's
+    text set bold and then plain, … (known: drawn empty)"). The user's other report, the next cell taking no press
+    after some edit of the first, not reproduced. Expected fixed in step K.
 
 ### 1. The core's skeleton (1 week)
 

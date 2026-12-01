@@ -10,10 +10,10 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 
-import { boxOf, commandDefined, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, commandDefined, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand };
+export { boxOf, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand };
 
 /**
  * A widget's width as SilverBullet draws it at the text's width, checked against the text's line: SilverBullet's
@@ -49,6 +49,7 @@ export const test = base.extend<{ space: Space }>({
   page: async ({ page }, use) => {
     test.skip(!onSilverBullet, "the text's width is SilverBullet's own: tested against SilverBullet only");
     const errors: string[] = [];
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {

@@ -1,6 +1,6 @@
 // Columns (docs/silverware-layout-grid.md) as a user works with them in SilverBullet: /grid, a cell edited in place,
 // Alt+click to the raw text, columns set by the grid's line, a grid in an embedded page, its hashtags indexed.
-import { boxOf, cellField, cursorAt, editorText, expect, fieldState, fillField, gridsDrawn, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { boxOf, cellField, cursorAt, editorText, expect, expectNoPageErrorsYet, fieldState, fillField, gridsDrawn, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
 
 const GRID = "<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n";
 // Lines enough between two blocks alike that the first is out of the page (CodeMirror keeps what is far from view out)
@@ -1549,4 +1549,28 @@ test("a cell written, the grid drawn anew: the other cells' rendering kept as it
   // (The same image element in the grid drawn anew: taken over, not drawn again)
   await expect(page.locator("#sb-main .swl-grid [data-test-kept]")).toHaveCount(1);
   expect(Math.abs((await boxOf(after)).y - afterTop)).toBeLessThan(2);
+});
+
+test("a cell's text set bold and then plain, the next cell edited and left each time: the next cell still shows its text (known: drawn empty)", async ({ page, space }) => {
+  const grid = "<grid>\n<cell>\n\nLeft text in a cell\n\n</cell>\n<cell>\n\nRight cell\n\n</cell>\n</grid>\n";
+  await space.open({ Page: `# Page\n\n${grid}\nBelow\n` }, "Page");
+  await gridsDrawn(page);
+  const cells = page.locator("#sb-main .swl-grid-cell");
+  const round = async (left: string) => {
+    await cells.first().click();
+    await expect.poll(async () => (await fieldState(page)).text).toMatch(/Left text in a cell/);
+    await fillField(page, left);
+    // Into the next cell (the first written as it is left), then out of the grid
+    await cells.nth(1).click();
+    await expect.poll(async () => (await fieldState(page)).text).toBe("Right cell");
+    await page.locator("#sb-main .cm-line", { hasText: "Below" }).click();
+    await expect(cellField(page)).toHaveCount(0);
+    await expect.poll(() => space.saved("Page")).toBe(`# Page\n\n${grid.replace("Left text in a cell", left)}\nBelow\n`);
+  };
+  await round("**Left text in a cell**");
+  await expect(cells.nth(1)).toHaveText("Right cell");
+  await round("Left text in a cell");
+  expectNoPageErrorsYet(page);
+  test.fail(true, "Known (2026-12-01): the next cell is drawn empty, its text gone from its rendering (shown again as it is edited), found by the user on a phone and a PC; older than step 5 (at 05d40af6 too)");
+  await expect(cells.nth(1)).toHaveText("Right cell");
 });

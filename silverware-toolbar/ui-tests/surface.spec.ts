@@ -91,40 +91,43 @@ test("other plugins' actions in a grid's cell: Upload file puts the file into th
   }).toBe(true);
 });
 
-test("over a grid's cell: SilverBullet's command palette opened from it, Show actions run there acts on the cell, not the page", async ({ page }) => {
-  test.skip(!onSilverBullet, "the grid, the editor and the command palette are SilverBullet's and its plugins'");
-  await page.evaluate((grid) => {
-    const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
-  }, GRID);
-  await expect(async () => {
-    if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-    await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
-  await page.keyboard.press("Control+Home");
-  await page.keyboard.press("Shift+End");
-  // The palette opened from the cell by the keyboard alone (its own key is kept from a cell: the toolbar's command of
-  // it); a press elsewhere, as on the top bar's button, leaves the cell as any press beside it does
-  await page.keyboard.press("Control+Shift+Q");
-  await expect(popup(page)).toBeVisible();
-  await popup(page).locator(".swb-search-field").fill("Open Command Palette");
-  await expect(popup(page).locator('[data-swb-action="commands.Open Command Palette"]')).toBeVisible();
-  await page.keyboard.press("Enter");
-  const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
-  await expect(palette).toBeFocused();
-  // The cell kept as the palette has the focus; the command run there acting on it
-  await expect(cellEditor(page)).toHaveCount(1);
-  await palette.fill("Silverware Toolbar: Show actions");
-  await page.keyboard.press("Enter");
-  await expect(popup(page)).toBeVisible();
-  await expect(cellEditor(page)).toHaveCount(1);
-  await popup(page).locator(".swb-search-field").fill("bold");
-  await popup(page).locator('[data-swb-action="formats.bold"]').click();
-  await expect.poll(() => cellText(page)).toBe("**Left text**");
-  // Nothing in the page until the cell is left; then the cell's text written there
-  expect(await text(page)).toBe(GRID);
-  await page.keyboard.press("Escape");
-  await expect(cellEditor(page)).toHaveCount(0);
-  await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text**\n\n</cell>");
-});
+for (const picked of ["by Enter", "by a press"]) {
+  test(`over a grid's cell: SilverBullet's command palette opened from it, Show actions run there (picked ${picked}) acts on the cell, not the page`, async ({ page }) => {
+    test.skip(!onSilverBullet, "the grid, the editor and the command palette are SilverBullet's and its plugins'");
+    await page.evaluate((grid) => {
+      const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
+    }, GRID);
+    await expect(async () => {
+      if (await cellEditor(page).count()) await page.keyboard.press("Escape");
+      await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
+      await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Shift+End");
+    // The palette opened from the cell by the keyboard alone (its own key is kept from a cell: the toolbar's command of
+    // it); a press elsewhere, as on the top bar's button, leaves the cell as any press beside it does
+    await page.keyboard.press("Control+Shift+Q");
+    await expect(popup(page)).toBeVisible();
+    await popup(page).locator(".swb-search-field").fill("Open Command Palette");
+    await expect(popup(page).locator('[data-swb-action="commands.Open Command Palette"]')).toBeVisible();
+    await page.keyboard.press("Enter");
+    const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
+    await expect(palette).toBeFocused();
+    // The cell kept as the palette has the focus; the command run there acting on it
+    await expect(cellEditor(page)).toHaveCount(1);
+    await palette.fill("Silverware Toolbar: Show actions");
+    if (picked === "by Enter") await page.keyboard.press("Enter");
+    else await page.locator(".sb-nav-root-modal").getByText("Silverware Toolbar: Show actions", { exact: true }).click();
+    await expect(popup(page)).toBeVisible();
+    await expect(cellEditor(page)).toHaveCount(1);
+    await popup(page).locator(".swb-search-field").fill("bold");
+    await popup(page).locator('[data-swb-action="formats.bold"]').click();
+    await expect.poll(() => cellText(page)).toBe("**Left text**");
+    // Nothing in the page until the cell is left; then the cell's text written there
+    expect(await text(page)).toBe(GRID);
+    await page.keyboard.press("Escape");
+    await expect(cellEditor(page)).toHaveCount(0);
+    await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text**\n\n</cell>");
+  });
+}

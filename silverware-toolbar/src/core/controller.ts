@@ -369,8 +369,7 @@ export class Controller {
    * own fields, any companion, the host's command palette, or nothing), a field while it is in the page; else the
    * page's editor
    */
-  private target(): Target {
-    const surface = this.field();
+  private target(surface = this.field()): Target {
     if (!surface) return this.bridge;
     return {
       getSelection: () => surface.getSelection(),
@@ -593,10 +592,10 @@ export class Controller {
     this.hideBar();
     this.focusEditor();
     const { bridge } = this;
-    const target = this.target();
+    const field = this.field();
+    const target = this.target(field);
     // (SilverBullet's completion is its editor's alone)
     const surface = target !== bridge;
-    const field = surface ? this.field() : undefined;
     // The selection set again once the editor has the keyboard back (from the popup's search): a phone did not show
     // it selected again by itself, which an action done on it (the keyboard hidden) then lost
     await new Promise((resolve) => this.doc.defaultView!.requestAnimationFrame(resolve));

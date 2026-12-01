@@ -1,7 +1,7 @@
 // The toolbar on a phone (the "touch" project: a Pixel 7): text selected by touch docks it at the bottom, over the keyboard
 import type { Page } from "@playwright/test";
 import { runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
-import { addGesture, bar, barButton, caret, expect, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
+import { addGesture, bar, barButton, caret, expect, expectNoPageErrorsYet, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
 
 /**
  * A finger moved from one point to another, held there and lifted, as Chrome gets it (Playwright's touchscreen only
@@ -478,5 +478,52 @@ test.describe("The settings by finger", () => {
     await cdp.detach();
     await expect(dialog.locator('[data-swb-items="1"] .swb-settings-item-name').first()).toHaveText("Italic");
     await expect(dialog.locator('[data-swb-items="1"] .swb-settings-item-name').nth(1)).toHaveText("Bold");
+  });
+});
+
+test.describe("A grid's cell by finger", () => {
+  const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text in a cell\n\n</cell>\n<cell>\n\nRight cell\n\n</cell>\n</grid>\n";
+  const cellEditor = (page: Page) => page.locator("#sb-main .swl-grid-editor");
+  const cellText = (page: Page): Promise<string> =>
+    cellEditor(page).evaluate((root: HTMLElement) => {
+      const content = root.shadowRoot?.querySelector(".cm-content") as (Element & { cmTile?: { view?: { state: { doc: { toString(): string } } } } }) | null;
+      return content?.cmTile?.view?.state.doc.toString() ?? "";
+    });
+
+  test("… tapped, Open Command Palette tapped in its popup, Show actions tapped in SilverBullet's palette: bold acts on the cell, not the page", async ({ page }) => {
+    test.skip(!onSilverBullet, "the grid, the editor and the command palette are SilverBullet's and its plugins'");
+    await page.evaluate((grid) => {
+      const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
+    }, GRID);
+    await expect(async () => {
+      if (await cellEditor(page).count()) await page.keyboard.press("Escape");
+      await page.locator("#sb-main .swl-grid-cell").first().tap({ timeout: 1000 });
+      await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Shift+End");
+    await barButton(page, "actions.more").tap();
+    await expect(popup(page)).toBeVisible();
+    await popup(page).locator(".swb-search-field").fill("Open Command Palette");
+    await popup(page).locator('[data-swb-action="commands.Open Command Palette"]').tap();
+    // (SilverBullet focuses a hidden field of its own first on a phone, so the keyboard stays, then its palette)
+    const palette = page.locator(".sb-nav-root-modal .sb-nav-input");
+    await expect(palette).toBeFocused();
+    expectNoPageErrorsYet(page);
+    test.fail(true, "Known (2026-12-01): on a phone SilverBullet's hidden field taking the focus as it runs a command leaves the cell, and the popup acts on the page");
+    await expect(cellEditor(page)).toHaveCount(1);
+    await palette.fill("Silverware Toolbar: Show actions");
+    await page.locator(".sb-nav-root-modal").getByText("Silverware Toolbar: Show actions", { exact: true }).tap();
+    await expect(popup(page)).toBeVisible();
+    await expect(cellEditor(page)).toHaveCount(1);
+    await popup(page).locator(".swb-search-field").fill("bold");
+    await popup(page).locator('[data-swb-action="formats.bold"]').tap();
+    await expect.poll(() => cellText(page)).toBe("**Left text in a cell**");
+    // Nothing in the page until the cell is left; then the cell's text written there
+    expect(await text(page)).toBe(GRID);
+    await page.keyboard.press("Escape");
+    await expect(cellEditor(page)).toHaveCount(0);
+    await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text in a cell**\n\n</cell>");
   });
 });

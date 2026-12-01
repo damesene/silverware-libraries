@@ -124,6 +124,31 @@ test("Silverware Toolbar over a database's peek: Esc hides the toolbar alone, th
   await expect(peek).toHaveCount(0);
 });
 
+/** The text of a database's peek's content, read from its editor's state (its lines show the markdown as rendered), its blank lines around it left out */
+const peekText = (page: Page): Promise<string> =>
+  page.locator(".swd-peek .swd-peek-body").evaluate((root: HTMLElement) => {
+    const content = root.shadowRoot?.querySelector(".cm-content") as (Element & { cmTile?: { view?: { state: { doc: { toString(): string } } } } }) | null;
+    return (content?.cmTile?.view?.state.doc.toString() ?? "").trim();
+  });
+
+test("Silverware Toolbar over a database's peek acts on its content (the field Silverware Core says is focused): a format of its bar and one of its popup's search written there, the peek kept, the page untouched", async ({ page, space }) => {
+  const { peek, bar } = await toolbarInPeek(page, space);
+  const pageText = () => page.evaluate(() => (window as unknown as { client: { editorView: { state: { doc: { toString(): string } } } } }).client.editorView.state.doc.toString());
+  const before = await pageText();
+  await bar.locator('[data-swb-action="formats.bold"]').click();
+  await expect.poll(() => peekText(page)).toBe("**First** words here");
+  // The popup's search takes the focus: still the peek's content acted on
+  await bar.locator('[data-swb-action="actions.more"]').click();
+  const popup = page.locator(".swb-popup.swb-visible");
+  await expect(popup).toBeVisible();
+  await popup.locator(".swb-search-field").fill("italic");
+  await popup.locator('[data-swb-action="formats.italic"]').click();
+  await expect.poll(() => peekText(page)).toBe("**_First_** words here");
+  await expect(peek).toBeVisible();
+  await expect(peek.locator(".swd-peek-body .cm-content")).toBeFocused();
+  expect(await pageText()).toBe(before);
+});
+
 test("Silverware Assets' side panel over a database's peek: on top whole; Esc closes it alone, the peek kept, then the peek", async ({ page, space }) => {
   const item = `---\ntags: [db]\nphotos:\n  - "[[${space.folder}/files/a.png]]"\n_database:\n  rank: a0\n---\n`;
   await space.open({ Page: BLOCK("table"), ...TASKS("    photos: { type: files, label: Photos }", item) }, "Page", { "files/a.png": PNG });

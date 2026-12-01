@@ -123,6 +123,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
+| shared/popupmenu.ts, silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; the other plugins' tests and playground pages follow, each with its item 3 below |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
@@ -142,7 +143,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | A | Checkpoint A | reached (2026-11-29): stopped for the user |
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
-| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 4 done; unit 5 next |
+| 5 | Geometry and editing surfaces (D, E) | in progress: units planned (2026-11-30); units 1 to 5 done (unit 5 2026-12-01); unit 6 next |
 | 6 | Overlays in the core (C) | not started |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
@@ -161,6 +162,48 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 5, unit 5: editing surfaces in the core (2026-12-01)**. Next: unit 6, Silverware Toolbar without its `Bridge`.
+  (1) A UI scenario of today first (silverware-toolbar/ui-tests/surface.spec.ts, "SilverBullet's command palette opened
+  from it"): a grid's cell edited, the palette opened from it by the toolbar's command *Open Command Palette* (its own
+  key is kept from a cell; a press on the top bar's Run command button leaves the cell as any press beside it, Layout's
+  rule, kept), *Silverware Toolbar: Show actions* run there, bold picked. Today the palette taking the focus left the
+  cell, and the popup acted on the page, its formats off: committed marked known, unmarked by the core's commit. (2)
+  The core's `surfaces` (src/surfaces.ts, `@since 1.0`: `register`, `at`, `focused`, `markCompanion`, and `keeps`, one
+  more than planned: what keeps the surface focused, asked by Silverware Editor's blur and the toolbar's own checks
+  alike), SilverBullet's side in the binding (host/silverbullet/surfaces.ts: its page's `.cm-content`, its modal
+  navigator `.sb-nav-root-modal`: the palette, a filter box, the page picker). Rule (c) took two more steps than
+  planned, found by the scenario with the focus logged: SilverBullet removes the palette (the focus at nothing some
+  25 ms) and then gives its editor the focus, right after it starts the command and before the command reads anything.
+  So the core keeps the field while the palette's hold lasts (`keeps(null)`, the body too; ended by the next focus, or
+  a second or so after the palette is seen gone, looked at every 250 ms) and gives the field the focus back as SilverBullet
+  focuses its editor from there, unless the last press was into the page's text (a press in the palette, picking a
+  command, is none; a touch's focus moves after its pointerup, so a press is kept until a task after its click or
+  cancel). shared/editor.ts `companionBlur` takes `keeps` (default `inCompanion`, the stand-in's), its look at nothing
+  asking it too. (3) Silverware Editor registers its CodeMirror editors (as made, ended as destroyed; the stand-in's
+  none; `surfaceOf` kept until step 11) and hands the core's `keeps` to their blur. Silverware Toolbar reads
+  `surfaces.focused` (`target()` only maps it to the bridge's or the field's calls now; its own choice of surface and
+  `owns()` gone, `surfaces.keeps` in their place: a press on another plugin's companion, Layout's handle, no longer
+  hides a bar shown at the caret), finds a node's field by `surfaces.at`, marks its bar, popup and panel through the
+  core; Assets finds the field files go into by `surfaces.at` (host/silverbullet/insert.ts `fieldAt`); both init pages
+  hand no `editor`. Layout's handle is marked by its host through the core (`HandleHost.markCompanion`). (4) A new
+  scenario, the toolbar over a database's peek acting on its content (cross-plugin/ui-tests/stacking/stacking.spec.ts),
+  and the palette's scenario with the command picked by a press too. (5) Reviews by fresh agents, three rounds: fixed a
+  press that kept the field from being given back after a command picked by the mouse, a hold that never ended where
+  SilverBullet focuses nothing, a field registered twice, fields taken out of the page found by `at`. Noted, not done:
+  the page picker opened from a cell gives the cell the focus back a moment before the new page replaces it (harmless
+  so far, untested); `surfaces.focused` may hold a field taken out of the page without its end (readers check its
+  element, as the toolbar does). **Releases**: the toolbar and Assets now find a field only by Silverware Editor's
+  registration, so they need this Editor (and the core) released with them. UI (`test:ui:sb`, 3 workers: this machine
+  serves 3 SilverBullets, a fourth worker has no server): Toolbar whole, Layout's grid, Database's peek and stacking,
+  Assets', Editor's, cross-plugin: 419 passed (2026-12-01, 09:22 to 09:50 CET; one flaky before the fixes, the
+  toolbar's touch "a shade at each end", passing on its retry), the playground's toolbar 77 passed. The new scenarios
+  `--repeat-each 10` all passed. After the review's fixes (09:54 to 10:22 CET): the same suites but Database's touch,
+  files, reload and baselines, 333 passed, 2 flaky: Silverware Editor's ui-tests/look/surfaces.spec.ts' two tests
+  (25 to 36 s alone) exceed the test's 60 s under three workers, and did so at 46c1ba8c, before this unit, too (6 of 6
+  timed out at least once there): a load's timeout of today's, not this unit's, left for the user to decide (a time of
+  its own or the test made lighter). Silverware Table's codec.fuzz.test.ts failed once in `verify` while a UI run went
+  on beside it, passing alone and in the next `verify`.
 
 - **Step 5, unit 4, PDF; the shared files removed (2026-11-30)**: the unit's last commits. (1) Silverware Assets PDF
   reads the content's zoom from the core: src/preview.ts' `firstPage` takes `page.contentScale.peek()` (was

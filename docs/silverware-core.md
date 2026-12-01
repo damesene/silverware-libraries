@@ -678,3 +678,11 @@ Weighed for what they bring; each changes only with the step that needs it.
   the surface's DOM (step 5); in a companion (step 5, until step 7); in SilverBullet's command palette or filter box
   (step 5, the binding knowing them); in an overlay opened from the surface, its opener its logical parent (step 6).
 - 2026-11-30: Silverware Table's `Bridge` goes in step 7 (its dialogs and menus reworked there), not step 5.
+- 2026-12-01 (step 5, unit 5): the editing surfaces' API is `register`, `at`, `focused`, `markCompanion` and `keeps`
+  (whether the focus at a node keeps the surface focused, which Silverware Editor's blur and the toolbar's own checks
+  ask: one rule for both). Rule (c) needed two more steps than planned, found by the UI scenario: SilverBullet gives its
+  editor the focus as the palette closes, before the command run there reads anything, so the core gives the field the
+  focus back then (unless the last press was into the page's text); and the palette leaves the DOM a moment before,
+  the focus at nothing, which keeps the field while the palette's hold lasts (ended by the next focus, or a second
+  or so after the palette is seen gone). A press on SilverBullet's top bar's Run command button leaves a grid's cell as any press
+  beside it (Layout's rule, kept); the palette from a cell is reached by the keyboard (the toolbar's command of it).

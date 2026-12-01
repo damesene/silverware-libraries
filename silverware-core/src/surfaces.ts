@@ -59,17 +59,19 @@ const PAGE: PageSurface = {
 const fields = new Map<EditingSurface, { readonly surface: FieldSurface; count: number }>();
 const focusedSurface = signal<Surface>(PAGE, { name: "surfaces.focused" });
 // The focus taken by the host's own element (its palette) from a field focused: given back to it as the host gives it
-// to its page's editor; the element holding it, and since when it is gone from the page (the hold ends `HELD_GONE_MS`
-// after: the host then gave the focus to nothing)
+// to its page's editor; the element holding it, looked at every `HELD_LOOK_MS` while the hold lasts, and since when it
+// is gone from the page (the hold ends `HELD_GONE_MS` after: the host then gave the focus to nothing)
 let heldFrom: FieldSurface | undefined;
 let heldBy: Node | undefined;
 let heldGoneAt: number | undefined;
+let heldLook: ReturnType<typeof setInterval> | undefined;
 // How long a hold outlives the host's element holding it: the palette taken out, the focus at nothing until the host
 // gives it to its editor (some 25 ms in SilverBullet 3.0.0, 2026-12-01)
 const HELD_GONE_MS = 1000;
-// Where the last press of the pointer was, until the focus moves next or a task after its click: a press into the
-// page's text is the user's going there, never the host giving the focus back (a press in the palette, picking a
-// command, is none)
+const HELD_LOOK_MS = 250;
+// Where the last press of the pointer was, until the focus moves next (not into what keeps the surface) or a task after
+// its click or its cancel: a press into the page's text is the user's going there, never the host giving the focus back
+// (a press in the palette, picking a command, is none)
 let pressedAt: Node | undefined;
 
 const elementOf = (node: Node): Element | undefined => (node.nodeType === 1 ? (node as Element) : (node.parentElement ?? undefined));
@@ -80,15 +82,28 @@ function fieldAt(node: Node): FieldSurface | undefined {
   return undefined;
 }
 
+/** The hold of the host's element ended */
+function endHold(): void {
+  clearInterval(heldLook);
+  heldFrom = heldBy = heldGoneAt = heldLook = undefined;
+}
+
 /** The field the host holds the focus for now, where its hold has not ended (its element gone `HELD_GONE_MS` ago) */
 function held(): FieldSurface | undefined {
   if (!heldFrom) return undefined;
   if (heldBy?.isConnected) heldGoneAt = undefined;
   else {
     heldGoneAt ??= Date.now();
-    if (Date.now() - heldGoneAt > HELD_GONE_MS) heldFrom = heldBy = heldGoneAt = undefined;
+    if (Date.now() - heldGoneAt > HELD_GONE_MS) endHold();
   }
   return heldFrom;
+}
+
+/** A field's focus held by the host's element: its hold looked at as it lasts, so it ends whether or not anything asks */
+function startHold(field: FieldSurface, by: Node): void {
+  endHold();
+  [heldFrom, heldBy] = [field, by];
+  heldLook = setInterval(() => void held(), HELD_LOOK_MS);
 }
 
 /**
@@ -108,21 +123,23 @@ function keeps(target: EventTarget | null | undefined): boolean {
 
 /** The focus come to a node: the surface focused by the rules above */
 function focusedAt(node: Node): void {
-  const pressed = pressedAt;
-  pressedAt = undefined;
   const field = fieldAt(node);
   if (field) {
-    heldFrom = heldBy = heldGoneAt = undefined;
+    pressedAt = undefined;
+    endHold();
     focusedSurface.value = field;
     return;
   }
   if (keeps(node)) {
     const now = focusedSurface.peek();
-    if (side?.holds(node) && now.kind === "field") [heldFrom, heldBy, heldGoneAt] = [now, node, undefined];
+    if (side?.holds(node) && now.kind === "field" && heldFrom !== now) startHold(now, node);
+    else if (heldFrom && side?.holds(node)) heldBy = node;
     return;
   }
+  const pressed = pressedAt;
+  pressedAt = undefined;
   const from = held();
-  heldFrom = heldBy = heldGoneAt = undefined;
+  endHold();
   // (Given back by the host to its page's editor, not pressed into: the field it was taken from focused again)
   const pressedIntoPage = !!pressed && !!side?.pageOf(pressed);
   if (from && !pressedIntoPage && fields.has(from.field) && from.field.element.isConnected && side?.pageOf(node)) {
@@ -139,17 +156,19 @@ function focusedAt(node: Node): void {
     doc.addEventListener("focusin", (event) => event.target instanceof win.Node && focusedAt(event.target), true);
     // (A touch's focus moves at its emulated mousedown, after its pointerup: kept until a task after its click)
     win.addEventListener("pointerdown", (event) => void (pressedAt = event.target instanceof win.Node ? event.target : undefined), true);
-    win.addEventListener("click", () => {
-      const was = pressedAt;
-      setTimeout(() => pressedAt === was && (pressedAt = undefined), 0);
-    }, true);
+    for (const type of ["click", "pointercancel"])
+      win.addEventListener(type, () => {
+        const was = pressedAt;
+        setTimeout(() => pressedAt === was && (pressedAt = undefined), 0);
+      }, true);
   }
 }
 
 /** The host's side handed by its binding (once, as it loads; a test anew, undefined for none) */
 export function provideSurfaces(given: SurfacesSide | undefined): void {
   side = given;
-  heldFrom = heldBy = heldGoneAt = pressedAt = undefined;
+  endHold();
+  pressedAt = undefined;
 }
 
 /**
@@ -169,7 +188,7 @@ function register(field: EditingSurface): () => void {
     ended = true;
     if (--entry.count > 0) return;
     fields.delete(field);
-    if (heldFrom === surface) heldFrom = heldBy = heldGoneAt = undefined;
+    if (heldFrom === surface) endHold();
     if (focusedSurface.peek() === surface) focusedSurface.value = PAGE;
   };
 }

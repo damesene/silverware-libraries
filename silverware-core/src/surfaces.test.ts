@@ -234,7 +234,7 @@ describe("over SilverBullet (its binding's side)", () => {
     expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
   });
 
-  it("ends the hold a while after the palette is gone with the focus at nothing, the field left then", () => {
+  it("ends the hold a while after the palette is gone with the focus at nothing, nothing asking meanwhile; the field left then", () => {
     vi.useFakeTimers();
     try {
       const sb = silverBullet();
@@ -243,13 +243,64 @@ describe("over SilverBullet (its binding's side)", () => {
       one.focus();
       sb.palette.focus();
       sb.palette.closest(".sb-modal")!.remove();
-      expect(surfaces.keeps(null)).toBe(true);
-      vi.advanceTimersByTime(500);
-      expect(surfaces.keeps(null)).toBe(true);
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(1300);
       expect(surfaces.keeps(null)).toBe(false);
       sb.content.focus();
       expect(one.focused).toBe(1);
+      expect(surfaces.focused.value.kind).toBe("page");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the hold while the palette is gone a moment only, the focus given back then", () => {
+    vi.useFakeTimers();
+    try {
+      const sb = silverBullet();
+      const one = field();
+      registered(one);
+      one.focus();
+      sb.palette.focus();
+      sb.palette.closest(".sb-modal")!.remove();
+      vi.advanceTimersByTime(500);
+      expect(surfaces.keeps(null)).toBe(true);
+      sb.content.focus();
+      expect(one.focused).toBe(2);
+      expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forgets a press a task after its click or its cancel, and not as the focus goes through a companion", () => {
+    vi.useFakeTimers();
+    try {
+      const sb = silverBullet();
+      const one = field();
+      registered(one);
+      const companion = document.createElement("button");
+      document.body.append(companion);
+      surfaces.markCompanion(companion);
+      // A press into the page clicked, a task gone: the host's giving back is no press
+      one.focus();
+      sb.palette.focus();
+      press(sb.line, true);
+      vi.advanceTimersByTime(0);
+      sb.content.focus();
+      expect(one.focused).toBe(2);
+      // A press into the page cancelled (a scroll), a task gone: the same
+      sb.palette.focus();
+      sb.line.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      sb.line.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+      vi.advanceTimersByTime(0);
+      sb.content.focus();
+      expect(one.focused).toBe(3);
+      // A press into the page whose focus goes through a companion first: still the user's
+      sb.palette.focus();
+      press(sb.line);
+      companion.focus();
+      sb.content.focus();
+      expect(one.focused).toBe(3);
       expect(surfaces.focused.value.kind).toBe("page");
     } finally {
       vi.useRealTimers();

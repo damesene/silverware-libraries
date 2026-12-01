@@ -377,6 +377,36 @@ describe("over SilverBullet (its binding's side)", () => {
     }
   });
 
+  it("keeps the hold of the keeper blurred with no palette after it a moment only, the focus given back then as from the palette", () => {
+    vi.useFakeTimers();
+    try {
+      const sb = silverBullet();
+      const one = field();
+      registered(one);
+      one.focus();
+      const kept = keeper();
+      kept.focus();
+      // (A command that opens no palette: the keeper blurred, the focus at the body)
+      kept.blur();
+      expect(document.activeElement).toBe(document.body);
+      expect(surfaces.keeps(document.body)).toBe(true);
+      expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+      vi.advanceTimersByTime(500);
+      expect(surfaces.keeps(null)).toBe(true);
+      // (SilverBullet's editor focused within the hold: the field focused again, its hold ended and its look stopped,
+      // no timer left once jsdom's own of the focus have run)
+      sb.content.focus();
+      expect(one.focused).toBe(2);
+      expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+      expect(surfaces.keeps(null)).toBe(false);
+      vi.advanceTimersByTime(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives back no field ended while the palette had the focus", () => {
     const sb = silverBullet();
     const one = field();

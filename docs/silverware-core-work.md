@@ -203,7 +203,10 @@ Read this first; the dated entries below are the record of what each item did an
   (25 to 36 s alone) exceed the test's 60 s under three workers, and did so at 46c1ba8c, before this unit, too (6 of 6
   timed out at least once there): a load's timeout of today's, not this unit's, left for the user to decide (a time of
   its own or the test made lighter). Silverware Table's codec.fuzz.test.ts failed once in `verify` while a UI run went
-  on beside it, passing alone and in the next `verify`.
+  on beside it, passing alone and in the next `verify`. **The user's decisions (2026-12-01)**: the departures from the
+  plan kept (`surfaces.keeps` in the API, the palette's hold and the focus given back, a press on another plugin's
+  companion no longer hiding a bar shown at the caret); Silverware Editor's two look tests made lighter (no time of
+  their own, no lock); codec.fuzz.test.ts given fewer seeds.
 
 - **Step 5, unit 4, PDF; the shared files removed (2026-11-30)**: the unit's last commits. (1) Silverware Assets PDF
   reads the content's zoom from the core: src/preview.ts' `firstPage` takes `page.contentScale.peek()` (was

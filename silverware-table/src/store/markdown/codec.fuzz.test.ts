@@ -240,6 +240,7 @@ describe("the codec against main's markdown operations", () => {
       failures.push(`seed ${seed}: ${steps.join(", ")}\n${text}\n--- main:\n${expected}\n--- codec:\n${written}`);
     }
     expect(failures.join("\n\n")).toBe("");
-    expect(edits).toBeGreaterThan(SEEDS);
+    // (The seeds' edits are 1,891: a change of the tables or edits made that drops most of them fails here)
+    expect(edits).toBeGreaterThan(1_800);
   });
 });

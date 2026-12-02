@@ -587,6 +587,8 @@ export class PropertiesDialog {
     grip.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
+      // (An option's colors open go before the drag measures the rows: none moved under it, none in its ghost)
+      this.paletteOpen?.close();
       grip.focus();
       reorder(event, {
         element: row,
@@ -984,6 +986,8 @@ export class PropertiesDialog {
       grip.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         event.preventDefault();
+        // (The colors open go before the drag measures the rows, the palette among them)
+        this.paletteOpen?.close();
         grip.focus();
         reorder(event, {
           element: row,

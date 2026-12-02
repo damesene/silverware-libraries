@@ -1,4 +1,5 @@
-import { expect, item, root, test } from "./helpers.ts";
+import { expect, item, press, root, test } from "./helpers.ts";
+import { propertiesOpen } from "./baselines/parts.ts";
 
 // On a phone (the "touch" project: a Pixel 7, pressed by a finger)
 const TASKS = { "Page/db-tasks": root("tasks", "Tasks"), "Page/db-tasks/Fix login": item("Todo", "a0"), "Page/db-tasks/Write docs": item("Done", "a1") };
@@ -34,4 +35,18 @@ test("the item's panel opened on a phone, by + New and by Open, leaves the page 
   await expect(page.locator(".swd-peek")).toHaveCount(0);
   await expect(page.locator(".cm-content :focus")).toHaveCount(0);
   expect(await placeTop()).toBe(at);
+});
+
+test("Properties' option palette open, another option's color tapped once: its palette shown (the tap not lost as the first goes)", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const status = page.locator('[data-property="status"]');
+  await press(page, status.locator(".swd-prop-head"));
+  await press(page, status.locator('.swd-option-color[data-option="Todo"]'));
+  const palette = status.locator(".swd-option-palette:not([hidden])");
+  await expect(palette).toHaveAttribute("data-option", "Todo");
+  // (Below Todo's palette: the tap's click lands where the finger was, though the palette goes as it ends)
+  const box = (await status.locator('.swd-option-color[data-option="Done"]').boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(palette).toHaveAttribute("data-option", "Done");
+  await expect(status.locator('.swd-option-color[data-option="Done"]')).toHaveAttribute("aria-expanded", "true");
 });

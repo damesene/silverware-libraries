@@ -103,6 +103,24 @@ test("Properties' option palette open, another option's color pressed once: its 
   await expect(status.locator('.swd-option-color[data-option="Todo"]')).toHaveAttribute("aria-expanded", "false");
 });
 
+test("Properties' option palette open, an option dragged by its grip: the palette gone as the drag starts, the option moved", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const status = page.locator('[data-property="status"]');
+  await press(page, status.locator(".swd-prop-head"));
+  await status.locator('.swd-option-color[data-option="Todo"]').click();
+  await expect(status.locator(".swd-option-palette:not([hidden])")).toBeVisible();
+  const row = (option: string) => status.locator(".swd-option").filter({ has: page.locator(`.swd-option-color[data-option="${option}"]`) });
+  const grip = (await row("Done").locator(".swd-option-grip").boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  // (Gone before the drag measures the rows: none moves under it, its ghost without it)
+  await expect(status.locator(".swd-option-palette:not([hidden])")).toHaveCount(0);
+  const todo = (await row("Todo").boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, todo.y + 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => status.locator(".swd-option-name").evaluateAll((names) => names.map((one) => (one as HTMLInputElement).value))).toEqual(["Done", "Todo"]);
+});
+
 test("Properties' option palette open: Tab and Shift+Tab wrap at the dialog's edges, the focus never in the page under it", async ({ page, space }) => {
   await propertiesOpen(page, space);
   const frame = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });
@@ -111,10 +129,12 @@ test("Properties' option palette open: Tab and Shift+Tab wrap at the dialog's ed
   await status.locator('.swd-option-color[data-option="Todo"]').click();
   const palette = status.locator(".swd-option-palette:not([hidden])");
   await expect(palette).toBeVisible();
-  // The dialog's first and last control the focus can take (shown and focusable; one disabled, Save before a change, takes none)
+  // The dialog's first and last control the focus can take, as the core's stack reads them (its FOCUSABLE, shown, not
+  // disabled: Save before a change takes none)
   const edge = (which: "first" | "last") =>
     frame.evaluate((element, which) => {
-      const all = [...element.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex='0']")].filter((one) => one.offsetParent !== null && !(one as HTMLButtonElement).disabled);
+      const focusable = "a[href], button, input, select, textarea, [contenteditable]:not([contenteditable='false']), [tabindex]:not([tabindex^='-'])";
+      const all = [...element.querySelectorAll<HTMLElement>(focusable)].filter((one) => one.offsetParent !== null && !(one as HTMLButtonElement).disabled);
       const one = which === "first" ? all[0] : all[all.length - 1];
       one?.setAttribute("data-test-edge", which);
       return all.length;
@@ -127,10 +147,10 @@ test("Properties' option palette open: Tab and Shift+Tab wrap at the dialog's ed
   await page.keyboard.press("Shift+Tab");
   await expect(frame.locator('[data-test-edge="last"]')).toBeFocused();
   await expect(palette).toBeVisible();
-  // (From a swatch of the palette on, within the dialog)
-  await palette.locator(".swd-option-auto").focus();
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  // (From the palette's last control on to what follows it in the dialog: the next option's grip)
+  await palette.locator(".swd-option-own-input").focus();
+  await page.keyboard.press("Tab");
+  await expect(status.locator(".swd-option").filter({ has: page.locator('.swd-option-color[data-option="Done"]') }).locator(".swd-option-grip")).toBeFocused();
 });
 
 test("the names a formula's field offers in Properties on top whole; Esc closes them alone, the dialog kept", async ({ page, space }) => {

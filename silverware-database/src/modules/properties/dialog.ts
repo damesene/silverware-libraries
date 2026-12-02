@@ -511,7 +511,8 @@ export class PropertiesDialog {
     }
     // (The focus kept on what had it: a row's head or grip, a field, by its class and property)
     const active = doc.activeElement;
-    const focused = active instanceof HTMLElement && this.body.contains(active) ? { id: active.closest<HTMLElement>("[data-property]")?.dataset.property, cls: [...active.classList].find((one) => one.startsWith("swd-prop") || one.startsWith("swd-option")) } : undefined;
+    // (An option's color by its option too: a color picked gives the focus back to its own, not the first option's)
+    const focused = active instanceof HTMLElement && this.body.contains(active) ? { id: active.closest<HTMLElement>("[data-property]")?.dataset.property, cls: [...active.classList].find((one) => one.startsWith("swd-prop") || one.startsWith("swd-option")), option: active.matches(".swd-option-color[data-option]") ? active.dataset.option : undefined } : undefined;
     const list: HTMLElement = el(doc, "div", { class: "swd-props", attrs: { role: "list", "aria-label": "Properties" } });
     list.append(...this.entries.map((entry, at) => this.property(entry, at, () => list)));
     this.body.replaceChildren(this.entries.length ? list : el(doc, "p", { class: `${BASE}-hint`, text: "No property yet: an item has its name alone." }), this.adder());
@@ -519,7 +520,8 @@ export class PropertiesDialog {
     if (focused && !this.body.contains(doc.activeElement)) {
       const row = focused.id ? `[data-property="${CSS.escape(focused.id)}"]` : undefined;
       const enabled = (one: HTMLElement | null) => (one && !(one as HTMLButtonElement).disabled ? one : null);
-      const again = enabled(row && focused.cls ? this.body.querySelector<HTMLElement>(`${row} .${focused.cls}`) : null) ?? (row ? this.body.querySelector<HTMLElement>(`${row} .swd-prop-head`) : null);
+      const option = focused.option === undefined ? "" : `[data-option="${CSS.escape(focused.option)}"]`;
+      const again = enabled(row && focused.cls ? this.body.querySelector<HTMLElement>(`${row} .${focused.cls}${option}`) : null) ?? (row ? this.body.querySelector<HTMLElement>(`${row} .swd-prop-head`) : null);
       if (again) again.focus({ preventScroll: true });
       else {
         this.body.tabIndex = -1;
@@ -1058,6 +1060,8 @@ export class PropertiesDialog {
       kind: "menu",
       // (Its button is no press beside it: pressed again, it closes it)
       keeps: [button],
+      // (In the dialog's flow: a press below it, on another option's color, lands where it began, closed as it ends)
+      besideOnRelease: true,
       returnFocus: button,
       closed: () => {
         if (this.paletteOpen === open) this.paletteOpen = undefined;

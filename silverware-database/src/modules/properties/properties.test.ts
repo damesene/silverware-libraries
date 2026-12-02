@@ -817,6 +817,17 @@ describe("the properties' dialog", () => {
     button.click();
     expect(document.querySelector(".swd-option-palette:not([hidden])")).toBeNull();
     expect(document.querySelector(".swd-properties")).not.toBeNull();
+    // A color picked: the focus back on its option's color as the dialog is drawn anew, never another's on the way
+    q<HTMLButtonElement>('.swd-option-color[aria-label="Color of Done"]').click();
+    const swatch = q<HTMLButtonElement>('.swd-option-swatch[data-color-name="red"]');
+    swatch.focus();
+    const seen: (string | undefined)[] = [];
+    const heard = (event: FocusEvent) => seen.push((event.target as HTMLElement).dataset?.option);
+    document.addEventListener("focusin", heard);
+    swatch.click();
+    document.removeEventListener("focusin", heard);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Color of Done");
+    expect(seen.every((one) => one === "Done")).toBe(true);
   });
 
   it("gives an option a color of the user's own, shown in its pill", async () => {

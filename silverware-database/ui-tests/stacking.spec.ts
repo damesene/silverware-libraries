@@ -85,6 +85,54 @@ test("Properties' option palette on top whole; Esc closes it alone, the dialog k
   await expect(dialog).toBeVisible();
 });
 
+test("Properties' option palette open, another option's color pressed once: its palette shown (the press not lost as the first goes)", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const status = page.locator('[data-property="status"]');
+  await press(page, status.locator(".swd-prop-head"));
+  await status.locator('.swd-option-color[data-option="Todo"]').click();
+  const palette = status.locator(".swd-option-palette:not([hidden])");
+  await expect(palette).toHaveAttribute("data-option", "Todo");
+  // (Below Todo's palette: a press there began where it lands, though the palette goes before it ends; pressed and
+  // released by hand at the point it began, as a finger or a mouse does, nothing moved between)
+  const box = (await status.locator('.swd-option-color[data-option="Done"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(palette).toHaveAttribute("data-option", "Done");
+  await expect(status.locator('.swd-option-color[data-option="Done"]')).toHaveAttribute("aria-expanded", "true");
+  await expect(status.locator('.swd-option-color[data-option="Todo"]')).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Properties' option palette open: Tab and Shift+Tab wrap at the dialog's edges, the focus never in the page under it", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const frame = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });
+  const status = page.locator('[data-property="status"]');
+  await press(page, status.locator(".swd-prop-head"));
+  await status.locator('.swd-option-color[data-option="Todo"]').click();
+  const palette = status.locator(".swd-option-palette:not([hidden])");
+  await expect(palette).toBeVisible();
+  // The dialog's first and last control the focus can take (shown and focusable; one disabled, Save before a change, takes none)
+  const edge = (which: "first" | "last") =>
+    frame.evaluate((element, which) => {
+      const all = [...element.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex='0']")].filter((one) => one.offsetParent !== null && !(one as HTMLButtonElement).disabled);
+      const one = which === "first" ? all[0] : all[all.length - 1];
+      one?.setAttribute("data-test-edge", which);
+      return all.length;
+    }, which);
+  expect(await edge("first")).toBeGreaterThan(2);
+  await edge("last");
+  await frame.locator('[data-test-edge="last"]').focus();
+  await page.keyboard.press("Tab");
+  await expect(frame.locator('[data-test-edge="first"]')).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(frame.locator('[data-test-edge="last"]')).toBeFocused();
+  await expect(palette).toBeVisible();
+  // (From a swatch of the palette on, within the dialog)
+  await palette.locator(".swd-option-auto").focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+});
+
 test("the names a formula's field offers in Properties on top whole; Esc closes them alone, the dialog kept", async ({ page, space }) => {
   await propertiesOpen(page, space);
   const dialog = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });

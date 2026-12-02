@@ -73,7 +73,7 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${base}-popup ${base}-menu${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
   const box = holder!;
   // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
-  // keeps the field's surface (until step 6's rule (d), its opener)
+  // keeps the field's surface (marked until step 7, as shared/popupmenu.ts marks it; rule (d) by its anchor, the opener)
   const anchorElement = isElement(at) ? at : undefined;
   const inShadow = !!anchorElement && anchorElement.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot);
   const fromField = !!anchorElement && (inShadow || inCompanion(anchorElement));

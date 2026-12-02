@@ -328,7 +328,9 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
       };
     },
   };
-  const focused = deepActiveElement(doc);
+  // (What had the focus: none where it was at nothing, the body)
+  const active = deepActiveElement(doc);
+  const focused = active === doc.body ? null : active;
   entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(focused) : options.returnFocus, opener: (options.opener === undefined ? focused : options.opener) ?? undefined, unlisten: listen(() => entry, element), aside: false, adopted: new Map(), z: LAYERS[options.kind], zBefore: undefined };
   if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
   if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");

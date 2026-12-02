@@ -91,12 +91,19 @@ function fieldAt(node: Node): FieldSurface | undefined {
   return undefined;
 }
 
-/** Whether a node is in an overlay opened from a surface (a field, or the page's text), through overlays opened from overlays */
-function openedFromSurface(node: Node): boolean {
+/**
+ * The surface an overlay a node is in was opened from, through overlays opened from overlays (rule (d)): a field, the
+ * page's editor, or a companion's (`"companion"`: whichever is focused); none where it is in no overlay, or its opener
+ * is no longer in the page (a field drawn anew meanwhile: the rule holds no more, the focus there is elsewhere)
+ */
+function overlaySurface(node: Node): Surface | "companion" | undefined {
   const origin = stack.origin(node);
-  if (!origin) return false;
+  if (!origin) return undefined;
+  const field = fieldAt(origin);
+  if (field) return field;
+  if (side?.pageOf(origin)) return PAGE;
   const element = elementOf(origin);
-  return !!fieldAt(origin) || !!side?.pageOf(origin) || (!!element && !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`));
+  return element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`) ? "companion" : undefined;
 }
 
 /** The hold of the host's element ended */
@@ -124,8 +131,9 @@ function startHold(field: FieldSurface, by: Node): void {
 }
 
 /**
- * Whether the focus at a node keeps the surface focused: a companion of an editor's, or the host's own element holding
- * it a while; at nothing (none, the body), while the host holds it
+ * Whether the focus at a node keeps the surface focused: a companion of an editor's, an overlay opened from that
+ * surface (rule (d)) or from a companion, or the host's own element holding it a while; at nothing (none, the body),
+ * while the host holds it
  */
 function keeps(target: EventTarget | null | undefined): boolean {
   // (Asked by its type, not its class: a node of another window's realm)
@@ -135,17 +143,20 @@ function keeps(target: EventTarget | null | undefined): boolean {
   if (!node || node === node.ownerDocument?.body) return held() !== undefined;
   const element = elementOf(node);
   if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
-  if (openedFromSurface(node)) return true;
+  const from = overlaySurface(node);
+  if (from === "companion" || (from && from === focusedSurface.peek())) return true;
   return !!side?.holds(node);
 }
 
 /** The focus come to a node: the surface focused by the rules above */
 function focusedAt(node: Node): void {
   const field = fieldAt(node);
-  if (field) {
+  // (In an overlay opened from a surface, that surface: the overlay its logical child, rule (d))
+  const opened = field ? undefined : overlaySurface(node);
+  if (field || (opened && opened !== "companion")) {
     pressedAt = undefined;
     endHold();
-    focusedSurface.value = field;
+    focusedSurface.value = (field ?? opened) as Surface;
     return;
   }
   if (keeps(node)) {

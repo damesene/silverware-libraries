@@ -1872,7 +1872,11 @@ Editor 3). The rest of the plan leans on this step.
       opened by a shortcut in a cell's field is the field's), a menu's anchor; the surface kept where the chain of
       openers ends in a field, the page's text or a companion (companions go in step 7, their writers overlays then);
       (b) only an opener given, every caller naming it: a dialog opened from a field without one would leave the field
-      focused nowhere for the toolbar. **(a)**. `surfaces.at(node)` is unchanged (the surface a node is drawn in).
+      focused nowhere for the toolbar. **(a)**. `surfaces.at(node)` is unchanged (the surface a node is drawn in). Found by its
+      review: the focus in such an overlay makes its own surface the one focused (not whichever was focused since); an
+      opener no longer in the page (a field drawn anew) holds no more; SilverBullet's palette run from such an overlay
+      gives the focus back to the field, not the overlay (as before, the page; keys typed in an overlay never reach
+      the palette's shortcut: a phone's case alone).
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

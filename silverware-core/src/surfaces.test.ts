@@ -143,6 +143,32 @@ describe("the surface focused", () => {
     elsewhere.close();
   });
 
+  it("is the surface an overlay was opened from as the focus comes into it, not the one focused since; none where its field ended", () => {
+    const [a, b] = [field(), field()];
+    registered(a);
+    const endB = surfaces.register(b);
+    b.focus();
+    const dialog = document.createElement("div");
+    const input = dialog.appendChild(document.createElement("input"));
+    const opened = stack.open(dialog, { kind: "dialog" });
+    a.focus();
+    expect(surfaces.keeps(input)).toBe(false);
+    input.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: b });
+    expect(surfaces.keeps(input)).toBe(true);
+    a.focus();
+    endB();
+    b.element.remove();
+    input.focus();
+    expect(surfaces.focused.value.kind).toBe("page");
+    opened.close();
+    // (Opened with the focus at nothing: no opener)
+    (document.activeElement as HTMLElement | null)?.blur();
+    const loose = stack.open(document.createElement("div"), { kind: "menu" });
+    expect(loose.opener).toBeUndefined();
+    loose.close();
+  });
+
   it("stays as the focus goes to nothing (a press beside, the window left)", () => {
     const one = field();
     registered(one);

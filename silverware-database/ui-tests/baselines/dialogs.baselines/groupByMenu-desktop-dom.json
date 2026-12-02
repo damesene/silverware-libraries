@@ -1,5 +1,5 @@
 [
-  "div.swd-lifted.swd-menu [style=\"--swd-accent,--swd-hover,--swd-line,--swd-quiet,--swd-surface,bottom,color-scheme:light,left,max-height,position,right,top\"]",
+  "div.swd-lifted.swd-menu [style=\"--swd-accent,--swd-hover,--swd-line,--swd-quiet,--swd-surface,color-scheme:light,left,max-width,top\"]",
   "  div.swd-menu-still [aria-label=\"Group by\" data-swd-list=\"\" role=\"menu\"]",
   "    div.swd-menu-title",
   "      button.swd-menu-back [aria-label=\"Back\" title=\"Back\" type=\"button\"]",

@@ -1,5 +1,5 @@
 [
-  "div.swd-lifted.swd-menu [style=\"--swd-accent,--swd-hover,--swd-line,--swd-quiet,--swd-surface,bottom,color-scheme:light,left,max-height,position,right,top\"]",
+  "div.swd-lifted.swd-menu [style=\"--swd-accent,--swd-hover,--swd-line,--swd-quiet,--swd-surface,color-scheme:light,left,max-width,top\"]",
   "  div [aria-label=\"Tasks\" role=\"menu\" tabindex=\"-1\"]",
   "    div.swd-menu-title",
   "      span.swd-menu-title-text [title=\"Tasks\"] \"Tasks\"",

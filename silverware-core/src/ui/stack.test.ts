@@ -178,7 +178,7 @@ describe("the overlays' stack", () => {
     expect(one.isOpen).toBe(true);
     const seen: boolean[] = [];
     page.addEventListener("click", () => seen.push(one.isOpen), { once: true });
-    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
     // (Gone before the click reaches its target, hit while it was there)
     expect([one.isOpen, seen]).toEqual([false, [false]]);
     const two = overlay({ kind: "menu", besideOnRelease: true });
@@ -189,7 +189,7 @@ describe("the overlays' stack", () => {
     // (A press in it is none beside it, ended or not)
     press(two.button);
     two.button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
-    two.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    two.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
     expect(two.isOpen).toBe(true);
   });
 
@@ -206,7 +206,7 @@ describe("the overlays' stack", () => {
     page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
     press(two.button);
     two.button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
-    two.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    two.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
     expect(two.isOpen).toBe(true);
     // (A press beside it then: followed as the first, closed at its own click alone; what is under it, the one in the
     // stack under it, not closed by the same press)
@@ -217,8 +217,22 @@ describe("the overlays' stack", () => {
     press(under.button);
     expect([three.isOpen, under.isOpen]).toEqual([true, true]);
     under.button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
-    under.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    under.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
     expect([three.isOpen, under.isOpen]).toEqual([false, true]);
+    // (A click no press sent, a key's on a control in it, never closes it, nor a click landing in it)
+    const four = overlay({ kind: "menu", besideOnRelease: true });
+    press(page);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    four.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }));
+    expect(four.isOpen).toBe(true);
+    four.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(four.isOpen).toBe(true);
+    // (A key typed: the press over, a click after it none of its)
+    press(page);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    key(four.field, "a");
+    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(four.isOpen).toBe(true);
   });
 
   it("closes the top one alone on a press beside it; a press on another overlay of the stack is beside the top one, not that one", () => {

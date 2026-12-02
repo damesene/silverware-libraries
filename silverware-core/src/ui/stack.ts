@@ -295,7 +295,9 @@ const origin = (event: Event): Node | undefined => {
     // overlay stays until the next press, which decides alone: beside it, followed as this one was (closed at its
     // click); in it, nothing closes. An overlay the press opened over it meanwhile (a control opening its own on
     // pointerdown) leaves it open under it, closed with that one
-    // (One press followed at a time: any new press, a second finger's too, ends the following of the one before)
+    // (One press followed at a time: any new press, a second finger's too, ends the following of the one before. A
+    // known limit: a right press beside may get no pointerup, the host's own context menu taking it, the overlay then
+    // waiting for the next press; a press of chorded buttons ends at the pointerup of the last, none of them a click)
     let pressed: { readonly entry: Entry; readonly pointer: number } | undefined;
     // A press ended, waiting for its click
     let released: Entry | undefined;
@@ -336,11 +338,17 @@ const origin = (event: Event): Node | undefined => {
       "click",
       (event) => {
         const was = released;
+        // (A click no press sent, a key's or a script's, is none of it: still waiting)
+        if (!was || event.detail === 0) return;
         released = undefined;
-        if (was && was === top()) pressBeside(was, event);
+        const node = origin(event);
+        // (A click landing in it is no press beside it)
+        if (was === top() && node && besideTop(was, node)) pressBeside(was, event);
       },
       true,
     );
+    // (A key typed after a press whose click never came: the user gone on, the press ended)
+    win.addEventListener("keydown", () => void (released = undefined), true);
     win.addEventListener(
       "pointercancel",
       (event) => {

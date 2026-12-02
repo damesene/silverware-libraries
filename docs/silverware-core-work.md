@@ -2003,6 +2003,14 @@ Editor 3). The rest of the plan leans on this step.
      stacking.spec.ts 140, Table 70, 10:19 to 11:07 CET). Runs (CET): `test:ui:sb` of silverware-assets, -database,
      -table, cross-plugin and silverware-core 673 passed, 32 skipped, none failed or flaky (11:10 to 11:54); the palette's
      scenario `--repeat-each 10` 10 passed (11:54 to 11:56); `test:ui` whole 334 passed, none failed or flaky (11:54 to 11:59).
+     Its review's fixes (2026-12-02): a press below an open option palette lost its click (the palette went from the
+     flow as the press began, what was below it moved up); Tab left the Properties dialog while it was open; both fixed
+     in the core's stack (`besideOnRelease`, Tab kept in the topmost overlay asking it: decision 8, decision 7 updated);
+     a color picked gives the focus back to its own option's color straight (draw() keeps an option's color by its
+     option); scripts/coreoverlays.ts reads re-exports too (its unit test). Two scenarios in
+     silverware-database/ui-tests/stacking.spec.ts (the press, which failed without the fix; Tab), `--repeat-each 10`
+     with the palette's Esc: 30 passed (12:16 to 12:19). Runs (CET): `test:ui` whole 334 passed (12:19 to 12:23);
+     `test:ui:sb` whole 1001 passed, 34 skipped, none failed or flaky (12:23 to 13:25). No baseline changed.
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2078,9 +2086,25 @@ Editor 3). The rest of the plan leans on this step.
      prevented), not on the stack: a way of its own, against the plan; (c) the palette moved into the body as a menu by
      `overlays.menu` or floating: its look and place changed, its baselines too. **(a)**. Its cost: a press elsewhere in
      the dialog now closes it (a press beside the top overlay), where it stayed open before until its button or a color
-     was pressed; a press on another option's color opens that one's at once (closed by the press, opened by its click).
-     While it is open the dialog is not the stack's top, so Tab is not kept within the dialog (its last control's Tab
-     leaves it); the stack's inline z-index on it (101) changes its baselines (unit 2's *Done*).
+     was pressed; closed as that press ends (decision 8), so a press on another option's color opens that one's at once.
+     Tab stays within the dialog while it is open (decision 8's rule of Tab). The stack's inline z-index on it (101)
+     changes its baselines (unit 2's *Done*). Found by the unit's review: closed as the press began, the palette went
+     from the flow under the press, what lay below it moved up and the click landed elsewhere (another option's color,
+     ×, Add, the next property); and Tab left the dialog for the page (the dialog was not the stack's top).
+  8. The stack's rules for an overlay laid in a flow (unit 2's review). Weighed, for the press: (a) an option of the
+     stack's, `besideOnRelease`, the press beside handled as it ends (`pointerup` of the same pointer; `pointercancel`
+     nothing), what it is on hit before the overlay goes; (b) the palette taken out of the flow (laid over the rows,
+     floating by `overlays.float`), so its going moves nothing: its look changed (the rows no longer move down to make
+     room), its baselines too, and the next overlay in a flow would meet the same press again; (c) the database's own
+     handling (closing it at its click): a way of its own, the stack's rule bypassed. **(a)**: generic, the stack's,
+     nothing of the look changed. A press beside one asking it does not close it if given up (a touch turned into a
+     scroll), as a finger scrolling the dialog leaves it open. For Tab: (a) kept within the topmost overlay not set
+     aside that asks (`tabWithin`), where the focus is in it, those over it asking nothing (a menu, the palette): one
+     laid in a dialog leaves the dialog its Tab, one in the body over it is its own (the focus in it is not in the
+     dialog), a dialog over another keeps its own; (b) only the top one, as before: any non-modal overlay over a dialog
+     lets Tab out of the dialog. **(a)**. Unit tests (src/ui/stack.test.ts) and two scenarios
+     (silverware-database/ui-tests/stacking.spec.ts: another option's color pressed once with a palette open, by the
+     mouse's own down and up, which failed before; Tab and Shift+Tab wrapping at the dialog's edges with it open).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

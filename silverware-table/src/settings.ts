@@ -7,14 +7,14 @@
 // block: the core's host) and the configuration is loaded again. Modules are created
 // when Silverware Table starts, so turning one on or off saves and reloads the page.
 import { settingRow, switchControl } from "../../shared/controls.ts";
-import { type Dialog, Dialogs } from "../../shared/dialog.ts";
+import { type Dialog, type Dialogs, overlays } from "silverware-core";
 import { tabs } from "../../shared/tabs.ts";
 import type { TablePlatform } from "./core/platform.ts";
 import { FEATURE_NAMES, type FeatureName, MODULE_CATEGORIES, MODULE_CATEGORY, MODULE_DESCRIPTIONS, MODULE_LABELS, type ModuleCategory, moduleOnByDefault, settingChoices, SETTINGS } from "./bridge.ts";
 import { UI_CLASS } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 
-// The classes' base of the dialog and its controls (shared/dialog.ts, tabs.ts, controls.ts)
+// The classes' base of the dialog (Silverware Core's dialogs) and its controls (shared/tabs.ts, controls.ts)
 const BASE = "swt-settings";
 
 type Key = keyof typeof SETTINGS;
@@ -79,7 +79,7 @@ export class SettingsDialog {
   private saving = false;
 
   constructor(private readonly context: SettingsContext) {
-    this.dialogs = new Dialogs(context.doc, { base: BASE, backdropClass: UI_CLASS, closeIcon: ICONS.clear });
+    this.dialogs = overlays.dialogs(context.doc, { base: BASE, backdropClass: UI_CLASS, closeIcon: ICONS.clear });
   }
 
   get isOpen(): boolean {

@@ -4,7 +4,7 @@
 // edit of the open page, so undo works as for any other edit.
 import { type FeatureName, moduleOnByDefault, SETTINGS, type SettingValue } from "./bridge.ts";
 import { type AdapterFeature, type AddressFrame, CELL_MENU_CHANGES, type Feature, type CellEditor, type RenderedEditor, type TableInfo, type CellHit, type CellRef, type ColumnsMeasure, type ColumnWidths, editorRect, type ClipboardData, type LineDrag, type DragOptions, type HandleLayer, type HandlePlace, type LineMenuBuilder, type LineMenuGroup, type LineMenuTarget, type MarkLayer, type OutlineLayer, type Panel, type PanelAnchor, type PointerTarget, type Side, type RowHold, type PageCommand, type TableBadge, type TableHost, type InsertPlace, type TableLook, type TablePreview, type TableTarget, type WidgetInfo, type WriteOptions, type WriteDocument, type WriteEdit, type WriteResult, type NamingTarget, type KeyedTable, type OtherPages, type PendingEdits, type TableChange } from "./core/feature.ts";
-import { type Dialog, type DialogOptions, Dialogs } from "./core/dialog.ts";
+import { type Dialog, type DialogOptions, type Dialogs, tableDialogs } from "./core/dialog.ts";
 import { ViewAnchor } from "./core/anchor.ts";
 import { placeAtEnd, TableRows } from "./core/rows.ts";
 import { CellEditing } from "./core/editor.ts";
@@ -290,7 +290,7 @@ export class Controller implements TableHost {
         return this.adapter.pageView(info);
       },
     });
-    this.dialogs = new Dialogs(doc);
+    this.dialogs = tableDialogs(doc);
     this.anchor = new ViewAnchor(doc, (key) => this.widgetForKey(key));
     this.metadata = new Metadata(this);
     this.cellEditor = new CellEditing(this, {

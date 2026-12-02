@@ -373,4 +373,17 @@ describe("the overlays' stack", () => {
     key(companion, "Escape");
     expect(menu.isOpen).toBe(false);
   });
+
+  it("stops Tab within a shadow root at what is shown alone", () => {
+    const one = overlay({ kind: "dialog", tabWithin: true });
+    const host = one.element.appendChild(document.createElement("div"));
+    const root = host.attachShadow({ mode: "open" });
+    const hidden = root.appendChild(document.createElement("input"));
+    const shown = root.appendChild(document.createElement("input"));
+    for (const el of [one.field, one.button, host, shown]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    shown.focus();
+    key(shown, "Tab");
+    key(one.field, "Tab", { shiftKey: true });
+    expect([root.activeElement, hidden === root.activeElement]).toEqual([shown, false]);
+  });
 });

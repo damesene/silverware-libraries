@@ -202,4 +202,14 @@ describe("the core's menus", () => {
     expect(stack.top.value?.kind).toBe("menu");
     stack.top.value!.close();
   });
+
+  it("are one open still where one stayed under a dialog: closing what was over it, the next closes it", () => {
+    const first = menu([menuItem({ label: "A", run: () => {} })], { closesOnRun: false });
+    const dialog = stack.open(document.createElement("div"), { kind: "dialog" });
+    menu([menuItem({ label: "B", run: () => {} })]);
+    dialog.close();
+    expect(first.isOpen).toBe(true);
+    menu([menuItem({ label: "C", run: () => {} })]);
+    expect(first.isOpen).toBe(false);
+  });
 });

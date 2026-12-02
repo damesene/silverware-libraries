@@ -139,7 +139,7 @@ describe("the core's dialogs", () => {
     expect(block).not.toContain("__base__");
   });
 
-  it("leave a dialog opened above one while its dismiss was asked: the one asked closes alone, once it is on top", async () => {
+  it("keep both where a dialog opened above one while its dismiss was asked: the one asked does not close under it", async () => {
     let agree: (yes: boolean) => void = () => {};
     const dialogs = new Dialogs(document, LOOK);
     const first = opened(dialogs, options({ dismiss: () => new Promise<boolean>((done) => (agree = done)) }));

@@ -62,8 +62,9 @@ export function prefersSheet(win: Window): boolean {
 
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
-  // (The one open closed where it is on top: one under what it opened, a dialog, stays with it)
-  if (openMenu?.isOpen && stack.top.value?.element === openMenu.element) openMenu.close();
+  // (The one open closed where it is on top: one under what it opened, a dialog, stays with it, the one open again as
+  // this one closes)
+  const previous = openMenu?.isOpen && stack.top.value?.element === openMenu.element ? (openMenu.close(), undefined) : openMenu;
   const { look, at } = options;
   const base = look.base;
   let holder: HTMLElement | null = null;
@@ -98,7 +99,7 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
     closed: () => {
       mounted.unmount();
-      if (openMenu === menu) openMenu = undefined;
+      if (openMenu === menu) openMenu = previous?.isOpen ? previous : undefined;
       options.closed?.();
     },
   });

@@ -39,7 +39,10 @@ export type DialogOptions = {
   readonly footer?: Content;
   /** The element to focus first (else the dialog itself) */
   readonly focus?: HTMLElement;
-  /** Esc, × or a press beside it: whether it closes (else it stays) */
+  /**
+   * Esc, × or a press beside it: whether it closes (else it stays). A confirmation asked here in a dialog of the same
+   * caller's is closed before it answers: a dialog of the caller's still over the one asked keeps it open
+   */
   readonly dismiss?: () => boolean | Promise<boolean>;
   /** Closed, whichever way */
   readonly closed?: () => void;

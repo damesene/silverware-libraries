@@ -11,7 +11,9 @@
 //     (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own elements laid over the
 //     page (its modal, its notifications: the binding's `ownsNode`).
 //   - The focus goes back, as one closes, to where it was as it opened (in the one under it, another plugin's too),
-//     where it is still in what closes or at nothing; a focus the user moved elsewhere stays.
+//     where it is still in what closes or at nothing; a focus the user moved elsewhere stays. Closed by a press beside,
+//     a task after it, where the press left the focus at nothing; or as the press begins, where the overlay asks
+//     (`focusBackOnPress`: a menu from a field).
 // Its layers: `sheet`, `sheetPanel`, `menu` and `dialog` of shared/layers.ts ordered by the place in the stack (a menu
 // opened from a dialog over it, a dialog opened from a menu over that), each at least its own layer; over a sheet, over
 // the sheet's own panels too. An overlay whose layer is its own gets no inline z-index (its style page's rule holds);
@@ -50,8 +52,9 @@ export type OverlayOptions = {
   /** Where the focus goes back as it closes (default: what had it as it opened) */
   readonly returnFocus?: HTMLElement | null;
   /**
-   * The focus given back as it closes by a press beside too, at once, wherever the press moves it (a menu opened from a
-   * field: the field is not left for the page under what was chosen); else only where the press left it at nothing
+   * The focus given back as it closes by a press beside too, as the press begins (a menu opened from a field: the field
+   * not left for the page under what was chosen; the press may still move it after); else only where the press left it
+   * at nothing
    */
   readonly focusBackOnPress?: boolean;
   /** Told once it is closed, whichever way */

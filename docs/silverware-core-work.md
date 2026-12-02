@@ -1836,7 +1836,7 @@ Editor 3). The rest of the plan leans on this step.
       `PopupMenu` taken by the core too: two shapes of one thing in the core's API for good. **(a)**.
   16. A menu's focus given back (found by its review). Weighed: (a) the stack's rule for every menu (back to the opener
       as it closes by Esc, ×, an entry; after a press beside only where the press left it at nothing), and for a menu
-      opened from a field at once whatever the press (`focusBackOnPress`, shared/popupmenu.ts' rule: a grid's cell not
+      opened from a field as the press begins, wherever it is (`focusBackOnPress`, shared/popupmenu.ts' rule: a grid's cell not
       left under what was chosen); (b) shared/popupmenu.ts' rule alone (back only for a field's menu): a menu from a
       button leaves the focus at nothing as it closes, a keyboard's user lost. **(a)**: a change for menus from a
       button (the focus on it again), which step 7's UI tests check.

@@ -14,9 +14,8 @@ import type { AssetRegistry } from "./core/registry.ts";
 import { type AssetSettings, fullHeight, type Gesture, insertAsFor, labelFor, previewSize, type View, VIEWS } from "./model/settings.ts";
 import { addCardFields, dateText, drawCard, drawMissing, iconElement, markFailed, menuMarker, sizeText } from "./ui/card.ts";
 import { drawLabelLine, labelTexts, type LabelValues } from "./ui/label.ts";
-import { opensMenu } from "../../shared/popupmenu.ts";
 import { writeClipboard, writeClipboardLater } from "../../shared/clipboard.ts";
-import { addMoreButton, type MoreMenu, popupOf, type ShowAs } from "./ui/moremenu.ts";
+import { addMoreButton, type MoreMenu, opensMoreMenu, type ShowAs } from "./ui/moremenu.ts";
 import { VIEW_CARD, VIEW_FULL, VIEW_LINK, VIEW_PREVIEW } from "../../shared/glyphs.ts";
 import type { EditorEmbed, EmbedEdit, FieldDrawing } from "../../shared/editor.ts";
 import { CONTENT_SCALE, scaledPx } from "../../shared/contentscale.ts";
@@ -27,8 +26,6 @@ import { type Dialogs, overlays } from "silverware-core";
 import { DIALOG_LOOK } from "./ui/dialoglook.ts";
 import { openRenameDialog } from "./ui/renamedialog.ts";
 
-// The popup menu's classes: Silverware Assets'
-const POPUP = { base: "swa" } as const;
 // How long a burst of types registered is waited out before a file in an editor's field is drawn again (ms)
 const TYPES_SETTLE_MS = 50;
 // The highest a file is drawn in the insert dialog (px)
@@ -257,7 +254,7 @@ export class AssetDecorator {
           ...(this.deletable(asset, "link") ? { deleteFile: (file: Asset & { readonly kind: "file" }) => void this.deleteLinked(now(), file) } : {}),
           ...(this.host.writeLinkText ? { rename: () => void this.renameLinked(now(), asset) } : {}),
         });
-      opensMenu(this.doc, POPUP, marker, () => popupOf(menu()), control.signal);
+      opensMoreMenu(this.doc, marker, menu, control.signal);
     }
   }
 
@@ -849,7 +846,7 @@ export class AssetDecorator {
                 // (Its text alone: in a field its file is not renamed)
                 rename: () => this.rename(asset, { of: "link", title: link.alias, writeTitle: (shown) => inField(linkWithText(link, shown)), companion: true }),
               });
-            opensMenu(this.doc, POPUP, marker, () => popupOf(menu()), signal);
+            opensMoreMenu(this.doc, marker, menu, signal);
           })
           .catch(() => undefined),
     };
@@ -1251,7 +1248,7 @@ export class AssetDecorator {
       card.append(opener);
       opener.title = "Show…";
       opener.setAttribute("role", "button");
-      opensMenu(this.doc, POPUP, opener, () => popupOf(menu()), control.signal);
+      opensMoreMenu(this.doc, opener, menu, control.signal);
       return;
     }
     if (acts) addMoreButton(this.doc, frame, menu, control.signal);

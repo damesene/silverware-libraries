@@ -49,7 +49,7 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
     opacity: 0.8;
   }
 }
-/* The box of a popup menu (shared/popupmenu.ts), over the page */
+/* The box of a menu (Silverware Core's `overlays.menu`), over the page */
 .swa-popup {
   position: fixed;
   z-index: var(--sw-layer-menu);

@@ -110,6 +110,9 @@ export const menuSegmented = (row: EntryOf<"segmented">): MenuEntry => ({ kind: 
 export const menuActions = (bar: EntryOf<"actions">): MenuEntry => ({ kind: "actions", ...bar });
 export const menuSeparator = (): MenuEntry => ({ kind: "separator" });
 
+/** Sections of entries as one menu's, a separator between each two (an empty section adds none: renderMenu draws a separator only between entries) */
+export const menuSections = (sections: readonly (readonly MenuEntry[])[]): MenuEntry[] => sections.flatMap((section, index) => (index ? [menuSeparator(), ...section] : [...section]));
+
 /** The entries with every run wrapped (a menu closing before its entry runs): items', and the buttons' of rows and bars */
 export function wrapRuns(entries: readonly MenuEntry[], wrap: (run: () => void) => () => void): MenuEntry[] {
   return entries.map((entry): MenuEntry =>

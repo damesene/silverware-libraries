@@ -91,7 +91,8 @@ As the other plugins, checked by an isolation test:
 
 - `model/`: the entries' keys and values, guides.
 - `domain/`: pure: the width a drag gives (the shown width is CSS's), snapping to the guides and the text width, the debounce of a value.
-- `core/`: the provider registry, the handle and its drag (`shared/drag.ts`), the dialog (`shared/dialog.ts`), which widget is hovered. Knows no provider.
+- `core/`: the provider registry, the handle and its drag (`shared/drag.ts`), which widget is hovered. Knows no provider.
+- `ui/`: the settings dialog, drawn by Silverware Core's dialogs (`overlays.dialogs`).
 - `host/silverbullet/`: the binding: the observer of the editor's content, whether the pane is narrower than `minPaneWidth` (a `ResizeObserver`: a container query's size cannot be a setting), the page's frontmatter (through `shared/pages/`), `--editor-width` for the page open, events (`editor:pageLoaded`, `editor:pageModified`).
 - Pages: `silverware-layout.md` (user docs), `-init.md` (settings, commands), `-api.md` (priority 50, `silverware.layout.api`), `-style.md`.
 

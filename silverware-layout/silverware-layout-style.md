@@ -314,7 +314,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 /* Silverware Layout (prefix swl-): the settings dialog ("Silverware Layout: Settings", Silverware Core's dialog, base
    swl-dialog): its frame the template's, its size and what is in it its own */
 /* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swl-dialog the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swl-dialog` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swl-dialog-backdrop {

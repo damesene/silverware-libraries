@@ -9,7 +9,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 /* Silverware Tags (prefix swg-): its dialogs (Silverware Core's, base swg-dialog), one over another (the preview
    over the manager): their frame the template's, their size and what is in them their own */
 /* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swg-dialog the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swg-dialog` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swg-dialog-backdrop {
@@ -878,7 +878,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 /* The settings dialog ("Silverware Tags: Settings", the window's gear):
    the toolbar's settings' look: tabs, rows in cards, switches; of one height, so switching tabs moves nothing */
 /* <shared-dialog-settings> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swg-settings the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swg-settings` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swg-settings-backdrop {
@@ -1013,9 +1013,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 }
 /* </shared-dialog-settings> */
 .swg-settings {
-  --swg-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swg-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 560px where the window has room;
      its body scrolls (a phone: the whole screen, below) */
   width: min(600px, calc(100vw - 24px));
   height: min(560px, calc(100vh - 32px));

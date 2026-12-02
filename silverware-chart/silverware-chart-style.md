@@ -641,7 +641,7 @@ The look of [Silverware Chart](silverware-chart.md): a chart's box, its toolbar,
 
 /* The chart's settings dialog (Silverware Core's dialogs, base swc-settings): its frame the template's, its size its own */
 /* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swc-settings the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swc-settings` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swc-settings-backdrop {
@@ -776,7 +776,7 @@ The look of [Silverware Chart](silverware-chart.md): a chart's box, its toolbar,
 }
 /* </shared-dialog> */
 .swc-settings {
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 560px where the window has room;
      its body scrolls (a phone: the whole screen, below) */
   width: min(600px, calc(100vw - 24px));
   height: min(560px, calc(100vh - 32px));

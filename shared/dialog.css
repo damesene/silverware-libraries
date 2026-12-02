@@ -1,4 +1,4 @@
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; __base__ the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `__base__` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .__base__-backdrop {

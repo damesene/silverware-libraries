@@ -534,7 +534,7 @@ html[data-theme="dark"] .swb-dock-shade {
 /* The settings dialog (Silverware Toolbar settings…, "Silverware Toolbar: Settings"):
    Silverware Table's settings' look, tabs, rows in cards, switches */
 /* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swb-settings the dialog's base, swt-dialog):
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swb-settings` the dialog's base (e.g. swt-dialog)):
    over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
    page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swb-settings-backdrop {
@@ -669,8 +669,6 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 /* </shared-dialog> */
 .swb-settings {
-  --swb-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swb-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
   /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
      its body scrolls (a phone: the whole screen, below) */
   width: min(600px, calc(100vw - 24px));

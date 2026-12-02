@@ -224,4 +224,10 @@ describe("the core's menus", () => {
     menu([menuItem({ label: "D", run: () => {} })]);
     expect(first.isOpen).toBe(false);
   });
+
+  it("close by Esc on themselves, though their markup keeps every key from what holds them", () => {
+    const one = menu([menuItem({ label: "A", run: () => {} })]);
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(one.isOpen).toBe(false);
+  });
 });

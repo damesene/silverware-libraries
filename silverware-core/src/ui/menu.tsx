@@ -89,6 +89,12 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     const naming = options.closesOnRun === false ? content.naming : namingThatCloses(content.naming, close);
     const rendered = renderMenu(doc, look, content.title, entries, content.back, naming);
     onMenuClose(rendered, look, close);
+    // (Esc on the menu itself: its markup keeps every key it hears from what holds it, the stack's listener too)
+    rendered.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      close();
+    });
     box.replaceChildren(rendered);
     return rendered;
   };

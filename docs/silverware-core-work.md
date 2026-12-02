@@ -1749,6 +1749,16 @@ Editor 3). The rest of the plan leans on this step.
   11. **The core's own tests** (*Done when*): two plugins' overlays one over another (keys, focus back, press
       beside), a holder leaving the page, CodeMirror taking a block out and back, in silverware-core/ui-tests on
       SilverBullet, each `--repeat-each 10`.
+      Done (2026-12-02): silverware-core/ui-tests/overlays.spec.ts, a probe module beside the core as two callers
+      (decision 3; their frames styled by shared/dialog.css written for the probe's base): A's dialog and B's menu
+      opened from it (keys typed kept from the page, the menu over the dialog, Esc to the menu alone and the focus back
+      on its opener, a press in the dialog closing the menu alone, Tab kept in the dialog, Esc closing the dialog and
+      the focus back in the page's text); a panel lifted from an inline expression's widget gone as the line is written
+      over; a panel floated from it back beside its mark as CodeMirror takes the line out of its view, and as it comes
+      back (SilverBullet 3.0.0 draws an inline expression's widget anew: the panel stays beside its mark in the old one
+      until its caller ends it; a code widget kept by SilverBullet would take it back into the body). Found and fixed:
+      a menu took no Esc on itself (shared/menu.ts' markup stops every key it hears). Runs (CET): 3 tests 04:38 to
+      04:39, `--repeat-each 10` 30 passed 04:39 to 04:42, 3 workers.
   12. **The suites whole**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`; the rendering baselines hold.
 - **Steps 6 and 7 done autonomously** (the user's decision, 2026-12-02): one report at the end, not a stop per
   question; a decision or a departure from the plan is made by the agent after weighing at least two alternatives

@@ -13,11 +13,12 @@
 import { el } from "../../../shared/elements.ts";
 import { ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT } from "../../../shared/glyphs.ts";
 import type { LayoutAlign, LayoutMenuEntry } from "../../../shared/layout.ts";
-import { type PopupMenu, showPopup } from "../../../shared/popupmenu.ts";
+import { type MenuEntry, menuItem, menuSections, menuSegmented } from "../../../shared/menu.ts";
 import { composedTarget, deepElementFromPoint, inShadow } from "../../../shared/shadow.ts";
 import { ALIGN_NAMES, ALIGNS, type Guide } from "../model/settings.ts";
 import { draggedAtLeft, offsetAtLeft, draggedRoomWidth, draggedWidth, type LayoutAnchor, MIN_ROOM_WIDTH, MIN_WIDGET_WIDTH, PANE_GUTTER, roomTargets, type SnapTarget, snapped, snapTargets, type WidgetWidth, widestAtLeft, widestWidth, widthName } from "../core/widgetwidth.ts";
 import { edgesFrom, type GuideEdges, GuideLines } from "./guidelines.ts";
+import { overlays } from "silverware-core";
 
 const BASE = "swl-handle";
 // A widget whose width is dragged, marked (its look may say so)
@@ -36,7 +37,7 @@ const KEYS_MS = 400;
 // The most between two taps of a finger on the bar for a double tap (ms)
 const DOUBLE_TAP_MS = 400;
 // The menu's classes: Silverware Layout's
-const POPUP = { base: "swl" } as const;
+const MENU_LOOK = { base: "swl" } as const;
 const ALIGN_ICONS: Readonly<Record<LayoutAlign, string>> = { left: ALIGN_LEFT, center: ALIGN_CENTER, right: ALIGN_RIGHT };
 
 /** What the handle asks of whoever lays the widgets out */
@@ -160,7 +161,7 @@ export class WidthHandle<W> {
     const target = composedTarget(e);
     if (!target) return;
     // (Its own and its menu's: the pointer on its way to an item, or resting on it, is not off the widget)
-    if (this.box.contains(target) || target.closest(`.${POPUP.base}-popup`)) return this.stay();
+    if (this.box.contains(target) || target.closest(`.${MENU_LOOK.base}-popup`)) return this.stay();
     // (Beside the edge of a widget inside the one it is over, the inner one's: the way to its bar beside it crosses the
     // outer one. Not one in a room, a grid's cell, whose bar is inside it: beside it is the grid's, its column's grip)
     const over = this.widgetAt(target);
@@ -209,7 +210,7 @@ export class WidthHandle<W> {
     // (What is under it in a shadow root too: a file in a grid's cell edited, its field's)
     const target = composedTarget(e);
     // (Its own and its menu's: a finger on the menu is no touch beside the widget, which would close the menu first)
-    if (!target || this.box.contains(target) || target.closest(`.${POPUP.base}-popup`)) return;
+    if (!target || this.box.contains(target) || target.closest(`.${MENU_LOOK.base}-popup`)) return;
     const widget = this.shown(this.widgetAt(target));
     if (widget) {
       this.stay();
@@ -381,12 +382,11 @@ export class WidthHandle<W> {
     if (this.closeMenu) return this.closeMenu();
     const align = this.host.alignOf?.(widget);
     const placed = align ? (align.own ?? align.default ?? "center") : undefined;
-    const sections: PopupMenu["sections"][number][] = [];
+    const sections: MenuEntry[][] = [];
     if (align && this.host.writeAlign) {
       const name = (to: LayoutAlign) => `${ALIGN_NAMES[to]}${to === align.default ? " (default)" : ""}`;
       sections.push([
-        {
-          kind: "segmented",
+        menuSegmented({
           label: "Align",
           options: ALIGNS.map((to) => ({
             icon: ALIGN_ICONS[to],
@@ -394,10 +394,10 @@ export class WidthHandle<W> {
             active: placed === to,
             run: () => void this.host.writeAlign!(widget, to).then(() => this.settle()),
           })),
-        },
+        }),
       ]);
     }
-    if (this.resizable() && this.host.kept(widget) !== undefined) sections.push([{ label: "Width: as the page's", run: () => this.takeOff() }]);
+    if (this.resizable() && this.host.kept(widget) !== undefined) sections.push([menuItem({ label: "Width: as the page's", run: () => this.takeOff() })]);
     // (The plugin's own after Layout's, each item settled as Align's: the widget drawn anew by what it writes)
     for (const section of this.host.menu?.(widget) ?? [])
       if (section.length)
@@ -405,15 +405,22 @@ export class WidthHandle<W> {
           section.map((entry) =>
             // (Placed again once what it writes is done, as Align's: the widget drawn anew by then)
             "kind" in entry
-              ? { ...entry, options: entry.options.map((option) => ({ ...option, run: option.keepsOpen ? this.shownAnew(option.run) : this.settled(option.run) })) }
-              : { ...entry, run: this.settled(entry.run) },
+              ? menuSegmented({ ...entry, options: entry.options.map((option) => ({ ...option, run: option.keepsOpen ? this.shownAnew(option.run) : this.settled(option.run) })) })
+              : menuItem({ ...entry, run: this.settled(entry.run) }),
           ),
         );
     if (!sections.length) return;
-    this.closeMenu = showPopup(this.doc, POPUP, this.box, { title: this.host.title?.(widget) ?? "Widget", sections }, () => {
-      this.closeMenu = undefined;
-      this.bar.setAttribute("aria-expanded", "false");
+    const menu = overlays.menu(this.doc, {
+      look: MENU_LOOK,
+      at: this.box,
+      title: this.host.title?.(widget) ?? "Widget",
+      entries: menuSections(sections),
+      closed: () => {
+        this.closeMenu = undefined;
+        this.bar.setAttribute("aria-expanded", "false");
+      },
     });
+    this.closeMenu = () => menu.close();
     this.bar.setAttribute("aria-expanded", "true");
   }
 

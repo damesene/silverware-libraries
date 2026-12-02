@@ -1980,7 +1980,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
     height: 16px;
   }
 }
-/* The box of a popup menu (shared/popupmenu.ts), over the page */
+/* The box of a menu (Silverware Core's `overlays.menu`), over the page */
 .swl-popup {
   position: fixed;
   z-index: var(--sw-layer-menu);

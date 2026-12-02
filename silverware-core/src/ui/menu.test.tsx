@@ -71,8 +71,46 @@ describe("the core's menus", () => {
       opener.focus();
       choose(showMenu(document, { look: LOOK, title: "Grid", at: opener, entries: [menuItem({ label: "Go", run: () => {} })] }));
       expect(document.activeElement).toBe(opener);
+      // A field had it (a grid's cell edited, in an editor's shadow root): back to it, its editing kept
+      const host = document.body.appendChild(document.createElement("div"));
+      const field = host.attachShadow({ mode: "open" }).appendChild(document.createElement("textarea"));
+      field.focus();
+      choose(menu([menuItem({ label: "Go", run: () => {} })]));
+      expect(host.shadowRoot!.activeElement).toBe(field);
+      // An input in an overlay had it (a dialog's): back to it, the focus kept in the dialog
+      const dialog = document.body.appendChild(document.createElement("div"));
+      const input = dialog.appendChild(document.createElement("input"));
+      const laid = stack.open(dialog, { kind: "dialog" });
+      try {
+        input.focus();
+        choose(menu([menuItem({ label: "Go", run: () => {} })]));
+        expect(document.activeElement).toBe(input);
+      } finally {
+        laid.close();
+      }
     } finally {
       delete (window as Partial<Window>).matchMedia;
+    }
+  });
+
+  it("opened by a mouse's press give the focus back to the page's editor on a window whose pointer is coarse (a touch screen's laptop); by a finger's, on one whose pointer is fine, to nothing", () => {
+    const coarse = (matches: boolean) => Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ matches: matches && query === "(pointer: coarse)" }) });
+    try {
+      const text = document.body.appendChild(document.createElement("textarea"));
+      const choose = (one: Menu) => one.element.querySelector<HTMLElement>(".swl-menu-item")!.click();
+      coarse(true);
+      text.focus();
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+      choose(menu([menuItem({ label: "Go", run: () => {} })]));
+      expect(document.activeElement).toBe(text);
+      coarse(false);
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      text.focus();
+      choose(menu([menuItem({ label: "Go", run: () => {} })]));
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      delete (window as Partial<Window>).matchMedia;
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "" }));
     }
   });
 

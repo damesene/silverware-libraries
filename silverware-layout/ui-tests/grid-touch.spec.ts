@@ -37,6 +37,11 @@ test("a grid's cell grips shown on a phone while the grid has the focus (a tap i
   await expect(items.last()).toHaveText("Delete cell…");
   await expect(items.filter({ hasText: "Grid…" })).toHaveCount(1);
   await page.keyboard.press("Escape");
+  // (The cell's field had the focus as its grip was tapped, and went with it, the grid drawn anew: the focus is given
+  // back to nothing, not to the page's editor, whose focus would raise the on-screen keyboard)
+  await expect(page.locator(".swl-popup")).toHaveCount(0);
+  await expect(cellField(page)).toHaveCount(0);
+  await expect(page.locator("#sb-main .cm-content")).not.toBeFocused();
   await page.locator("#sb-main .cm-line", { hasText: "After" }).tap();
   await expect(cellField(page)).toHaveCount(0);
   await expect(grip).toHaveCSS("opacity", "0");

@@ -9,8 +9,7 @@
 // elements or a `dialog` element), its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
 // option that `keepsOpen`); a submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The
 // focus goes into it as it opens and back to what had it as it closes (the stack's rule; from a field, after a press
-// beside too); on a coarse pointer (a phone) only to its anchor where that had it, or to the field it was opened
-// from, never to what else had it (the page's editor, whose focus raises the on-screen keyboard).
+// beside too); opened by a finger, never to the page's editor (whose focus raises the on-screen keyboard).
 import { focusMenu, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
 import { layerVariable } from "../../../shared/layers.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
@@ -62,8 +61,27 @@ export function prefersSheet(win: Window): boolean {
   return !!win.matchMedia?.("(max-width: 600px) and (pointer: coarse)").matches;
 }
 
-/** Whether the window's pointer is coarse (a finger): where a text's focus raises an on-screen keyboard */
-const coarsePointer = (win: Window | null): boolean => !!win?.matchMedia?.("(pointer: coarse)").matches;
+// The kind of pointer of each document's last press (`pointerType`: a finger, a pen, a mouse), read as it begins (a
+// capture listener of the document, before any element's own)
+const lastPress = new WeakMap<Document, string>();
+function followPresses(doc: Document): void {
+  if (lastPress.has(doc)) return;
+  lastPress.set(doc, "");
+  doc.addEventListener("pointerdown", (event) => void lastPress.set(doc, event.pointerType), { capture: true });
+}
+// (The window's own document followed as the core is evaluated: the press opening the first menu is seen)
+if (typeof document !== "undefined") followPresses(document);
+
+/**
+ * Whether the menu was opened by a finger (where a text's focus raises an on-screen keyboard): the last press's
+ * pointer, else the window's (`pointer: coarse`, where no press was seen yet)
+ */
+function byFinger(doc: Document): boolean {
+  followPresses(doc);
+  const press = lastPress.get(doc);
+  if (press) return press === "touch" || press === "pen";
+  return !!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+}
 
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
@@ -83,12 +101,16 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   const inShadow = !!anchorElement && anchorElement.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot);
   const fromField = !!anchorElement && (inShadow || inCompanion(anchorElement));
   if (fromField) box.setAttribute(COMPANION_ATTRIBUTE, "");
-  // On a finger, the focus given back to what had it only where that is the anchor (a button pressed by a key) or the
-  // field: the page's editor, which kept it as the anchor was pressed (an opener holds the press), would raise the
-  // on-screen keyboard after every choice. A fine pointer gives it back (the editor's cursor kept, step 6's decision 16)
+  // On a finger, the focus given back to nothing where the page's editor had it: it kept it as the anchor was pressed
+  // (an opener holds the press), and its focus would raise the on-screen keyboard after every choice. Anything else
+  // that had it gets it back: the anchor (pressed by a key), a field (an editor's shadow root, a companion: a grid's
+  // cell edited keeps its editing), what is in an overlay (a dialog's input). A fine pointer gives it back to the
+  // editor too (its cursor kept, step 6's decision 16)
   const active = deepActiveElement(doc);
   const anchorHeld = !!anchorElement && !!active && anchorElement.contains(active);
-  const giveBackNothing = !fromField && !anchorHeld && coarsePointer(doc.defaultView);
+  const inField = !!active && (active.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot) || inCompanion(active));
+  const pageEditor = !!active && active !== doc.body && !inField && !stack.at(active);
+  const giveBackNothing = !fromField && !anchorHeld && pageEditor && byFinger(doc);
   // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
   // as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;

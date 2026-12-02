@@ -2219,6 +2219,20 @@ Editor 3). The rest of the plan leans on this step.
      question answered per plugin, the way of its own the plan removes. **(a)**: one rule in the core, for every
      plugin's menus (unit 4's too); its cost: a pointer's kind read by a media query (`pointer: coarse`, as
      `prefersSheet` reads it), so a touch laptop counts as a mouse, a tablet with a keyboard as a finger.
+     Narrowed by unit 3's re-review (2026-12-02, in unit 4): the anchor and the anchor's field alone missed what had the
+     focus elsewhere (a dialog's or a side panel's input, a field not the anchor's), which a finger's menu left at
+     nothing, out of the dialog. Now nothing is given back only where the page's editor had it: what had the focus is
+     not the body, in no field (an editor's shadow root, a companion) and in no overlay of the stack; anything else gets
+     it back. And the pointer is the last press's (`pointerType` of the document's last `pointerdown`, a capture
+     listener of the core's), the media query only where no press was seen yet (a touch laptop's mouse gives back
+     to the editor, a tablet's finger does not); its limit: a menu opened by a key after a finger's press counts as a
+     finger's. Weighed against (b) `pointerType` handed by `opensMenu` alone: `overlays.menu`'s callers (unit 4's,
+     opening on a click) would still read the media query. A grid cell's field on a phone goes as its grip is tapped
+     (the grid drawn anew on purpose, unit 3's *Done*), so its menu has no field to give the focus back to: checked as
+     such (silverware-layout/ui-tests/grid-touch.spec.ts, the editor not focused after Esc), the dialog's input and a
+     shadow root's field by unit tests (src/ui/menu.test.tsx, and a mouse's press on a coarse window, a finger's on a
+     fine one). silverware-assets/ui-tests/align-touch.spec.ts: a file's menu closed by Esc on a phone, nothing written
+     (no widget drawn anew to take the focus), the editor not focused.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

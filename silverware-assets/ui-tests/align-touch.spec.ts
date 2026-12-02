@@ -39,3 +39,21 @@ test("on a phone a choice in a file's bar's menu leaves the page's editor unfocu
   await expect(page.locator(".swl-popup")).toHaveCount(0);
   await expect(content).not.toBeFocused();
 });
+
+test("on a phone a file's bar's menu closed by Esc writes nothing and leaves the page's editor unfocused, though it had the focus", async ({ page, space }) => {
+  const text = `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n`;
+  await space.open({ Page: text }, "Page", { "a.png": PIXEL_PNG });
+  const content = page.locator("#sb-main .cm-content");
+  await content.getByText("Text above.").tap();
+  await expect(content).toBeFocused();
+  const image = page.locator("#sb-main [data-swa-type='image']");
+  await expect(image).toBeVisible();
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true });
+  await page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar").tap();
+  await expect(page.locator(".swl-popup")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".swl-popup")).toHaveCount(0);
+  // (Nothing written, so no widget drawn anew to take the focus: the menu itself left it at nothing)
+  await expect(content).not.toBeFocused();
+  expect(await space.saved("Page")).toBe(text);
+});

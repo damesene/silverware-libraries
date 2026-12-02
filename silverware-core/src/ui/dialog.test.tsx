@@ -2,13 +2,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dialogs as SharedDialogs } from "../../../shared/dialog.ts";
 // @ts-expect-error: a script of the build (plain JavaScript), its functions tested as they are
 import { sharedBlock } from "../../../scripts/sharedstyles.mjs";
 import { Dialogs, type DialogLook, type DialogOptions } from "./dialog.tsx";
 import { stack } from "./stack.ts";
 
 const LOOK: DialogLook = { base: "swt-dialog", backdropClass: "swt-ui", closeIcon: "<svg><path d='x'></path></svg>", peekIcon: "<svg><circle></circle></svg>" };
+
+// What shared/dialog.ts drew for `options()` (with its subtitle, tabs, foot and peek; and held at the top, bare), as
+// `dom` writes it: recorded before it went (step 7), the frame themes and users' styles select
+const DREW_FULL = "<div class=\"swt-ui swt-dialog-backdrop\"><div aria-label=\"Settings\" aria-modal=\"true\" class=\"swt-dialog swt-settings\" role=\"dialog\" tabindex=\"-1\"><div class=\"swt-dialog-head\"><div class=\"swt-dialog-titles\"><h2 class=\"swt-dialog-title\">Settings</h2><p class=\"swt-dialog-subtitle\">Page/Sub</p></div><button aria-label=\"Put the dialog aside, to the page under it\" aria-pressed=\"false\" class=\"swt-dialog-peek\" title=\"Put the dialog aside to work in the page under it; Back to the dialog brings it back\" type=\"button\"><svg><circle></circle></svg></button><button aria-label=\"Close (Esc)\" class=\"swt-dialog-close\" title=\"Close (Esc)\" type=\"button\"><svg><path d=\"x\"></path></svg></button></div><nav class=\"swt-dialog-tabs\"></nav><div class=\"swt-dialog-body\"><p>Body</p></div><div class=\"swt-dialog-foot\"><button>Save</button></div></div><button class=\"swt-dialog-peek-back\" type=\"button\">Back to the dialog</button></div>";
+const DREW_TOP = "<div class=\"swt-ui swt-dialog-backdrop swt-dialog-backdrop-top\"><div aria-label=\"Settings\" aria-modal=\"true\" class=\"swt-dialog swt-settings\" role=\"dialog\" tabindex=\"-1\"><div class=\"swt-dialog-head\"><div class=\"swt-dialog-titles\"><h2 class=\"swt-dialog-title\">Settings</h2></div><button aria-label=\"Close (Esc)\" class=\"swt-dialog-close\" title=\"Close (Esc)\" type=\"button\"><svg><path d=\"x\"></path></svg></button></div><div class=\"swt-dialog-body\"><p>Body</p></div></div></div>";
 
 /** An element's DOM as text, each element's attributes in order of their names (what is drawn, not the order set) */
 function dom(node: Node): string {
@@ -45,14 +49,14 @@ function opened(dialogs: Dialogs, given: DialogOptions) {
 }
 
 describe("the core's dialogs", () => {
-  it("draw the frame as shared/dialog.ts draws it today, its classes by the caller's base", () => {
-    for (const more of [{}, { anchor: "top" as const, subtitle: undefined, bar: undefined, footer: undefined, peek: false }]) {
-      const shared = new SharedDialogs(document, LOOK);
-      shared.open(options(more) as Parameters<SharedDialogs["open"]>[0]);
-      const theirs = dom(document.body.lastElementChild!);
-      shared.close();
+  it("draw the frame as shared/dialog.ts drew it (recorded as it went, step 7), its classes by the caller's base", () => {
+    const cases: [Partial<DialogOptions>, string][] = [
+      [{}, DREW_FULL],
+      [{ anchor: "top", subtitle: undefined, bar: undefined, footer: undefined, peek: false }, DREW_TOP],
+    ];
+    for (const [more, drew] of cases) {
       opened(new Dialogs(document, LOOK), options(more));
-      expect(dom(document.body.lastElementChild!)).toBe(theirs);
+      expect(dom(document.body.lastElementChild!)).toBe(drew);
     }
   });
 

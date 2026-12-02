@@ -174,7 +174,7 @@ test("Silverware Assets' side panel over a database's peek: on top whole; Esc cl
 test("Silverware Icons' picker over a database's Properties dialog: Tab and Shift+Tab wrap at the dialog's edges, the focus never in the page under it", async ({ page, space }) => {
   const { properties, picker } = await iconPickerInProperties(page, space);
   const frame = page.locator('[role="dialog"]').filter({ has: properties });
-  // The dialog's first and last control the focus can take (shared/dialog.ts' trap reads them shown and focusable; one
+  // The dialog's first and last control the focus can take (the core's stack's trap reads them shown and focusable; one
   // disabled, Save before a change, takes none)
   const edge = (which: "first" | "last") =>
     frame.evaluate((element, which) => {

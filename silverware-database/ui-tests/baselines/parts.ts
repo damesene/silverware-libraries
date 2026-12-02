@@ -13,7 +13,7 @@ export const BLOCK = (view: string, extra = "") => `# Page\n\n\`\`\`silverware-d
 // A root of two select properties: a board grouped by one, the other offered
 export const TWO = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties:\n    status: { type: select, label: Status, options: [Todo, Done] }\n    area: { type: select, label: Area, options: [Web, App] }\n---\n";
 export const FONT = "Inter";
-// What a dialog of the database's frame shows (shared/dialog.ts): its box, title, close, its foot's buttons
+// What a dialog of the database's frame shows (Silverware Core's dialogs): its box, title, close, its foot's buttons
 export const FRAME = { dialog: "", title: ".swd-settings-title", close: ".swd-settings-close", cancel: ".swd-settings-foot .swd-settings-cancel", save: ".swd-settings-foot .swd-settings-save" };
 // A menu's box, its title, an entry and its label
 export const MENU = { menu: "", title: ".swd-menu-title", item: ".swd-menu-item", label: ".swd-menu-item .swd-label" };

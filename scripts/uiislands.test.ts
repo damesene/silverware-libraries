@@ -106,7 +106,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "shared/clipboard.ts": "decoration: no island: a textarea the copy command copies",
   "shared/editorlook.ts": "decoration: a sample the page renders, measured",
   "shared/silverbullet/embedimage.ts": "decoration: an image in a field, as SilverBullet's embed",
-  "shared/dialog.ts": "until step 7: the dialogs' frame, replaced by the core's",
   "shared/popupmenu.ts": "until step 7: the popup menus' frame, replaced by the core's",
   "shared/controls.ts": "until step 10: a settings dialog's controls",
   "shared/diffview.ts": "until step 10: a dialog's diff",

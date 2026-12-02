@@ -525,7 +525,7 @@ pointer or keys, UI tests (`npm run test:ui`):
 
 1. **`shared/`** (a folder of the repository, bundled into each plugin; no
    dependency at run time):
-   - `shared/dialog.ts`: a modal dialog over the page, its look given by a
+   - `shared/dialog.ts` (gone in step 7 of docs/silverware-core-work.md: Silverware Core's dialogs since, the same frame): a modal dialog over the page, its look given by a
      class base (`base`, e.g. `swt-dialog`, `swt-settings`, `swb-dialog`): the
      backdrop `${base}-backdrop` (plus classes the caller adds: the table's
      UI_CLASS), the box `${base}`, `${base}-head` with `${base}-titles`

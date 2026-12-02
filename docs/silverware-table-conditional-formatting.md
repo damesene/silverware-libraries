@@ -254,7 +254,7 @@ Three changes, each its own commit:
 
 1. **The cells' inputs read once per table** (`readers` in features/conditions.ts, by the parsed table, emptied on `tablesChanged` as a column type defined anew may read a value otherwise; none kept for a table with `${…}` cells): the looks and the dialog's sample share them.
 2. **A cell's look applied again only where it changed** (host/silverbullet/looks.ts: the look applied kept as a key; the same look, and what it shows still in the cell, is left alone): generic, for every module's `looksChanged`.
-3. **The table shows the rules edited only as the dialog is put aside** (its eye; shared/dialog.ts `peeked`), kept shown back in the dialog (decided by the user: no repainting on the way back, the next look away showing them as they are then), taken back unless saved. While editing, the open rule's sample shows it on the table's own cells. No Apply button: the eye and Save cover it.
+3. **The table shows the rules edited only as the dialog is put aside** (its eye; Silverware Core's dialogs' `peeked`), kept shown back in the dialog (decided by the user: no repainting on the way back, the next look away showing them as they are then), taken back unless saved. While editing, the open rule's sample shows it on the table's own cells. No Apply button: the eye and Save cover it.
 
 After: a change in the dialog costs 70 to 200 ms (the dialog and its sample drawn anew). Putting the dialog aside costs about 0.75 s once, Cancel after it about 0.67 s (the table's looks applied as written again).
 

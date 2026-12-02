@@ -1,5 +1,5 @@
-// A modal dialog over the page (docs/silverware-core.md, *Services* C, from shared/dialog.ts, which the plugins leave in
-// step 7), drawn by the core in Preact and laid in the overlays' stack. Its frame and classes are by the caller's base
+// A modal dialog over the page (docs/silverware-core.md, *Services* C, from shared/dialog.ts, which went in step 7,
+// every plugin's dialogs drawn here), drawn by the core in Preact and laid in the overlays' stack. Its frame and classes are by the caller's base
 // (`base`: the table's `swt-dialog` and `swt-settings`, the toolbar's `swb-dialog`), the DOM as shared/dialog.ts drew
 // it, so themes and users' styles keep working: `${base}-backdrop` (with the caller's classes beside it), the box
 // `${base}`, `${base}-head` with `${base}-titles` (`${base}-title`, `${base}-subtitle`) and `${base}-close`, an optional

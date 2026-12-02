@@ -26,7 +26,7 @@ import { batch, type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { applyLayers, LAYERS } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
-import { composedClosest, composedContains } from "../../../shared/shadow.ts";
+import { composedClosest, composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
 
 /** The layers the stack orders */
@@ -75,6 +75,11 @@ export type Overlay = {
   setAside(on: boolean): void;
   /** Closed at once, with the overlays over it first */
   close(): void;
+  /**
+   * A node laid elsewhere taken as the overlay's own while it is (what floats out of it into the body: a press in it is
+   * not beside it, an Esc there not from outside); given back, the way to end that
+   */
+  adopt(node: Node): () => void;
 };
 
 /** What the host's binding hands the stack: its own elements laid over the page, which a press in is not beside ours */
@@ -86,6 +91,8 @@ type Entry = {
   readonly returnFocus: HTMLElement | null;
   readonly unlisten: () => void;
   aside: boolean;
+  // Nodes laid elsewhere taken as its own (`adopt`)
+  readonly adopted: Set<Node>;
   z: number;
   // The inline z-index the element had before the stack set its own (put back as the stack's goes), where it set one
   zBefore: string | undefined;
@@ -135,15 +142,12 @@ function order(): void {
   });
 }
 
-/** The element with the focus, within open shadow roots too */
-function deepFocus(doc: Document): Element | null {
-  let active: Element | null = doc.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
-}
+const deepFocus = deepActiveElement;
 
 /** The entry an element is in, none where it is in none */
-const entryAt = (node: Node): Entry | undefined => entries.find((entry) => composedContains(entry.overlay.element, node));
+/** Whether a node is an entry's: in its element, or in a node it adopted */
+const inEntry = (entry: Entry, node: Node): boolean => composedContains(entry.overlay.element, node) || [...entry.adopted].some((one) => composedContains(one, node));
+const entryAt = (node: Node): Entry | undefined => entries.find((entry) => inEntry(entry, node));
 
 /** Esc for an entry: the top one's, or one put aside its own (its way back) */
 function escapeFor(entry: Entry | undefined): Entry | undefined {
@@ -231,7 +235,7 @@ function apart(node: Node, companions = true): boolean {
 
 /** Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is beside it) */
 function besideTop(entry: Entry, node: Node): boolean {
-  if (composedContains(entry.overlay.element, node)) return false;
+  if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
   return !apart(node);
 }
@@ -306,8 +310,12 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
       order();
     },
     close: () => closeFrom(entry),
+    adopt: (node: Node) => {
+      entry.adopted.add(node);
+      return () => void entry.adopted.delete(node);
+    },
   };
-  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, z: LAYERS[options.kind], zBefore: undefined };
+  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, adopted: new Set(), z: LAYERS[options.kind], zBefore: undefined };
   if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
   if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
   entries.push(entry);

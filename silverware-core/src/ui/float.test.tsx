@@ -53,7 +53,11 @@ describe("floating", () => {
     const panel = dialog.appendChild(document.createElement("div"));
     const back = liftOut(panel, dialog, () => {}, dialog);
     expect(panel.style.zIndex).toBe(String(opened.z + 1));
+    // (Its own meanwhile: a press in it is not beside the dialog)
+    panel.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect([opened.isOpen, stack.at(panel)]).toEqual([true, opened]);
     back();
+    expect(stack.at(panel)).toBeUndefined();
     expect(panel.style.zIndex).toBe("");
     opened.close();
   });
@@ -117,6 +121,59 @@ describe("floating", () => {
     const list = document.querySelector<HTMLElement>(".list")!;
     expect(list.style.position).toBe("fixed");
     document.querySelector<HTMLElement>(".anchor")!.focus();
+    act(() => render(null, host));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it("places a panel over its anchor's corner, none while hidden; stopped from outside, it and its mark gone", () => {
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+    const { panel, field, cell } = place();
+    const stop = float(panel, field, { at: "over", home: () => home() });
+    expect(panel.style.top).toBe("200px");
+    stop();
+    expect([panel.isConnected, cell.querySelector(".home")]).toEqual([false, null]);
+    const hidden = place();
+    hidden.panel.hidden = true;
+    float(hidden.panel, hidden.field, { at: "under" });
+    expect(hidden.panel.style.top).toBe("");
+  });
+
+  it("keeps a Preact part's panel floated as the part is drawn again", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    function Part({ n }: { readonly n: number }) {
+      const panel = useRef<HTMLDivElement>(null);
+      const anchor = useRef<HTMLInputElement>(null);
+      useFloating(panel, anchor, { at: "under" });
+      return (
+        <div>
+          <input ref={anchor} />
+          <div ref={panel} class="list" style={{ position: "absolute" }}>{n}</div>
+        </div>
+      );
+    }
+    act(() => render(<Part n={1} />, host));
+    act(() => render(<Part n={2} />, host));
+    const list = document.querySelector<HTMLElement>(".list")!;
+    expect([list.isConnected, list.style.position, list.textContent]).toEqual([true, "fixed", "2"]);
+    act(() => render(null, host));
+  });
+
+  it("gives the focus back where it was before a part focused its own field as it was drawn", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    function Part() {
+      const box = useRef<HTMLDivElement>(null);
+      useKeptFocus(box);
+      return (
+        <div ref={box}>
+          <input ref={(field) => field?.focus()} />
+        </div>
+      );
+    }
+    act(() => render(<Part />, host));
+    expect(document.activeElement).not.toBe(outside);
     act(() => render(null, host));
     expect(document.activeElement).toBe(outside);
   });

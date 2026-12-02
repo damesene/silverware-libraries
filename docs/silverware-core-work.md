@@ -1859,7 +1859,10 @@ Editor 3). The rest of the plan leans on this step.
       the rules (lifted, placed, followed, back in its place, gone); its z-index over the overlay of the stack it came
       from, else its class's layer (the database's `.swd-lifted` until step 7); (b) the core making a mark of its own
       class: an element made outside Preact, and the database's views' selector changed. **(a)**. `float` is not an
-      overlay of the stack (no Esc, no press beside): what it belongs to (a field, a cell's editing) closes it.
+      overlay of the stack (no Esc, no press beside): what it belongs to (a field, a cell's editing) closes it; out of
+      an overlay of the stack it is that overlay's while it floats (`adopt`). For step 7: the database's `liftOut`
+      took `LOOK` and `swd-lifted` itself, the core's takes what its caller gives, so views/float.ts and placemenu.ts
+      pass both as they move.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

@@ -12,8 +12,8 @@
 // that mark's content drawn anew, and goes back into its place while the host takes the place out of its view (taken
 // into the body again as it comes back). `useFloating` is the same for a part drawn by Preact; `useKeptFocus` gives the
 // focus back where it was as a part goes.
-import { useLayoutEffect, useRef } from "preact/hooks";
-import { composedContains } from "../../../shared/shadow.ts";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { stack } from "./stack.ts";
 
 // The room a panel keeps from the window's edges (px)
@@ -46,9 +46,11 @@ export function liftOut(element: HTMLElement, holder: Node, gone: () => void, fr
     for (const property of taken) element.style.setProperty(property, style.getPropertyValue(property));
   }
   if (options.className) element.classList.add(options.className);
-  // Over the overlay of the stack it came from (a dialog's, the peek's); else at the layer its class gives
+  // Over the overlay of the stack it came from (a dialog's, the peek's), its own meanwhile (a press in it not beside
+  // it), its z-index as the overlay's was as it was lifted; else at the layer its class gives
   const over = stack.at(from);
   if (over) element.style.zIndex = String(over.z + 1);
+  const unadopt = over?.adopt(element);
   doc.body.append(element);
   const keep = (event: Event) => event.stopPropagation();
   for (const type of ["keydown", "keyup", "keypress"]) element.addEventListener(type, keep);
@@ -61,6 +63,7 @@ export function liftOut(element: HTMLElement, holder: Node, gone: () => void, fr
   watched?.observe(doc.body, { childList: true, subtree: true });
   return () => {
     watched?.disconnect();
+    unadopt?.();
     for (const type of ["keydown", "keyup", "keypress"]) element.removeEventListener(type, keep);
     if (options.className) element.classList.remove(options.className);
     if (over) element.style.removeProperty("z-index");
@@ -165,36 +168,32 @@ export function float(panel: HTMLElement, anchor: HTMLElement, options: FloatOpt
 }
 
 /**
- * A panel drawn by Preact floated by its anchor while both are drawn (`float`): the refs of each, the options read as
- * they were first drawn
+ * A panel drawn by Preact floated by its anchor from the part's first drawing to its end (`float`): the refs of each,
+ * both drawn with the part, the options read as they were first drawn. Out of a place (`home`) the panel lies in the
+ * body: it is its parent's last child, or alone in a box of its own (Preact puts a sibling before it otherwise)
  */
 export function useFloating(panel: { readonly current: HTMLElement | null }, anchor: { readonly current: HTMLElement | null }, options: FloatOptions): void {
   const given = useRef(options);
   useLayoutEffect(() => {
     if (!panel.current || !anchor.current) return undefined;
     return float(panel.current, anchor.current, given.current);
-  }, [panel.current, anchor.current]);
+  }, []);
 }
 
-/** The element with the focus, within open shadow roots too */
-function deepFocus(doc: Document): Element | null {
-  let active: Element | null = doc.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
-}
 
 /**
  * The focus given back where it was as a part was drawn, as it goes (unmounted), where it is then still in the part
  * (`within`) or at nothing: a panel of a field's, an island of a plugin's own laid in its place
  */
 export function useKeptFocus(within: { readonly current: Element | null }): void {
+  // (Read as it is first drawn: before what it draws focuses itself)
+  const [before] = useState(() => (typeof document === "undefined" ? null : deepActiveElement(document)));
   useLayoutEffect(() => {
     const element = within.current;
     if (!element) return undefined;
     const doc = element.ownerDocument;
-    const before = deepFocus(doc);
     return () => {
-      const now = deepFocus(doc);
+      const now = deepActiveElement(doc);
       const inside = !!now && composedContains(element, now);
       if ((inside || !now || now === doc.body || !now.isConnected) && before instanceof (doc.defaultView?.HTMLElement ?? HTMLElement) && before.isConnected) before.focus({ preventScroll: true });
     };

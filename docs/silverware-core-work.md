@@ -2009,7 +2009,8 @@ Editor 3). The rest of the plan leans on this step.
      `overWindowShown` did. **(a)**: one truth for both, and the plan's "watchers go" leaves no reader of the document
      in the plugin; its cost: as the last mark goes, the toolbar stands back up to the signal's end (some 100 ms)
      before it shows, where it showed at once before (and a mark drawn anew, gone a moment, no longer shows it
-     between). The UI tests (toolbar on SilverBullet and the playground, cross-plugin) pass unchanged.
+     between). The UI tests (toolbar on SilverBullet and the playground, cross-plugin) pass unchanged; no scenario pins
+     the moment itself (found by the review: a scenario to add if the user keeps (a)).
   3. How a plugin's unit test checks its own mark (unit 1: Table's full screen, Assets' side panel). Weighed: (a) a
      query of the attribute in the test; (b) the core's signal, awaited past its end. **(a)**: the test is of what
      the plugin marks, now; the signal's watcher is the core's test (src/ui/marks.test.ts), and waiting its end would

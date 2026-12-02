@@ -14,7 +14,7 @@ Decided with the user 2026-11-22. The page's text (the editor's column) stands c
 
   Only `left-with-panel` follows a panel: with `center` or `left`, a panel opened or closed changes nothing.
 - **Nothing is narrowed**: the text keeps its width, a widget its own; a panel lies over the page as before. Only where the text stands changes.
-- **A panel open is told by a mark on its element** (`shared/sidepanel.ts`, `data-silverware-side-panel`, beside the `data-silverware-over-window` it has already): Silverware Assets' side panel and Silverware Database's peek carry it. Layout watches whether one is in the page (`watchSidePanel`, the watcher `overwindow.ts` stands on too: `shared/watchmark.ts`); no plugin knows another. Decided over a room at the window's right (`shared/room.ts`' variable, planned first): a variable holds one value, and two panels open at once (a file's and an item's) would take it back as the first closed.
+- **A panel open is told by a mark on its element** (`shared/sidepanel.ts`, `data-silverware-side-panel`, beside the `data-silverware-over-window` it has already): Silverware Assets' side panel and Silverware Database's peek carry it. Layout follows whether one is in the page by Silverware Core's signal (`overlays.sidePanel`, its watcher in the core's `src/ui/marks.ts` since step 7 of docs/silverware-core-work.md; before, `watchSidePanel` and `shared/watchmark.ts`); no plugin knows another. Decided over a room at the window's right (`shared/room.ts`' variable, planned first): a variable holds one value, and two panels open at once (a file's and an item's) would take it back as the first closed.
 - **Moved, not jumped**: SilverBullet centres the text by `margin: auto`, which no transition moves. Layout gives the content an explicit left margin instead (`--swl-text-margin`: centred, half of what its box leaves beside it, measured as it is placed; `0` at the left), eased out over a short time (0.24 s, quick off and long to settle: the user found 0.15 s of `ease` too even, 2026-11-22) as the alignment changes, never as the window is resized.
 - **The page's title and the notifications go with the text**: SilverBullet places both by the text's width, centred; with the text at the left, they are at its left too. The host marks them (the style page names no SilverBullet element).
 - **A wide widget with the text at the left**: a widget wider than the text grows from the text's left edge to the right alone, whatever its alignment would do centred (a centred one would grow past the pane's left edge). Nothing is written: back in the middle, it is centred again. The widgets' rules read the text's left margin from a variable of Layout's instead of taking the text as centred.
@@ -24,7 +24,7 @@ Decided with the user 2026-11-22. The page's text (the editor's column) stands c
 ## Steps
 
 1. The model and the core: the setting, `_layout.align` read and written (through the page writer, as the width), which alignment applies.
-2. `shared/sidepanel.ts` (and `shared/watchmark.ts` under it and `overwindow.ts`): Silverware Assets' side panel and Silverware Database's peek marked.
+2. `shared/sidepanel.ts` (and `shared/watchmark.ts` under it and `overwindow.ts`, the watcher Silverware Core's since its step 7): Silverware Assets' side panel and Silverware Database's peek marked.
 3. The host: the text's left margin and its move, the title and the notifications, a panel watched where the alignment follows it.
 4. The widgets' rules with the text at the left.
 5. The dialog: the tab Page, the row Alignment.

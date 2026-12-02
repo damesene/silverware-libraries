@@ -146,7 +146,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | not started |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*) |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -1927,6 +1927,58 @@ Editor 3). The rest of the plan leans on this step.
   baselines change, the user's decision).
 - **Done when**: the rendering baselines hold (or changed by decision); every
   plugin's UI tests green in parallel.
+- **Its units** (planned 2026-12-02, as it started, by an agent, within the *Scope* above; steps 6 and 7 autonomous,
+  the decisions to confirm under step 6's *Decided by Claude* and below), each in its own commits, each reviewed by a
+  fresh agent given its diff alone, the review's fixes reviewed again. Each unit runs the UI tests of every plugin it
+  touches (`test:ui:sb`, 3 workers; `test:ui` where the plugin runs there, 6 workers), each new or changed test
+  `--repeat-each 10`; a baseline that changes is rewritten only after its diff is read, in a commit of its own, each
+  change explained in the unit's *Done*. The commits stay local (the session's pushes are the user's).
+  1. **The marks and the layers from the core**: the plugins' watchers of the marks (Silverware Toolbar's
+     `watchOverWindow` and `overWindowShown`, Silverware Layout's `watchSidePanel` and `sidePanelOpen`) read the core's
+     signals (`overlays.overWindow`, `overlays.sidePanel`); shared/watchmark.ts moves into the core (src/ui/marks.ts,
+     its one user then), shared/overwindow.ts and shared/sidepanel.ts keep the marks alone (the attributes, `mark…`,
+     `overWindowOf`: what a plugin's own element over the window, a table in full screen, marks for good). No plugin
+     calls `applyLayers` (the core sets the variables as it is evaluated, before any plugin starts); the playground's
+     pages alike. Unit tests moved with what they test.
+  2. **Dialogs onto the core's**, a plugin at a time (Chart, Tags, Toolbar, Layout, Assets, Database, Table): its
+     `Dialogs` the core's (`overlays.dialogs(doc, look)`), its types from `silverware-core`; the DOM as before (the
+     core's unit test compares it), so its baselines hold. Then its style page takes shared/dialog.css (registered in
+     scripts/sharedstyles.mjs for each base the page draws a frame by) in place of its hand-written frame rules, its
+     own rules beyond the frame kept (decision 13: sizes, a subtitle's font, a body's padding), a commit of its own;
+     its baselines checked, any change explained or fixed. Silverware Database's Properties' option palette onto the
+     stack as an overlay of its own (its Esc closes it alone: *Known*, expected here). shared/dialog.ts and its test
+     go with the last caller.
+  3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
+     handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
+     made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
+     go. Their baselines hold (the core places and draws as popupmenu.ts did).
+  4. **Menus of shared/menu.ts placed by the plugin onto the core's**, a plugin at a time: Silverware Chart's ⋯ (its
+     own floating box gone: one menu to assistive technology, *Known*, expected here), Silverware Database's menus
+     (core/placemenu.ts: the view picker, sort, Group, Group by, Visible properties, Color by, Start, End, a file's
+     menu; held at the window's right edge as recorded in step 6, unit 3), Silverware Table's cell, column and ⋯
+     menus (core/menu.ts `floatingMenu`, its host's placing). What a plugin's menus look like (their classes, a theme
+     may select them) kept: the core's menu given the caller's classes where they differ, not the plugin's classes
+     changed.
+  5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
+     Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
+     search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries
+     expected here (the peek's, a grid cell's, Turn into's list).
+  6. **Side panels onto the core's**: Silverware Assets' file panel by `overlays.openSidePanel` (`overWindow: true`,
+     `widthKey` its `silverware.assets.peekWidth`, the frame the core's: its own, so its baselines hold; its body's font
+     with shared/sidepanel.css, *Known*), its style page taking shared/sidepanel.css. Then, **one commit of its own,
+     so it can be reverted** (the user, 2026-12-02): **the side panels' frames merged**, the database's peek onto
+     `openSidePanel` (`closesBeside`, its width's own key, over the window), its frame the core's (a look change: its
+     baselines rewritten in a commit of their own after it, each change explained).
+  7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
+     core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
+     18); views/float.ts goes where nothing is left of it.
+  8. **What is left of the plugins' own ways**: the companions (Silverware Assets' insert and Rename dialogs,
+     Silverware Database's peek and files editor, the core's menu's own) go where an overlay opened from the field
+     is the field's (rule (d)), `surfaces.markCompanion` where one stays; `NOT_BESIDE` keeps the host's own elements
+     alone; *Own ways found*'s rows of step 7 closed; every CLAUDE.md naming what went (the root's shared/ section,
+     silverware-core/CLAUDE.md's "until step 7", each plugin's) made true.
+  9. **The suites whole**: `test:ui:sb` and `test:ui:sb:edge` (3 workers), `test:ui` (6 workers); the rendering
+     baselines hold or changed by a recorded decision; *Known* entries that passed taken off. Then checkpoint B.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

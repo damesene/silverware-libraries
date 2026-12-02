@@ -5,10 +5,10 @@
 // are created, and the init page defines their commands and the panel (its
 // Meta segment by the protection of meta pages), as Silverware Tags starts. Of
 // one height whatever its tab shows.
-// The shared dialog, tabs and controls (shared/), in the toolbar's settings'
-// look (classes `swg-settings-*`).
+// Silverware Core's dialog, the shared tabs and controls (shared/), in the
+// toolbar's settings' look (classes `swg-settings-*`).
+import { type Dialog, type Dialogs, overlays } from "silverware-core";
 import { settingRow, switchControl } from "../../shared/controls.ts";
-import { type Dialog, Dialogs } from "../../shared/dialog.ts";
 import { tabs } from "../../shared/tabs.ts";
 import { MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, type ModuleName, NEW_TAGS_FORM_LABELS, NEW_TAGS_FORMS, type NewTagsForm, PATHS, type Settings } from "./bridge.ts";
 import { ICONS } from "./ui/icons.ts";
@@ -45,7 +45,7 @@ export class SettingsDialog {
     // Where the host's own pages are, as the user is told (SilverBullet's library pages: under Library/); none where none are
     private readonly hostPagesWhere?: string,
   ) {
-    this.dialogs = new Dialogs(doc, { base: BASE, closeIcon: ICONS.close });
+    this.dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: ICONS.close });
   }
 
   get isOpen(): boolean {

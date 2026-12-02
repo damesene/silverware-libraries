@@ -3,7 +3,7 @@
 // stretch them); hovering one tints its row or column, a click opens the row or
 // column menu, a drag moves the row or column. Shift+click on another grip
 // selects the rows (columns) between.
-import { type CellRef, type Feature, LINE_MENU_SLOTS, type LineDrag, type LineMenuBuilder, type LineMenuSlot, type MarkLayer, type ModelHost, type TableInfo } from "../core/feature.ts";
+import { type CellRef, type Feature, type FloatingMenu, LINE_MENU_SLOTS, type MenuBox, type MenuContent, type LineDrag, type LineMenuBuilder, type LineMenuSlot, type MarkLayer, type ModelHost, type TableInfo } from "../core/feature.ts";
 import { customSections, menuBuilder, slotEntries } from "../../../shared/menuslots.ts";
 import { LONG_PRESS_MS } from "../core/press.ts";
 import {
@@ -47,6 +47,8 @@ const TOUCH_DRAG_THRESHOLD = 10;
 const GRIP_THICKNESS = 12;
 const ROW_GRIP_LENGTH = 32;
 const COLUMN_GRIP_LENGTH = 44;
+// How far a row's menu is above its grip's top (its title by the grip)
+const ROW_MENU_RISE = 6;
 
 const PIN_NEEDS_METADATA = "Pinning is stored in the table: turn on the Store table metadata setting (unpinning always works)";
 
@@ -61,7 +63,10 @@ export class Grips implements Feature {
    */
   private menu:
     | {
-        element: HTMLElement;
+        // The core's menu (TableHost.floatingMenu)
+        open: FloatingMenu;
+        // What it shows now (a submenu's way back shows it again)
+        content: MenuContent;
         axis: Axis;
         // The table as it was when the menu opened (rendered anew: another info)
         info: TableInfo;
@@ -76,6 +81,8 @@ export class Grips implements Feature {
         selected: string;
       }
     | undefined;
+  // Whether the grips go as the open menu closes (not as another grip's menu opens in its place)
+  private hideAsClosed = true;
   private dragging = false;
   // The grips select lines themselves (their menu stays for them)
   private selectingLines = false;
@@ -156,7 +163,7 @@ export class Grips implements Feature {
   }
 
   stop(): void {
-    this.closeMenu(false);
+    this.closeMenu();
     this.rowGrip.remove();
     this.columnGrip.remove();
   }
@@ -164,21 +171,6 @@ export class Grips implements Feature {
   // While a grip is dragged the hover controls stay; with a menu open the grips stay in its table
   pointerBusy(): "drag" | "menu" | undefined {
     return this.dragging ? "drag" : this.menu ? "menu" : undefined;
-  }
-
-  // A press outside an open menu (and Silverware Table's other controls) closes it
-  mouseDown(e: MouseEvent): boolean {
-    const on = this.host.targetOf(e.target).kind;
-    if (this.menu && (on === "cell" || on === "none")) this.closeMenu(false);
-    return false;
-  }
-
-  keyDown(e: KeyboardEvent): boolean {
-    if (e.key !== "Escape" || !this.menu) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    this.closeMenu(true);
-    return true;
   }
 
   /** The pointer is over a cell (or the page moved under it): the grips go to its row and column */
@@ -191,7 +183,7 @@ export class Grips implements Feature {
     if (!shown) {
       for (const grip of [this.rowGrip, this.columnGrip]) grip.classList.remove("swt-visible");
       // (A grip's menu open, placed by its grip: over what covers the table now)
-      if (this.menu) this.closeMenu(false);
+      if (this.menu) this.closeMenu();
       return;
     }
     const rearranged = this.host.rearranged(info);
@@ -240,7 +232,7 @@ export class Grips implements Feature {
 
   /** No cell is hovered (editing, or the table left the view): the grips go, and with `closeMenus` an open menu */
   hoverEnded(closeMenus: boolean): void {
-    if (closeMenus && !this.menuAgain()) this.closeMenu(false);
+    if (closeMenus && !this.menuAgain()) this.closeMenu();
     this.hideGrips();
   }
 
@@ -312,7 +304,7 @@ export class Grips implements Feature {
         if (pressedLong || this.pressOpenedMenu) return;
         if (!canDrag || Math.hypot(ev.clientX - startX, ev.clientY - startY) < threshold) return;
         clearTimeout(longPress);
-        this.closeMenu(false);
+        this.closeMenu();
         drag = this.beginDrag(target, axis, axis === "row" ? startY : startX);
         if (!drag) return;
       }
@@ -337,12 +329,12 @@ export class Grips implements Feature {
       else if (pressedLong || this.pressOpenedMenu) return;
       else if (extend) {
         // Shift+click: the rows (columns) from those selected to this one, at once
-        this.closeMenu(false, false);
+        this.closeMenu(false);
         this.extendTo(target, axis);
         this.markGrips();
       } else if (this.host.clickSelects() && !wasSelected) {
         // Select mode: a first click selects the row (column), as a click selects a cell; a second opens its menu
-        this.closeMenu(false, false);
+        this.closeMenu(false);
         this.select(target, axis);
         this.markGrips();
       } else {
@@ -428,7 +420,7 @@ export class Grips implements Feature {
   }
 
   cellMenuOpened(): void {
-    this.closeMenu(false, false);
+    this.closeMenu(false);
   }
 
   /**
@@ -454,7 +446,7 @@ export class Grips implements Feature {
       if (!this.host.rectOf(info, at)) return false;
       const target: HandleTarget = { info, column: at.column, ...(at.row > 0 ? { row: at.row } : {}) };
       this.target = target;
-      this.closeMenu(false, false);
+      this.closeMenu(false);
       if (!whole) this.select(target, axis);
       this.toggleMenu(axis, target, axis === "row" ? this.rowGrip : this.columnGrip, { at, ...point });
       if (this.menu) this.menu.again = { key: info.key, at, point };
@@ -475,7 +467,7 @@ export class Grips implements Feature {
     const info = this.host.tableFor(key);
     // Not enhanced yet: the menu waits for it (its selection shown again then calls this again)
     if (!info) return true;
-    this.closeMenu(false, false);
+    this.closeMenu(false);
     return this.cellMenu(info, at, point);
   }
 
@@ -499,7 +491,7 @@ export class Grips implements Feature {
     this.linesSelected = undefined;
     // Selected otherwise (keys, a drag, a move): a grip's anchor is no longer where it was
     if (!this.selectingLines) this.lineAnchor = undefined;
-    if (!this.selectingLines && this.menu && !this.menuAgain() && !this.selectionKept()) this.closeMenu(false, false);
+    if (!this.selectingLines && this.menu && !this.menuAgain() && !this.selectionKept()) this.closeMenu(false);
     this.markGrips();
   }
 
@@ -571,35 +563,52 @@ export class Grips implements Feature {
   private toggleMenu(axis: Axis, target: HandleTarget, grip: HTMLElement, at?: { at: CellRef; x: number; y: number }): void {
     const line = axis === "row" ? target.row! : target.column;
     if (this.menu?.axis === axis && this.menu.line === line) {
-      this.closeMenu(true);
+      this.closeMenu();
       return;
     }
-    this.closeMenu(false, false);
+    this.closeMenu(false);
     // Opened by a tap (a long press): that press is the grip's. The click a touch screen fires after the finger lifts
     // would land on the item that opened under it (Copy, under a column's grip); a mouse's click stays on the grip
     if (this.host.pressedWith === "touch") this.host.takePress();
     const { info } = target;
     // The line's name in the title, a pencil to change it (the names module's); saved, the menu closes
     const named = this.host.menuNaming(info, axis === "row" ? { kind: "row", row: line } : { kind: "column", column: line });
-    const naming = namingThatCloses(named, () => this.closeMenu(false));
+    const naming = namingThatCloses(named, () => this.closeMenu());
     const header = this.host.shownText(info, { row: 0, column: target.column }) || String(target.column + 1);
     const title = axis === "row" ? (naming?.name ? `Row: ${naming.name}` : `Row ${target.row}`) : `Column: ${naming?.name ?? header}`;
     const entries = axis === "row" ? this.rowMenu(info, target.row!, target.column) : this.columnMenu(info, target.column);
-    const element = this.host.floatingMenu(title, entries, { naming, close: () => this.closeMenu(true), owner: this });
     const selected = this.selectionOf(info);
+    let anchor: NonNullable<typeof this.menu>["anchor"];
     if (at) {
       // By the point pressed, following its cell as the page scrolls
       const c = this.host.rectOf(info, at.at);
-      this.menu = { element, axis, info, line, anchor: { at: at.at, dx: at.x - (c?.left ?? at.x), dy: at.y - (c?.top ?? at.y), width: 0, height: 0 }, byPoint: true, selected };
+      anchor = { at: at.at, dx: at.x - (c?.left ?? at.x), dy: at.y - (c?.top ?? at.y), width: 0, height: 0 };
     } else {
       const g = grip.getBoundingClientRect();
       const cell = this.cellsOf(target, axis)[0] ?? { row: 0, column: target.column };
       const c = this.host.rectOf(info, cell) ?? g;
-      this.menu = { element, axis, info, line, anchor: { at: cell, dx: g.left - c.left, dy: g.top - c.top, width: g.width, height: g.height }, selected };
-      grip.classList.add("swt-active");
+      anchor = { at: cell, dx: g.left - c.left, dy: g.top - c.top, width: g.width, height: g.height };
     }
-    this.positionMenu();
-    this.host.focusMenu(element);
+    const box = this.anchorBox(info, anchor, axis === "row");
+    // (Told as it closes, whichever way: the open one then is this one only while it is)
+    const open: FloatingMenu = this.host.floatingMenu(title, entries, {
+      ...(naming ? { naming } : {}),
+      // A row's at its grip's right, a column's centred under it; by the point pressed alike (a box of no size there)
+      at: box,
+      placement: axis === "row" ? { side: "right" } : { align: "center" },
+      keeps: [this.rowGrip, this.columnGrip],
+      closed: () => this.menuClosed(open),
+    });
+    this.menu = { open, content: { title, entries, ...(naming ? { naming } : {}) }, axis, info, line, anchor, ...(at ? { byPoint: true } : {}), selected };
+    if (!at) grip.classList.add("swt-active");
+  }
+
+  /** The box of the window a menu opens by: its anchor kept by its cell (`anchor`); `row`: a row's grip, its menu a little above its top (its title by the grip) */
+  private anchorBox(info: TableInfo, anchor: NonNullable<typeof this.menu>["anchor"], row = false): MenuBox {
+    const c = this.host.tableFor(info.key) === info ? this.host.rectOf(info, anchor.at) : undefined;
+    const left = (c?.left ?? 0) + anchor.dx;
+    const top = (c?.top ?? 0) + anchor.dy - (row ? ROW_MENU_RISE : 0);
+    return { left, top, right: left + anchor.width, bottom: top + anchor.height };
   }
 
   /**
@@ -609,58 +618,51 @@ export class Grips implements Feature {
   private replaceMenu(title: string, entries: readonly MenuEntry[]): void {
     const menu = this.menu;
     if (!menu) return;
-    const previous = menu.element;
+    const previous = menu.content;
     const closing = entries.map((entry): MenuEntry => (entry.kind === "item" ? { ...entry, run: this.runAndClose(entry.run) } : entry));
     const back = { icon: ICONS.arrowLeft, run: () => this.swapMenu(previous) };
-    this.swapMenu(this.host.floatingMenu(title, closing, { back, close: () => this.closeMenu(true), owner: this }));
+    this.swapMenu({ title, entries: closing, back });
   }
 
-  /** Puts `element` in the open menu's place */
-  private swapMenu(element: HTMLElement): void {
+  /** Shows `content` in the open menu's place */
+  private swapMenu(content: MenuContent): void {
     const menu = this.menu;
     if (!menu) return;
-    menu.element.replaceWith(element);
-    this.menu = { ...menu, element };
-    this.positionMenu();
-    this.host.focusMenu(element);
+    menu.content = content;
+    menu.open.show(content);
   }
 
-  /** Rows: to the right of the grip; columns: below it; always inside the window */
+  /** Placed again by its cell (rows: at the grip's right; columns: centred under it; by a point alike), inside the window */
   private positionMenu(): void {
     if (!this.menu) return;
-    const { element, axis, anchor, info } = this.menu;
+    const { open, anchor, info, axis } = this.menu;
     // The table rendered anew: the menu stays where it is
-    const c = this.host.tableFor(info.key) === info ? this.host.rectOf(info, anchor.at) : undefined;
-    if (!c) return;
-    const win = this.host.doc.defaultView!;
-    const left0 = c.left + anchor.dx;
-    const top0 = c.top + anchor.dy;
-    const a = { left: left0, top: top0, right: left0 + anchor.width, bottom: top0 + anchor.height, width: anchor.width };
-    const m = element.getBoundingClientRect();
-    let left = axis === "row" ? a.right + 4 : a.left + a.width / 2 - m.width / 2;
-    let top = axis === "row" ? a.top - 6 : a.bottom + 4;
-    left = Math.max(4, Math.min(left, win.innerWidth - m.width - 4));
-    if (top + m.height > win.innerHeight - 4) top = Math.max(4, win.innerHeight - m.height - 4);
-    element.style.left = `${Math.round(left)}px`;
-    element.style.top = `${Math.round(top)}px`;
+    if (this.host.tableFor(info.key) !== info || !this.host.rectOf(info, anchor.at)) return;
+    open.place(this.anchorBox(info, anchor, axis === "row"));
   }
 
-  // `hide`: the grips go too (not when another grip's menu opens in its place)
-  private closeMenu(refocus: boolean, hide = true): void {
+  /** Closes the open menu (the focus back where it was as it opened, Silverware Core's rule); `hide`: the grips go too (not when another grip's menu opens in its place) */
+  private closeMenu(hide = true): void {
     const menu = this.menu;
     if (!menu) return;
+    this.hideAsClosed = hide;
+    menu.open.close();
+  }
+
+  /** A menu closed, whichever way (Esc, its ×, a press beside, its owner): its state gone, the grips with it unless kept */
+  private menuClosed(open: FloatingMenu): void {
+    if (this.menu?.open !== open) return;
     this.menu = undefined;
-    const hadFocus = menu.element.contains(this.host.doc.activeElement);
-    menu.element.remove();
+    const hide = this.hideAsClosed;
+    this.hideAsClosed = true;
     this.rowGrip.classList.remove("swt-active");
     this.columnGrip.classList.remove("swt-active");
     if (hide) this.hideGrips();
-    if (refocus && hadFocus) this.host.focusPage();
   }
 
   private runAndClose(run: () => void): () => void {
     return () => {
-      this.closeMenu(false);
+      this.closeMenu();
       run();
     };
   }
@@ -823,13 +825,18 @@ export class Grips implements Feature {
 
   /**
    * The modules' entries of a column's menu that may open others: run, they
-   * close the menu, but one that showed other entries in its place (a list to pick from)
+   * close the menu first, but one showing other entries in its place (a list to
+   * pick from: a submenu, marked so by the builder; a row's option that `keepsOpen`). Closed after its run, the
+   * menu would close what the run opened over it (a dialog: Silverware Core's
+   * stack closes what lies over what closes)
    */
   private closingUnlessReplaced(entries: readonly MenuEntry[]): MenuEntry[] {
-    return wrapRuns(entries, (run) => () => {
-      const shown = this.menu?.element;
-      run();
-      if (this.menu && this.menu.element === shown) this.closeMenu(false);
+    const closing = (run: () => void) => this.runAndClose(run);
+    return entries.map((entry): MenuEntry => {
+      if (entry.kind === "item") return entry.submenu ? entry : { ...entry, run: closing(entry.run) };
+      // (A row's option showing others in the menu's place keeps it open: `keepsOpen`)
+      if (entry.kind === "segmented") return { ...entry, options: entry.options.map((option) => (option.keepsOpen ? option : { ...option, run: closing(option.run) })) };
+      return wrapRuns([entry], closing)[0]!;
     });
   }
 

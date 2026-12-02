@@ -63,6 +63,11 @@ export class Toolbar {
     return this.bar.contains(node);
   }
 
+  /** Its bar (what a press in is not beside its ⋯ menu) */
+  get element(): HTMLElement {
+    return this.bar;
+  }
+
   get shown(): boolean {
     return this.bar.classList.contains("swt-visible");
   }
@@ -156,7 +161,7 @@ export class Toolbar {
         title: "More for this table",
         place: "icon",
         icon: ICONS.more,
-        run: () => (menu.kind === "table" ? menu.close(true) : this.showMenu(widget, more, menuItems, named)),
+        run: () => (menu.kind === "table" ? menu.close() : this.showMenu(widget, more, menuItems, named)),
       },
       "swt-bar-more",
     );
@@ -213,7 +218,7 @@ export class Toolbar {
           text: name.label,
           title: name.title,
           attrs: { tabindex: -1 },
-          run: () => (menu.kind === "table" && this.openName === slot ? menu.close(true) : this.showNaming(widget, b, name)),
+          run: () => (menu.kind === "table" && this.openName === slot ? menu.close() : this.showNaming(widget, b, name)),
         });
         group.append(b);
         names.set(slot, b);
@@ -324,7 +329,7 @@ export class Toolbar {
     const covered = narrowed && tableRect.right > tableRect.left && (Math.min(rect.right, tableRect.right, shown.right) <= left || bar.offsetWidth > shown.right - shown.left);
     bar.classList.toggle("swt-out-of-view", covered);
     if (covered) {
-      if (this.context.menu.kind === "table") this.context.menu.close(false);
+      if (this.context.menu.kind === "table") this.context.menu.close();
       return;
     }
     const above = headerRect.top - bar.offsetHeight - BAR_GAP;

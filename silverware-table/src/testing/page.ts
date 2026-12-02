@@ -158,6 +158,12 @@ export const clickOn = (target: Element) => {
   press(target, "click");
 };
 
+/** The open menu closed by Esc, as a user's Esc reaches it (the menu has the focus) */
+export function closeMenu(): void {
+  const open = document.querySelector(".swt-menu [role=menu]");
+  if (open) key(open, "Escape");
+}
+
 export const key = (target: Element, k: string, init: KeyboardEventInit = {}) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 
@@ -178,7 +184,7 @@ export function tableMenuItem(label: RegExp, table = 0): HTMLElement | undefined
  * its field open
  */
 export function toolbarName(slot: "table" | "container", table = 0): HTMLElement {
-  if (document.querySelector(".swt-menu")) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  closeMenu();
   editor.querySelectorAll("table")[table]!.rows[1]!.cells[0]!.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
   let name = document.querySelector<HTMLElement>(`.swt-bar .swt-bar-name-${slot} .swt-bar-name`);
   if (!name) {
@@ -191,7 +197,7 @@ export function toolbarName(slot: "table" | "container", table = 0): HTMLElement
 
 /** An item of the menu of a cell (or of the cells selected), by its label, the menu opened with a right click on it */
 export function cellMenuItem(target: Element, label: RegExp): HTMLElement | undefined {
-  if (document.querySelector(".swt-menu")) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  closeMenu();
   target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
   return Array.from(document.querySelectorAll<HTMLElement>(".swt-menu .swt-menu-item, .swt-menu .swt-action, .swt-menu .swt-segment")).find((b) =>
     label.test(b.getAttribute("aria-label") ?? b.textContent!),

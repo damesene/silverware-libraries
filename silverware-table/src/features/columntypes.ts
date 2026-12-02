@@ -275,6 +275,8 @@ export class ColumnTypes implements Feature {
               icon: current ? columnIcon(current) : ICONS.columnType,
               title: current ? `Change the column's type (${typeLabel(current.type.name)})` : "Choose how the column's cells show",
               run: () => menu.open("Column type", choices),
+              // (The list of types in the menu's place: the menu kept open)
+              keepsOpen: true,
             },
             // A choice column's values: its own list or the column's (the Choices dialog)
             ...(isChoice(current) ? [{ icon: ICONS.rename, title: "Edit the column's choices", run: () => this.choicesDialog.open(info, column) }] : []),

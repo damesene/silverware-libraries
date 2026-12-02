@@ -233,6 +233,8 @@ describe("Controller", () => {
     key(menu, "Escape");
     expect(document.querySelector(".swt-menu")).toBeNull();
     tableMenuItem(/^Edit markdown$/);
+    // (A press begins as a pointer's: Silverware Core's menu closes beside it then)
+    editor.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
     press(editor, "mousedown");
     expect(document.querySelector(".swt-menu")).toBeNull();
   });

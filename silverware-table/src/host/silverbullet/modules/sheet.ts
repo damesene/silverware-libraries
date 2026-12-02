@@ -29,7 +29,7 @@
 // table changes the address shown, not the value.
 import { nameEmptyHeaders } from "../../../columns.ts";
 import type { TableModel } from "../../../../../shared/table/model.ts";
-import { CELL_MENU_ORDER, type AdapterFeature, type AddressFrame, type TableChange, type CellArea, type CellEditor, type CellMenuGroup, type CellRef, type RenderedEditor, type TableHost, type TableInfo, type TableTarget, type ToolbarButton, type WidgetInfo, type WriteResult } from "../../../core/feature.ts";
+import { CELL_MENU_ORDER, type AdapterFeature, type AddressFrame, type TableChange, type CellArea, type CellEditor, type CellMenuGroup, type CellRef, type FloatingMenu, type RenderedEditor, type TableHost, type TableInfo, type TableTarget, type ToolbarButton, type WidgetInfo, type WriteResult } from "../../../core/feature.ts";
 import { oncePerFrame } from "../../../core/frame.ts";
 import { claimWindow, releaseWindow } from "../../../core/overwindow.ts";
 import { DRAWN_CLASS, STAND_IN_CLASS, UI_CLASS } from "../../../dom.ts";
@@ -144,7 +144,7 @@ export class Sheet implements AdapterFeature {
   // Tab saves a value, before the table is written (what follows it once it is drawn needs it)
   private making: { readonly at: SheetCell; key: TableKey | undefined } | undefined;
   // The empty cell's menu (Add table here), by the point it opened at
-  private cellMenuOpen: { readonly element: HTMLElement; readonly at: SheetCell; readonly point: { x: number; y: number } } | undefined;
+  private cellMenuOpen: { readonly menu: FloatingMenu; readonly entries: readonly MenuEntry[]; readonly at: SheetCell; readonly point: { x: number; y: number } } | undefined;
   // Drawings asked for, by table: only the last of each is put in
   private readonly drawing = new Map<TableKey, number>();
   // Tables drawn anew not shown yet, by key: a copy of what they replaced stands in their place until they are
@@ -291,7 +291,7 @@ export class Sheet implements AdapterFeature {
     claimWindow(this.host, this);
     box.addEventListener("scroll", () => {
       // The empty cell's menu was for the cell where it opened
-      this.closeCellMenu(false);
+      this.closeCellMenu();
       this.queuePlace();
     });
     doc.body.append(box);
@@ -321,7 +321,7 @@ export class Sheet implements AdapterFeature {
     this.watching?.disconnect();
     this.watching = undefined;
     this.drawing.clear();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     for (const key of [...this.standIns.keys()]) this.showDrawn(key);
     this.shownIndex = undefined;
     this.looksOrder.clear();
@@ -448,7 +448,7 @@ export class Sheet implements AdapterFeature {
   // ---- the sheets' tabs ------------------------------------------------------------------------
 
   // The menu of a tab (its name with a pencil, Remove sheet), by the tab
-  private tabMenu: { readonly element: HTMLElement; readonly tab: HTMLElement } | undefined;
+  private tabMenu: { readonly menu: FloatingMenu; readonly tab: HTMLElement } | undefined;
 
   /**
    * The sheets the tabs show, in the page's order (of their first tables): a
@@ -521,7 +521,7 @@ export class Sheet implements AdapterFeature {
     if (this.host.editing) await this.host.saveEditing();
     if (this.board !== board) return;
     this.closeTabMenu();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     this.endPicking();
     this.hideGrab();
     this.unselect();
@@ -556,7 +556,7 @@ export class Sheet implements AdapterFeature {
   /** A tab's menu, above it: its name in the title (the pencil renames the sheet), Remove sheet */
   private openTabMenu(sheet: string, tab: HTMLElement): void {
     this.closeTabMenu();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     const board = this.board;
     if (!board) return;
     const needs = "A sheet is kept in its tables' metadata: turn on Store table metadata in the settings";
@@ -581,23 +581,25 @@ export class Sheet implements AdapterFeature {
         },
       },
     ];
-    const element = this.host.floatingMenu(sheet, entries, { naming, close: () => this.closeTabMenu(), owner: this });
-    this.tabMenu = { element, tab };
+    // Above its tab, from its left edge (the core's menu flipped over the tab: the tabs are at the board's bottom);
+    // the tabs not beside it (another tab pressed opens its own)
+    const menu: FloatingMenu = this.host.floatingMenu(sheet, entries, {
+      ...(naming ? { naming } : {}),
+      at: tab,
+      placement: { side: "above", align: "start" },
+      keeps: [this.tabs],
+      closed: () => {
+        if (this.tabMenu?.menu !== menu) return;
+        this.tabMenu.tab.classList.remove("swt-active");
+        this.tabMenu = undefined;
+      },
+    });
+    this.tabMenu = { menu, tab };
     tab.classList.add("swt-active");
-    const t = tab.getBoundingClientRect();
-    const m = element.getBoundingClientRect();
-    const win = this.host.doc.defaultView!;
-    element.style.left = `${Math.round(Math.max(4, Math.min(t.left, win.innerWidth - m.width - 4)))}px`;
-    element.style.top = `${Math.round(Math.max(4, t.top - m.height - 4))}px`;
-    this.host.focusMenu(element);
   }
 
   private closeTabMenu(): void {
-    const open = this.tabMenu;
-    if (!open) return;
-    this.tabMenu = undefined;
-    open.tab.classList.remove("swt-active");
-    open.element.remove();
+    this.tabMenu?.menu.close();
   }
 
   /** The tables of a sheet of the page, in the page's order */
@@ -794,20 +796,6 @@ export class Sheet implements AdapterFeature {
       if (i >= 0 && j >= 0 && j < sheets.length) void this.switchTo(sheets[j], false);
       return true;
     }
-    if (this.tabMenu && e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeTabMenu();
-      board.box.focus({ preventScroll: true });
-      return true;
-    }
-    // The empty cell's menu: Esc closes it, the cell stays selected
-    if (this.cellMenuOpen && e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeCellMenu(true);
-      return true;
-    }
     if (this.picking && e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -911,8 +899,6 @@ export class Sheet implements AdapterFeature {
    * first. A press elsewhere unselects the empty cell.
    */
   beforeMouseDown(e: MouseEvent): void {
-    if (this.cellMenuOpen && !(e.target instanceof Node && this.cellMenuOpen.element.contains(e.target))) this.closeCellMenu(false);
-    if (this.tabMenu && !(e.target instanceof Node && (this.tabMenu.element.contains(e.target) || this.tabs.contains(e.target)))) this.closeTabMenu();
     if (!this.inGrid(e.target)) {
       if (!(e.target instanceof Node && this.host.isFloating(e.target))) this.unselect();
       return;
@@ -1124,7 +1110,7 @@ export class Sheet implements AdapterFeature {
 
   /** The empty cell's menu, titled by its address: Add table here, a list of the page's tables in its place */
   private openCellMenu(at: SheetCell, point: { x: number; y: number }): void {
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     this.closeTabMenu();
     const count = this.addable().length;
     const entries: MenuEntry[] = [
@@ -1138,17 +1124,23 @@ export class Sheet implements AdapterFeature {
         run: () => this.showAddable(at),
       },
     ];
-    const element = this.host.floatingMenu(`Cell ${formatAt(at)}`, entries, { close: () => this.closeCellMenu(true), owner: this });
-    this.cellMenuOpen = { element, at, point };
-    this.placeCellMenu();
-    this.host.focusMenu(element);
+    // (By the point pressed; Esc closes it, the cell staying selected)
+    const menu: FloatingMenu = this.host.floatingMenu(`Cell ${formatAt(at)}`, entries, {
+      at: point,
+      closed: () => {
+        if (this.cellMenuOpen?.menu !== menu) return;
+        this.cellMenuOpen = undefined;
+        if (this.preview) this.preview.hidden = true;
+      },
+    });
+    this.cellMenuOpen = { menu, entries, at, point };
   }
 
   /** The page's tables not on this sheet, in its order, each at the cell: hovered, where it would go outlined */
   private showAddable(at: SheetCell): void {
     const open = this.cellMenuOpen;
     if (!open) return;
-    const previous = open.element;
+    const previous = { title: `Cell ${formatAt(at)}`, entries: open.entries };
     const entries = this.addable().map((table): MenuEntry => {
       const problem = this.validateAdd(table, at);
       return {
@@ -1162,48 +1154,23 @@ export class Sheet implements AdapterFeature {
           else if (this.preview) this.preview.hidden = true;
         },
         run: () => {
-          this.closeCellMenu(false);
+          this.closeCellMenu();
           void this.addTable(table.key, at);
         },
       };
     });
-    const back = { icon: ICONS.arrowLeft, run: () => this.swapCellMenu(previous) };
-    this.swapCellMenu(this.host.floatingMenu("Add table here", entries, { back, close: () => this.closeCellMenu(true), owner: this }));
+    const back = { icon: ICONS.arrowLeft, run: () => open.menu.show(previous) };
+    open.menu.show({ title: "Add table here", entries, back });
   }
 
-  private swapCellMenu(element: HTMLElement): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    open.element.replaceWith(element);
-    this.cellMenuOpen = { ...open, element };
-    this.placeCellMenu();
-    this.host.focusMenu(element);
-  }
-
-  /** By the point it opened at, inside the window */
-  private placeCellMenu(): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    const win = this.host.doc.defaultView!;
-    const m = open.element.getBoundingClientRect();
-    const left = Math.max(4, Math.min(open.point.x, win.innerWidth - m.width - 4));
-    const top = open.point.y + m.height > win.innerHeight - 4 ? Math.max(4, win.innerHeight - m.height - 4) : open.point.y;
-    open.element.style.left = `${Math.round(left)}px`;
-    open.element.style.top = `${Math.round(top)}px`;
-  }
-
-  private closeCellMenu(refocus: boolean): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    this.cellMenuOpen = undefined;
-    open.element.remove();
-    if (this.preview) this.preview.hidden = true;
-    if (refocus) this.board?.box.focus({ preventScroll: true });
+  /** Closes the empty cell's menu (the focus back where it was as it opened, Silverware Core's rule) */
+  private closeCellMenu(): void {
+    this.cellMenuOpen?.menu.close();
   }
 
   /** The menu of a table's cell opened: the empty cell's closes */
   cellMenuOpened(): void {
-    this.closeCellMenu(false);
+    this.closeCellMenu();
   }
 
   /**

@@ -48,8 +48,8 @@ import {
 import { pageMarks, widgetSelector } from "./core/page.ts";
 import { page } from "silverware-core";
 import { ICONS } from "./icons.ts";
-import type { MenuBack, MenuEntry, MenuNaming } from "./menu.ts";
-import { floatingMenu, focusMenu } from "./core/menu.ts";
+import type { MenuEntry, MenuNaming } from "./menu.ts";
+import { type FloatingMenu, floatingMenu, type FloatingMenuOptions } from "./core/menu.ts";
 import { CORE, metaName, metaPins, metaSort, withMetaPins, withMetaSort, writtenName } from "./meta.ts";
 import { CELL_NAME_KEY, type CellNameAt, LINE_NAME_KEY, modelCellName, modelCellNames, modelColumnName, modelRowName, modelRowNames, type RowName, withModelName } from "../../shared/table/names.ts";
 import { ownMeta } from "./core/metaaccess.ts";
@@ -204,8 +204,6 @@ export class Controller implements TableHost {
   private readonly features: AdapterFeature[] = [];
   // The floating elements the core made (floating, panels, menus): what isFloating tells
   private readonly made = new WeakSet<Element>();
-  // The menus made (floatingMenu) that may be open, how each is closed and whose it is: one menu at a time
-  private readonly openMenus = new Map<HTMLElement, { readonly close: () => void; readonly owner: object | undefined }>();
   private featuresStarted: Promise<void> | undefined;
   // The modules turned on
   private readonly modulesOn = new Set<FeatureName>();
@@ -322,7 +320,7 @@ export class Controller implements TableHost {
       // the keyboard shows as the next cell opens after a write (Enter)
       viewResized: () => this.anchor.drop(),
     });
-    this.tableMenu = new TableMenu(doc, (widget) => this.focusEditor(widget), (title, entries, options) => this.floatingMenu(title, entries, options));
+    this.tableMenu = new TableMenu((title, entries, options) => this.floatingMenu(title, entries, options), () => [this.toolbar.element]);
     this.toolbar = new Toolbar({
       host: this,
       menu: this.tableMenu,
@@ -503,7 +501,7 @@ export class Controller implements TableHost {
     this.observer?.disconnect();
     clearTimeout(this.settingsTimer);
     for (const timer of this.sortTimers.values()) clearTimeout(timer);
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     this.toolbar.remove();
     this.insert.remove();
     this.settingsDialog?.close();
@@ -2227,8 +2225,6 @@ export class Controller implements TableHost {
       e.stopPropagation();
       return;
     }
-    // A press anywhere but the toolbar or its menu closes the menu
-    if (e.target instanceof Node && !this.tableMenu.owns(e.target) && !this.toolbar.owns(e.target)) this.tableMenu.close(false);
     for (const feature of this.features) if (feature.mouseDown?.(e)) return;
     // A press on a + or in the band beside the table is the +'s (SilverBullet would show the table's markdown)
     if (this.insert.mouseDown(e)) return;
@@ -2455,14 +2451,9 @@ export class Controller implements TableHost {
     }
     // A name typed in a menu's title: its keys are the field's (Esc leaves the name, not the menu)
     if (e.target instanceof HTMLInputElement && e.target.closest(".swt-menu")) return;
-    if (e.key === "Escape" && this.tableMenu.kind) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.tableMenu.close(true);
-      return;
-    }
-    // A menu's keys are its own (arrows go along it, Enter runs a button): not the selection's under it; Esc closes a feature's menu
-    if (e.key !== "Escape" && e.target instanceof Element && e.target.closest(".swt-menu")) return;
+    // A menu's keys are its own (arrows go along it, Enter runs a button, Esc closes it: Silverware Core's), not the
+    // selection's under it
+    if (e.target instanceof Element && e.target.closest(".swt-menu")) return;
     if (this.cellMenuKey(e)) return;
     // A feature picking a place with the next press (Move table…) has the keys first
     const picking = this.features.find((f) => f.pointerBusy?.() === "pick");
@@ -2994,20 +2985,10 @@ export class Controller implements TableHost {
     return this.dialogs.open(options);
   }
 
-  floatingMenu(title: string, entries: readonly MenuEntry[], options: { readonly back?: MenuBack; readonly naming?: MenuNaming; readonly close: () => void; readonly owner?: object }): HTMLElement {
-    // One menu at a time: another's open (a grip's while the ⋯ menu opens) is closed as its × would close it; an
-    // owner's menu replacing its own (a submenu) is its own to close
-    for (const [open, made] of this.openMenus) {
-      if (!open.isConnected) this.openMenus.delete(open);
-      else if (!options.owner || made.owner !== options.owner) {
-        this.openMenus.delete(open);
-        made.close();
-      }
-    }
+  floatingMenu(title: string, entries: readonly MenuEntry[], options: FloatingMenuOptions): FloatingMenu {
+    // (One menu at a time, across plugins: Silverware Core's closes the one open as another opens)
     const menu = floatingMenu(this.doc, title, entries, options);
-    this.made.add(menu);
-    this.openMenus.set(menu, { close: options.close, owner: options.owner });
-    this.doc.body.append(menu);
+    this.made.add(menu.element);
     return menu;
   }
 
@@ -3022,10 +3003,6 @@ export class Controller implements TableHost {
     link.click();
     // Once the browser has taken the file
     win.setTimeout(() => win.URL.revokeObjectURL(url), 60_000);
-  }
-
-  focusMenu(menu: HTMLElement): void {
-    focusMenu(menu);
   }
 
   isFloating(node: Node): boolean {
@@ -3066,7 +3043,7 @@ export class Controller implements TableHost {
 
   private hideFloating(closeMenus = false): void {
     this.endHover(closeMenus);
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     this.toolbar.hide();
     this.insert.hidePointers();
     this.hoverWidget = undefined;
@@ -3097,7 +3074,7 @@ export class Controller implements TableHost {
   /** Opens a feature's own menu (pointMenuAt); the others' menus end, as for the cell menu */
   private openPointMenu(menu: { readonly feature: AdapterFeature; readonly open: () => void } | undefined): boolean {
     if (!menu) return false;
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     for (const feature of this.features) if (feature !== menu.feature) feature.cellMenuOpened?.();
     if (this.pressedWith === "touch") this.takePress();
     menu.open();

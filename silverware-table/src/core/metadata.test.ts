@@ -48,7 +48,7 @@ describe("Table metadata", () => {
   it("keeps a name's field to itself: arrows skip the pencil, a copy there copies no cells, Enter on the name as it was hands the keyboard back", async () => {
     await setup(`| A |\n|---|\n| 1 |\n| <meta core.table core.name='fruit'> |\n`, { "silverware.table.metadata": true });
     tableMenuItem(/^Edit markdown$/);
-    const menu = document.querySelector<HTMLElement>(".swt-menu")!;
+    const menu = document.querySelector<HTMLElement>(".swt-menu [role=menu]")!;
     menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
     // The first of its items, not the pencil: Full screen
     expect(document.activeElement?.classList.contains("swt-menu-rename")).toBe(false);

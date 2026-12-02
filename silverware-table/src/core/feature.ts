@@ -18,7 +18,10 @@ import type { Rect } from "./geometry.ts";
 export type { Dialog, DialogOptions } from "./dialog.ts";
 export type { Rect } from "./geometry.ts";
 import type { IndexMap } from "../../../shared/table/ops.ts";
-import type { MenuBack, MenuEntry, MenuNaming } from "../menu.ts";
+import type { MenuEntry, MenuNaming } from "../menu.ts";
+import type { FloatingMenu, FloatingMenuOptions } from "./menu.ts";
+
+export type { FloatingMenu, FloatingMenuOptions, MenuBox, MenuContent } from "./menu.ts";
 import type { MenuBuilder, MenuGroup, MenuSection } from "../../../shared/menuslots.ts";
 import type { CellNameAt, RowName } from "../../../shared/table/names.ts";
 import type { CellValues, Pins, ViewState } from "../view.ts";
@@ -794,12 +797,14 @@ export interface ModelHost {
   headerRenamed(original: ModelCell, name: string): ModelCell;
   /** Opens the cell menu at a point, as a right click on the cell would; false when no feature offers anything */
   openCellMenu(info: TableInfo, at: CellRef, point: { x: number; y: number }): boolean;
-  /** A menu floating over the page (core/menu.ts) made of the entries, one of the core's floating elements, in the page: to place and focus (focusMenu) */
-  floatingMenu(title: string, entries: readonly MenuEntry[], options: { readonly back?: MenuBack; readonly naming?: MenuNaming; readonly close: () => void; readonly owner?: object }): HTMLElement;
+  /**
+   * A menu floating over the page (core/menu.ts: Silverware Core's) made of the entries, one of the core's floating
+   * elements: placed by `at`, focused, one open at a time; a submenu shown in its place (`show`), placed again
+   * (`place`), closed (`close`), told as it closes whichever way (`closed`)
+   */
+  floatingMenu(title: string, entries: readonly MenuEntry[], options: FloatingMenuOptions): FloatingMenu;
   /** A file given to the browser to download (made in the page: nothing is sent anywhere) */
   download(file: string, data: Uint8Array, type: string): void;
-  /** The keyboard into a menu made by floatingMenu, once it is placed (its entry checked, if it is a list) */
-  focusMenu(menu: HTMLElement): void;
   /** A floating element (position: fixed) in the page, kept out of the editor's way */
   floating<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K];
   /** Places a floating element at a point of the viewport, kept inside it sideways, and shows it */

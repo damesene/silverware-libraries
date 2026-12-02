@@ -122,7 +122,7 @@ describe("Themes", () => {
     await setup(PAGE, { "silverware.table.metadata": true, "silverware.table.modules.themes.theme": "grid" });
     await flush();
     tableMenuItem(/^Theme/)!.click();
-    const menu = document.querySelector<HTMLElement>(".swt-menu")!;
+    const menu = document.querySelector<HTMLElement>(".swt-menu [role=menu]")!;
     const current = document.activeElement as HTMLElement;
     expect(current.textContent).toBe("Global theme: Grid");
     expect(current.classList.contains("swt-menu-current")).toBe(true);

@@ -311,15 +311,19 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   height: min(40px, 100%);
   background: var(--ui-accent-color, #464cfc);
 }
-/* Silverware Layout (prefix swl-): the settings dialog ("Silverware Layout: Settings"), over the page and
-   SilverBullet's top bar, in the page's colors; over the part of the window an on-screen keyboard leaves
-   (shared/dialog.ts sets where it is) */
+/* Silverware Layout (prefix swl-): the settings dialog ("Silverware Layout: Settings", Silverware Core's dialog, base
+   swl-dialog): its frame the template's, its size and what is in it its own */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; swl-dialog the dialog's base, swt-dialog):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swl-dialog-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
@@ -334,10 +338,8 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   flex-direction: column;
   /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 24px));
-  /* (As high on either tab: it does not jump as they are switched, the footer where it was) */
-  min-height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
-  max-height: min(600px, calc(var(--sw-view-height, 100dvh) - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   color: var(--root-color);
   background: var(--root-background-color);
   border: 1px solid var(--swl-dialog-line);
@@ -345,11 +347,6 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
   font-size: 14px;
   overflow: hidden;
-}
-.swl-dialog *,
-.swl-dialog *::before,
-.swl-dialog *::after {
-  box-sizing: border-box;
 }
 .swl-dialog:focus {
   outline: none;
@@ -360,6 +357,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   cursor: pointer;
 }
 .swl-dialog-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -378,9 +376,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   margin: 2px 0 0;
   font-size: 12px;
   opacity: 0.65;
-  overflow-wrap: anywhere;
 }
-.swl-dialog-close {
+.swl-dialog-close,
+.swl-dialog-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -388,18 +386,83 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   border-radius: 6px;
   opacity: 0.65;
 }
-.swl-dialog-close:hover {
+.swl-dialog-close:hover,
+.swl-dialog-peek:hover,
+.swl-dialog-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swl-dialog-card);
 }
-.swl-dialog-close svg {
+.swl-dialog-close svg,
+.swl-dialog-peek svg {
   width: 16px;
   height: 16px;
+}
+.swl-dialog-peek {
+  touch-action: none;
 }
 .swl-dialog-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swl-dialog-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swl-dialog-backdrop.swl-dialog-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swl-dialog-backdrop.swl-dialog-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swl-dialog-peeking > .swl-dialog {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swl-dialog-peek-back {
+  display: none;
+}
+.swl-dialog-peeking > .swl-dialog-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ui-accent-color, #4a7cf0);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swl-dialog-peeking > .swl-dialog-peek-back:focus-visible {
+  outline: 2px solid var(--root-color, #000);
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swl-dialog {
+  width: min(560px, calc(100vw - 24px));
+  /* (As high on either tab: it does not jump as they are switched, the footer where it was) */
+  min-height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
+  max-height: min(600px, calc(var(--sw-view-height, 100dvh) - 32px));
+}
+.swl-dialog *,
+.swl-dialog *::before,
+.swl-dialog *::after {
+  box-sizing: border-box;
+}
+.swl-dialog-subtitle {
+  overflow-wrap: anywhere;
+}
+.swl-dialog-body {
   padding: 4px 16px 12px;
 }
 /* Held at the window's top right, the page under it not darkened: a width set shows on the page at once, the text's

@@ -60,6 +60,7 @@ export const SHARED_STYLES = [
       { page: "silverware-tags/silverware-tags-style.md", base: "swg-dialog" },
       { page: "silverware-tags/silverware-tags-style.md", base: "swg-settings", mark: "shared-dialog-settings" },
       { page: "silverware-toolbar/silverware-toolbar-style.md", base: "swb-settings" },
+      { page: "silverware-layout/silverware-layout-style.md", base: "swl-dialog" },
     ],
   },
   {

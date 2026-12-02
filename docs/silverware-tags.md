@@ -133,7 +133,7 @@ silverware-tags/
                        (the history of changes applied: shared/pages/history.ts, PageHistory)
       catalog.ts       the tags of the space (uses by page and context), read from the Space
       module.ts        TagsModule: what a module gives (commands, a tag's actions in the manager); ModuleHost: what the core gives it
-    ui/                the dialogs (shared/dialog.ts, base swg-dialog), made of Silverware Tags' own elements
+    ui/                the dialogs (Silverware Core's, base swg-dialog), made of Silverware Tags' own elements
       (elements)       el() of shared/elements.ts
       manager.ts       the Tag manager: a tree of tags with counts and a search, the tag picked: where it is used, the modules' actions
       preview.ts       a plan shown, Apply / Cancel, the progress

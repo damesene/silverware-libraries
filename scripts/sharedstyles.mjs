@@ -64,7 +64,7 @@ export const SHARED_STYLES = [
     ],
   },
   {
-    // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 (as the dialog's)
+    // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 moves Silverware Assets' panel
     template: "shared/sidepanel.css",
     mark: "shared-sidepanel",
     pages: [],

@@ -146,7 +146,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone) |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 in part (Chart, Tags, Toolbar, Layout on the core's dialogs and shared/dialog.css; Assets, Database, Table next) |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -1967,6 +1967,21 @@ Editor 3). The rest of the plan leans on this step.
      its baselines checked, any change explained or fixed. Silverware Database's Properties' option palette onto the
      stack as an overlay of its own (its Esc closes it alone: *Known*, expected here). shared/dialog.ts and its test
      go with the last caller.
+     Done in part (2026-12-02): Chart, Tags, Toolbar, Layout done; Assets, Database, Table next. Each in two commits:
+     its dialogs by `overlays.dialogs(doc, look)` (Chart's core/settingsdialog.ts, Tags' settings.ts and ui/dialog.ts,
+     Toolbar's settings/dialog.ts, Layout's ui/pagedialog.ts; every name `@since 1.0`), then its style page taking
+     shared/dialog.css in place of its hand-written frame (backdrop, box, head, titles, ×, body, foot), its own rules
+     kept after the block (decision 13 of step 6): each dialog's width and height, Tags' `swg-*` variables, its
+     subtitle's opacity 0.7 and title's wrapping, Layout's subtitle's wrapping and its top-right anchoring undarkened,
+     every body's padding and foot, the `*` box-sizing of Tags and Layout, the phone rules. What the template's frame
+     differs in (the backdrop's `height` 100vh before the view's height, `flex: none` on head and foot, the body
+     `flex: 1 1 auto` where Tags' was `flex: 1`, `overscroll-behavior: contain`) moved no baseline. Tags' page draws
+     frames by two bases (`swg-dialog`, `swg-settings`): decision 4. Layout's `ui/` may import the core's overlays
+     alone: decision 5 (its isolation test and CLAUDE.md). No baseline changed: each plugin's baselines folder run on
+     SilverBullet after each commit (Chart 10, Tags 9, Toolbar 13, Layout 12 passed each time, 09:21 to 09:45 CET).
+     Runs (CET): `test:ui:sb` of silverware-chart, -tags, -toolbar, -layout and cross-plugin 323 passed, 2 skipped,
+     none flaky (09:45 to 10:04); `test:ui` of silverware-tags and -toolbar 108 passed, 34 skipped, none flaky (09:45
+     to 09:47). No *Known* entry passed (Tags' manager on a phone, 760 px tall, still known: its baseline as before).
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2015,6 +2030,21 @@ Editor 3). The rest of the plan leans on this step.
      query of the attribute in the test; (b) the core's signal, awaited past its end. **(a)**: the test is of what
      the plugin marks, now; the signal's watcher is the core's test (src/ui/marks.test.ts), and waiting its end would
      slow each test by its moment.
+  4. A style page drawing dialogs' frames by two bases (unit 2: Tags' `swg-dialog` and `swg-settings`; Table's
+     `swt-dialog` and `swt-settings` next). Weighed: (a) an entry of scripts/sharedstyles.mjs per base, the second
+     with a mark of its own (`mark: "shared-dialog-settings"`), each block beside its base's own rules; (b) an entry's
+     `base` a list, one block holding the template written for each base in turn, at one place of the page; (c) the
+     template's selectors widened to several bases (`:is(…)`), which `__base__-head` and the like cannot be. **(a)**:
+     each part of the page keeps its frame with its own rules as today (the smaller diff, read in order), one mark per
+     block as `withSharedBlock` reads them; a second entry left without a mark of its own would write over the first,
+     so shared/menustyle.test.ts fails where two entries of a page share one.
+  5. Silverware Layout's `ui/` (its settings dialog) importing Silverware Core, which its isolation test kept to the
+     app, the widgets' layout and the host (the page's geometry asked of its host). Weighed: (a) `ui/` may import the
+     core's overlays alone (the names src/api.ts exports from src/overlays.ts: host-free, one stack per window), the
+     test checking each name imported; (b) the dialogs handed to the dialog by the app (`PageDialog` given a
+     `Dialogs`), `ui/` importing nothing of the core. **(a)**: the overlays are a service of the window, not of a
+     host; unit 3 brings the handle's and a grid cell's menus (ui/handle.ts, grid/ui) onto `overlays.menu` too, and
+     (b) would thread each through the app; the page's geometry stays the host's to give.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

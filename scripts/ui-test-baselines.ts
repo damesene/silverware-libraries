@@ -1,18 +1,17 @@
 // Rendering baselines (docs/silverware-core-work.md, step S, item 5): what a part draws, recorded against today's code
 // so a rewrite is checked against it. Kept as text, not pictures: its DOM normalized (`domOf`), the look and the
-// geometry of its key elements (`lookOf`: computed styles, boxes against the part's own), and what an action leaves
-// in place (`keptThrough`). Each baseline is a file of its own beside the spec (`<spec>.baselines/<name>.json`, so
-// tests in parallel never write one file; a line an element or a value, so its diff reads), compared by
-// `expectBaseline`; written anew only on purpose:
+// geometry of its key elements (`lookOf`: computed styles, boxes against the part's own, whether each is seen,
+// covered or clipped: scripts/ui-test-seen.ts), and what an action leaves in place (`keptThrough`). Each baseline is
+// a file of its own beside the spec (`<spec>.baselines/<name>.json`, so tests in parallel never write one file; a
+// line an element or a value, so its diff reads), compared by `expectBaseline`; written anew only on purpose:
 //   SW_BASELINES=update npm run test:ui:sb -- <plugin>/ui-tests/baselines/
 // then the diff read and committed. Read once the page's fonts are in (`settledLook`): boxes follow the text's widths.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { devices, expect, type Locator, type Page, test, type TestDetails } from "@playwright/test";
-
-/** How far a box may move or grow, in px, and still be the same (rounding, a font's hinting); the only numbers kept */
-const TOLERANCE = 1;
+import { asKept, same, TOLERANCE, within } from "./ui-test-compare.ts";
+import { seenOf } from "./ui-test-seen.ts";
 
 // What an element's attributes say that a user, a theme or an assistive technology sees: kept with their values
 const SHOWN = ["role", "hidden", "title", "type", "disabled", "tabindex", "draggable", "placeholder", "href", "contenteditable", "for", "checked", "selected", "open"];
@@ -119,7 +118,7 @@ const STYLES = [
 
 export type Box = readonly [number, number, number, number];
 
-export type Look = Record<string, { readonly box?: Box; readonly style: Record<string, string> } | "none" | Place>;
+export type Look = Record<string, { readonly box?: Box; readonly seen?: string; readonly style: Record<string, string> } | "none" | Place>;
 
 /** Where a part lies: its box against the window, and against its anchor where it has one (the button it opened from) */
 export type Place = { readonly window: Box; readonly anchor?: Box };
@@ -132,9 +131,10 @@ export type Place = { readonly window: Box; readonly anchor?: Box };
 export type PlaceOf = { readonly anchor?: Locator };
 
 /**
- * Each of `parts` (a name, a selector within the target, or "" for the target itself): its computed styles and its box
- * against the target's top left (x, y, width, height, whole px), the first element matching (a selector naming which,
- * `:nth-child`, for another); "none" where none does. A part holding text directly has no width kept (-1: it follows
+ * Each of `parts` (a name, a selector within the target, or "" for the target itself): its computed styles, its box
+ * against the target's top left (x, y, width, height, whole px) and whether it is seen (`seen`: covered by another
+ * element, clipped by the window or an ancestor, hidden on purpose, `seenOf`), the first element matching (a selector
+ * naming which, `:nth-child`, for another); "none" where none does. A part holding text directly has no width kept (-1: it follows
  * the machine's fonts). With `place`, under `@place` the part's box against the window and its anchor (`Place`): what a
  * menu moved off its button, a dialog no longer centred or a panel shifted shows; without it, nothing of the kind
  * (the baselines recorded before it stay as they are)
@@ -158,6 +158,11 @@ export async function lookOf(target: Locator, parts: Readonly<Record<string, str
     },
     { parts, styles: STYLES as readonly string[] },
   );
+  // (Beside its box, so a baseline's diff shows it there)
+  const seen = await target.evaluate(seenOf, { parts, tolerance: TOLERANCE });
+  for (const [name, one] of Object.entries(look)) {
+    if (typeof one === "object" && "style" in one && seen[name] !== undefined) look[name] = { box: one.box, seen: seen[name], style: one.style };
+  }
   if (!place) return look;
   if ("@place" in parts) throw new Error("lookOf: a part named @place takes the place's own key");
   const box = (one: { x: number; y: number; width: number; height: number }) => [Math.round(one.x), Math.round(one.y), Math.round(one.width), Math.round(one.height)] as const;
@@ -191,21 +196,11 @@ export async function settledLook(page: Page, target: Locator, parts: Readonly<R
   return look!;
 }
 
-/** Whether two baselines' values are the same: numbers (boxes alone) within `TOLERANCE`, all else exact */
-function same(a: unknown, b: unknown): boolean {
-  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= TOLERANCE;
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((one, i) => same(one, b[i]));
-  if (a && b && typeof a === "object" && typeof b === "object") {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    return [...keys].every((key) => same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
-  }
-  return a === b;
-}
-
 /**
  * The value against the baseline of this name kept beside the spec: equal (boxes within a pixel), or, where
- * `SW_BASELINES=update`, written where it is not (a baseline within its tolerance left as it is, so a pixel's
- * jitter makes no diff). A baseline missing fails a run that checks: none is made by one
+ * `SW_BASELINES=update`, written where it is not (a baseline within its tolerance left as it is, and a number within
+ * it kept as it was, so a pixel's jitter makes no diff). A baseline missing fails a run that checks: none is made by
+ * one. A baseline written before a key of a part's look was added is checked without it until written anew (`asKept`)
  */
 export async function expectBaseline(name: string, value: unknown): Promise<void> {
   const spec = test.info().file;
@@ -215,12 +210,13 @@ export async function expectBaseline(name: string, value: unknown): Promise<void
   if (process.env.SW_BASELINES === "update") {
     if (kept !== undefined && same(value, kept)) return;
     await mkdir(folder, { recursive: true });
-    await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
+    await writeFile(file, `${JSON.stringify(kept === undefined ? value : within(value, kept), null, 2)}\n`);
     return;
   }
   expect(kept !== undefined, `the baseline ${file} (written by SW_BASELINES=update)`).toBe(true);
+  const checked = asKept(value, kept);
   // (Exact where not equal: the diff shown)
-  if (!same(value, kept)) expect(value, `the baseline ${name}`).toEqual(kept);
+  if (!same(checked, kept)) expect(checked, `the baseline ${name}`).toEqual(kept);
 }
 
 /**

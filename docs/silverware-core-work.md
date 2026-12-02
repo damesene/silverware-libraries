@@ -145,7 +145,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
-| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*), four questions for the user there |
+| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); unit 1 done (2026-12-02); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
@@ -1585,20 +1585,22 @@ Editor 3). The rest of the plan leans on this step.
   another (keys, focus back, press beside), a holder leaving the page,
   CodeMirror taking a block out and back.
 - **Its units** (planned 2026-12-01, as it started, by an agent, within the *Scope* above; what seemed to need a
-  change of plan is asked of the user, *Questions* below), each a commit or a few, pushed as step 5's:
+  change of plan decided below, *Decided by Claude, to confirm*), each a commit or a few, pushed as step 5's:
   1. **The baselines' seen, covered and clipped lines**: scripts/ui-test-baselines.ts `lookOf` gives each key element
      a `seen` beside its box: `seen`; `covered by <tag.classes>` (the element at its box's centre, through open
-     shadow roots as shared/shadow.ts reads them, neither it nor inside it); `clipped <sides> by the window` or `by
+     shadow roots as shared/shadow.ts reads them, neither it nor inside it, named by the branch over it; not read for
+     an element taking no pointer); `clipped <sides> by the window` or `by
      <tag.classes>` (each ancestor clipping it, `overflow` other than `visible`, past a shadow root to its host); or
      `hidden (<why>)` (`display: none`, `visibility`, `opacity: 0`, no size), not measured. Read in the page by a
      function of its own, scripts/ui-test-seen.ts, its unit tests in jsdom (scripts/ui-test-seen.test.ts: an element
      covered, one clipped by a scrolling ancestor, one in a shadow root, one hidden). Read with the look, so once it
-     settled (`settledLook`). The line is compared only where the baseline holds it, so the commit stays green
-     before unit 2 writes them; an update keeps a kept baseline's numbers within the tolerance, so a rewrite shows
+     settled (`settledLook`). The line is compared only where the baseline holds it (scripts/ui-test-compare.ts `asKept`), so the
+     commit stays green before unit 2 writes them; an update keeps a kept baseline's numbers within the tolerance, so a rewrite shows
      the new lines alone. `npm run verify`; a baselines folder run on SilverBullet unchanged.
   2. **Every baseline written anew once**, a commit of its own: `SW_BASELINES=update npm run test:ui:sb -- --workers
      3` over the seven `*/ui-tests/baselines/` folders; the diff checked to be the new lines alone and shown to the
-     user, every line not `seen` listed with its part and element; committed only on the user's approval.
+     user, every line not `seen` listed with its part and element; committed once so checked (the user, 2026-12-02),
+     unit 1's fallback taken off with it (decision 4 below).
   3. **What step S left for this step, recorded against today's code**, a commit per plugin: item 3's stackings left
      (`onTopAt` and `ON_TOP`, and the Esc of each, in the plugin's `ui-tests/stacking.spec.ts`): Database's
      Properties' own menus over its dialog and a filter or sort tool's menu; Table's choices list, cell popup, formula
@@ -1637,18 +1639,36 @@ Editor 3). The rest of the plan leans on this step.
       beside), a holder leaving the page, CodeMirror taking a block out and back, in silverware-core/ui-tests on
       SilverBullet, each `--repeat-each 10`.
   12. **The suites whole**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`; the rendering baselines hold.
-- **Questions for the user** (2026-12-01, found as the units were planned; none decided):
-  1. *Known* expects of step 6 fixes that need a plugin on the core's overlays, which is step 7's (*Not in it*): the
-     icons' picker under Properties' footer, the toolbar's Esc in the peek, in a grid's cell and in Turn into's list,
-     the formula help wider than a phone, the chart's menu inside a menu, the peek's colour kept of its first theme,
-     Properties told a change elsewhere. Moved to step 7, or some plugin moved in step 6?
-  2. The frames' templates (shared/dialog.css, shared/sidepanel.css) are written in step 6 and taken by the plugins'
-     style pages in step 7: until then, written into no page (checked by their own test), or into the core's style
-     page with its base `swk` for the core's tests' overlays?
-  3. The core's own UI tests need two callers of its overlays: two test callers in a test page under `Library/`
-     (the core's bundle imported, no plugin), or two real plugins' overlays once step 7 moves them?
-  4. Unit 1's fallback (a baseline without the new line compares without it): taken off with unit 2's commit (so a
-     baseline that loses its lines fails), or kept?
+- **Steps 6 and 7 done autonomously** (the user's decision, 2026-12-02): one report at the end, not a stop per
+  question; a decision or a departure from the plan is made by the agent after weighing at least two alternatives
+  against the whole plan (docs/silverware-core.md, steps 7 to 11) and the code's upkeep, and recorded here as
+  "decided by Claude, to confirm (2026-12-02)" with the alternatives and why. A lock, and a change of settings, the
+  Space Lua API, stored markdown or a text users see, are still never made without the user: noted, left to the end,
+  the rest carried on. The rewritten baselines are committed once their diff is checked to be the new lines alone
+  (anything else found why: fixed, or kept out and recorded), the diff summed up in the report.
+- **Decided by Claude, to confirm (2026-12-02)**, the questions found as the units were planned:
+  1. *Known* expects of step 6 fixes that need a plugin on the core's overlays (the icons' picker under Properties'
+     footer, the toolbar's Esc in the peek, in a grid's cell and in Turn into's list, the formula help wider than a
+     phone, the chart's menu inside a menu, the peek's colour kept of its first theme, Properties told a change
+     elsewhere). Weighed: (a) their expectation moved to step 7, which moves the plugins onto the overlays and whose
+     *Done when* runs every plugin's UI tests (an "unexpectedly passed" there takes the mark off); (b) one plugin
+     moved in step 6 to fix them, against its *Not in it* and doing step 7's work twice. **(a)**: the plan's order
+     kept; the entries' "Expected" changed to step 7 as each is met there.
+  2. The frames' templates (shared/dialog.css, shared/sidepanel.css) before a plugin's style page takes them (step
+     7). Weighed: (a) written into the core's style page with its base `swk`: CSS shipped to every space that no
+     frame uses (the core draws frames by the caller's base); (b) written in step 6, checked by their own test (the
+     template written for a base, as scripts/sharedstyles.mjs does), and taken by the core's own UI tests through
+     their test page's style block written from it; the plugins' pages take them in step 7; (c) written only in step
+     7, leaving step 6's frames untested in a browser. **(b)**: nothing unused shipped, the frames tested where they
+     are made, one template the plugins take as they move.
+  3. The core's own UI tests need two callers of its overlays. Weighed: (a) two test callers on a test page under
+     `Library/`, the core's bundle imported, no plugin: the core's *Done when* met within its step, its tests the
+     core's alone; (b) two real plugins' overlays after step 7: the step not done until the next is. **(a)**; the
+     real plugins' stackings stay cross-plugin/ui-tests/stacking's, run again in step 7.
+  4. Unit 1's fallback (a baseline without the new line compared without it). Weighed: (a) taken off with unit 2's
+     commit, once every baseline holds its lines, so one that loses them fails; (b) kept, generic for a key added
+     later, but a baseline silently checked by less. **(a)**: a later added key brings its own fallback for its own
+     rewrite. The update's keeping of numbers within the tolerance stays (a rewrite shows what changed alone).
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

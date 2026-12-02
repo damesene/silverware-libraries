@@ -1741,6 +1741,11 @@ Editor 3). The rest of the plan leans on this step.
      flow, the mark and back beside it, gone with its content, a Preact part's and its focus). Decision 18 below.
   10. **An overlay's surface** (rule (d), the user, 2026-11-30): `surfaces.focused` stays while the focus is in an
       overlay opened from the surface, its opener its logical parent (`keeps`). Unit tests.
+      Done (2026-12-02): an overlay's `opener` (src/ui/stack.ts: given, else what had the focus as it opened; a menu's
+      anchor), `stack.origin(node)` following openers through overlays opened from overlays; src/surfaces.ts' `keeps`
+      true where that origin is in a field, the page's text or a companion. Unit tests: src/surfaces.test.ts (a dialog
+      opened from a field, a menu from the dialog, one opened from elsewhere), src/ui/stack.test.ts (openers and
+      origins). Decision 19 below.
   11. **The core's own tests** (*Done when*): two plugins' overlays one over another (keys, focus back, press
       beside), a holder leaving the page, CodeMirror taking a block out and back, in silverware-core/ui-tests on
       SilverBullet, each `--repeat-each 10`.
@@ -1863,6 +1868,11 @@ Editor 3). The rest of the plan leans on this step.
       an overlay of the stack it is that overlay's while it floats (`adopt`). For step 7: the database's `liftOut`
       took `LOOK` and `swd-lifted` itself, the core's takes what its caller gives, so views/float.ts and placemenu.ts
       pass both as they move.
+  19. Rule (d)'s opener. Weighed: (a) given by the caller, else what had the focus as the overlay opened (a dialog
+      opened by a shortcut in a cell's field is the field's), a menu's anchor; the surface kept where the chain of
+      openers ends in a field, the page's text or a companion (companions go in step 7, their writers overlays then);
+      (b) only an opener given, every caller naming it: a dialog opened from a field without one would leave the field
+      focused nowhere for the toolbar. **(a)**. `surfaces.at(node)` is unchanged (the surface a node is drawn in).
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

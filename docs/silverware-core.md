@@ -449,6 +449,11 @@ One stack of what is laid over the page and closed again, across plugins:
   the focus back as it opened; `setAside` for a dialog peeked under. The marks followed by two signals of the core
   for the window's life (`overWindow`, `sidePanel`), the layers' variables set as it is evaluated.
 
+- Built (2026-12-02, step 6, units 6 to 10): dialogs (`Dialogs`), menus (`overlays.menu`, `opensMenu`), side
+  panels (`overlays.openSidePanel`), what floats (`overlays.float`, `liftOut`, `useFloating`, `useKeptFocus`), drawn by
+  the core in Preact (silverware-core/src/ui/), their frames' CSS templates (shared/dialog.css, shared/sidepanel.css);
+  an overlay's `opener`, and the surface focused kept in an overlay opened from it (rule (d)).
+
 ### D. The page's geometry
 
 - The view less SilverBullet's panels (shared/silverbullet/navpanels.ts,

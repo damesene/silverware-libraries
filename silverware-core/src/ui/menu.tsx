@@ -99,6 +99,8 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     // (From a field: the focus back there however it closes, as shared/popupmenu.ts gave it, the field not left)
     focusBackOnPress: fromField,
     keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
+    // (Its anchor its logical parent; at a point, what had the focus)
+    ...(anchorElement ? { opener: anchorElement } : {}),
     closed: () => {
       mounted.unmount();
       if (openMenu === menu) openMenu = previous?.isOpen ? previous : undefined;

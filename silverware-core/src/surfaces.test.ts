@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
 import { surfacesSideOf } from "./host/silverbullet/surfaces.ts";
 import { provideSurfaces, surfaces } from "./surfaces.ts";
+import { stack } from "./ui/stack.ts";
 
 /** A field as Silverware Editor's: an element taking the focus (a shadow root's where `shadow`), counted as focused by its `focus` */
 function field(shadow = false): EditingSurface & { inner: HTMLElement; focused: number } {
@@ -112,6 +113,34 @@ describe("the surface focused", () => {
     expect(companion.hasAttribute(COMPANION_ATTRIBUTE)).toBe(false);
     search.focus();
     expect(surfaces.focused.value.kind).toBe("page");
+  });
+
+  it("stays as the focus goes into an overlay opened from the field, through overlays opened from it (rule (d)); not one opened from elsewhere", () => {
+    const one = field(true);
+    registered(one);
+    one.focus();
+    // A dialog opened as the field had the focus (its opener), a menu opened from the dialog's button
+    const dialog = document.createElement("div");
+    const button = dialog.appendChild(document.createElement("button"));
+    const opened = stack.open(dialog, { kind: "dialog" });
+    expect(opened.opener).toBe(one.inner);
+    button.focus();
+    expect([surfaces.focused.value, surfaces.keeps(button)]).toEqual([{ kind: "field", field: one }, true]);
+    const menu = document.createElement("div");
+    const item = menu.appendChild(document.createElement("button"));
+    const over = stack.open(menu, { kind: "menu", opener: button });
+    item.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: one });
+    over.close();
+    opened.close();
+    // Opened from elsewhere: the focus there is elsewhere
+    const outside = document.body.appendChild(document.createElement("input"));
+    const other = document.createElement("div");
+    const input = other.appendChild(document.createElement("input"));
+    const elsewhere = stack.open(other, { kind: "dialog", opener: outside });
+    input.focus();
+    expect([surfaces.focused.value.kind, surfaces.keeps(input)]).toEqual(["page", false]);
+    elsewhere.close();
   });
 
   it("stays as the focus goes to nothing (a press beside, the window left)", () => {

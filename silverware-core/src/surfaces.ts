@@ -9,6 +9,8 @@
 //   (c) in the host's own elements that take the focus for a while and give it back (SilverBullet's command palette,
 //       its filter box: the binding knows them), and as the host gives it back to its page's editor from there, the
 //       surface focused again (a press into the page meanwhile is the user's: the page then).
+//   (d) in an overlay of the stack opened from the surface (its opener, through overlays opened from overlays: a menu
+//       of a dialog of a field's), the overlay its logical child (the user, 2026-11-30).
 // Focus anywhere else (the page's text, another field, a plugin's own input) makes the page's editor the surface
 // focused; focus gone to nothing (a press beside, the window left) keeps it.
 // Host-free: the core's binding hands what knows the host's DOM (`provideSurfaces`, as it loads); without one (a unit
@@ -19,6 +21,7 @@
 import { type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE, type EditingSurface } from "../../shared/editor.ts";
 import { composedClosest, composedContains } from "../../shared/shadow.ts";
+import { stack } from "./ui/stack.ts";
 
 /** The host's own editor of the page */
 export type PageSurface = {
@@ -88,6 +91,14 @@ function fieldAt(node: Node): FieldSurface | undefined {
   return undefined;
 }
 
+/** Whether a node is in an overlay opened from a surface (a field, or the page's text), through overlays opened from overlays */
+function openedFromSurface(node: Node): boolean {
+  const origin = stack.origin(node);
+  if (!origin) return false;
+  const element = elementOf(origin);
+  return !!fieldAt(origin) || !!side?.pageOf(origin) || (!!element && !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`));
+}
+
 /** The hold of the host's element ended */
 function endHold(): void {
   clearInterval(heldLook);
@@ -124,6 +135,7 @@ function keeps(target: EventTarget | null | undefined): boolean {
   if (!node || node === node.ownerDocument?.body) return held() !== undefined;
   const element = elementOf(node);
   if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}]`)) return true;
+  if (openedFromSurface(node)) return true;
   return !!side?.holds(node);
 }
 

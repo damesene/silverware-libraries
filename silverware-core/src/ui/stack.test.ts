@@ -386,4 +386,14 @@ describe("the overlays' stack", () => {
     key(one.field, "Tab", { shiftKey: true });
     expect([root.activeElement, hidden === root.activeElement]).toEqual([shown, false]);
   });
+
+  it("knows what each was opened from, through overlays opened from overlays", () => {
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    const dialog = overlay({ kind: "dialog" });
+    const menu = overlay({ kind: "menu", opener: dialog.button });
+    expect([dialog.opener, menu.opener, stack.origin(menu.field), stack.origin(dialog.field), stack.origin(field)]).toEqual([field, dialog.button, field, field, undefined]);
+    const loose = overlay({ kind: "menu", opener: null });
+    expect(stack.origin(loose.field)).toBeUndefined();
+  });
 });

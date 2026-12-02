@@ -52,6 +52,11 @@ export type OverlayOptions = {
   /** Where the focus goes back as it closes (default: what had it as it opened) */
   readonly returnFocus?: HTMLElement | null;
   /**
+   * What it was opened from, its logical parent (default: what had the focus as it opened): an overlay opened from an
+   * editing surface is the surface's, the surface focused staying while the focus is in it (src/surfaces.ts, rule (d))
+   */
+  readonly opener?: Node | null;
+  /**
    * The focus given back as it closes by a press beside too, as the press begins (a menu opened from a field: the field
    * not left for the page under what was chosen; the press may still move it after); else only where the press left it
    * at nothing
@@ -71,6 +76,8 @@ export type Overlay = {
   readonly onTop: boolean;
   /** Its z-index now (its layer's, or over the one under it) */
   readonly z: number;
+  /** What it was opened from (its logical parent), none where nothing had the focus */
+  readonly opener: Node | undefined;
   /** Put aside (out of the stack's order meanwhile: a dialog peeked under, the page the user's) or back */
   setAside(on: boolean): void;
   /** Closed at once, with the overlays over it first */
@@ -89,6 +96,7 @@ type Entry = {
   readonly overlay: Overlay;
   readonly options: OverlayOptions;
   readonly returnFocus: HTMLElement | null;
+  readonly opener: Node | undefined;
   readonly unlisten: () => void;
   aside: boolean;
   // Nodes laid elsewhere taken as its own (`adopt`)
@@ -304,6 +312,9 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
     get z() {
       return entry.z;
     },
+    get opener() {
+      return entry.opener;
+    },
     setAside(on: boolean) {
       if (!entries.includes(entry) || entry.aside === on) return;
       entry.aside = on;
@@ -315,7 +326,8 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
       return () => void entry.adopted.delete(node);
     },
   };
-  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, adopted: new Set(), z: LAYERS[options.kind], zBefore: undefined };
+  const focused = deepFocus(doc);
+  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(focused) : options.returnFocus, opener: (options.opener === undefined ? focused : options.opener) ?? undefined, unlisten: listen(() => entry, element), aside: false, adopted: new Set(), z: LAYERS[options.kind], zBefore: undefined };
   if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
   if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
   entries.push(entry);
@@ -371,6 +383,21 @@ export const stack = {
   count: count as ReadonlySignal<number>,
   /** The overlay a node is in, none where it is in none */
   at: (node: Node): Overlay | undefined => entryAt(node)?.overlay,
+  /**
+   * What a node in an overlay was opened from at last, through overlays opened from overlays (a menu from a dialog
+   * from a field: the field's node); none where it is in no overlay, or the chain ends at nothing
+   */
+  origin: (node: Node): Node | undefined => {
+    let at: Node | undefined = node;
+    // (A chain no longer than the stack: an opener in an overlay opened after it would loop)
+    for (let steps = 0; steps <= entries.length; steps++) {
+      const entry: Entry | undefined = at ? entryAt(at) : undefined;
+      if (!entry) return steps === 0 ? undefined : at;
+      at = entry.opener;
+      if (!at) return undefined;
+    }
+    return undefined;
+  },
   /** The top one, none where none is open (a signal: what draws by it follows it) */
   top: topOne as ReadonlySignal<Overlay | undefined>,
 };

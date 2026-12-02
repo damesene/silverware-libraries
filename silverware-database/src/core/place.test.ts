@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database } from "../model/database.ts";
 import { MemoryStore } from "../store/memory.ts";
@@ -135,27 +135,30 @@ describe("a place", () => {
     expect([picker.disabled, picker.title]).toEqual([true, "No view is on: turn one on in the settings"]);
   });
 
-  it("shows ⋯'s menu in the body, over the other plugins' controls, back in its tool's box as it closes; gone with the place", async () => {
+  it("shows ⋯'s menu in the body (Silverware Core's, in its classes), over the other plugins' controls; gone as it closes, and with the place", async () => {
     const { place, element } = setup([listView("table").view]);
     document.body.append(element);
     await place.render();
     const more = element.querySelector<HTMLButtonElement>(".swd-more")!;
+    // (Pressed, a browser's button takes the focus)
+    more.focus();
     more.click();
-    const menu = document.querySelector<HTMLElement>(".swd-menu:not([hidden])")!;
-    expect([menu.parentElement, menu.classList.contains("swd-lifted")]).toEqual([document.body, true]);
+    const menu = document.querySelector<HTMLElement>(".swd-menu")!;
+    expect([menu.parentElement, menu.classList.contains("swd-lifted"), more.getAttribute("aria-expanded")]).toEqual([document.body, true, "true"]);
     more.click();
-    expect([menu.hidden, menu.parentElement, menu.classList.contains("swd-lifted")]).toEqual([true, more.parentElement, false]);
+    expect([menu.isConnected, more.getAttribute("aria-expanded")]).toEqual([false, "false"]);
     // Tab past its last control: closed, the focus back on ⋯
     more.click();
-    const controls = [...menu.querySelectorAll<HTMLElement>("button, [tabindex]:not([tabindex='-1'])")];
+    const open = document.querySelector<HTMLElement>(".swd-menu")!;
+    const controls = [...open.querySelectorAll<HTMLElement>("button, [tabindex]:not([tabindex='-1'])")];
     controls[controls.length - 1]!.focus();
     controls[controls.length - 1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
-    expect([menu.hidden, document.activeElement]).toEqual([true, more]);
+    expect([open.isConnected, document.activeElement]).toEqual([false, more]);
     // Open as the place leaves the page: closed, nothing of it left in the body
     more.click();
+    const last = document.querySelector<HTMLElement>(".swd-menu")!;
     element.remove();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(document.body.contains(menu)).toBe(false);
+    await vi.waitFor(() => expect(document.body.contains(last)).toBe(false), { timeout: 5_000 });
   });
 
   it("switches views, writing the place's state, the view left told", async () => {
@@ -578,6 +581,8 @@ describe("a place", () => {
     await place.render();
     expect(told).toEqual([]);
     const more = element.querySelector<HTMLButtonElement>(".swd-more")!;
+    // (Pressed, a browser's button takes the focus)
+    more.focus();
     more.click();
     expect(told.at(-1)).toContain("its menu gave no list of groups");
     expect(menuShown().map(([label]) => label)).toEqual(["Visible properties: All shown", "Group: None", "Color by: None"]);

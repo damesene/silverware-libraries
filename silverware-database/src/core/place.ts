@@ -640,8 +640,15 @@ export class DatabasePlace {
       el(doc, "span", { class: "swd-view-picker-label", text: shown?.label ?? "Pick a view" }),
       el(doc, "span", { class: "swd-view-picker-mark", html: ICONS.dropdown, attrs: { "aria-hidden": "true" } }),
     );
-    const menu = toolMenu(doc, button, () => "Views", () =>
-      views.map((view): MenuEntry => ({ kind: "item", label: view.label, icon: isReference(view.icon) ? this.icons.markup(view.icon, "swd-own") : view.icon, checked: view.name === current, run: () => void (view.name === current ? undefined : this.show(view.name)) })),
+    // (Its menu under it from its left edge: the picker is at the bar's start, the tools' menus open from their right one)
+    const menu = toolMenu(
+      doc,
+      button,
+      () => "Views",
+      () => views.map((view): MenuEntry => ({ kind: "item", label: view.label, icon: isReference(view.icon) ? this.icons.markup(view.icon, "swd-own") : view.icon, checked: view.name === current, run: () => void (view.name === current ? undefined : this.show(view.name)) })),
+      undefined,
+      undefined,
+      "start",
     );
     menu.box.classList.add("swd-view-picker-box");
     if (!views.length) button.disabled = true;

@@ -103,11 +103,6 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   min-width: 0;
   margin-right: auto;
 }
-/* (Its menu under it from its left edge: the picker is at the bar's start, the tools' menus open from their right one) */
-.swd-view-picker-box > .swd-menu {
-  right: auto;
-  left: 0;
-}
 .swd-view-picker {
   display: inline-flex;
   align-items: center;
@@ -228,16 +223,13 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   font-size: 0.75em;
   line-height: 1.5;
 }
-/* A tool's menu (the sort's, ⋯): under its tool, at the bar's right */
+/* A tool's menu (the sort's, ⋯, the view's picker): Silverware Core's, laid over the page under its tool (core/placemenu.ts) */
 .swd-tool-box {
   position: relative;
   display: inline-flex;
 }
 .swd-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
   display: flex;
   flex-direction: column;
   min-width: 12em;
@@ -249,10 +241,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   background: var(--root-background-color, #fff);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
-.swd-menu[hidden] {
-  display: none;
-}
-/* Shown, in the body (views/float.ts): over the other plugins' controls, as their menus are */
+/* In the body: over the other plugins' controls, as their menus are */
 .swd-menu.swd-lifted {
   z-index: var(--sw-layer-menu);
 }

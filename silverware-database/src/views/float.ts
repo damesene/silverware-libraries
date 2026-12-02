@@ -27,7 +27,7 @@ const PLACE_SELECTOR = ".swd-place";
 /** The inherited look a panel takes from where it was (the place's font in a cell; a menu has its own) */
 const FONT = ["font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "color"] as const;
 /** The place's look taken along (its values a space-style may set on it; SilverBullet's dark look for the browser's controls) */
-const LOOK = ["--swd-line", "--swd-quiet", "--swd-hover", "--swd-surface", "--swd-accent", "color-scheme"] as const;
+export const PLACE_LOOK = ["--swd-line", "--swd-quiet", "--swd-hover", "--swd-surface", "--swd-accent", "color-scheme"] as const;
 
 /**
  * `element` moved into the document's body, laid over the page as it showed
@@ -42,7 +42,7 @@ const LOOK = ["--swd-line", "--swd-quiet", "--swd-hover", "--swd-surface", "--sw
 export function liftOut(element: HTMLElement, holder: Node, gone: () => void, from: Element, font = false): () => void {
   const doc = element.ownerDocument;
   const view = doc.defaultView;
-  const taken = [...LOOK, ...(font ? FONT : [])];
+  const taken = [...PLACE_LOOK, ...(font ? FONT : [])];
   if (view) {
     const style = view.getComputedStyle(from);
     for (const property of taken) element.style.setProperty(property, style.getPropertyValue(property));

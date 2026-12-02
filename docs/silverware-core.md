@@ -44,7 +44,8 @@ and what the plugins must agree on goes through side channels:
   at the right (shared/sidepanel.ts: "Several may be open at once"); the peek
   keeps a hand-written list of elements a press on which does not close it
   (`NOT_BESIDE` in modules/peek/panel.ts), other plugins' among them; menus
-  are placed and closed by shared/popupmenu.ts (Silverware Assets, Layout), by
+  are placed and closed by shared/popupmenu.ts (Silverware Assets, Layout;
+  gone in step 7, their menus the core's), by
   their callers (Silverware Table, Database, Chart, drawing shared/menu.ts),
   or by a code of their own (Silverware Toolbar's popup).
 - **Registries one per bundle where the user expects one**: a function defined

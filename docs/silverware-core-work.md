@@ -2055,12 +2055,34 @@ Editor 3). The rest of the plan leans on this step.
      entry gone, the style pages' comments, silverware-assets/CLAUDE.md and silverware-layout/CLAUDE.md (the handle and
      `grid/ui/` take the core's menus, under decisions 5 and 6) made true; *Own ways found*'s row of companions no
      longer names popupmenu.ts. What changes, by the core's rules (step 6's decisions 15 and 16): one menu open across
-     plugins (a cell's menu opened closes the grid's or the handle's, where two could be open before); the focus back
-     to what opened the menu as it closes by Esc, × or an entry (before, only from a field); a menu opened from within
-     a dialog lies over it (the stack's z-index). No baseline changed. Runs (CET): `test:ui:sb` of silverware-assets,
+     plugins (a cell's menu opened closes the grid's or the handle's, where two could be open before); the focus given
+     back as it closes by Esc, × or an entry to what had it as it opened (the page's editor, its cursor kept; before,
+     only to a field), but on a coarse pointer only to the anchor where that had it, or to the field (decision 11,
+     its review's); a menu opened from within a dialog lies over it (the stack's z-index); a press on a companion of an
+     editor (Silverware Toolbar's bar, a handle's box), on SilverBullet's modal box or its notifications, or in a
+     `dialog` element no longer closes these menus (the stack's elements apart, where popupmenu.ts closed at any press
+     outside the menu and its trigger). No baseline changed. Runs (CET): `test:ui:sb` of silverware-assets,
      -layout and cross-plugin 254 passed, 2 skipped, none failed or flaky (15:56 to 16:09); `test:ui` of
      silverware-assets and -layout 13 passed, 242 skipped (SilverBullet's alone), none flaky (15:56 to 15:57). No test
      changed or added but the unit test of `menuSections`.
+     Its review's fixes (2026-12-02): on a phone a menu's choice, Esc or a press beside gave the focus back to the
+     page's editor (the openers hold the press, so the editor keeps the focus as the anchor is pressed), raising the
+     on-screen keyboard after every choice: the core's menu gives it back on a coarse pointer only to its anchor where
+     that had it, or to the field (decision 11; a unit test in src/ui/menu.test.tsx). Scenarios: silverware-assets/
+     ui-tests/align-touch.spec.ts (a handle's menu's choice on a phone, the editor focused before: not focused after;
+     failed before the fix), assets.spec.ts (a link's menu's Card with a mouse: the editor focused after, its cursor
+     kept), silverware-layout/ui-tests/grid-touch.spec.ts (decision 10: Grid…, Auto, the same menu open with its Min
+     width row, XS written). src/ui/stack.test.ts' click of no press now followed by the press's own click beside,
+     which closes the overlay, the click landing in it a press of its own. The comments of src/ui/menu.tsx and
+     docs/silverware-core.md naming popupmenu.ts in the present made true. Not fixed: a cell's grip is wired with no
+     signal (grid/ui/columngrips.ts, grids.ts' `addCellGrips`), so its menu stays open as its grid is drawn anew and
+     acts on the grid gone; closing it then is not cheap, since the grid is drawn anew on purpose as a cell's field
+     closes while its grip's menu opens (a phone's tap on the grip of the cell edited), and `cellAction` already finds
+     the grid again after the cells' writes; no scenario shows a wrong write; left for unit 8 to weigh with the
+     companions. Runs (CET): the three scenarios `--repeat-each 10` 30 passed (16:25 to 16:27); `test:ui` of
+     silverware-assets and -layout 13 passed (16:27 to 16:28); `test:ui:sb` of silverware-assets, -layout and
+     cross-plugin 257 passed (5 of them known `test.fail`), 2 skipped, none failed or flaky (16:27 to 16:41). Only
+     Assets and Layout take the core's menus yet, so no other plugin's suite was run.
   4. **Menus of shared/menu.ts placed by the plugin onto the core's**, a plugin at a time: Silverware Chart's ⋯ (its
      own floating box gone: one menu to assistive technology, *Known*, expected here), Silverware Database's menus
      (core/placemenu.ts: the view picker, sort, Group, Group by, Visible properties, Color by, Start, End, a file's
@@ -2186,6 +2208,17 @@ Editor 3). The rest of the plan leans on this step.
      **(a)**: the core's way for a caller showing its menu anew (`keepsOpen`'s contract), no close and open between;
      the handle's own menu still opens anew (`shownAnew`), since it finds its widget again first (drawn anew by what
      was written), which `show` would not.
+  11. Where a menu gives the focus back on a phone (unit 3's review). The openers hold the press (`mousedown`,
+     `touchend` prevented: a link not followed, the editor's cursor not moved), so the anchor never takes the focus
+     and the stack's default gives it back to the page's editor, whose focus raises a phone's on-screen keyboard.
+     Weighed: (a) the core's menu, on a coarse pointer, gives it back only to its anchor where that had it (a button
+     pressed by a key) or to the field it was opened from, else to nothing; on a fine pointer the stack's rule as
+     step 6's decision 16 chose (the editor's cursor kept); (b) on every pointer a menu whose anchor never had the focus
+     gives it back to nothing (shared/popupmenu.ts' rule): a desktop's editor loses its cursor after each choice, and
+     decision 16 is undone for every mouse; (c) `returnFocus` through `MenuOptions`, each plugin choosing: the same
+     question answered per plugin, the way of its own the plan removes. **(a)**: one rule in the core, for every
+     plugin's menus (unit 4's too); its cost: a pointer's kind read by a media query (`pointer: coarse`, as
+     `prefersSheet` reads it), so a touch laptop counts as a mouse, a tablet with a keyboard as a finger.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

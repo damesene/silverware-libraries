@@ -59,6 +59,7 @@ export const SHARED_STYLES = [
       { page: "silverware-chart/silverware-chart-style.md", base: "swc-settings" },
       { page: "silverware-tags/silverware-tags-style.md", base: "swg-dialog" },
       { page: "silverware-tags/silverware-tags-style.md", base: "swg-settings", mark: "shared-dialog-settings" },
+      { page: "silverware-toolbar/silverware-toolbar-style.md", base: "swb-settings" },
     ],
   },
   {

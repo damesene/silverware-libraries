@@ -301,14 +301,18 @@ describe("the overlays' stack", () => {
     opener.focus();
     const one = overlay({ kind: "menu" });
     one.button.focus();
+    const openerFocused = vi.fn();
+    opener.addEventListener("focus", openerFocused);
     press(field);
     field.focus();
+    expect(openerFocused).not.toHaveBeenCalled();
     await new Promise((done) => setTimeout(done, 0));
     expect(document.activeElement).toBe(field);
     opener.focus();
     const two = overlay({ kind: "menu" });
     two.button.focus();
     press(document.body.appendChild(document.createElement("p")));
+    expect(document.activeElement).not.toBe(opener);
     await vi.waitFor(() => expect(document.activeElement).toBe(opener), { timeout: 5_000 });
   });
 
@@ -320,6 +324,15 @@ describe("the overlays' stack", () => {
     inner.focus();
     expect(key(inner, "Tab").defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(one.field);
+    expect(key(one.field, "Tab", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(host.shadowRoot!.activeElement).toBe(inner);
+    // (A root holding nothing to stop at is no stop: a reader's drawing)
+    const empty = one.element.appendChild(document.createElement("div"));
+    empty.attachShadow({ mode: "open" }).appendChild(document.createElement("p"));
+    Object.defineProperty(empty, "offsetParent", { get: () => document.body });
+    one.field.focus();
+    key(one.field, "Tab", { shiftKey: true });
+    expect(host.shadowRoot!.activeElement).toBe(inner);
   });
 
   it("puts back an inline z-index the caller had set, and follows the top one as a signal", () => {
@@ -335,5 +348,8 @@ describe("the overlays' stack", () => {
     expect(element.style.zIndex).toBe("61");
     stop();
     expect(seen).toEqual([undefined, dialog, menu]);
+    dialog.setAside(false);
+    menu.close();
+    expect([element.style.zIndex, element.isConnected]).toEqual(["61", false]);
   });
 });

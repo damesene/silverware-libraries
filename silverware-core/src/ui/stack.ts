@@ -121,8 +121,10 @@ function order(): void {
     }
     if (!entry.aside) under = entry;
   }
-  count.value = entries.length;
-  topOne.value = top()?.overlay;
+  batch(() => {
+    count.value = entries.length;
+    topOne.value = top()?.overlay;
+  });
 }
 
 /** The element with the focus, within open shadow roots too */
@@ -149,22 +151,38 @@ function runEscape(entry: Entry, event: Event): void {
 // What Tab stops at (an editor's field is its host, the element holding its open shadow root, `[tabindex]` or not)
 const FOCUSABLE = "a[href], button, input, select, textarea, [contenteditable]:not([contenteditable='false']), [tabindex]:not([tabindex^='-'])";
 
-/** Tab and Shift-Tab kept within an element (the first and the last stop each with what is in its shadow root) */
+/** The first (or last) element Tab stops at in an element's own shadow root, through nested roots; none where it has none */
+function stopIn(root: ShadowRoot, last: boolean): HTMLElement | undefined {
+  const all = Array.from(root.querySelectorAll<HTMLElement>("*"));
+  for (const f of last ? all.reverse() : all) {
+    if ((f as HTMLButtonElement).disabled) continue;
+    const inner = f.shadowRoot ? stopIn(f.shadowRoot, last) : undefined;
+    if (inner) return inner;
+    if (f.matches(FOCUSABLE)) return f;
+  }
+  return undefined;
+}
+
+/**
+ * Tab and Shift-Tab kept within an element: from its last stop to its first and back, a shadow root's host (an editor's
+ * field) a stop where its root holds one, focused at that one
+ */
 function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
   const stops = Array.from(element.querySelectorAll<HTMLElement>("*")).filter(
-    (f) => (f.matches(FOCUSABLE) || !!f.shadowRoot) && !(f as HTMLButtonElement).disabled && f.offsetParent !== null,
+    (f) => !(f as HTMLButtonElement).disabled && f.offsetParent !== null && (f.shadowRoot ? !!stopIn(f.shadowRoot, false) : f.matches(FOCUSABLE)),
   );
   if (stops.length === 0) return;
   const first = stops[0]!;
   const last = stops[stops.length - 1]!;
   const active = deepFocus(element.ownerDocument);
   if (!active) return;
+  const focus = (stop: HTMLElement, atEnd: boolean) => (stop.shadowRoot ? stopIn(stop.shadowRoot, atEnd) : stop)?.focus();
   if (event.shiftKey && composedContains(first, active)) {
     event.preventDefault();
-    last.focus();
+    focus(last, true);
   } else if (!event.shiftKey && composedContains(last, active)) {
     event.preventDefault();
-    first.focus();
+    focus(first, false);
   }
 }
 
@@ -306,6 +324,8 @@ function closeFrom(from: Entry, byPress = false): void {
       const focusInside = !!active && composedContains(element, active);
       const atNothing = (now: Element | null) => !now || now === doc.body;
       entry.unlisten();
+      // (Taken out as the caller gave it: its own inline z-index back)
+      if (entry.zBefore !== undefined) element.style.zIndex = entry.zBefore;
       element.remove();
       const back = entry.returnFocus;
       if (back && (focusInside || atNothing(active))) {

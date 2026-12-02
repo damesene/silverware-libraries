@@ -328,6 +328,19 @@ describe("the core's menus", () => {
       boxed(button, { left: 300, top: 100, width: 24, height: 20 });
       const short = placed();
       expect([short.top, short.maxHeight, short.overflowY]).toEqual(["8px", `${180 - 16}px`, "auto"]);
+      // The room under the bar short, but the menu fitting there whole: kept under it (16px, over the bar, were the room
+      // alone judged)
+      high(160);
+      tall = 60;
+      boxed(button, { left: 300, top: 80, width: 24, height: 20 });
+      expect(placed().top).toBe("92px");
+      // A point at the area's top edge is in the area: from it, scrolled in the room under the bar (12px, over it,
+      // were it taken as outside)
+      high(220);
+      tall = 200;
+      const point = showMenu(document, { look: LOOK, title: "T", entries: [], at: { x: 300, y: 50 } });
+      shown.push(point);
+      expect([point.element.style.top, point.element.style.maxHeight]).toEqual(["50px", `${220 - 50 - 16}px`]);
       // At its right, near the area's top: from under the bar
       high(800);
       const right = showMenu(document, { look: LOOK, title: "T", entries: [], at: { left: 10, top: 52, right: 30, bottom: 72 }, placement: { side: "right" } });
@@ -336,6 +349,29 @@ describe("the core's menus", () => {
     } finally {
       providePage({});
     }
+  });
+
+  it("flip where the room under their anchor keeps no 8 px from the window's edge, and hold that much from its top as they do", () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(400);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(300);
+    let tall = 22;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.classList.contains("swl-popup") ? tall : 0;
+      return { left: 0, top: 0, width: 200, height, right: 200, bottom: height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const button = document.body.appendChild(document.createElement("button"));
+    const placed = () => {
+      const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button });
+      shown.push(one);
+      return one.element.style.top;
+    };
+    // Under it it would end at 296, 4 px from the window's bottom: over it (274 without the margin)
+    boxed(button, { left: 300, top: 250, width: 24, height: 20 });
+    expect(placed()).toBe(`${250 - 4 - 22}px`);
+    // Over it it would start at 4 px from the window's top: not there, held in the window by the margin (4 without it)
+    tall = 200;
+    boxed(button, { left: 300, top: 208, width: 24, height: 20 });
+    expect(placed()).toBe(`${300 - 200 - 8}px`);
   });
 
   it("show a submenu in their place, focused", () => {

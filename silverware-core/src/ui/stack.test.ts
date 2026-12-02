@@ -141,6 +141,51 @@ describe("the overlays' stack", () => {
     expect(key(loose.button, "Tab").defaultPrevented).toBe(false);
   });
 
+  it("keeps Tab within a dialog under an overlay asking nothing, laid in it (an option's colors in its flow), where the focus is in the dialog", () => {
+    const dialog = overlay({ kind: "dialog", tabWithin: true });
+    const inner = document.createElement("div");
+    const swatch = inner.appendChild(document.createElement("button"));
+    dialog.element.insertBefore(inner, dialog.button);
+    const colors = stack.open(inner, { kind: "menu" });
+    made.push(colors);
+    expect(stack.top.value).toBe(colors);
+    for (const el of [dialog.field, swatch, dialog.button]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    dialog.button.focus();
+    expect(key(dialog.button, "Tab").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(dialog.field);
+    // (From within the one laid in it too: the dialog's stops, the swatch among them)
+    swatch.focus();
+    expect(key(swatch, "Tab").defaultPrevented).toBe(false);
+    dialog.button.focus();
+    expect(key(dialog.field, "Tab", { shiftKey: true }).defaultPrevented).toBe(false);
+    dialog.field.focus();
+    expect(key(dialog.field, "Tab", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(dialog.button);
+    // (A dialog over it asks for itself: the one under it keeps no Tab)
+    const over = overlay({ kind: "dialog", tabWithin: true }, "over");
+    dialog.button.focus();
+    expect(key(dialog.button, "Tab").defaultPrevented).toBe(false);
+    over.close();
+  });
+
+  it("closes one asking it as a press beside ends, not as it begins (an overlay in a flow); a press given up closes nothing", () => {
+    const page = document.body.appendChild(document.createElement("p"));
+    const one = overlay({ kind: "menu", besideOnRelease: true });
+    press(page);
+    expect(one.isOpen).toBe(true);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    expect(one.isOpen).toBe(false);
+    const two = overlay({ kind: "menu", besideOnRelease: true });
+    press(page);
+    page.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    expect(two.isOpen).toBe(true);
+    // (A press in it is none beside it, ended or not)
+    press(two.button);
+    two.button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    expect(two.isOpen).toBe(true);
+  });
+
   it("closes the top one alone on a press beside it; a press on another overlay of the stack is beside the top one, not that one", () => {
     const page = document.body.appendChild(document.createElement("p"));
     const first = overlay({ kind: "sheet" });

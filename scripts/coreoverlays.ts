@@ -13,12 +13,13 @@ export function overlayNames(): ReadonlySet<string> {
 }
 
 /**
- * What a file's text imports of silverware-core beyond its overlays: each name that is none of them, and a whole
- * module's or a default import (none of its overlays by name); empty where it imports the overlays alone, or nothing
+ * What a file's text imports (or re-exports) of silverware-core beyond its overlays: each name that is none of them, and
+ * a whole module's, a default import or `export *` (none of its overlays by name); empty where it takes the overlays
+ * alone, or nothing
  */
 export function beyondOverlays(text: string, overlays: ReadonlySet<string> = overlayNames()): string[] {
-  const all = text.match(/^import[^"']*["']silverware-core["']/gm) ?? [];
-  const named = [...text.matchAll(/^import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']silverware-core["']/gm)];
+  const all = text.match(/^(?:import|export)[^"']*["']silverware-core["']/gm) ?? [];
+  const named = [...text.matchAll(/^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']silverware-core["']/gm)];
   const names = named.flatMap(([, list]) => list!.split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean));
   const unnamed = all.length - named.length;
   return [...names.filter((name) => !overlays.has(name)), ...(unnamed > 0 ? [`${unnamed} import(s) not by name`] : [])];

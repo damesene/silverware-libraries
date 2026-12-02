@@ -3,11 +3,13 @@
 // under another's opened after it, and the keys and presses are the top one's:
 //   - Esc goes to the top one alone (pressed in any overlay of the stack, or anywhere where the top one asks for it: a
 //     menu whose opener kept the focus), after what the focus is in had its say (a field's own list closed first: an
-//     Esc whose default is prevented is not the overlay's). Tab stays in the top one where it asks (a dialog). Every
-//     key typed in an overlay is kept from the host (SilverBullet takes its shortcuts at the document).
+//     Esc whose default is prevented is not the overlay's). Tab stays in the topmost one that asks (a dialog) where
+//     the focus is in it, those over it asking nothing (an option's colors laid in a dialog: Tab still the dialog's).
+//     Every key typed in an overlay is kept from the host (SilverBullet takes its shortcuts at the document).
 //   - A press beside the top one closes it alone (or does what it asks): a press on another overlay of the stack is no
 //     press beside that one (only the top one hears presses; on one under it, it is beside the top one, a menu over a
-//     dialog closed by a press in the dialog). None in what the top one keeps (its opener), in a companion of an editor
+//     dialog closed by a press in the dialog), as the press begins (or as it ends, `besideOnRelease`: an overlay laid in
+//     a flow, whose going would move what the press is on). None in what the top one keeps (its opener), in a companion of an editor
 //     (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own elements laid over the
 //     page (its modal, its notifications: the binding's `ownsNode`).
 //   - The focus goes back, as one closes, to where it was as it opened (in the one under it, another plugin's too),
@@ -41,6 +43,12 @@ export type OverlayOptions = {
   readonly escapeAnywhere?: boolean;
   /** A press beside it while it is on top (default: closed); `"none"`: it stays */
   readonly beside?: ((event: Event) => void) | "none";
+  /**
+   * A press beside it closes it (or does what `beside` asks) as the press ends, not as it begins: an overlay laid in a
+   * flow (an option's colors under its row in a dialog), whose going moves what is under the press, so a press on what
+   * lies below it would land elsewhere once it is gone
+   */
+  readonly besideOnRelease?: boolean;
   /** Nodes a press in is not beside it (what opened it) */
   readonly keeps?: readonly Node[];
   /** Tab and Shift-Tab kept within it (a dialog) */
@@ -120,6 +128,12 @@ export function provideOverlays(given: OverlaysSide | undefined): void {
 }
 
 const elementOf = (node: Node): Element | undefined => (node.nodeType === 1 ? (node as Element) : (node.parentElement ?? undefined));
+
+/** The one Tab is kept within: the topmost not put aside that asks, those over it asking nothing */
+function tabHolder(): Entry | undefined {
+  for (let i = entries.length - 1; i >= 0; i--) if (!entries[i]!.aside && entries[i]!.options.tabWithin) return entries[i];
+  return undefined;
+}
 
 /** The top one: the last not put aside */
 function top(): Entry | undefined {
@@ -214,7 +228,12 @@ function listen(entry: () => Entry, element: HTMLElement, tab = true): () => voi
     if (event.key === "Escape") {
       const to = escapeFor(own);
       if (to) runEscape(to, event);
-    } else if (tab && event.key === "Tab" && own === top() && own.options.tabWithin) tabWithin(element, event);
+    } else if (tab && event.key === "Tab") {
+      // (The one keeping Tab: the topmost asking, where the focus is in it; one over it asking nothing leaves it its)
+      const holder = tabHolder();
+      const node = origin(event);
+      if (holder && node && inEntry(holder, node)) tabWithin(holder.overlay.element, event);
+    }
   };
   element.addEventListener("keydown", keydown);
   element.addEventListener("keyup", keep);
@@ -266,16 +285,41 @@ const origin = (event: Event): Node | undefined => {
   const win = doc?.defaultView;
   if (doc && win) {
     applyLayers(doc);
+    // A press beside the top one, as it begins; one that asks it as the press ends, the same press (what it is on was
+    // hit before it goes), none where the press is given up (a touch turned into a scroll)
+    let pressed: { readonly entry: Entry; readonly pointer: number } | undefined;
+    const pressBeside = (entry: Entry, event: Event) => {
+      const { beside } = entry.options;
+      if (beside === "none") return;
+      if (beside) beside(event);
+      else closeFrom(entry, true);
+    };
     win.addEventListener(
       "pointerdown",
       (event) => {
+        pressed = undefined;
         const entry = top();
         const node = origin(event);
         if (!entry || !node || !besideTop(entry, node)) return;
-        const { beside } = entry.options;
-        if (beside === "none") return;
-        if (beside) beside(event);
-        else closeFrom(entry, true);
+        if (entry.options.besideOnRelease) pressed = { entry, pointer: event.pointerId };
+        else pressBeside(entry, event);
+      },
+      true,
+    );
+    win.addEventListener(
+      "pointerup",
+      (event) => {
+        const was = pressed;
+        if (!was || was.pointer !== event.pointerId) return;
+        pressed = undefined;
+        if (was.entry === top()) pressBeside(was.entry, event);
+      },
+      true,
+    );
+    win.addEventListener(
+      "pointercancel",
+      (event) => {
+        if (pressed?.pointer === event.pointerId) pressed = undefined;
       },
       true,
     );

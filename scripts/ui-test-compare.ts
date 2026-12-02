@@ -15,24 +15,6 @@ export function same(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
-/** What a part's look holds that its baselines written before it did not (`lookOf`'s `seen`, step 6's unit 1) */
-const ADDED = ["seen"];
-
-/**
- * The value as a baseline written before `ADDED` holds it: each of those keys of a part's look (an object with a
- * `style`, `lookOf`'s) taken out where the kept look has none, so a baseline is checked by them only once written anew
- * with them (and, written, fails without them); a key of that name anywhere else is kept
- */
-export function asKept(value: unknown, kept: unknown): unknown {
-  if (Array.isArray(value) && Array.isArray(kept)) return value.map((one, i) => asKept(one, kept[i]));
-  if (value && kept && typeof value === "object" && typeof kept === "object" && !Array.isArray(value) && !Array.isArray(kept)) {
-    const look = "style" in value && "style" in kept;
-    const entries = Object.entries(value).filter(([key]) => !look || !ADDED.includes(key) || key in kept);
-    return Object.fromEntries(entries.map(([key, one]) => [key, asKept(one, (kept as Record<string, unknown>)[key])]));
-  }
-  return value;
-}
-
 /** The value to write over a kept baseline: its numbers within `TOLERANCE` of the kept ones kept as they were, so a rewrite shows what changed alone, never a pixel's jitter */
 export function within(value: unknown, kept: unknown): unknown {
   if (typeof value === "number" && typeof kept === "number") return same(value, kept) ? kept : value;

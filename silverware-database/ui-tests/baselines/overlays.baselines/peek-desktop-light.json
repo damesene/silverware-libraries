@@ -6,6 +6,7 @@
       600,
       744
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "fixed",
@@ -48,6 +49,7 @@
       559,
       145
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "sticky",
@@ -90,6 +92,7 @@
       575,
       34
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -132,6 +135,7 @@
       559,
       41
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -174,6 +178,7 @@
       34,
       34
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -216,6 +221,7 @@
       18,
       18
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -258,6 +264,7 @@
       0,
       0
     ],
+    "seen": "hidden (display: none)",
     "style": {
       "display": "none",
       "position": "static",
@@ -300,6 +307,7 @@
       577,
       67
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -342,6 +350,7 @@
       376,
       32
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "relative",
@@ -384,6 +393,7 @@
       -1,
       33
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -426,6 +436,7 @@
       559,
       486
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",

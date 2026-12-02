@@ -145,7 +145,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
-| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); unit 1 done (2026-12-02); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
+| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); units 1 and 2 done (2026-12-02); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
@@ -1594,13 +1594,16 @@ Editor 3). The rest of the plan leans on this step.
      `hidden (<why>)` (`display: none`, `visibility`, `opacity: 0`, no size), not measured. Read in the page by a
      function of its own, scripts/ui-test-seen.ts, its unit tests in jsdom (scripts/ui-test-seen.test.ts: an element
      covered, one clipped by a scrolling ancestor, one in a shadow root, one hidden). Read with the look, so once it
-     settled (`settledLook`). The line is compared only where the baseline holds it (scripts/ui-test-compare.ts `asKept`), so the
+     settled (`settledLook`). The line is compared only where the baseline holds it (scripts/ui-test-compare.ts `asKept`, taken off by unit 2), so the
      commit stays green before unit 2 writes them; an update keeps a kept baseline's numbers within the tolerance, so a rewrite shows
      the new lines alone. `npm run verify`; a baselines folder run on SilverBullet unchanged.
   2. **Every baseline written anew once**, a commit of its own: `SW_BASELINES=update npm run test:ui:sb -- --workers
      3` over the seven `*/ui-tests/baselines/` folders; the diff checked to be the new lines alone and shown to the
      user, every line not `seen` listed with its part and element; committed once so checked (the user, 2026-12-02),
-     unit 1's fallback taken off with it (decision 4 below).
+     unit 1's fallback taken off with it (decision 4 below). Done (2026-12-02): 236 files, 1,578 lines added, none
+     removed, every one a `seen` line (1,502 `seen`, 76 not: 20 `covered not read`, 16 hidden, 40 clipped or
+     covered, all of each part's own scrollers, the window or its own lists; none covered by another plugin), the
+     rest of each file unchanged; a run that checks them after, green.
   3. **What step S left for this step, recorded against today's code**, a commit per plugin: item 3's stackings left
      (`onTopAt` and `ON_TOP`, and the Esc of each, in the plugin's `ui-tests/stacking.spec.ts`): Database's
      Properties' own menus over its dialog and a filter or sort tool's menu; Table's choices list, cell popup, formula

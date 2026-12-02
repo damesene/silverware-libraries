@@ -6,6 +6,7 @@
       158,
       60
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "fixed",
@@ -48,6 +49,7 @@
       -1,
       22
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -90,6 +92,7 @@
       16,
       16
     ],
+    "seen": "seen",
     "style": {
       "display": "grid",
       "position": "relative",

@@ -6,6 +6,7 @@
       372,
       260
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -48,6 +49,7 @@
       40,
       24
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "absolute",
@@ -90,6 +92,7 @@
       1480,
       35
     ],
+    "seen": "clipped right, left by the window; clipped right, left by div.swd-tl-box; clipped right, left by div.swd-place-body; clipped right, left by div.content; clipped right, left by div.cm-scroller",
     "style": {
       "display": "flex",
       "position": "static",
@@ -132,6 +135,7 @@
       372,
       57
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -174,6 +178,7 @@
       -1,
       22
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "absolute",
@@ -216,6 +221,7 @@
       40,
       35
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "sticky",

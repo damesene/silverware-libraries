@@ -6,6 +6,7 @@
       320,
       420
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "fixed",
@@ -48,6 +49,7 @@
       318,
       43
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -90,6 +92,7 @@
       238,
       22
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -132,6 +135,7 @@
       26,
       26
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -174,6 +178,7 @@
       -1,
       26
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -216,6 +221,7 @@
       326,
       38
     ],
+    "seen": "clipped right by div.swb-list",
     "style": {
       "display": "flex",
       "position": "static",
@@ -258,6 +264,7 @@
       326,
       38
     ],
+    "seen": "clipped right by div.swb-list",
     "style": {
       "display": "flex",
       "position": "static",
@@ -300,6 +307,7 @@
       18,
       18
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -342,6 +350,7 @@
       -1,
       17
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",

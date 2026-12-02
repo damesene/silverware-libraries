@@ -6,6 +6,7 @@
       640,
       600
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -48,6 +49,7 @@
       -1,
       22
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -90,6 +92,7 @@
       26,
       26
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -132,6 +135,7 @@
       -1,
       33
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -174,6 +178,7 @@
       -1,
       33
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -216,6 +221,7 @@
       606,
       836
     ],
+    "seen": "clipped bottom by the window; clipped bottom by div.swa-dialog-body; clipped bottom by div.swa-dialog.swa-settings-window",
     "style": {
       "display": "flex",
       "position": "static",
@@ -258,6 +264,7 @@
       638,
       450
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -300,6 +307,7 @@
       -1,
       30
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -342,6 +350,7 @@
       -1,
       17
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -384,6 +393,7 @@
       76,
       21
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -426,6 +436,7 @@
       -1,
       17
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -468,6 +479,7 @@
       600,
       40
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -510,6 +522,7 @@
       308,
       23
     ],
+    "seen": "clipped bottom by the window; clipped bottom by div.swa-dialog-body; clipped bottom by div.swa-dialog.swa-settings-window",
     "style": {
       "display": "block",
       "position": "static",
@@ -552,6 +565,7 @@
       -1,
       27
     ],
+    "seen": "clipped bottom by the window; clipped bottom by div.swa-dialog-body; clipped bottom by div.swa-dialog.swa-settings-window",
     "style": {
       "display": "block",
       "position": "static",
@@ -594,6 +608,7 @@
       442,
       0
     ],
+    "seen": "hidden (no size)",
     "style": {
       "display": "block",
       "position": "static",
@@ -636,6 +651,7 @@
       -1,
       31
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -678,6 +694,7 @@
       -1,
       31
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",

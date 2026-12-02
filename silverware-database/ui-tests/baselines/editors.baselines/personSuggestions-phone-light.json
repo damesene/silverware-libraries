@@ -6,6 +6,7 @@
       166,
       60
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "fixed",
@@ -48,6 +49,7 @@
       -1,
       26
     ],
+    "seen": "seen",
     "style": {
       "display": "list-item",
       "position": "static",

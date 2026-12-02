@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { devices, expect, type Locator, type Page, test, type TestDetails } from "@playwright/test";
-import { asKept, same, TOLERANCE, within } from "./ui-test-compare.ts";
+import { same, TOLERANCE, within } from "./ui-test-compare.ts";
 import { seenOf } from "./ui-test-seen.ts";
 
 // What an element's attributes say that a user, a theme or an assistive technology sees: kept with their values
@@ -200,7 +200,7 @@ export async function settledLook(page: Page, target: Locator, parts: Readonly<R
  * The value against the baseline of this name kept beside the spec: equal (boxes within a pixel), or, where
  * `SW_BASELINES=update`, written where it is not (a baseline within its tolerance left as it is, and a number within
  * it kept as it was, so a pixel's jitter makes no diff). A baseline missing fails a run that checks: none is made by
- * one. A baseline written before a key of a part's look was added is checked without it until written anew (`asKept`)
+ * one
  */
 export async function expectBaseline(name: string, value: unknown): Promise<void> {
   const spec = test.info().file;
@@ -214,9 +214,8 @@ export async function expectBaseline(name: string, value: unknown): Promise<void
     return;
   }
   expect(kept !== undefined, `the baseline ${file} (written by SW_BASELINES=update)`).toBe(true);
-  const checked = asKept(value, kept);
   // (Exact where not equal: the diff shown)
-  if (!same(checked, kept)) expect(checked, `the baseline ${name}`).toEqual(kept);
+  if (!same(value, kept)) expect(value, `the baseline ${name}`).toEqual(kept);
 }
 
 /**

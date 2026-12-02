@@ -6,6 +6,7 @@
       342,
       208
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "absolute",
@@ -48,6 +49,7 @@
       340,
       21
     ],
+    "seen": "seen",
     "style": {
       "display": "flex",
       "position": "static",
@@ -90,6 +92,7 @@
       -1,
       15
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -132,6 +135,7 @@
       -1,
       26
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -174,6 +178,7 @@
       168,
       32
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -216,6 +221,7 @@
       36,
       36
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",

@@ -6,6 +6,7 @@
       372,
       658
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -48,6 +49,7 @@
       53,
       69
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -90,6 +92,7 @@
       53,
       69
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -132,6 +135,7 @@
       49,
       5
     ],
+    "seen": "covered not read (pointer-events: none)",
     "style": {
       "display": "block",
       "position": "relative",

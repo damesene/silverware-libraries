@@ -6,6 +6,7 @@
       600,
       103
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "fixed",

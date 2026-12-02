@@ -6,6 +6,7 @@
       752,
       952
     ],
+    "seen": "clipped bottom by the window; clipped bottom by div.cm-scroller",
     "style": {
       "display": "block",
       "position": "static",
@@ -48,6 +49,7 @@
       107,
       139
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "static",
@@ -90,6 +92,7 @@
       107,
       139
     ],
+    "seen": "clipped bottom by the window; clipped bottom by div.cm-scroller; covered by div.swd-cal-item",
     "style": {
       "display": "block",
       "position": "static",
@@ -132,6 +135,7 @@
       99,
       49
     ],
+    "seen": "seen",
     "style": {
       "display": "block",
       "position": "relative",

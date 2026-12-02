@@ -1718,6 +1718,11 @@ Editor 3). The rest of the plan leans on this step.
   7. **Menus** (from shared/popupmenu.ts): at an anchor, flipped at the window's edges, a sheet on a phone, submenus,
      one open across plugins, closed by a press beside or Esc; entries `MenuEntry` drawn by shared/menu.ts' markup
      (`menuslots.ts` stays). Unit tests.
+     Done (2026-12-02): silverware-core/src/ui/menu.tsx (`overlays.menu`, `overlays.opensMenu`, `overlays.prefersSheet`;
+     `Menu`'s `show` for a submenu, `close`), placed as shared/popupmenu.ts places (under an element, its right edge by
+     the element's; a point; flipped, held in, scrolled) or as a sheet; unit tests src/ui/menu.test.tsx (the markup in
+     the plugin's box on top, an entry run after the close, `closesOnRun`, one open across plugins, Esc, a press beside
+     and on the anchor, ×, the places, a submenu, a companion, `opensMenu`). Decisions 14 and 15 below.
   8. **Side panels**: the frame at `page.editor.sheetArea()`, the whole view on a phone, its width dragged or keyed
      and kept by its kind, Esc and a press beside; a second on top of the first, Esc or its back takes it off; the
      frame's CSS a template, shared/sidepanel.css. Unit tests.
@@ -1813,6 +1818,15 @@ Editor 3). The rest of the plan leans on this step.
       the peek's way back), each page's size, subtitle's font and body's padding left its own; (b) one page's rules
       whole, sizes too: every other plugin's dialogs would change size in step 7. **(a)**; step 7 sets each page's
       block and checks its baselines.
+  14. "A sheet on a phone" for menus. Weighed: (a) the caller asks (`sheet`), with `prefersSheet(win)` (a window 600 px
+      wide at most, a coarse pointer) to ask by: today no menu of `showPopup`'s is a sheet, Silverware Toolbar docks
+      its own on a phone, so step 7 moves each without a look changed unless it asks; (b) every menu a sheet on a phone
+      by the core: every phone baseline of a menu changes at once in step 7, the user's decision. **(a)**; the sheet's
+      class `<base>-popup-sheet` is new, its look the plugin's page's.
+  15. A menu's entries and how they run. Weighed: (a) `MenuEntry` (shared/menu.ts) as the plan says, every run closing
+      the menu first (shared/popupmenu.ts' rule), `closesOnRun: false` for a menu shown anew by its caller (a segmented
+      row's `keepsOpen`, a submenu); `PopupMenu`'s sections stay the callers' until step 7 turns them into entries; (b)
+      `PopupMenu` taken by the core too: two shapes of one thing in the core's API for good. **(a)**.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

@@ -1,13 +1,15 @@
 // The overlays (docs/silverware-core.md, *Services* C), one stack per window for every plugin: what is laid over the
 // page and closed again (src/ui/stack.ts), the marks every plugin knows followed as signals (src/ui/marks.ts), and
-// what the core draws in it: dialogs (src/ui/dialog.tsx).
+// what the core draws in it: dialogs (src/ui/dialog.tsx), menus (src/ui/menu.tsx).
 import { type DialogLook, Dialogs } from "./ui/dialog.tsx";
 import { marks } from "./ui/marks.ts";
+import { opensMenu, prefersSheet, showMenu } from "./ui/menu.tsx";
 import { stack } from "./ui/stack.ts";
 
 export type { Overlay, OverlayKind, OverlayOptions } from "./ui/stack.ts";
 export type { Dialog, DialogLook, DialogOptions } from "./ui/dialog.tsx";
 export type { Content } from "./ui/mount.tsx";
+export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./ui/menu.tsx";
 
 /** The overlays, one stack per window */
 export const overlays = {
@@ -25,6 +27,12 @@ export const overlays = {
   sidePanel: marks.sidePanel,
   /** A caller's dialogs, drawn by the core in its look (classes by its base, as shared/dialog.ts drew them), laid in the stack */
   dialogs: (doc: Document, look: DialogLook): Dialogs => new Dialogs(doc, look),
+  /** A menu at an anchor (an element, a point) or as a sheet, its entries drawn by shared/menu.ts' markup; one open across plugins */
+  menu: showMenu,
+  /** An element opening a menu as it is pressed (a second press closing it) */
+  opensMenu,
+  /** Whether a menu would better be a sheet on this window (a phone) */
+  prefersSheet,
 };
 
 export { Dialogs };

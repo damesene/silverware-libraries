@@ -1,0 +1,197 @@
+// A menu over the page (docs/silverware-core.md, *Services* C, from shared/popupmenu.ts, which the plugins leave in
+// step 7), laid in the overlays' stack: its entries data (`MenuEntry`), drawn by shared/menu.ts' markup with the
+// caller's base (`<base>-menu-item`…), in a box of the plugin's own look (`<base>-popup <base>-menu`, its style page
+// placing and drawing it). Opened at an anchor (an element: under it, its right edge by the element's; a point: there),
+// flipped over it where it has no room under it and has above, else as low as it fits, scrolled where taller than the
+// part of the window seen (an on-screen keyboard's room out); or, as the caller asks (a phone), a sheet along the seen
+// window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open. Closed by a
+// press beside it (not on what opened it), Esc wherever the focus is, its ×, or an entry run (before it runs); a
+// submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The focus goes into it as it opens
+// and back to what had it as it closes (the stack's).
+import { focusMenu, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
+import { layerVariable } from "../../../shared/layers.ts";
+import { overWindowOf } from "../../../shared/overwindow.ts";
+import { COMPANION_ATTRIBUTE, inCompanion } from "../../../shared/editor.ts";
+import { mount } from "./mount.tsx";
+import { type Overlay, stack } from "./stack.ts";
+
+// The room a menu keeps from the window's edges where it is held in it (px)
+const MARGIN = 8;
+// The gap between a menu and the element it opened under
+const GAP = 4;
+
+/** Where a menu opens: under an element, or at a point of the window (a context menu) */
+export type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
+
+/** What a menu shows: its title and entries, a way back where it is a submenu, its title a name to set */
+export type MenuContent = { readonly title: string; readonly entries: readonly MenuEntry[]; readonly back?: MenuBack; readonly naming?: MenuNaming };
+
+export type MenuOptions = MenuContent & {
+  readonly look: MenuLook;
+  readonly at: MenuAnchor;
+  /** A sheet along the bottom of the window seen, not by its anchor (a phone) */
+  readonly sheet?: boolean;
+  /** Whether an entry run closes it first (default); false: the caller shows it anew, or closes it */
+  readonly closesOnRun?: boolean;
+  /** Elements a press in is not beside it, beyond its anchor */
+  readonly keeps?: readonly Node[];
+  /** Told once it is closed, whichever way */
+  readonly closed?: () => void;
+};
+
+/** A menu open */
+export type Menu = {
+  readonly element: HTMLElement;
+  readonly isOpen: boolean;
+  /** Its content replaced (a submenu in its place, or back), placed again and focused */
+  show(content: MenuContent): void;
+  close(): void;
+};
+
+// The one menu open across plugins
+let openMenu: Menu | undefined;
+
+const isElement = (at: MenuAnchor): at is HTMLElement => typeof (at as Partial<HTMLElement>).getBoundingClientRect === "function";
+
+/** Whether a menu on this window would better be a sheet: a narrow window with a coarse pointer (a phone) */
+export function prefersSheet(win: Window): boolean {
+  return !!win.matchMedia?.("(max-width: 600px) and (pointer: coarse)").matches;
+}
+
+/** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
+export function showMenu(doc: Document, options: MenuOptions): Menu {
+  openMenu?.close();
+  const { look, at } = options;
+  const base = look.base;
+  let holder: HTMLElement | null = null;
+  const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${base}-popup ${base}-menu${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
+  const box = holder!;
+  // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
+  // keeps the field's surface (until step 6's rule (d), its opener)
+  const anchorElement = isElement(at) ? at : undefined;
+  const inShadow = !!anchorElement && anchorElement.getRootNode() !== doc;
+  if (anchorElement && (inShadow || inCompanion(anchorElement))) box.setAttribute(COMPANION_ATTRIBUTE, "");
+  // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
+  // as its own panels are
+  const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
+  if (host && overWindowOf(host) && !stack.at(host)) box.style.zIndex = `calc(var(${layerVariable("sheetPanel")}) + 1)`;
+  let overlay: Overlay;
+  const close = () => overlay.close();
+  const draw = (content: MenuContent) => {
+    const entries = options.closesOnRun === false ? content.entries : wrapRuns(content.entries, (run) => () => (close(), run()));
+    const naming = options.closesOnRun === false ? content.naming : namingThatCloses(content.naming, close);
+    const rendered = renderMenu(doc, look, content.title, entries, content.back, naming);
+    onMenuClose(rendered, look, close);
+    box.replaceChildren(rendered);
+    return rendered;
+  };
+  const rendered = draw(options);
+  overlay = stack.open(box, {
+    kind: "menu",
+    escapeAnywhere: true,
+    keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
+    closed: () => {
+      mounted.unmount();
+      if (openMenu === menu) openMenu = undefined;
+      options.closed?.();
+    },
+  });
+  place(doc, box, at, !!options.sheet);
+  focusMenu(rendered, look);
+  const menu: Menu = {
+    element: box,
+    get isOpen() {
+      return overlay.isOpen;
+    },
+    show: (content) => {
+      if (!overlay.isOpen) return;
+      const shown = draw(content);
+      place(doc, box, at, !!options.sheet);
+      focusMenu(shown, look);
+    },
+    close,
+  };
+  openMenu = menu;
+  return menu;
+}
+
+/** A menu's box placed in the window: by its anchor (flipped, held in, scrolled), or as a sheet along the bottom */
+function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean): void {
+  const win = doc.defaultView;
+  const windowWidth = win?.innerWidth ?? Infinity;
+  const seenTop = win?.visualViewport?.offsetTop ?? 0;
+  const seenHeight = win?.visualViewport?.height ?? win?.innerHeight ?? Infinity;
+  const room = seenHeight - 2 * MARGIN;
+  box.style.maxHeight = "";
+  box.style.overflowY = "";
+  if (sheet) {
+    box.style.left = `${MARGIN}px`;
+    if (Number.isFinite(windowWidth)) box.style.width = `${windowWidth - 2 * MARGIN}px`;
+    if (box.getBoundingClientRect().height > room) {
+      box.style.maxHeight = `${room}px`;
+      box.style.overflowY = "auto";
+    }
+    box.style.top = `${seenTop + seenHeight - MARGIN - box.getBoundingClientRect().height}px`;
+    return;
+  }
+  const anchor = isElement(at) ? at.getBoundingClientRect() : { top: at.y, bottom: at.y, left: at.x, right: at.x };
+  box.style.top = `${anchor.bottom + (isElement(at) ? GAP : 0)}px`;
+  // (Its right edge by what opened it, a point its left; all of it in the window: as wide as it is drawn)
+  if (Number.isFinite(windowWidth)) box.style.maxWidth = `${windowWidth - 2 * MARGIN}px`;
+  box.style.left = `${MARGIN}px`;
+  const width = box.getBoundingClientRect().width || 220;
+  const wanted = isElement(at) ? anchor.right - width : anchor.left;
+  box.style.left = `${Math.max(MARGIN, Math.min(wanted, windowWidth - width - MARGIN))}px`;
+  if (box.getBoundingClientRect().height > room) {
+    box.style.maxHeight = `${room}px`;
+    box.style.overflowY = "auto";
+  }
+  const height = box.getBoundingClientRect().height;
+  const bottom = seenTop + seenHeight;
+  const gap = isElement(at) ? GAP : 0;
+  if (anchor.bottom + gap + height > bottom) {
+    const above = anchor.top - gap - height;
+    box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+  }
+}
+
+/**
+ * An element opening a menu as it is pressed, the menu made then; closed by a press beside it, Esc, or a second press;
+ * all of it gone as `signal` aborts. What the element is in (a link SilverBullet follows, an editor moving its cursor)
+ * does not get the press
+ */
+export function opensMenu(doc: Document, trigger: HTMLElement, menu: () => Omit<MenuOptions, "at" | "closed">, signal?: AbortSignal): void {
+  trigger.setAttribute("aria-haspopup", "menu");
+  trigger.setAttribute("aria-expanded", "false");
+  let open: Menu | undefined;
+  const hold = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const toggle = () => {
+    if (open?.isOpen) return open.close();
+    open = showMenu(doc, {
+      ...menu(),
+      at: trigger,
+      closed: () => {
+        open = undefined;
+        trigger.setAttribute("aria-expanded", "false");
+      },
+    });
+    trigger.setAttribute("aria-expanded", "true");
+  };
+  const pressed = (event: Event) => {
+    hold(event);
+    toggle();
+  };
+  trigger.addEventListener("mousedown", hold, { signal });
+  trigger.addEventListener("pointerdown", (event) => event.stopPropagation(), { signal });
+  trigger.addEventListener("click", pressed, { signal });
+  // A finger: SilverBullet follows a link as a touch on it ends (its LinkWidget's touchend), before any click: the touch
+  // ending on the trigger is the trigger's; one that moved is a scroll, left to what it is in
+  let moved = false;
+  trigger.addEventListener("touchstart", () => void (moved = false), { signal, passive: true });
+  trigger.addEventListener("touchmove", () => void (moved = true), { signal, passive: true });
+  trigger.addEventListener("touchend", (event) => void (moved || pressed(event)), { signal });
+  signal?.addEventListener("abort", () => open?.close());
+}

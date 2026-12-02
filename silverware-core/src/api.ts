@@ -103,3 +103,10 @@ export { type Overlay, type OverlayKind, type OverlayOptions, overlays } from ".
  * @since 1.0
  */
 export { type Content, type Dialog, type DialogLook, type DialogOptions, Dialogs } from "./overlays.ts";
+
+/**
+ * The menus the core draws (src/ui/menu.tsx), through `overlays.menu` and `overlays.opensMenu`: entries `MenuEntry` of
+ * shared/menu.ts, at an anchor or as a sheet, one open across plugins
+ * @since 1.0
+ */
+export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./overlays.ts";

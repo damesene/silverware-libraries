@@ -270,7 +270,7 @@ function apart(node: Node, companions = true): boolean {
 function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  return !apart(node, fieldsOwn(entry) || focusInShadowOrCompanion(entry, node));
+  return !apart(node, fieldsOwn(entry) || focusInFieldInside(entry, node));
 }
 
 /**
@@ -278,7 +278,7 @@ function besideTop(entry: Entry, node: Node): boolean {
  * database's peek's editor, which the toolbar acts on). The editing surfaces know the fields, but they import the
  * stack, so it reads the field's marks alone, as `fieldsOwn` does
  */
-function focusInShadowOrCompanion(entry: Entry, node: Node): boolean {
+function focusInFieldInside(entry: Entry, node: Node): boolean {
   const doc = node.ownerDocument;
   const active = doc ? deepActiveElement(doc) : null;
   if (!active || !inEntry(entry, active)) return false;

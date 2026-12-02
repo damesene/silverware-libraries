@@ -23,6 +23,8 @@ import { type Overlay, stack } from "./stack.ts";
 const MARGIN = 8;
 // The gap between a menu and the element it opened under
 const GAP = 4;
+// The least room a menu takes under the host's bar; less (a window made short by a keyboard or a zoom): over the bar
+const MIN_ROOM = 120;
 
 /** A box of the window (px): what a menu opens by where its caller measures it (a grip's box, kept by its cell) */
 export type MenuBox = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
@@ -310,11 +312,14 @@ function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolea
   const anchor: MenuBox = isElement(at) ? at.getBoundingClientRect() : point ? { top: at.y, bottom: at.y, left: at.x, right: at.x } : at;
   const right = !point && placement.side === "right";
   const gap = point ? 0 : GAP;
-  // (Never over the host's bar above its editor's area, where the anchor is in that area: SilverBullet's top bar)
+  // (Never over the host's bar above its editor's area, where any of the anchor is in that area, one partly scrolled
+  // under the bar too: SilverBullet's top bar; but where the room under the bar is too short for a menu to be used, a
+  // window made short by a keyboard or a zoom, over the bar rather than unusable: step 7's decision 20)
   const editorTop = page.editor.rect()?.top;
-  const top = editorTop !== undefined && anchor.top >= editorTop ? Math.max(seenTop, editorTop) : seenTop;
+  const underBar = editorTop !== undefined && anchor.bottom > editorTop ? Math.max(seenTop, editorTop) : seenTop;
+  const top = bottom - underBar - 2 * MARGIN >= MIN_ROOM ? underBar : seenTop;
   // (The room it may take: from there to the window's bottom, so a tall menu scrolls rather than spill past either)
-  const room = bottom - top - 2 * MARGIN;
+  const room = Math.max(0, bottom - top - 2 * MARGIN);
   box.style.top = `${right ? Math.max(anchor.top, top + MARGIN) : anchor.bottom + gap}px`;
   // (All of it in the window: as wide as it is drawn, at most its own most, its style page's)
   box.style.maxWidth = "";
@@ -353,15 +358,18 @@ function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolea
   const above = anchor.top - gap - height;
   const under = anchor.bottom + gap;
   // (Over it where asked and there is room, or under it where there is none there and is under it)
-  if (!point && placement.side === "above" && (above >= top || under + height > bottom)) {
-    box.style.top = `${above >= top ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
+  // (Each side held MARGIN from the window's edges and the bar, as where it fits neither)
+  const fitsAbove = above >= top + MARGIN;
+  const fitsUnder = under + height <= bottom - MARGIN;
+  if (!point && placement.side === "above" && (fitsAbove || !fitsUnder)) {
+    box.style.top = `${fitsAbove ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
     return;
   }
   if (!point && placement.side === "above") {
     box.style.top = `${under}px`;
     return;
   }
-  if (under + height > bottom) box.style.top = `${above >= top ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
+  if (!fitsUnder) box.style.top = `${fitsAbove ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
 }
 
 /**

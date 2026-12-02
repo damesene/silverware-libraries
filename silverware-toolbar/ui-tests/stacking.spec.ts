@@ -1,6 +1,7 @@
 // What Silverware Toolbar lays over the page (docs/silverware-core-work.md, step S, item 3): its bar by a selection,
-// Turn into's list, the popup of every action, an action's panel, each on top whole (what the document has at its middle and corners, not
-// visibility alone), Esc closing the top one alone. Over other plugins' surfaces: cross-plugin/ui-tests/stacking.
+// Turn into's list, the popup of every action, an action's panel, and (step 6's first task) the settings, each on top
+// whole (what the document has at its middle and corners, not visibility alone), Esc closing the top one alone. Over
+// other plugins' surfaces: cross-plugin/ui-tests/stacking.
 import { bar, barButton, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, popup, select, selected, test } from "./helpers.ts";
 
 test("its bar and the popup of every action, each on top whole; Esc closes the popup alone, the bar kept", async ({ page }) => {
@@ -44,4 +45,17 @@ test("Turn into's list on top whole; Esc closes it alone, the bar kept (known: t
   // (The state settled, not one read: the selection still held, then the bar by it)
   await expect.poll(() => selected(page), { timeout: 5_000 }).toBe("Plain paragraph one.\nPlain paragraph two");
   await expect(bar(page)).toBeVisible({ timeout: 5_000 });
+});
+
+test("the settings on top whole; Esc closes them, the selection kept", async ({ page }) => {
+  await select(page, "some text");
+  await barButton(page, "actions.more").click();
+  await popup(page).locator(".swb-search-field").fill("settings");
+  await popup(page).locator('.swb-popup-tool[data-swb-action="actions.settings"]').click();
+  const settings = page.locator(".swb-settings");
+  await expect(settings.locator('[role="tab"][aria-selected="true"]')).toBeVisible();
+  expect(await onTopAt(settings)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect.poll(() => selected(page)).toBe("some text");
 });

@@ -7,7 +7,7 @@
 // of them. A file of the web may be linked at its address instead of kept in the space (*Link*, the default, or *Save a
 // copy*; one too large for the space linked alone).
 // Nothing is written here: the rows chosen are given back, the host writes them. The host gives what is known of a file's type and draws it (src/decorate.ts' `drawSample`).
-import type { Dialogs } from "../../../shared/dialog.ts";
+import type { Dialogs } from "silverware-core";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { el } from "../../../shared/elements.ts";
 import { suggestionList } from "../../../shared/suggest.ts";

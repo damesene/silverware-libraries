@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { Dialogs } from "../../../shared/dialog.ts";
+import { overlays } from "silverware-core";
 import { DIALOG_LOOK } from "./dialoglook.ts";
 import { openRenameDialog, type RenameResult } from "./renamedialog.ts";
 
@@ -9,7 +9,7 @@ afterEach(() => document.body.replaceChildren());
 describe("the Rename dialog", () => {
   it("gives a file of the web a title alone, said why; Esc gives nothing back", async () => {
     const given: (RenameResult | undefined)[] = [];
-    const dialogs = new Dialogs(document, DIALOG_LOOK);
+    const dialogs = overlays.dialogs(document, DIALOG_LOOK);
     openRenameDialog(document, dialogs, { of: "embed", title: "", untitled: "cat.png", why: "A file of the web: its name is the site's." }, (result) => given.push(result));
     const dialog = document.querySelector<HTMLElement>(".swa-rename-window")!;
     expect(dialog.querySelector('input[aria-label="File name"]')).toBeNull();

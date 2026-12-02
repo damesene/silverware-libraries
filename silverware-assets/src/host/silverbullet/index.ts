@@ -4,7 +4,7 @@
 // (handed over by the init page): a medium's width by its handle (a provider registered, shared/layout.ts), what its
 // grids draw outside the editor (shared/rendered.ts).
 import { layoutOf } from "../../../../shared/layout.ts";
-import { host as coreHost, type Host } from "silverware-core";
+import { host as coreHost, type Dialogs, type Host, overlays } from "silverware-core";
 import { bridgeOf, type OwnBridge } from "./bridgeof.ts";
 import type { AddedFile, Assets, FilesPlace, GivenFiles } from "../../../../shared/assets.ts";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
@@ -22,7 +22,6 @@ import { SILVERBULLET_SYNTAX_PAGE, SYNTAX_OPTION } from "./syntaxmode.ts";
 import { assetProvider } from "../../provider.ts";
 import { mediaTabs } from "../../ui/mediatab.ts";
 import { markdownTab, SettingsWindow } from "../../ui/settingswindow.ts";
-import { Dialogs } from "../../../../shared/dialog.ts";
 import type { EditingSurface } from "../../../../shared/editor.ts";
 import { folderOf, webNameOf, webUrlOf } from "../../core/insert.ts";
 import { fieldAt, insertChosen, type InsertTarget, uploadBy, watchInserts, writeChosen } from "./insert.ts";
@@ -139,7 +138,7 @@ async function openDialog(
   if (!bridge || !drawing) return false;
   const settings = heldOr(readAssetSettings(bridge.getConfig ? await bridge.getConfig(ASSETS_PATH, undefined) : undefined).settings);
   const mib = Number(bridge.getConfig ? await bridge.getConfig("maximumDocumentSize", MAX_DOCUMENT_MIB) : MAX_DOCUMENT_MIB) || MAX_DOCUMENT_MIB;
-  insertDialogs ??= new Dialogs(document, DIALOG_LOOK);
+  insertDialogs ??= overlays.dialogs(document, DIALOG_LOOK);
   openInsertDialog(
     document,
     insertDialogs,

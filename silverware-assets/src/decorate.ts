@@ -23,7 +23,7 @@ import { CONTENT_SCALE, scaledPx } from "../../shared/contentscale.ts";
 import { hasPlainMedium, plainMedium } from "./ui/plainmedium.ts";
 import type { InsertType } from "./ui/insertdialog.ts";
 import type { SheetArea } from "../../shared/sheetarea.ts";
-import { Dialogs } from "../../shared/dialog.ts";
+import { type Dialogs, overlays } from "silverware-core";
 import { DIALOG_LOOK } from "./ui/dialoglook.ts";
 import { openRenameDialog } from "./ui/renamedialog.ts";
 
@@ -394,7 +394,7 @@ export class AssetDecorator {
   /** Its dialogs (Rename), made as the first opens */
   private dialogsMade?: Dialogs;
   private get dialogs(): Dialogs {
-    return (this.dialogsMade ??= new Dialogs(this.doc, DIALOG_LOOK));
+    return (this.dialogsMade ??= overlays.dialogs(this.doc, DIALOG_LOOK));
   }
 
   /**

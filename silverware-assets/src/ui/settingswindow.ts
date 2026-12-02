@@ -1,7 +1,7 @@
 // Silverware Assets' settings window ("Silverware Assets: Settings"): its tabs (Files, Appearance: ui/mediatab.ts;
 // Markdown: what changes SilverBullet's own behaviour, its plain markdown view), saved together on Save. Cancel closes without asking; Esc, × or a press beside it ask where changes would be lost. The
-// shared dialog and tabs (shared/), classes `swa-dialog-*`.
-import { Dialogs } from "../../../shared/dialog.ts";
+// dialog Silverware Core draws, shared tabs (shared/), classes `swa-dialog-*`.
+import { type Dialogs, overlays } from "silverware-core";
 import { el } from "../../../shared/elements.ts";
 import { tabs } from "../../../shared/tabs.ts";
 import type { SyntaxModeSettings } from "../model/settings.ts";
@@ -58,7 +58,7 @@ export class SettingsWindow {
   private readonly dialogs: Dialogs;
 
   constructor(private readonly doc: Document) {
-    this.dialogs = new Dialogs(doc, { base: BASE, closeIcon: CLOSE_ICON });
+    this.dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: CLOSE_ICON });
   }
 
   open(list: readonly SettingsTab[], store: SettingsWindowStore): void {

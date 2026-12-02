@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { beyondOverlays, overlayNames } from "../../scripts/coreoverlays.ts";
 import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
@@ -95,19 +96,9 @@ describe("isolation", () => {
   // dialog, a menu: host-free, one stack per window) are the UI's to draw by, nothing else of it
   it("reads Silverware Core in the app, the widgets' layout and the host alone, the UI its overlays", () => {
     for (const [file, list] of [...of("model"), ...of("core"), ...of("grid/model"), ...of("grid/core")]) expect(list.filter((path) => path === "silverware-core"), file).toEqual([]);
-    // (The names the core's public module gives of its overlays, src/overlays.ts)
-    const api = readFileSync(join(SRC, "..", "..", "silverware-core", "src", "api.ts"), "utf8");
-    const overlays = new Set([...api.matchAll(/^export (?:type )?\{([^}]*)\} from "\.\/overlays\.ts"/gm)].flatMap(([, names]) => names!.split(",").map((name) => name.trim().replace(/^type\s+/, "")).filter(Boolean)));
+    const overlays = overlayNames();
     expect(overlays).toContain("overlays");
-    for (const [file, list] of [...of("ui"), ...of("grid/ui")]) {
-      if (!list.includes("silverware-core")) continue;
-      const text = readFileSync(join(SRC, file), "utf8");
-      const named = [...text.matchAll(/^import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']silverware-core["']/gm)].flatMap(([, names]) => names!.split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean));
-      // (Every import of the core by name: a whole module or a default one is none of its overlays)
-      expect(named.length, file).toBeGreaterThan(0);
-      expect(text.match(/^import[^"']*["']silverware-core["']/gm)?.length, file).toBe(text.match(/^import\s+(?:type\s+)?\{[^}]*\}\s*from\s*["']silverware-core["']/gm)?.length);
-      expect(named.filter((name) => !overlays.has(name)), file).toEqual([]);
-    }
+    for (const [file] of [...of("ui"), ...of("grid/ui")]) expect(beyondOverlays(readFileSync(join(SRC, file), "utf8"), overlays), file).toEqual([]);
   });
 
   it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {

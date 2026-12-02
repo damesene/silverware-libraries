@@ -3,7 +3,7 @@
 // for whoever wants both alike. The name's folder and extension are shown, not edited. A file of the web, or one not
 // renamed here (in another plugin's field), has a title alone. What is written, and how, is the caller's: the dialog
 // gives back what was chosen.
-import type { Dialogs } from "../../../shared/dialog.ts";
+import type { Dialogs } from "silverware-core";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { el } from "../../../shared/elements.ts";
 import { fileNameOfTitle, pathParts, takenBy, validateFileName, validateTitle } from "../core/rename.ts";

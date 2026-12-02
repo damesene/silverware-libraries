@@ -3,13 +3,14 @@
 // an embed found in the text) the model and shared/'s pure parts; `builtin/` (the types and actions of its own)
 // registers through the contract alone (shared/assets.ts, and the shared contracts of panels and elements: where a panel
 // goes, that it is a side panel or over the window, how an element is made), as anyone's; `ui/` (the card, the menus, the Media tab)
-// never the host, the bridge or the page writer; `host/silverbullet/` alone knows SilverBullet, used by its own index.ts, its
+// never the host, the bridge or the page writer, of Silverware Core its overlays alone; `host/silverbullet/` alone knows SilverBullet, used by its own index.ts, its
 // binding. No other plugin's code: Silverware Layout only through its API, handed over by the init page, by the
 // contracts in shared/ (shared/layout.ts, shared/rendered.ts). And no name of SilverBullet's page in the code but
 // host/silverbullet/'s.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { beyondOverlays, overlayNames } from "../../scripts/coreoverlays.ts";
 import { preactIn } from "../../scripts/preactlayers.ts";
 
 const SRC = import.meta.dirname;
@@ -88,13 +89,19 @@ describe("isolation", () => {
     for (const [file] of of(".")) expect(readFileSync(join(SRC, file), "utf8").match(theirs)?.[0], file).toBeUndefined();
   });
 
-  // Silverware Core read by the host and the entry alone (its host, the side panel's area from its page geometry): the
-  // model and the core are pure, the built-in actions take the area from their context, the UI asks the host
-  it("reads Silverware Core in its host and its entry alone", () => {
+  // Silverware Core read by the host and the entry (its host, the side panel's area from its page geometry): the model
+  // and the core are pure, the built-in actions take the area from their context; the UI and the decorator draw by its
+  // overlays (a dialog: host-free, one stack per window), nothing else of it, asking the host for the rest
+  it("reads Silverware Core in its host and its entry, the UI and the decorator its overlays alone", () => {
     expect(of("host").flatMap(([, list]) => list)).toContain("silverware-core");
     const rootLayers = of(".").filter(([file]) => !file.includes("/") && file !== "index.ts");
     expect(rootLayers.map(([file]) => file)).toContain("decorate.ts");
-    for (const [file, list] of [...of("model"), ...of("core"), ...of("builtin"), ...of("ui"), ...rootLayers]) expect(list.filter((path) => path.startsWith("silverware-core")), file).toEqual([]);
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("builtin")]) expect(list.filter((path) => path.startsWith("silverware-core")), file).toEqual([]);
+    const overlays = overlayNames();
+    for (const [file, list] of [...of("ui"), ...rootLayers]) {
+      expect(list.filter((path) => path.startsWith("silverware-core") && path !== "silverware-core"), file).toEqual([]);
+      expect(beyondOverlays(readFileSync(join(SRC, file), "utf8"), overlays), file).toEqual([]);
+    }
   });
 
   it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {

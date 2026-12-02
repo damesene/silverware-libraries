@@ -1,6 +1,6 @@
-// How Silverware Assets' dialogs look (shared/dialog.ts): the insert dialog's, a file's Rename; the settings window has
-// its own
-import type { DialogLook } from "../../../shared/dialog.ts";
+// How Silverware Assets' dialogs look (Silverware Core's dialogs): the insert dialog's, a file's Rename; the settings
+// window has its own
+import type { DialogLook } from "silverware-core";
 
 export const DIALOG_LOOK: DialogLook = {
   base: "swa-dialog",

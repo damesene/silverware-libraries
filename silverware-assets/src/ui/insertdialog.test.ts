@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { Dialogs } from "../../../shared/dialog.ts";
+import { overlays } from "silverware-core";
 import type { View } from "../model/settings.ts";
 import { COSTLY_BYTES, type InsertChoice, type InsertDialogHost, openInsertDialog, type InsertFile } from "./insertdialog.ts";
 
-const dialogs = () => new Dialogs(document, { base: "swa-dialog", closeIcon: "×" });
+const dialogs = () => overlays.dialogs(document, { base: "swa-dialog", closeIcon: "×" });
 const fileOf = (name: string, type: string, size = 10) => new File([new Uint8Array(size)], name, { type });
 
 function host(existing: string[] = [], more: Partial<InsertDialogHost> = {}): InsertDialogHost & { drawn: [string, View][] } {

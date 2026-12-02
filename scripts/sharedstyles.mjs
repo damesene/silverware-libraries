@@ -47,11 +47,11 @@ export const SHARED_STYLES = [
     ],
   },
   {
-    // A dialog's frame (Silverware Core's dialogs): no page takes it before step 7 moves the plugins' dialogs onto the
-    // core's (docs/silverware-core-work.md, step 6, decision 2); its unit test writes it for a base
+    // A dialog's frame (Silverware Core's dialogs), each page's for the base its frames are drawn by; its unit test
+    // writes it for a base too
     template: "shared/dialog.css",
     mark: "shared-dialog",
-    pages: [],
+    pages: [{ page: "silverware-chart/silverware-chart-style.md", base: "swc-settings" }],
   },
   {
     // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 (as the dialog's)

@@ -169,6 +169,20 @@ describe("the surface focused", () => {
     loose.close();
   });
 
+  it("stays as the focus goes into an overlay opened from a companion, whichever field is focused", () => {
+    const one = field();
+    registered(one);
+    one.focus();
+    const companion = document.body.appendChild(document.createElement("button"));
+    surfaces.markCompanion(companion);
+    const dialog = document.createElement("div");
+    const input = dialog.appendChild(document.createElement("input"));
+    const opened = stack.open(dialog, { kind: "dialog", opener: companion });
+    input.focus();
+    expect([surfaces.focused.value, surfaces.keeps(input)]).toEqual([{ kind: "field", field: one }, true]);
+    opened.close();
+  });
+
   it("stays as the focus goes to nothing (a press beside, the window left)", () => {
     const one = field();
     registered(one);

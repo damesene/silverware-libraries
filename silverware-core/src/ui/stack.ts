@@ -205,7 +205,7 @@ function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
 }
 
 /** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */
-function listen(entry: () => Entry, element: HTMLElement): () => void {
+function listen(entry: () => Entry, element: HTMLElement, tab = true): () => void {
   const keep = (event: Event) => event.stopPropagation();
   const keydown = (event: KeyboardEvent) => {
     event.stopPropagation();
@@ -214,7 +214,7 @@ function listen(entry: () => Entry, element: HTMLElement): () => void {
     if (event.key === "Escape") {
       const to = escapeFor(own);
       if (to) runEscape(to, event);
-    } else if (event.key === "Tab" && own === top() && own.options.tabWithin) tabWithin(element, event);
+    } else if (tab && event.key === "Tab" && own === top() && own.options.tabWithin) tabWithin(element, event);
   };
   element.addEventListener("keydown", keydown);
   element.addEventListener("keyup", keep);
@@ -321,7 +321,8 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
     close: () => closeFrom(entry),
     adopt: (node: Node) => {
       // (Its keys the overlay's as its element's are: Esc after what has the focus there, to the top one)
-      if (!entry.adopted.has(node) && node.nodeType === 1) entry.adopted.set(node, listen(() => entry, node as HTMLElement));
+      // (Tab not kept in it: the browser moves the focus on from what floats, as before it was adopted)
+      if (!entry.adopted.has(node)) entry.adopted.set(node, node.nodeType === 1 ? listen(() => entry, node as HTMLElement, false) : () => undefined);
       return () => {
         entry.adopted.get(node)?.();
         entry.adopted.delete(node);

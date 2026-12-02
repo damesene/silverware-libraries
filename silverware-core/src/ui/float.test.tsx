@@ -196,4 +196,19 @@ describe("floating", () => {
     opened.close();
     expect(document.activeElement).toBe(outside);
   });
+
+  it("leaves Tab in what floats out of a dialog to the browser, and its keys' listening ends with it", () => {
+    const dialog = document.createElement("div");
+    const opened = stack.open(dialog, { kind: "dialog", tabWithin: true });
+    const panel = dialog.appendChild(document.createElement("div"));
+    const field = panel.appendChild(document.createElement("input"));
+    Object.defineProperty(field, "offsetParent", { get: () => document.body });
+    const back = liftOut(panel, dialog, () => {}, dialog);
+    field.focus();
+    expect(field.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }))).toBe(true);
+    back();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(opened.isOpen).toBe(true);
+    opened.close();
+  });
 });

@@ -98,7 +98,7 @@ function fieldAt(node: Node): FieldSurface | undefined {
  */
 function overlaySurface(node: Node): Surface | "companion" | undefined {
   const origin = stack.origin(node);
-  if (!origin) return undefined;
+  if (!origin?.isConnected) return undefined;
   const field = fieldAt(origin);
   if (field) return field;
   if (side?.pageOf(origin)) return PAGE;

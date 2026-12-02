@@ -1,7 +1,8 @@
 // What Silverware Assets lays over a page's files (docs/silverware-core-work.md, step S, item 3): a file's menu, the
-// side panel and a file enlarged opened from it, each on top whole (what the document has at its middle and corners,
-// not visibility alone), Esc closing the top one alone.
-import { expect, ON_TOP, onTopAt, test } from "./helpers.ts";
+// side panel and a file enlarged opened from it, and (step 6's first task) Rename…, the insert dialog, the upload's
+// progress and the settings, each on top whole (what the document has at its middle and corners, not visibility
+// alone), Esc closing the top one alone.
+import { ASSETS_SETTINGS, cursorAfter, expect, insertDialog, ON_TOP, onTopAt, runCommand, test } from "./helpers.ts";
 
 // A pixel of PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -35,4 +36,66 @@ test("a file's menu, the side panel and the file enlarged from it, each on top w
   await page.keyboard.press("Escape");
   await expect(enlarged).toHaveCount(0);
   await expect(preview).toBeVisible();
+});
+
+test("Rename… from a file's menu on top whole; Esc closes it alone, nothing written", async ({ page, space }) => {
+  const text = `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\nAfter\n`;
+  await space.open({ Page: text }, "Page", { "a.png": PNG });
+  const preview = page.locator("#sb-main [data-swa-type='image'][data-swa-view='preview']");
+  await preview.hover();
+  await preview.locator(".swa-more").click();
+  await page.locator(".swa-popup .swa-menu-item", { hasText: "Rename…" }).click();
+  const dialog = page.locator(".swa-rename-window");
+  await expect(dialog).toBeVisible();
+  expect(await onTopAt(dialog)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  expect(await space.saved("Page")).toBe(text);
+});
+
+test("the insert dialog of a file pasted, then the upload's progress, each on top whole; the dialog's Esc closes it alone, nothing written", async ({ page, space }) => {
+  const text = "# Page\n\nBefore\n\nAfter\n";
+  await space.open({ Page: text }, "Page");
+  await cursorAfter(page, "Before");
+  // (The file's write held till the progress is read: an upload over a slow network)
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/\.fs\/.*\.png$/, async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.continue();
+  });
+  const paste = () =>
+    page.locator("#sb-main .cm-content").evaluate((element, png) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], "a.png", { type: "image/png" }));
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
+    }, PNG.toString("base64"));
+  await paste();
+  await expect(insertDialog(page)).toBeVisible();
+  expect(await onTopAt(insertDialog(page))).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(insertDialog(page)).toHaveCount(0);
+  expect(await space.saved("Page")).toBe(text);
+  // Pasted again and inserted: the progress at the window's bottom right while the file is written
+  await cursorAfter(page, "Before");
+  await paste();
+  await expect(insertDialog(page)).toBeVisible();
+  await insertDialog(page).getByRole("button", { name: "Insert" }).click();
+  const progress = page.locator(".swa-upload-progress");
+  await expect(progress.locator(".swa-upload-progress-row")).toHaveAttribute("data-swa-upload", "uploading");
+  expect(await onTopAt(progress)).toEqual(ON_TOP);
+  release();
+  await expect(progress.locator(".swa-upload-progress-head")).toHaveText("Uploaded");
+  await expect.poll(() => space.saved("Page")).toContain("![[");
+});
+
+test("the settings on top whole; Esc closes them", async ({ page, space }) => {
+  await space.open({ Page: "# Page\n" }, "Page");
+  await runCommand(page, ASSETS_SETTINGS);
+  const settings = page.locator(".swa-dialog");
+  await expect(settings.locator('[role="tab"][aria-selected="true"]')).toBeVisible();
+  expect(await onTopAt(settings)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
 });

@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { render } from "preact";
+import { useRef } from "preact/hooks";
+import { act } from "preact/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { float, liftOut, useFloating, useKeptFocus } from "./float.ts";
+import { stack } from "./stack.ts";
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+/** A box as a browser would lay it out (jsdom lays nothing out), on the element itself */
+function boxed(element: HTMLElement, box: { left: number; top: number; width: number; height: number }) {
+  Object.defineProperty(element, "getBoundingClientRect", { configurable: true, value: () => new DOMRect(box.left, box.top, box.width, box.height) });
+  Object.defineProperty(element, "offsetHeight", { configurable: true, get: () => box.height });
+  Object.defineProperty(element, "offsetWidth", { configurable: true, get: () => box.width });
+}
+
+/** A place in the page with a cell, a field in it and a panel laid out of the flow under it */
+function place() {
+  document.body.innerHTML = `<div class="place" style="--x-line: red; font-size: 13px"><div class="cell"><input class="field"><div class="panel" style="position: absolute">Choices</div></div></div>`;
+  const panel = document.querySelector<HTMLElement>(".panel")!;
+  const field = document.querySelector<HTMLElement>(".field")!;
+  boxed(field, { left: 100, top: 200, width: 120, height: 20 });
+  boxed(panel, { left: 0, top: 0, width: 150, height: 100 });
+  return { panel, field, cell: document.querySelector<HTMLElement>(".cell")! };
+}
+
+const home = () => Object.assign(document.createElement("span"), { className: "home", hidden: true });
+
+describe("floating", () => {
+  it("lifts an element into the body with the look of where it came from, its keys kept from the host, told as its holder leaves", async () => {
+    const { panel, cell } = place();
+    const gone = vi.fn();
+    const back = liftOut(panel, cell, gone, cell, { look: ["--x-line"], font: true, className: "lifted" });
+    expect([panel.parentElement, panel.classList.contains("lifted"), panel.style.getPropertyValue("--x-line"), panel.style.fontSize]).toEqual([document.body, true, "red", "13px"]);
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+    panel.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    document.removeEventListener("keydown", heard);
+    expect(heard).not.toHaveBeenCalled();
+    cell.remove();
+    await vi.waitFor(() => expect(gone).toHaveBeenCalled(), { timeout: 5_000 });
+    back();
+    expect([panel.classList.contains("lifted"), panel.style.getPropertyValue("--x-line")]).toEqual([false, ""]);
+  });
+
+  it("lies over the overlay of the stack it came from", () => {
+    const dialog = document.createElement("div");
+    const opened = stack.open(dialog, { kind: "dialog" });
+    const panel = dialog.appendChild(document.createElement("div"));
+    const back = liftOut(panel, dialog, () => {}, dialog);
+    expect(panel.style.zIndex).toBe(String(opened.z + 1));
+    back();
+    expect(panel.style.zIndex).toBe("");
+    opened.close();
+  });
+
+  it("places a panel under its anchor, fixed, or over it where the room under it is short", () => {
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+    const { panel, field } = place();
+    const stop = float(panel, field, { at: "under" });
+    expect([panel.style.position, panel.style.top, panel.style.left]).toEqual(["fixed", "222px", "100px"]);
+    stop();
+    expect(panel.isConnected).toBe(false);
+    const low = place();
+    boxed(low.field, { left: 900, top: 750, width: 120, height: 20 });
+    float(low.panel, low.field, { at: "under" });
+    expect([low.panel.style.top, low.panel.style.bottom, low.panel.style.left]).toEqual(["auto", `${800 - 748}px`, `${1000 - 150 - 8}px`]);
+  });
+
+  it("leaves a panel in the flow where its page keeps it there", () => {
+    const { panel, field } = place();
+    panel.style.position = "static";
+    float(panel, field, { at: "under" });
+    expect(panel.style.position).toBe("static");
+  });
+
+  it("takes a panel out of a place into the body, a mark where it was; back beside it as the place leaves the page, gone with the mark's content", async () => {
+    const { panel, field, cell } = place();
+    float(panel, field, { at: "under", home: (from) => (from.closest(".place") ? home() : undefined), floatedClass: "floated" });
+    expect([panel.parentElement, cell.querySelector(".home")?.nextSibling, panel.classList.contains("floated")]).toEqual([document.body, null, true]);
+    // (The place taken out of the page with the mark: the panel back in it, beside the mark)
+    const placeElement = document.querySelector(".place")!;
+    placeElement.remove();
+    await vi.waitFor(() => expect(panel.parentElement).toBe(cell), { timeout: 5_000 });
+    expect(panel.previousSibling).toBe(cell.querySelector(".home"));
+    // (Its content drawn anew while it floats: the mark gone from its parent, the panel with it)
+    const again = place();
+    float(again.panel, again.field, { at: "under", home: () => home() });
+    expect(again.panel.parentElement).toBe(document.body);
+    again.cell.querySelector(".home")!.remove();
+    await vi.waitFor(() => expect(again.panel.isConnected).toBe(false), { timeout: 5_000 });
+  });
+
+  it("floats a panel drawn by Preact while both are drawn, and gives the focus back as a part goes", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    function Part() {
+      const panel = useRef<HTMLDivElement>(null);
+      const anchor = useRef<HTMLInputElement>(null);
+      const box = useRef<HTMLDivElement>(null);
+      useFloating(panel, anchor, { at: "under" });
+      useKeptFocus(box);
+      return (
+        <div ref={box}>
+          <input ref={anchor} class="anchor" />
+          <div ref={panel} class="list" style={{ position: "absolute" }} />
+        </div>
+      );
+    }
+    act(() => render(<Part />, host));
+    const list = document.querySelector<HTMLElement>(".list")!;
+    expect(list.style.position).toBe("fixed");
+    document.querySelector<HTMLElement>(".anchor")!.focus();
+    act(() => render(null, host));
+    expect(document.activeElement).toBe(outside);
+  });
+});

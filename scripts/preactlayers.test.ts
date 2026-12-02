@@ -24,6 +24,7 @@ describe("a file drawing with Preact", () => {
       "silverware-core/src/page.ts: @preact/signals",
       "silverware-core/src/surfaces.ts: @preact/signals",
       "silverware-core/src/ui/dialog.tsx: JSX",
+      "silverware-core/src/ui/float.ts: preact/hooks",
       "silverware-core/src/ui/marks.ts: @preact/signals",
       "silverware-core/src/ui/menu.tsx: JSX",
       "silverware-core/src/ui/mount.tsx: JSX",

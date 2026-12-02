@@ -1734,6 +1734,11 @@ Editor 3). The rest of the plan leans on this step.
   9. **Floating and kept focus**: `useFloating` (views/float.ts' `liftOut` and `floatPanel` with all they do: the
      mark where it came from, back into its place while CodeMirror takes the block out, closed as its holder leaves
      the page, its origin's computed variables) and `useKeptFocus`. Unit tests.
+     Done (2026-12-02): silverware-core/src/ui/float.ts (`overlays.float`, `overlays.liftOut`, `useFloating`,
+     `useKeptFocus`): views/float.ts' rules made generic (what is the database's given by its caller: the variables taken
+     along, its class, its mark, the place a mark is left in); over an overlay of the stack it came from. Unit tests
+     src/ui/float.test.tsx (the look and keys, told as its holder leaves, over a dialog, placed under and over, in the
+     flow, the mark and back beside it, gone with its content, a Preact part's and its focus). Decision 18 below.
   10. **An overlay's surface** (rule (d), the user, 2026-11-30): `surfaces.focused` stays while the focus is in an
       overlay opened from the surface, its opener its logical parent (`keeps`). Unit tests.
   11. **The core's own tests** (*Done when*): two plugins' overlays one over another (keys, focus back, press
@@ -1846,6 +1851,12 @@ Editor 3). The rest of the plan leans on this step.
       user set is not lost as each moves); (b) a key made by the core from a kind's name: every user's width set
       forgotten once in step 7. **(a)**. The whole window on a phone by the window's width (600 px), as the panels'
       pages lay it out today; Esc anywhere (Silverware Assets closes its panel by Esc in the page today).
+  18. What floats, and its mark. Weighed: (a) the caller gives what is its own (the variables taken along, its class,
+      the mark left in its place, a node it makes: the core makes no element, scripts/uiislands.test.ts' rule), the core
+      the rules (lifted, placed, followed, back in its place, gone); its z-index over the overlay of the stack it came
+      from, else its class's layer (the database's `.swd-lifted` until step 7); (b) the core making a mark of its own
+      class: an element made outside Preact, and the database's views' selector changed. **(a)**. `float` is not an
+      overlay of the stack (no Esc, no press beside): what it belongs to (a field, a cell's editing) closes it.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

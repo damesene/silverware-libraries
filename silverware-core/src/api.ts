@@ -118,3 +118,10 @@ export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./overlays.ts";
  * @since 1.0
  */
 export type { SidePanel, SidePanelOptions } from "./overlays.ts";
+
+/**
+ * What a part lays over the page while it is its own (src/ui/float.ts), through `overlays.float` and `overlays.liftOut`,
+ * and for a part drawn by Preact `useFloating`; `useKeptFocus`, the focus given back as a part goes
+ * @since 1.0
+ */
+export { type FloatOptions, type LiftOptions, useFloating, useKeptFocus } from "./overlays.ts";

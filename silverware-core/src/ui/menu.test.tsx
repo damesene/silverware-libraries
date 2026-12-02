@@ -166,7 +166,7 @@ describe("the core's menus", () => {
     expect([sheet.element.className, sheet.element.style.left, sheet.element.style.width, sheet.element.style.top]).toEqual(["swl-popup swl-menu swl-popup-sheet", "8px", "384px", `${300 - 8 - 120}px`]);
   });
 
-  it("are placed as their caller asks: from the anchor's left, centred under it, at its right; by a box; in its classes, its values taken from the anchor; placed again by another anchor", () => {
+  it("are placed as their caller asks: from the anchor's left, centred under it, at its right, over it; by a box; in its classes, its values taken from the anchor; placed again by another anchor", () => {
     vi.spyOn(window, "innerWidth", "get").mockReturnValue(400);
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -184,6 +184,9 @@ describe("the core's menus", () => {
     expect(placed({ placement: { align: "start" } })).toEqual(["100px", "124px"]);
     expect(placed({ placement: { align: "center" } })).toEqual(["70px", "124px"]);
     expect(placed({ placement: { side: "right" } })).toEqual(["144px", "100px"]);
+    // (Over it, from its left: a tab's; under it where no room is over it)
+    expect(placed({ placement: { side: "above", align: "start" }, at: { left: 100, top: 250, right: 140, bottom: 270 } })).toEqual(["100px", `${250 - 4 - 120}px`]);
+    expect(placed({ placement: { side: "above", align: "start" } })).toEqual(["100px", "124px"]);
     // (At its right, near the bottom: moved up to be whole in the window)
     expect(placed({ placement: { side: "right" }, at: { left: 10, top: 250, right: 30, bottom: 270 } })).toEqual(["34px", `${300 - 120 - 8}px`]);
     const classed = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, classes: "swl-floating swl-menu swl-visible", takes: ["--swl-line"] });
@@ -193,7 +196,7 @@ describe("the core's menus", () => {
     expect([classed.element.style.left, classed.element.style.top]).toEqual(["20px", "30px"]);
   });
 
-  it("follow their anchor as the page scrolls where they ask", async () => {
+  it("follow their anchor as the page scrolls where they ask, closed as it leaves the page", async () => {
     const button = anchor();
     const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, follows: true });
     shown.push(one);
@@ -202,6 +205,9 @@ describe("the core's menus", () => {
     document.body.dispatchEvent(new Event("scroll"));
     await vi.waitFor(() => expect(one.element.style.top).toBe("64px"), { timeout: 5_000 });
     expect(before).toBe("124px");
+    // (Its anchor out of the page: closed)
+    button.remove();
+    await vi.waitFor(() => expect(one.isOpen).toBe(false), { timeout: 5_000 });
   });
 
   it("close as Tab goes past their last control or Shift+Tab past their first, the focus back where it was; not within", () => {

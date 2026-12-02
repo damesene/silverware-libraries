@@ -30,11 +30,12 @@ export type MenuBox = { readonly left: number; readonly top: number; readonly ri
 export type MenuAnchor = HTMLElement | MenuBox | { readonly x: number; readonly y: number };
 
 /**
- * Where a menu lies by an element or a box: under it (`below`, the default) or at its right (`right`, its top by the
- * anchor's top); under it, which of its edges it lines up with: its right (`end`, the default), its left (`start`: a
- * picker at a bar's start), or centred under it (`center`)
+ * Where a menu lies by an element or a box: under it (`below`, the default), over it (`above`: a tab at a board's
+ * bottom), each flipped where only the other side has room, or at its right (`right`, its top by the anchor's top);
+ * under or over it, which of its edges it lines up with: its right (`end`, the default), its left (`start`: a picker
+ * at a bar's start), or centred (`center`)
  */
-export type MenuPlacement = { readonly side?: "below" | "right"; readonly align?: "end" | "start" | "center" };
+export type MenuPlacement = { readonly side?: "below" | "above" | "right"; readonly align?: "end" | "start" | "center" };
 
 /** What a menu shows: its title and entries, a way back where it is a submenu, its title a name to set */
 export type MenuContent = { readonly title: string; readonly entries: readonly MenuEntry[]; readonly back?: MenuBack; readonly naming?: MenuNaming };
@@ -54,7 +55,10 @@ export type MenuOptions = MenuContent & {
   readonly classes?: string;
   /** Properties (a plugin's variables) whose computed values its box takes from its anchor (an element), where they are set */
   readonly takes?: readonly string[];
-  /** Placed again as anything but itself scrolls or the window resizes (once a frame), its anchor followed */
+  /**
+   * Its anchor followed: placed again as anything but itself scrolls or the window resizes (once a frame), closed as
+   * its anchor (an element) leaves the page (the host drawing it anew, or taking it out of view)
+   */
   readonly follows?: boolean;
   /** Told once it is closed, whichever way */
   readonly closed?: () => void;
@@ -158,6 +162,14 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     };
     doc.addEventListener("scroll", follow, { capture: true, passive: true, signal: following.signal });
     view.addEventListener("resize", follow, { signal: following.signal });
+    // (Its anchor gone, on any change of the document while it is open: one check a change)
+    if (anchorElement && view.MutationObserver) {
+      const watched = new view.MutationObserver(() => {
+        if (!anchorElement.isConnected) close();
+      });
+      watched.observe(doc.body, { childList: true, subtree: true });
+      following.signal.addEventListener("abort", () => watched.disconnect());
+    }
   }
   let overlay: Overlay;
   const close = () => overlay.close();
@@ -302,10 +314,18 @@ function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, 
     if (anchor.top + height > bottom - MARGIN) box.style.top = `${Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
     return;
   }
-  if (anchor.bottom + gap + height > bottom) {
-    const above = anchor.top - gap - height;
+  const above = anchor.top - gap - height;
+  const under = anchor.bottom + gap;
+  // (Over it where asked and there is room, or under it where there is none there and is under it)
+  if (!point && placement.side === "above" && (above >= seenTop || under + height > bottom)) {
     box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+    return;
   }
+  if (!point && placement.side === "above") {
+    box.style.top = `${under}px`;
+    return;
+  }
+  if (under + height > bottom) box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
 }
 
 /**

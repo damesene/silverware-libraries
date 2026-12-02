@@ -182,11 +182,13 @@ export async function withSpace(page: Page, root: string, started: readonly stri
  * nothing there to hit), not taken for one covered. What lies over it there by its stacking (another plugin's control,
  * a panel of the page) shows; visibility alone would not. Each corner is read `inset` px in, or past its own rounding
  * where that is more (its computed radii, elliptical too: a point r·(1 − 1/√2) in from the corner on the larger r is
- * inside the arc; a round control's corners so too)
+ * inside the arc; a round control's corners so too). An element taking no pointer (`pointer-events: none`: a tip, a
+ * mark following the pointer) is never what the document hits; `pointerless` reads it as one that takes it, its inline
+ * `pointer-events` set for the reading alone and put back (its stacking unchanged)
  */
-export async function onTopAt(target: Locator, inset = 3): Promise<Record<string, boolean | "outside view">> {
+export async function onTopAt(target: Locator, inset = 3, { pointerless = false } = {}): Promise<Record<string, boolean | "outside view">> {
   await boxOf(target);
-  return target.evaluate((element, inset) => {
+  return target.evaluate((element, { inset, pointerless }) => {
     const box = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     // A corner's radii in px, across and down (one value both; a share of the box's width across, of its height down;
@@ -220,8 +222,15 @@ export async function onTopAt(target: Locator, inset = 3): Promise<Record<string
       return found;
     };
     const outside = (x: number, y: number) => x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight;
-    return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) => [name, outside(x, y) ? "outside view" : within(deepest(x, y))]));
-  }, inset);
+    const inline = (element as HTMLElement).style;
+    const was = [inline.getPropertyValue("pointer-events"), inline.getPropertyPriority("pointer-events")] as const;
+    if (pointerless) inline.setProperty("pointer-events", "auto", "important");
+    try {
+      return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) => [name, outside(x, y) ? "outside view" : within(deepest(x, y))]));
+    } finally {
+      if (pointerless) inline.setProperty("pointer-events", was[0], was[1]);
+    }
+  }, { inset, pointerless });
 }
 
 /** Every point `onTopAt` reads on top */

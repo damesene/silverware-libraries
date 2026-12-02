@@ -1,7 +1,13 @@
 // What Silverware Table lays over its tables (docs/silverware-core-work.md, step S, item 3): its toolbar, its menu, the
-// + inserting a row, a dialog opened from the menu, a table over the whole window, each on top whole (what the document has at its middle and
-// corners, not visibility alone), Esc closing the top one alone.
-import { bodyRows, boxOf, cell, expect, hoverCell, menu, ON_TOP, onTopAt, table, tableIcon, test } from "./helpers.ts";
+// + inserting a row, a dialog opened from the menu, a table over the whole window, and (step 6's first task) a choice
+// column's choices, a cell's popup, a formula's help, the fill's tip and the settings, each on top whole (what the
+// document has at its middle and corners, not visibility alone), Esc closing the top one alone.
+import { barAction, bodyRows, boxOf, cell, drag, editCell, expect, hoverCell, markdown, menu, ON_TOP, onTopAt, press, startingOn, table, tableIcon, test } from "./helpers.ts";
+
+// A column of choices; a cell's text too long for its column (its popup offered); a small table of numbers
+const CHOICES = startingOn(`# Choices\n\n| Task | Status #choice-status |\n|---|---|\n| A | done |\n| B | open |\n| <meta core.table columntypes.choice.status='["open","in progress","done"]'> |\n`);
+const LONG = startingOn(`# Long\n\n| Name | Note |\n|---|---|\n| Pear | ${"A note that goes on and on, much longer than the column it is in. ".repeat(4).trim()} |\n`);
+const FRUIT = startingOn("# Fruit\n\n| Name | Qty | Note |\n|---|--:|---|\n| Pear | 3 | |\n| Fig | 5 | |\n| Kiwi | 8 | |\n");
 
 test.describe("What a table lays over itself", () => {
   test("its toolbar and its menu on top whole; Esc closes the menu alone", async ({ page }) => {
@@ -59,5 +65,76 @@ test.describe("What a table lays over itself", () => {
     await expect(table(page)).toHaveClass(/swt-over-window/);
     await page.keyboard.press("Escape");
     await expect(table(page)).not.toHaveClass(/swt-over-window/);
+  });
+
+  test("a choice column's choices (shown while its cell is edited, no layer of their own) on top whole; Esc ends the editing, the list with it, its text as it was", CHOICES, async ({ page }) => {
+    await expect(bodyRows(page)).toHaveCount(2);
+    await editCell(page, cell(page, 1, 1));
+    const list = page.locator(".swt-choices");
+    await expect(list.locator(".swt-choice")).toHaveText(["open", "in progress", "done"]);
+    expect(await onTopAt(list)).toEqual(ON_TOP);
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(page.locator(".swt-cell-editor")).toHaveCount(0);
+    await expect(cell(page, 1, 1)).toHaveText("done");
+  });
+
+  test("a cell's popup over its long text on top whole; Esc closes it and the cell's editing (the popup is where the cell is edited), its text as it was", LONG, async ({ page }) => {
+    await expect(bodyRows(page)).toHaveCount(1);
+    await editCell(page, cell(page, 1, 1));
+    const expand = page.locator(".swt-expand.swt-visible");
+    await expect(expand).toBeVisible();
+    await press(page, expand);
+    const popup = page.locator(".swt-cell-popup");
+    await expect(popup).toBeVisible();
+    expect(await onTopAt(popup)).toEqual(ON_TOP);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    await expect(page.locator(".swt-cell-editor")).toHaveCount(0);
+    await expect(cell(page, 1, 1)).toHaveText(/^A note that goes on and on/);
+  });
+
+  test("a formula's help on top whole; Esc closes the names it offers alone, the cell still edited, then the help and the editing, nothing written", FRUIT, async ({ page }) => {
+    await expect(bodyRows(page)).toHaveCount(3);
+    const before = await markdown(page);
+    await editCell(page, cell(page, 1, 2));
+    await page.keyboard.type("=SU");
+    const hint = page.locator(".swt-formula-hint");
+    await expect(hint.locator(".swt-formula-choice").first()).toHaveText(/^SUBSTITUTE/);
+    // (It takes no pointer but for its names and fx: read as one that takes it)
+    expect(await onTopAt(hint, 3, { pointerless: true })).toEqual(ON_TOP);
+    await page.keyboard.press("Escape");
+    await expect(hint.locator(".swt-formula-choices")).toHaveCount(0);
+    await expect(hint).toBeVisible();
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(hint).toBeHidden();
+    await expect(page.locator(".swt-cell-editor")).toHaveCount(0);
+    expect(await markdown(page)).toBe(before);
+  });
+
+  test("the fill's tip by the pointer while the fill handle is dragged on top whole; Esc ends the drag, the tip gone", FRUIT, async ({ page }) => {
+    await expect(bodyRows(page)).toHaveCount(3);
+    await press(page, cell(page, 1, 1));
+    await drag(page, page.locator(".swt-fill-handle"), cell(page, 3, 1), { release: false });
+    const tip = page.locator(".swt-fill-tip");
+    await expect(tip).toBeVisible();
+    // (It takes no pointer: read as one that takes it)
+    expect(await onTopAt(tip, 3, { pointerless: true })).toEqual(ON_TOP);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(tip).toBeHidden();
+    await expect(page.locator(".swt-fill-edge")).toHaveCount(0);
+  });
+
+  test("the settings on top whole; Esc closes them", FRUIT, async ({ page }) => {
+    await expect(bodyRows(page)).toHaveCount(3);
+    await barAction(page, "Silverware Table settings…");
+    const settings = page.locator(".swt-settings");
+    await expect(settings).toBeVisible();
+    expect(await onTopAt(settings)).toEqual(ON_TOP);
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(table(page)).toBeVisible();
   });
 });

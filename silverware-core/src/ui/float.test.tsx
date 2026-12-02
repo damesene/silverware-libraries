@@ -177,4 +177,23 @@ describe("floating", () => {
     act(() => render(null, host));
     expect(document.activeElement).toBe(outside);
   });
+
+  it("hands Esc in what floats out of an overlay to the stack's top one, gives the focus back from it, and takes a press in it as beside the one over it", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    const dialog = document.createElement("div");
+    const opened = stack.open(dialog, { kind: "dialog" });
+    const panel = dialog.appendChild(document.createElement("div"));
+    const field = panel.appendChild(document.createElement("input"));
+    liftOut(panel, dialog, () => {}, dialog);
+    const menu = stack.open(document.createElement("div"), { kind: "menu", escapeAnywhere: true });
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect([menu.isOpen, opened.isOpen]).toEqual([false, true]);
+    const over = stack.open(document.createElement("div"), { kind: "menu" });
+    field.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect([over.isOpen, opened.isOpen]).toEqual([false, true]);
+    field.focus();
+    opened.close();
+    expect(document.activeElement).toBe(outside);
+  });
 });

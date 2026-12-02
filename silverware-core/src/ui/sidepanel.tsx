@@ -1,8 +1,8 @@
 // A side panel (docs/silverware-core.md, *Services* C: Silverware Assets' file panel, a database's peek, onto it in step
 // 7), drawn by the core in Preact and laid in the overlays' stack as a sheet: at the right of the editor's area
 // (`page.editor.rect()`, followed by `page.editor.changed`; the window's where the host gives none), the whole window
-// seen on a phone (a window `PHONE_WIDTH` wide at most, its grip doing nothing there), its width dragged by its left
-// edge, keyed (← →) or taken back to its style page's (a double click), and kept by its kind on this device
+// seen on a phone (a window `PHONE_WIDTH` wide at most, its grip doing nothing there), its width dragged by its
+// left edge, keyed (← →) or taken back to its style page's (a double click), and kept by its kind on this device
 // (`widthKey`: the browser's storage, where it keeps anything). Esc (wherever the focus is, the page's editor too)
 // closes the top one alone, and a press beside it where it asks (`closesBeside`: a database's peek; Silverware Assets'
 // panel leaves the page beside it to be used): a second panel lies on top of the first, which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the

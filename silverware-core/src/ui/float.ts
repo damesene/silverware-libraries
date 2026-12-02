@@ -180,7 +180,6 @@ export function useFloating(panel: { readonly current: HTMLElement | null }, anc
   }, []);
 }
 
-
 /**
  * The focus given back where it was as a part was drawn, as it goes (unmounted), where it is then still in the part
  * (`within`) or at nothing: a panel of a field's, an island of a plugin's own laid in its place

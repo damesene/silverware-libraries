@@ -99,8 +99,8 @@ type Entry = {
   readonly opener: Node | undefined;
   readonly unlisten: () => void;
   aside: boolean;
-  // Nodes laid elsewhere taken as its own (`adopt`)
-  readonly adopted: Set<Node>;
+  // Nodes laid elsewhere taken as its own (`adopt`), each with the end of its keys' listening
+  readonly adopted: Map<Node, () => void>;
   z: number;
   // The inline z-index the element had before the stack set its own (put back as the stack's goes), where it set one
   zBefore: string | undefined;
@@ -150,11 +150,9 @@ function order(): void {
   });
 }
 
-const deepFocus = deepActiveElement;
-
-/** The entry an element is in, none where it is in none */
 /** Whether a node is an entry's: in its element, or in a node it adopted */
-const inEntry = (entry: Entry, node: Node): boolean => composedContains(entry.overlay.element, node) || [...entry.adopted].some((one) => composedContains(one, node));
+const inEntry = (entry: Entry, node: Node): boolean => composedContains(entry.overlay.element, node) || [...entry.adopted.keys()].some((one) => composedContains(one, node));
+/** The entry a node is in, none where it is in none */
 const entryAt = (node: Node): Entry | undefined => entries.find((entry) => inEntry(entry, node));
 
 /** Esc for an entry: the top one's, or one put aside its own (its way back) */
@@ -194,7 +192,7 @@ function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
   if (stops.length === 0) return;
   const first = stops[0]!;
   const last = stops[stops.length - 1]!;
-  const active = deepFocus(element.ownerDocument);
+  const active = deepActiveElement(element.ownerDocument);
   if (!active) return;
   const focus = (stop: HTMLElement, atEnd: boolean) => ((stop.shadowRoot && stopIn(stop.shadowRoot, atEnd)) || stop).focus();
   if (event.shiftKey && composedContains(first, active)) {
@@ -322,12 +320,16 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
     },
     close: () => closeFrom(entry),
     adopt: (node: Node) => {
-      entry.adopted.add(node);
-      return () => void entry.adopted.delete(node);
+      // (Its keys the overlay's as its element's are: Esc after what has the focus there, to the top one)
+      if (!entry.adopted.has(node) && node.nodeType === 1) entry.adopted.set(node, listen(() => entry, node as HTMLElement));
+      return () => {
+        entry.adopted.get(node)?.();
+        entry.adopted.delete(node);
+      };
     },
   };
-  const focused = deepFocus(doc);
-  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(focused) : options.returnFocus, opener: (options.opener === undefined ? focused : options.opener) ?? undefined, unlisten: listen(() => entry, element), aside: false, adopted: new Set(), z: LAYERS[options.kind], zBefore: undefined };
+  const focused = deepActiveElement(doc);
+  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(focused) : options.returnFocus, opener: (options.opener === undefined ? focused : options.opener) ?? undefined, unlisten: listen(() => entry, element), aside: false, adopted: new Map(), z: LAYERS[options.kind], zBefore: undefined };
   if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
   if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
   entries.push(entry);
@@ -351,17 +353,19 @@ function closeFrom(from: Entry, byPress = false): void {
     for (const entry of closed) {
       const { element } = entry.overlay;
       const doc = element.ownerDocument;
-      const active = deepFocus(doc);
-      const focusInside = !!active && composedContains(element, active);
+      const active = deepActiveElement(doc);
+      const focusInside = !!active && inEntry(entry, active);
       const atNothing = (now: Element | null) => !now || now === doc.body;
       entry.unlisten();
+      for (const end of entry.adopted.values()) end();
+      entry.adopted.clear();
       // (Taken out as the caller gave it: its own inline z-index back)
       if (entry.zBefore !== undefined) element.style.zIndex = entry.zBefore;
       element.remove();
       const back = entry.returnFocus;
       if (back && (focusInside || atNothing(active))) {
         if (!byPress || entry.options.focusBackOnPress) back.isConnected && back.focus({ preventScroll: true });
-        else setTimeout(() => back.isConnected && atNothing(deepFocus(doc)) && back.focus({ preventScroll: true }), 0);
+        else setTimeout(() => back.isConnected && atNothing(deepActiveElement(doc)) && back.focus({ preventScroll: true }), 0);
       }
     }
     order();

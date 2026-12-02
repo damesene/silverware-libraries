@@ -220,6 +220,7 @@ describe("the core's menus", () => {
     const third = menu([menuItem({ label: "C", run: () => {} })]);
     third.close();
     dialog.close();
+    expect(first.isOpen).toBe(true);
     menu([menuItem({ label: "D", run: () => {} })]);
     expect(first.isOpen).toBe(false);
   });

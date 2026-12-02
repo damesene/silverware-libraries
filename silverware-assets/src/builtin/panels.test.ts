@@ -4,8 +4,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { type ActionContext, assetName } from "../../../shared/assets.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
-import { SIDE_PANEL_ATTRIBUTE, sidePanelOpen } from "../../../shared/sidepanel.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
 import { sidePanel, enlarged } from "./panels.ts";
+
+// Whether a side panel is marked in the document, now (Silverware Core's signal tells its end a moment later)
+const sidePanelOpen = (doc: Document) => !!doc.querySelector(`[${SIDE_PANEL_ATTRIBUTE}]`);
 
 const context = (opened: string[] = []): ActionContext => ({
   asset: { kind: "file", path: "Docs/report.pdf", url: ".fs/Docs/report.pdf" },

@@ -13,10 +13,9 @@ import { editorFontSize, inEditor, markNarrow, paneWidth, showFontSize, showPane
 import { markAlongText, TextPlacement } from "./host/textplacement.ts";
 import type { PageHost } from "./host/page.ts";
 import { DEFAULT_GUIDES, type Guide, type Settings, type TextAlign } from "./model/settings.ts";
-import { sidePanelOpen, watchSidePanel } from "../../shared/sidepanel.ts";
 import type { Width } from "./model/width.ts";
 import { FontZoom } from "./ui/fontzoom.ts";
-import { page as pageGeometry } from "silverware-core";
+import { overlays, page as pageGeometry } from "silverware-core";
 import { edgesFrom, GuideLines } from "./ui/guidelines.ts";
 import { type DialogTabPart, PageDialog, type Preview } from "./ui/pagedialog.ts";
 import { layOutWidgets, type WidgetLayout } from "./widgetlayout.ts";
@@ -149,8 +148,10 @@ export class LayoutApp {
     });
     // A side panel opened or closed: the text placed again (at the left while one is open, where so set)
     this.stopPanel?.();
-    this.panelOpen = sidePanelOpen(this.doc);
-    this.stopPanel = watchSidePanel(this.doc, (open) => {
+    // (Silverware Core's signal: told as it changes, not as the subscription starts)
+    this.panelOpen = overlays.sidePanel.peek();
+    this.stopPanel = overlays.sidePanel.subscribe((open) => {
+      if (open === this.panelOpen) return;
       this.panelOpen = open;
       this.showAlign();
     });

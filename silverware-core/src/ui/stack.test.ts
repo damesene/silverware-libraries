@@ -5,9 +5,8 @@ import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { LAYERS, layerVariable } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
-import { ENDED_MS } from "../../../shared/watchmark.ts";
 import { overlaysSideOf } from "../host/silverbullet/overlays.ts";
-import { marks } from "./marks.ts";
+import { ENDED_MS, marks } from "./marks.ts";
 import { type Overlay, type OverlayOptions, provideOverlays, stack } from "./stack.ts";
 
 const made: Overlay[] = [];

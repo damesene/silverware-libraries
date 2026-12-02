@@ -19,11 +19,11 @@
 import type { EditingSurface } from "../../../shared/editor.ts";
 import { keyMatches } from "../../../shared/keys.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
-import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
+import { overWindowOf } from "../../../shared/overwindow.ts";
 import { readShortcut, type Settings } from "../config.ts";
 import type { Own, ToolbarHost } from "../host.ts";
 import { pageDom } from "./page.ts";
-import { page, surfaces } from "silverware-core";
+import { overlays, page, surfaces } from "silverware-core";
 import { ICONS } from "../icons.ts";
 import { type Action, type ActionEditor, type Change, type Context, NO_ARGS, withArgs } from "./action.ts";
 import { Bar, type Dock, type Shown } from "./bar.ts";
@@ -163,7 +163,13 @@ export class Controller {
     this.doc.addEventListener("focusin", this.onFocus);
     this.doc.addEventListener("focusout", this.onBlur);
     this.docking.start();
-    this.stopWatchingWindow = watchOverWindow(this.doc, this.windowChanged);
+    // (Something shown over the window, Silverware Core's signal: told as it changes, not as the subscription starts)
+    let overWindow = overlays.overWindow.peek();
+    this.stopWatchingWindow = overlays.overWindow.subscribe((shown) => {
+      if (shown === overWindow) return;
+      overWindow = shown;
+      this.windowChanged(shown);
+    });
     // (A panel of the host's over the page, Silverware Core's `page.panels`, stands it back as what shows over the
     // window does: told as that changes, not on every move in the panel, a transition of its items' hover among them,
     // nor as the subscription starts: nothing has moved then)
@@ -177,7 +183,7 @@ export class Controller {
       const over = page.panels.overPage();
       if (over === panelOver) return;
       panelOver = over;
-      this.windowChanged(over || overWindowShown(this.doc));
+      this.windowChanged(over || overlays.overWindow.peek());
     });
     // Running: the style page hides the host's own toolbar by a selection meanwhile (one toolbar there, this one)
     this.doc.documentElement.setAttribute(RUNNING_ATTRIBUTE, "");
@@ -339,7 +345,7 @@ export class Controller {
    */
   private standsBack(): boolean {
     if (page.panels.overPage()) return true;
-    const over = overWindowShown(this.doc);
+    const over = overlays.overWindow.peek();
     let inside = false;
     if (over) {
       // (The field focused now, as the target reads it)

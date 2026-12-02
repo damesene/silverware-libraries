@@ -292,10 +292,11 @@ function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolea
   const windowWidth = win?.innerWidth ?? Infinity;
   const seenTop = win?.visualViewport?.offsetTop ?? 0;
   const seenHeight = win?.visualViewport?.height ?? win?.innerHeight ?? Infinity;
-  const room = seenHeight - 2 * MARGIN;
+  const bottom = seenTop + seenHeight;
   box.style.maxHeight = "";
   box.style.overflowY = "";
   if (sheet) {
+    const room = seenHeight - 2 * MARGIN;
     box.style.left = `${MARGIN}px`;
     if (Number.isFinite(windowWidth)) box.style.width = `${windowWidth - 2 * MARGIN}px`;
     if (box.getBoundingClientRect().height > room) {
@@ -312,6 +313,8 @@ function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolea
   // (Never over the host's bar above its editor's area, where the anchor is in that area: SilverBullet's top bar)
   const editorTop = page.editor.rect()?.top;
   const top = editorTop !== undefined && anchor.top >= editorTop ? Math.max(seenTop, editorTop) : seenTop;
+  // (The room it may take: from there to the window's bottom, so a tall menu scrolls rather than spill past either)
+  const room = bottom - top - 2 * MARGIN;
   box.style.top = `${right ? Math.max(anchor.top, top + MARGIN) : anchor.bottom + gap}px`;
   // (All of it in the window: as wide as it is drawn, at most its own most, its style page's)
   box.style.maxWidth = "";
@@ -342,7 +345,6 @@ function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolea
     box.style.overflowY = "auto";
   }
   const height = box.getBoundingClientRect().height;
-  const bottom = seenTop + seenHeight;
   if (right) {
     // (At its right: moved up as far as it must to be whole in the window)
     if (Math.max(anchor.top, top + MARGIN) + height > bottom - MARGIN) box.style.top = `${Math.max(top + MARGIN, bottom - height - MARGIN)}px`;

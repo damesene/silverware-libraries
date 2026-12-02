@@ -270,11 +270,15 @@ function apart(node: Node, companions = true): boolean {
 function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  return !apart(node, fieldsOwn(entry) || editsInIt(entry, node));
+  return !apart(node, fieldsOwn(entry) || focusInShadowOrCompanion(entry, node));
 }
 
-/** Whether the focus is in a field inside an overlay (a database's peek's editor: the toolbar acts on it) */
-function editsInIt(entry: Entry, node: Node): boolean {
+/**
+ * Whether the focus is in an open shadow root or a companion inside an overlay: taken as an editor's field there (a
+ * database's peek's editor, which the toolbar acts on). The editing surfaces know the fields, but they import the
+ * stack, so it reads the field's marks alone, as `fieldsOwn` does
+ */
+function focusInShadowOrCompanion(entry: Entry, node: Node): boolean {
   const doc = node.ownerDocument;
   const active = doc ? deepActiveElement(doc) : null;
   if (!active || !inEntry(entry, active)) return false;

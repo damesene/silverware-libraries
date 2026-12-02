@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { type MenuEntry, menuItem, menuSeparator } from "../../../shared/menu.ts";
 import { type Menu, opensMenu, prefersSheet, showMenu } from "./menu.tsx";
+import { providePage } from "../page.ts";
 import { stack } from "./stack.ts";
 
 const LOOK = { base: "swl" };
@@ -284,6 +285,47 @@ describe("the core's menus", () => {
       expect(document.activeElement).toBe(text);
     } finally {
       delete (window as Partial<Window>).matchMedia;
+    }
+  });
+
+  it("by an anchor in the editor's area: flipped over it, never over the host's bar above that area, a tall one scrolled within the window", () => {
+    providePage({ editorArea: { rect: () => new DOMRect(0, 50, 1200, 750), watch: () => () => {} } });
+    try {
+      vi.spyOn(window, "innerWidth", "get").mockReturnValue(1200);
+      vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+      // (The menu as tall as its content, or its max-height where one is set)
+      let tall = 760;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const height = this.classList.contains("swl-menu") ? Math.min(tall, parseFloat(this.style.maxHeight) || Infinity) : 0;
+        return { left: 0, top: 0, width: 200, height, right: 200, bottom: height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      });
+      const button = document.body.appendChild(document.createElement("button"));
+      const placed = () => {
+        const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button });
+        shown.push(one);
+        return one.element.style;
+      };
+      // Taller than the room under the bar: from the bar's edge to the window's bottom, scrolled
+      boxed(button, { left: 300, top: 400, width: 24, height: 20 });
+      const scrolled = placed();
+      expect([scrolled.top, scrolled.maxHeight, scrolled.overflowY]).toEqual(["58px", `${800 - 50 - 16}px`, "auto"]);
+      // No room under it: over it
+      tall = 200;
+      boxed(button, { left: 300, top: 700, width: 24, height: 20 });
+      expect(placed().top).toBe(`${700 - 4 - 200}px`);
+      // No room under it nor over it within the area: held under the bar, not over it
+      tall = 300;
+      boxed(button, { left: 300, top: 300, width: 24, height: 20 });
+      vi.spyOn(window, "innerHeight", "get").mockReturnValue(400);
+      const held = placed();
+      expect([held.top, held.overflowY]).toEqual([`${400 - 300 - 8}px`, ""]);
+      expect(parseFloat(held.top)).toBeGreaterThanOrEqual(50);
+      // At its right, near the area's top: not over the bar
+      const right = showMenu(document, { look: LOOK, title: "T", entries: [], at: { left: 10, top: 52, right: 30, bottom: 72 }, placement: { side: "right" } });
+      shown.push(right);
+      expect(parseFloat(right.element.style.top)).toBeGreaterThanOrEqual(58);
+    } finally {
+      providePage({});
     }
   });
 

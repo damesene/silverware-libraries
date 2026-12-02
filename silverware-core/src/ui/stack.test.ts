@@ -263,11 +263,11 @@ describe("the overlays' stack", () => {
     errors.mockRestore();
   });
 
-  it("leaves Esc anywhere to the host's prompt, a dialog element, a companion, and to a composition", () => {
+  it("leaves Esc anywhere to the host's prompt, a dialog element, and to a composition", () => {
     document.body.insertAdjacentHTML("beforeend", `<div class="sb-modal-box"><input class="prompt"></div><dialog open><input class="native"></dialog><div ${COMPANION_ATTRIBUTE}><input class="companion"></div>`);
     provideOverlays(overlaysSideOf());
     const menu = overlay({ kind: "menu", escapeAnywhere: true });
-    for (const at of [".prompt", ".native", ".companion"]) expect(key(document.querySelector(at)!, "Escape").defaultPrevented, at).toBe(false);
+    for (const at of [".prompt", ".native"]) expect(key(document.querySelector(at)!, "Escape").defaultPrevented, at).toBe(false);
     key(menu.field, "Escape", { isComposing: true });
     expect(menu.isOpen).toBe(true);
     const outside = document.body.appendChild(document.createElement("input"));
@@ -320,7 +320,7 @@ describe("the overlays' stack", () => {
     const one = overlay({ kind: "dialog", tabWithin: true });
     const host = one.element.appendChild(document.createElement("div"));
     const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("input"));
-    for (const el of [one.field, one.button, host]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    for (const el of [one.field, one.button, host, inner]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
     inner.focus();
     expect(key(inner, "Tab").defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(one.field);
@@ -351,5 +351,26 @@ describe("the overlays' stack", () => {
     dialog.setAside(false);
     menu.close();
     expect([element.style.zIndex, element.isConnected]).toEqual(["61", false]);
+  });
+
+  it("stops Tab at a focusable shadow root's host holding nothing to stop at", () => {
+    const one = overlay({ kind: "dialog", tabWithin: true });
+    const host = one.element.appendChild(document.createElement("div"));
+    host.tabIndex = 0;
+    host.attachShadow({ mode: "open" }).appendChild(document.createElement("p"));
+    for (const el of [one.field, one.button, host]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    host.focus();
+    expect(key(host, "Tab").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(one.field);
+    key(one.field, "Tab", { shiftKey: true });
+    expect(document.activeElement).toBe(host);
+  });
+
+  it("gives Esc in a companion to a menu asking for Esc anywhere (a menu opened from a toolbar's bar)", () => {
+    const companion = document.body.appendChild(document.createElement("input"));
+    companion.setAttribute(COMPANION_ATTRIBUTE, "");
+    const menu = overlay({ kind: "menu", escapeAnywhere: true });
+    key(companion, "Escape");
+    expect(menu.isOpen).toBe(false);
   });
 });

@@ -4,10 +4,12 @@
 // placing and drawing it). Opened at an anchor (an element: under it, its right edge by the element's; a point: there),
 // flipped over it where it has no room under it and has above, else as low as it fits, scrolled where taller than the
 // part of the window seen (an on-screen keyboard's room out); or, as the caller asks (a phone), a sheet along the seen
-// window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open. Closed by a
-// press beside it (not on what opened it), Esc wherever the focus is, its ×, or an entry run (before it runs); a
-// submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The focus goes into it as it opens
-// and back to what had it as it closes (the stack's).
+// window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open where that is
+// on top. Closed by a press beside it (not on what opened it), Esc wherever the focus is (but in the host's own
+// elements or a `dialog` element), its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
+// option that `keepsOpen`); a submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The
+// focus goes into it as it opens and back to what had it as it closes (the stack's rule; from a field, after a press
+// beside too, as shared/popupmenu.ts gave it).
 import { focusMenu, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
 import { layerVariable } from "../../../shared/layers.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
@@ -60,7 +62,8 @@ export function prefersSheet(win: Window): boolean {
 
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
-  openMenu?.close();
+  // (The one open closed where it is on top: one under what it opened, a dialog, stays with it)
+  if (openMenu?.isOpen && stack.top.value?.element === openMenu.element) openMenu.close();
   const { look, at } = options;
   const base = look.base;
   let holder: HTMLElement | null = null;
@@ -69,8 +72,9 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
   // keeps the field's surface (until step 6's rule (d), its opener)
   const anchorElement = isElement(at) ? at : undefined;
-  const inShadow = !!anchorElement && anchorElement.getRootNode() !== doc;
-  if (anchorElement && (inShadow || inCompanion(anchorElement))) box.setAttribute(COMPANION_ATTRIBUTE, "");
+  const inShadow = !!anchorElement && anchorElement.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot);
+  const fromField = !!anchorElement && (inShadow || inCompanion(anchorElement));
+  if (fromField) box.setAttribute(COMPANION_ATTRIBUTE, "");
   // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
   // as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
@@ -78,7 +82,7 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   let overlay: Overlay;
   const close = () => overlay.close();
   const draw = (content: MenuContent) => {
-    const entries = options.closesOnRun === false ? content.entries : wrapRuns(content.entries, (run) => () => (close(), run()));
+    const entries = options.closesOnRun === false ? content.entries : closingRuns(content.entries, close);
     const naming = options.closesOnRun === false ? content.naming : namingThatCloses(content.naming, close);
     const rendered = renderMenu(doc, look, content.title, entries, content.back, naming);
     onMenuClose(rendered, look, close);
@@ -89,6 +93,8 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   overlay = stack.open(box, {
     kind: "menu",
     escapeAnywhere: true,
+    // (From a field: the focus back there however it closes, as shared/popupmenu.ts gave it, the field not left)
+    focusBackOnPress: fromField,
     keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
     closed: () => {
       mounted.unmount();
@@ -113,6 +119,19 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   };
   openMenu = menu;
   return menu;
+}
+
+/**
+ * The entries with each run closing the menu first, but an item opening a submenu (shown in its place) and a row's
+ * option that keeps it open
+ */
+function closingRuns(entries: readonly MenuEntry[], close: () => void): MenuEntry[] {
+  const closing = (run: () => void) => () => (close(), run());
+  return entries.map((entry): MenuEntry => {
+    if (entry.kind === "item") return entry.submenu ? entry : { ...entry, run: closing(entry.run) };
+    if (entry.kind === "segmented") return { ...entry, options: entry.options.map((option) => (option.keepsOpen ? option : { ...option, run: closing(option.run) })) };
+    return wrapRuns([entry], closing)[0]!;
+  });
 }
 
 /** A menu's box placed in the window: by its anchor (flipped, held in, scrolled), or as a sheet along the bottom */

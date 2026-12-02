@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { type MenuEntry, menuItem, menuSeparator } from "../../../shared/menu.ts";
-import { type Menu, opensMenu, showMenu } from "./menu.tsx";
+import { type Menu, opensMenu, prefersSheet, showMenu } from "./menu.tsx";
 import { stack } from "./stack.ts";
 
 const LOOK = { base: "swl" };
@@ -68,8 +68,9 @@ describe("the core's menus", () => {
     const page = document.body.appendChild(document.createElement("input"));
     const esc = menu([menuItem({ label: "A", run: () => {} })]);
     page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    const pressed = menu([menuItem({ label: "A", run: () => {} })]);
-    const at = document.body.lastElementChild!.previousElementSibling!;
+    const at = anchor();
+    const pressed = showMenu(document, { look: LOOK, title: "Grid", entries: [menuItem({ label: "A", run: () => {} })], at });
+    shown.push(pressed);
     at.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(pressed.isOpen).toBe(true);
     page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
@@ -130,5 +131,75 @@ describe("the core's menus", () => {
     trigger.click();
     abort.abort();
     expect(stack.top.value).toBeUndefined();
+  });
+
+  it("keep open for an item opening a submenu, and a row's option that keeps it, the others closing it", async () => {
+    const { menuSegmented } = await import("../../../shared/menu.ts");
+    let one: Menu;
+    one = menu([
+      menuItem({ label: "Type", submenu: true, run: () => one.show({ title: "Type", entries: [menuItem({ label: "Stars", run: () => {} })] }) }),
+      menuSegmented({ label: "Width", options: [{ icon: "<svg></svg>", title: "Wider", keepsOpen: true, run: () => {} }, { icon: "<svg></svg>", title: "Full", run: () => {} }] }),
+    ]);
+    const options = () => [...one.element.querySelectorAll<HTMLElement>("[title='Wider'], [title='Full']")];
+    options()[0]!.click();
+    expect(one.isOpen).toBe(true);
+    options()[1]!.click();
+    expect(one.isOpen).toBe(false);
+    one = menu([menuItem({ label: "Type", submenu: true, run: () => one.show({ title: "Type", entries: [menuItem({ label: "Stars", run: () => {} })] }) })]);
+    one.element.querySelector<HTMLElement>(".swl-menu-item")!.click();
+    expect([one.isOpen, one.element.querySelector(".swl-menu-item")?.textContent]).toEqual([true, "Stars"]);
+  });
+
+  it("close the one open only where it is on top: one under a dialog it opened stays", () => {
+    const first = menu([menuItem({ label: "A", run: () => {} })], { closesOnRun: false });
+    const dialog = document.createElement("div");
+    const over = stack.open(dialog, { kind: "dialog" });
+    const second = menu([menuItem({ label: "B", run: () => {} })]);
+    expect([first.isOpen, over.isOpen, second.isOpen]).toEqual([true, true, true]);
+    over.close();
+  });
+
+  it("give the focus back to a field they were opened from, after a press beside too", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("input"));
+    inner.focus();
+    const one = showMenu(document, { look: LOOK, title: "File", entries: [], at: inner });
+    shown.push(one);
+    const page = document.body.appendChild(document.createElement("p"));
+    page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect([one.isOpen, host.shadowRoot!.activeElement]).toEqual([false, inner]);
+  });
+
+  it("lie over a plugin's element shown over the window outside the stack (until step 7)", () => {
+    const peek = document.body.appendChild(document.createElement("div"));
+    peek.setAttribute("data-silverware-over-window", "");
+    const button = peek.appendChild(document.createElement("button"));
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button });
+    shown.push(one);
+    expect(one.element.style.zIndex).toBe("calc(var(--sw-layer-sheet-panel) + 1)");
+  });
+
+  it("are a sheet where the window is narrow and its pointer coarse", () => {
+    // (jsdom has no matchMedia: a browser's answer given)
+    const matching = (matches: boolean) => Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches }) });
+    matching(true);
+    expect(prefersSheet(window)).toBe(true);
+    matching(false);
+    expect(prefersSheet(window)).toBe(false);
+    delete (window as Partial<Window>).matchMedia;
+  });
+
+  it("open by a touch ending on the trigger, not by one that moved (a scroll)", () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    opensMenu(document, trigger, () => ({ look: LOOK, title: "More", entries: [] }));
+    const touch = (type: string) => trigger.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    touch("touchstart");
+    touch("touchmove");
+    touch("touchend");
+    expect(stack.top.value).toBeUndefined();
+    touch("touchstart");
+    touch("touchend");
+    expect(stack.top.value?.kind).toBe("menu");
+    stack.top.value!.close();
   });
 });

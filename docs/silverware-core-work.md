@@ -1825,9 +1825,16 @@ Editor 3). The rest of the plan leans on this step.
       by the core: every phone baseline of a menu changes at once in step 7, the user's decision. **(a)**; the sheet's
       class `<base>-popup-sheet` is new, its look the plugin's page's.
   15. A menu's entries and how they run. Weighed: (a) `MenuEntry` (shared/menu.ts) as the plan says, every run closing
-      the menu first (shared/popupmenu.ts' rule), `closesOnRun: false` for a menu shown anew by its caller (a segmented
-      row's `keepsOpen`, a submenu); `PopupMenu`'s sections stay the callers' until step 7 turns them into entries; (b)
+      the menu first (shared/popupmenu.ts' rule) but an item opening a submenu and a segmented row's option that
+      `keepsOpen` (new in shared/menu.ts' type, as `PopupSegmented`'s), `closesOnRun: false` for a menu its caller
+      closes itself; `PopupMenu`'s sections stay the callers' until step 7 turns them into entries; (b)
       `PopupMenu` taken by the core too: two shapes of one thing in the core's API for good. **(a)**.
+  16. A menu's focus given back (found by its review). Weighed: (a) the stack's rule for every menu (back to the opener
+      as it closes by Esc, ×, an entry; after a press beside only where the press left it at nothing), and for a menu
+      opened from a field at once whatever the press (`focusBackOnPress`, shared/popupmenu.ts' rule: a grid's cell not
+      left under what was chosen); (b) shared/popupmenu.ts' rule alone (back only for a field's menu): a menu from a
+      button leaves the focus at nothing as it closes, a keyboard's user lost. **(a)**: a change for menus from a
+      button (the focus on it again), which step 7's UI tests check.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

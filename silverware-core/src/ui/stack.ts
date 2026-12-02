@@ -49,6 +49,11 @@ export type OverlayOptions = {
   readonly sidePanel?: boolean;
   /** Where the focus goes back as it closes (default: what had it as it opened) */
   readonly returnFocus?: HTMLElement | null;
+  /**
+   * The focus given back as it closes by a press beside too, at once, wherever the press moves it (a menu opened from a
+   * field: the field is not left for the page under what was chosen); else only where the press left it at nothing
+   */
+  readonly focusBackOnPress?: boolean;
   /** Told once it is closed, whichever way */
   readonly closed?: () => void;
 };
@@ -155,7 +160,7 @@ const FOCUSABLE = "a[href], button, input, select, textarea, [contenteditable]:n
 function stopIn(root: ShadowRoot, last: boolean): HTMLElement | undefined {
   const all = Array.from(root.querySelectorAll<HTMLElement>("*"));
   for (const f of last ? all.reverse() : all) {
-    if ((f as HTMLButtonElement).disabled) continue;
+    if ((f as HTMLButtonElement).disabled || f.offsetParent === null) continue;
     const inner = f.shadowRoot ? stopIn(f.shadowRoot, last) : undefined;
     if (inner) return inner;
     if (f.matches(FOCUSABLE)) return f;
@@ -169,14 +174,14 @@ function stopIn(root: ShadowRoot, last: boolean): HTMLElement | undefined {
  */
 function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
   const stops = Array.from(element.querySelectorAll<HTMLElement>("*")).filter(
-    (f) => !(f as HTMLButtonElement).disabled && f.offsetParent !== null && (f.shadowRoot ? !!stopIn(f.shadowRoot, false) : f.matches(FOCUSABLE)),
+    (f) => !(f as HTMLButtonElement).disabled && f.offsetParent !== null && (f.matches(FOCUSABLE) || (!!f.shadowRoot && !!stopIn(f.shadowRoot, false))),
   );
   if (stops.length === 0) return;
   const first = stops[0]!;
   const last = stops[stops.length - 1]!;
   const active = deepFocus(element.ownerDocument);
   if (!active) return;
-  const focus = (stop: HTMLElement, atEnd: boolean) => (stop.shadowRoot ? stopIn(stop.shadowRoot, atEnd) : stop)?.focus();
+  const focus = (stop: HTMLElement, atEnd: boolean) => ((stop.shadowRoot && stopIn(stop.shadowRoot, atEnd)) || stop).focus();
   if (event.shiftKey && composedContains(first, active)) {
     event.preventDefault();
     focus(last, true);
@@ -211,10 +216,13 @@ function listen(entry: () => Entry, element: HTMLElement): () => void {
 // (An Esc ending an input method's composition is the composition's: shared/menu.ts kept it so)
 const composing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
-/** Whether a node is in what keeps itself apart from our overlays: a companion of an editor, a `dialog` element, the host's own */
-function apart(node: Node): boolean {
+/**
+ * Whether a node is in what keeps itself apart from our overlays: a `dialog` element, the host's own, and (for a press,
+ * not for Esc: a menu opened from a toolbar's bar closes by Esc there) a companion of an editor
+ */
+function apart(node: Node, companions = true): boolean {
   const element = elementOf(node);
-  if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}], dialog`)) return true;
+  if (element && composedClosest(element, companions ? `[${COMPANION_ATTRIBUTE}], dialog` : "dialog")) return true;
   return !!side?.ownsNode(node);
 }
 
@@ -257,8 +265,8 @@ const origin = (event: Event): Node | undefined => {
         if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
         const entry = top();
         const node = origin(event);
-        // (Not the host's own prompt's Esc, nor one in a dialog element or a companion: theirs)
-        if (!entry?.options.escapeAnywhere || (node && (entryAt(node) || apart(node)))) return;
+        // (Not the host's own prompt's Esc, nor one in a dialog element: theirs)
+        if (!entry?.options.escapeAnywhere || (node && (entryAt(node) || apart(node, false)))) return;
         event.stopPropagation();
         runEscape(entry, event);
       },
@@ -329,7 +337,7 @@ function closeFrom(from: Entry, byPress = false): void {
       element.remove();
       const back = entry.returnFocus;
       if (back && (focusInside || atNothing(active))) {
-        if (!byPress) back.isConnected && back.focus({ preventScroll: true });
+        if (!byPress || entry.options.focusBackOnPress) back.isConnected && back.focus({ preventScroll: true });
         else setTimeout(() => back.isConnected && atNothing(deepFocus(doc)) && back.focus({ preventScroll: true }), 0);
       }
     }

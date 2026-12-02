@@ -71,6 +71,8 @@ export type MenuEntry =
         readonly run: () => void;
         // Why it cannot be used now; shown as its tooltip
         readonly disabled?: string;
+        // The menu not closed as it runs, where its runs close it (its caller shows it anew as what it changed is done)
+        readonly keepsOpen?: boolean;
       }[];
     }
   | {

@@ -1757,8 +1757,12 @@ Editor 3). The rest of the plan leans on this step.
       over; a panel floated from it back beside its mark as CodeMirror takes the line out of its view, and as it comes
       back (SilverBullet 3.0.0 draws an inline expression's widget anew: the panel stays beside its mark in the old one
       until its caller ends it; a code widget kept by SilverBullet would take it back into the body). Found and fixed:
-      a menu took no Esc on itself (shared/menu.ts' markup stops every key it hears). Runs (CET): 3 tests 04:38 to
-      04:39, `--repeat-each 10` 30 passed 04:39 to 04:42, 3 workers.
+      a menu took no Esc on itself (shared/menu.ts' markup stops every key it hears). Its review: SilverBullet's
+      shortcut (Control+k, the page picker) pressed in the dialog runs none, Tab checked at the wrap each way, the
+      holder's widget waited for, its line written by an edit of the editor's (the cursor not taken there), and the
+      way back asserted for 3.0.0 (the widget drawn anew; a SilverBullet keeping it fails the test, to check the return
+      into the body then). Runs (CET), 3 workers: 3 tests 04:38 to 04:39, `--repeat-each 10` 30 passed 04:39 to 04:42;
+      after the review's fixes `--repeat-each 10` 30 passed 04:48 to 04:50.
   12. **The suites whole**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`; the rendering baselines hold.
 - **Steps 6 and 7 done autonomously** (the user's decision, 2026-12-02): one report at the end, not a stop per
   question; a decision or a departure from the plan is made by the agent after weighing at least two alternatives

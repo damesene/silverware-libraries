@@ -27,7 +27,7 @@ const PROBE = `import * as core from "./silverware-core.js";
 document.head.insertAdjacentHTML("beforeend", ${JSON.stringify(`<style>${CSS}</style>`)});
 const nodes = (html) => document.createRange().createContextualFragment(html);
 const dialogs = new core.Dialogs(document, { base: "swk-test-dialog", closeIcon: "<svg viewBox='0 0 16 16'><path d='M4 4l8 8M12 4l-8 8' stroke='currentColor'/></svg>" });
-const openMenu = (at) => core.overlays.menu(document, { look: { base: "swk-test-b" }, title: "B's menu", at, entries: [{ kind: "item", label: "One", run: () => (window.swkRan = "one") }] });
+const openMenu = (at) => core.overlays.menu(document, { look: { base: "swk-test-b" }, title: "B's menu", at, entries: [{ kind: "item", label: "One", run: () => {} }] });
 const holder = () => [...document.querySelectorAll("#sb-main .cm-content [contenteditable='false']")].find((e) => e.textContent.includes("swk-holder"));
 window.swkOverlays = {
   dialog() {
@@ -75,10 +75,12 @@ test("two callers' overlays one over another: keys kept from the page, Esc to th
   const dialog = page.locator(".swk-test-dialog");
   const field = dialog.locator(".a-field");
   await expect(field).toBeFocused();
-  // Keys typed in the dialog are its own: the page unchanged
+  // Keys typed in the dialog are its own: SilverBullet's shortcut (its page picker's) runs none, the field takes what
+  // is typed after it
+  await page.keyboard.press("Control+k");
   await page.keyboard.type("abc");
   await expect(field).toHaveValue("abc");
-  await expect(page.locator("#sb-main .cm-content")).not.toContainText("abc");
+  await expect(page.locator(".sb-nav-root-modal")).toHaveCount(0);
   // B's menu over A's dialog
   await dialog.locator(".a-button").click();
   const menu = page.locator(".swk-test-b-popup");
@@ -98,8 +100,12 @@ test("two callers' overlays one over another: keys kept from the page, Esc to th
   await expect(dialog).toBeVisible();
   // Tab stays in the dialog
   await field.focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => !!document.activeElement?.closest(".swk-test-dialog"))).toBe(true);
+  // (Its stops: the field, its button, the ×: from the last, back to the first)
+  await page.locator(".swk-test-dialog-close").focus();
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".swk-test-dialog-close")).toBeFocused();
   // Esc closes the dialog, the focus back in the page's text
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -109,14 +115,17 @@ test("two callers' overlays one over another: keys kept from the page, Esc to th
 test("what floats from a holder in the page goes as the holder leaves it", async ({ page, space, libraryFiles }) => {
   await libraryFiles("swk-overlays-probe.js", () => PROBE);
   await opened(page, space, ["# Page", "", PROBE_LINE, "", HOLDER_LINE, ""].join("\n"));
-  await expect(page.locator("#sb-main .cm-content")).toContainText("swk-holder");
+  await expect(page.locator("#sb-main .cm-content [contenteditable='false']", { hasText: "swk-holder" })).toBeAttached();
   await call(page, "lift");
   await expect(page.locator("body > .swk-test-lifted")).toBeVisible();
-  // The holder's line written over: its widget out of the page
-  await page.locator("#sb-main .cm-line", { hasText: "Holder:" }).click({ position: { x: 2, y: 5 } });
-  await page.keyboard.press("End");
-  await page.keyboard.press("Shift+Home");
-  await page.keyboard.type("No holder");
+  // The holder's line written over (as SilverBullet's own edit: the cursor not taken there first): its widget out of
+  // the page
+  await page.evaluate(() => {
+    const view = (window as unknown as { client: { editorView: { state: { doc: { toString(): string } }; dispatch(spec: unknown): void } } }).client.editorView;
+    const text = view.state.doc.toString();
+    const from = text.indexOf("Holder:");
+    view.dispatch({ changes: { from, to: text.indexOf("\n", from), insert: "No holder" } });
+  });
   await expect(page.locator("#sb-main .cm-content")).not.toContainText("swk-holder");
   await expect.poll(() => page.evaluate(() => !!(window as unknown as Probe).swkGone)).toBe(true);
   await expect(page.locator(".swk-test-lifted")).toHaveCount(0);
@@ -126,7 +135,7 @@ test("a panel floated from a block goes back beside its mark while CodeMirror ta
   await libraryFiles("swk-overlays-probe.js", () => PROBE);
   const lines = Array.from({ length: 400 }, (_, i) => `Line ${i + 1} of the page`);
   await opened(page, space, ["# Page", "", PROBE_LINE, "", HOLDER_LINE, "", ...lines, ""].join("\n"));
-  await expect(page.locator("#sb-main .cm-content")).toContainText("swk-holder");
+  await expect(page.locator("#sb-main .cm-content [contenteditable='false']", { hasText: "swk-holder" })).toBeAttached();
   await call(page, "float");
   const where = () => page.evaluate(() => (window as unknown as Probe).swkOverlays.where());
   expect(await where()).toBe("in the body");
@@ -139,9 +148,11 @@ test("a panel floated from a block goes back beside its mark while CodeMirror ta
   // in the body again; drawn anew (an inline expression's, as here in 3.0.0): the panel left beside its mark in the
   // old one, out of the page, until what it belongs to ends it
   await page.locator("#sb-main .cm-scroller").evaluate((scroller) => scroller.scrollTo(0, 0));
-  await expect(page.locator("#sb-main .cm-content")).toContainText("swk-holder");
-  if (await page.evaluate(() => (window as unknown as Probe).swkOverlays.same())) await expect.poll(where).toBe("in the body");
-  else expect(await where()).toBe("beside its mark, out of the page");
+  await expect(page.locator("#sb-main .cm-content [contenteditable='false']", { hasText: "swk-holder" })).toBeAttached();
+  // (SilverBullet 3.0.0 draws an inline expression's widget anew: should it keep it, this fails, and the panel's way
+  // back into the body is checked here instead)
+  expect(await page.evaluate(() => (window as unknown as Probe).swkOverlays.same())).toBe(false);
+  expect(await where()).toBe("beside its mark, out of the page");
   await page.evaluate(() => (window as unknown as Probe).swkOverlays.stop());
   expect(await where()).toBe("gone");
   await expect(page.locator(".swk-test-floating")).toHaveCount(0);

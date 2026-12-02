@@ -2002,7 +2002,8 @@ Editor 3). The rest of the plan leans on this step.
      baseline held: each plugin's baselines folder on SilverBullet after each commit (Assets 21, Database 132 and with
      stacking.spec.ts 140, Table 70, 10:19 to 11:07 CET). Runs (CET): `test:ui:sb` of silverware-assets, -database,
      -table, cross-plugin and silverware-core 673 passed, 32 skipped, none failed or flaky (11:10 to 11:54); the palette's
-     scenario `--repeat-each 10` 10 passed (11:54 to 11:56); `test:ui` whole 334 passed, none failed or flaky (11:54 to 11:59).
+     scenario `--repeat-each 10` 10 passed (11:54 to 11:56); `test:ui` whole 334 passed, none failed or flaky (11:54
+     to 11:59).
      Its review's fixes (2026-12-02): a press below an open option palette lost its click (the palette went from the
      flow as the press began, what was below it moved up); Tab left the Properties dialog while it was open; both fixed
      in the core's stack (`besideOnRelease`, Tab kept in the topmost overlay asking it: decision 8, decision 7 updated);
@@ -2018,10 +2019,22 @@ Editor 3). The rest of the plan leans on this step.
      the stack's own focusable rule; scripts/coreoverlays.ts names the module alone (a `from` it or a bare import).
      Scenarios: silverware-database/ui-tests/touch.spec.ts (another option's color tapped once, failed 10 of 10
      before), stacking.spec.ts (an option dragged with the palette open), `--repeat-each 10`: the palette's three on
-     the mouse and the tap 40 passed (13:33 to 13:37), the drag 10 passed (13:37 to 13:39). Runs (CET): `test:ui:sb` whole 1002 passed, 34 skipped, 1 flaky
-     (silverware-table/ui-tests/touch.spec.ts:173, the space tree over a table on a phone, its toolbar not seen in time,
-     passing on its retry; it presses no overlay of the stack's, taken as a race of the load older than this; `--repeat-each
-     10` 10 passed, 14:46 to 14:47) (13:43 to 14:46); `test:ui` whole 334 passed (14:47 to 14:51). No baseline changed.
+     the mouse and the tap 40 passed (13:33 to 13:37), the drag 10 passed (13:37 to 13:39). Runs (CET): `test:ui:sb`
+     whole 1002 passed, 34 skipped, 1 flaky (13:43 to 14:46: silverware-table/ui-tests/touch.spec.ts:173, open below);
+     `test:ui` whole 334 passed (14:47 to 14:51). No baseline changed.
+     Its third review's fixes (2026-12-02): a press in the palette while a close waited for its click closed it under
+     that press; a close done at a new press beside let the same press close the dialog under it too; the 350 ms wait
+     after a press up (a mouse's drag sends a click after all; a phone's click later than it lost the tap again): the
+     stack now waits for the click with no time, the next press deciding alone (decision 8, its end); `beside(event)`
+     given the event the press is handled at (its contract written). Runs (CET): the core's unit tests 31 passed;
+     the palette's four mouse scenarios and the tap `--repeat-each 10` 50 passed (14:57 to 15:01); `test:ui:sb` of
+     silverware-database 243 passed, 30 skipped, none failed or flaky (15:02 to 15:21). The full suite not run again:
+     nothing but an overlay asking `besideOnRelease` (the palette alone) sees the change.
+     **Open for unit 9** (flaky, each passing on its retry and `--repeat-each 10`, never failing twice; not passes):
+     silverware-table/ui-tests/touch.spec.ts:173 (the space tree over a table on a phone: the table's toolbar not seen
+     in time; 13:43 to 14:46 run), silverware-database/ui-tests/baselines/dialogs.spec.ts:198 (deleteDatabase in the
+     dark theme on a phone, its dialog 17 px shorter; unit 1's run) and silverware-database/ui-tests/files.spec.ts:286
+     (a large image in the files' popup, its box not found in 15 s; unit 1's run).
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2116,13 +2129,18 @@ Editor 3). The rest of the plan leans on this step.
      lets Tab out of the dialog. **(a)**. Unit tests (src/ui/stack.test.ts) and two scenarios
      (silverware-database/ui-tests/stacking.spec.ts: another option's color pressed once with a palette open, by the
      mouse's own down and up, which failed before; Tab and Shift+Tab wrapping at the dialog's edges with it open).
-     Its re-review (2026-12-02) found more, so the press's end is now: (a) the click the press sends (a window's
-     capture listener: the click's target hit while the overlay was there), else `CLICK_AFTER_UP_MS` (350 ms) after the
-     `pointerup` or as the next press begins (a press sending no click, a drag, a long press); weighed against (b) the
-     `pointerup` alone, as before: a tap's click is sent after the finger is up and hit again then, the overlay gone,
-     so a tap on another option's color was lost (a touch scenario, `.tap()` on a Pixel 7, failed 10 of 10 before);
-     **(a)**, the wait a bound on a press that never clicks, not a pause of a test. One press held at a time (a second
-     finger's replaces the first's). An overlay the press opened over it meanwhile (a control opening its own on
+     Its re-review (2026-12-02) found more, so the press's end is now the click the press sends (a window's capture
+     listener: the click's target hit while the overlay was there), not the `pointerup`: a tap's click is sent after
+     the finger is up and hit again then, the overlay gone, so a tap on another option's color was lost (a touch
+     scenario, `.tap()` on a Pixel 7, failed 10 of 10 before). For a click that never comes, weighed (third review):
+     (a) a time after the `pointerup` (350 ms, as first done): untrue for a mouse's drag (it sends a click, to what
+     holds both its ends) and a phone's click later than it loses the tap again; (b) a longer time: the same, later;
+     (c) no time: closed at the `pointerup` only where the press sends no click (a button not the primary one), a touch
+     given up (`pointercancel`) closing nothing, and a click that never comes leaving the overlay to the next press,
+     which decides alone (beside it: followed in turn, closed at its own click; in it: nothing closes, never gone under
+     it; nor does a press closing it go on to close the one under it). **(c)**. `beside(event)` gets the event the press
+     is handled at (its pointerdown; the click or the pointerup ending it). One press followed at a time: any new press,
+     a second finger's too, ends the following of the one before. An overlay the press opened over it meanwhile (a control opening its own on
      pointerdown) leaves it open under it, closed with that one: a limit written in stack.ts, none of today's callers
      meets it (the palette's colors open on their click, after it closed). A drag beginning beside it: weighed (a) the
      dialog closing the palette as an option's or a property's grip starts its drag, before the drag measures the rows

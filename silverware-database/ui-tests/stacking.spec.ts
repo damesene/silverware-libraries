@@ -133,6 +133,7 @@ test("Properties' option palette open: Tab and Shift+Tab wrap at the dialog's ed
   // disabled: Save before a change takes none)
   const edge = (which: "first" | "last") =>
     frame.evaluate((element, which) => {
+      // (silverware-core/src/ui/stack.ts' FOCUSABLE, as written there)
       const focusable = "a[href], button, input, select, textarea, [contenteditable]:not([contenteditable='false']), [tabindex]:not([tabindex^='-'])";
       const all = [...element.querySelectorAll<HTMLElement>(focusable)].filter((one) => one.offsetParent !== null && !(one as HTMLButtonElement).disabled);
       const one = which === "first" ? all[0] : all[all.length - 1];

@@ -1,5 +1,5 @@
 [
-  "div.swc-floating.swc-menu.swc-visible [role=\"menu\" style=\"left,right,top\"]",
+  "div.swc-floating.swc-menu.swc-visible [style=\"left,max-width,top\"]",
   "  div [aria-label=\"Chart\" role=\"menu\" tabindex=\"-1\"]",
   "    div.swc-menu-title",
   "      span.swc-menu-title-text [title=\"Chart\"] \"Chart\"",

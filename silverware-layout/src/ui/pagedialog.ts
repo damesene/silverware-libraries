@@ -17,9 +17,9 @@
 //   default ones back, once confirmed (saved, as all, on Save). Ascending as the tab is drawn, left in the order typed
 //   until it is drawn again.
 // Save writes what changed (the page's into its frontmatter, the default, the guides and the font into Library/Config), Cancel
-// or Esc puts the page back. The shared dialog, tabs and controls (shared/), classes `swl-dialog-*`.
+// or Esc puts the page back. Silverware Core's dialog, the shared tabs and controls (shared/), classes `swl-dialog-*`.
+import { type Dialog, type Dialogs, overlays } from "silverware-core";
 import { type SegmentedControl, segmentedControl } from "../../../shared/controls.ts";
-import { type Dialog, Dialogs } from "../../../shared/dialog.ts";
 import { el } from "../../../shared/elements.ts";
 import { tabs } from "../../../shared/tabs.ts";
 import { DEFAULT_GUIDES, FONT_SIZE_LIMITS, GUIDE_LIMITS, type Guide, guideName, guideOf, percentOf, readTextAlign, TEXT_ALIGN_NAMES, TEXT_ALIGNS, type TextAlign, validateFontSize, validateGuide } from "../model/settings.ts";
@@ -202,7 +202,7 @@ export class PageDialog {
   private holds = 0;
 
   constructor(private readonly doc: Document) {
-    this.dialogs = new Dialogs(doc, { base: BASE, closeIcon: ICONS.close });
+    this.dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: ICONS.close });
   }
 
   get isOpen(): boolean {

@@ -1,7 +1,10 @@
 // What Silverware Database lays over its views and its peek (docs/silverware-core-work.md, step S, item 3): the
-// place's menu, the Properties dialog, a value's files' popup, the peek's color picker, each on top whole (what the
-// document has at its middle and corners, not visibility alone), Esc closing the top one alone.
-import { boxOf, expect, item, ON_TOP, onTopAt, root, test } from "./helpers.ts";
+// place's menu, the Properties dialog, a value's files' popup, the peek's color picker, and (step 6's first task)
+// Properties' own option palette and a formula's names, the sort's menu, a tool's menu held at the window's right edge
+// and the settings, each on top whole (what the document has at its middle and corners, not visibility alone), Esc
+// closing the top one alone. Silverware Icons' picker over Properties: cross-plugin/ui-tests/stacking.
+import { boxOf, expect, expectNoPageErrorsYet, item, ON_TOP, onTopAt, press, root, runCommand, test } from "./helpers.ts";
+import { propertiesOpen } from "./baselines/parts.ts";
 
 const TASKS = { "Page/db-tasks": root("tasks", "Tasks"), "Page/db-tasks/Fix login": item("Todo", "a0"), "Page/db-tasks/Write docs": item("Done", "a1") };
 const BLOCK = (view: string) => `# Page\n\n\`\`\`silverware-database\nid: tasks\nview: ${view}\n\`\`\`\n`;
@@ -65,4 +68,89 @@ test("the peek's color picker on top whole; Esc closes it alone, the peek kept",
   await expect(picker).toHaveCount(0);
   await expect(peek.locator(".swd-peek-color")).toBeFocused();
   await expect(peek).toBeVisible();
+});
+
+test("Properties' option palette on top whole; Esc closes it alone, the dialog kept (known: the dialog closed with it)", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const dialog = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });
+  const status = page.locator('[data-property="status"]');
+  await press(page, status.locator(".swd-prop-head"));
+  const color = status.locator('.swd-option-color[data-option="Todo"]');
+  await press(page, color);
+  const palette = status.locator(".swd-option-palette:not([hidden])");
+  await expect(palette).toBeVisible();
+  expect(await onTopAt(palette)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  expectNoPageErrorsYet(page);
+  test.fail(true, "Known (2026-12-02): Esc in Properties' option palette closes the dialog with it, where its icon picker's and a formula's names' Esc close them alone: the palette has no key handler (modules/properties/dialog.ts `palette`), so the dialog's Esc takes it; expected closed alone once the palette is an overlay of the core's stack (step 7)");
+  await expect(dialog).toBeVisible();
+});
+
+test("the names a formula's field offers in Properties on top whole; Esc closes them alone, the dialog kept", async ({ page, space }) => {
+  await propertiesOpen(page, space);
+  const dialog = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });
+  await page.locator(".swd-property-new-label").fill("Shout");
+  await page.locator(".swd-property-new-type").selectOption("formula");
+  await press(page, page.locator(".swd-property-add"));
+  const field = page.locator('[data-focus="formula"]');
+  await expect(field).toBeFocused();
+  await field.pressSequentially("=UPP");
+  const choices = page.locator(".swd-formulafield-choices");
+  await expect(choices.locator(".swd-formulafield-choice-active")).toContainText("UPPER");
+  expect(await onTopAt(choices)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(choices).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(dialog).toBeVisible();
+});
+
+test("the sort's menu on top whole; Esc closes it alone, the focus back on its tool; the filter's panel lies in the place, no layer", async ({ page, space }) => {
+  await space.open({ Page: BLOCK("table"), ...TASKS }, "Page");
+  const sort = page.locator(".swd-sort-button");
+  await press(page, sort);
+  const menu = page.locator(".swd-menu:visible");
+  await expect(menu).toHaveCount(1);
+  expect(await onTopAt(menu)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(sort).toBeFocused();
+  // The filter's panel: in the place under its bar, its field's Esc leaving the field alone, the panel kept
+  await press(page, page.locator(".swd-filter-button"));
+  const panel = page.locator(".swd-filter:not([hidden])");
+  await expect(panel).toBeVisible();
+  expect(await onTopAt(panel)).toEqual(ON_TOP);
+  await expect(panel.locator("input").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator("input").first()).not.toBeFocused();
+  await expect(panel).toBeVisible();
+});
+
+test("a tool's menu laid rightwards from its tool, in a window narrower than the tool's left edge and the menu's width: held at the window's right edge, on top whole", async ({ page, space }) => {
+  await page.setViewportSize({ width: 300, height: 700 });
+  await space.open({ Page: BLOCK("table"), ...TASKS }, "Page");
+  const picker = page.locator(".swd-view-picker");
+  await press(page, picker);
+  const menu = page.locator(".swd-menu:visible");
+  await expect(menu).toHaveCount(1);
+  const tool = (await picker.boundingBox())!;
+  const box = (await menu.boundingBox())!;
+  test.info().annotations.push({ type: "boxes", description: JSON.stringify({ tool, box, window: page.viewportSize() }) });
+  // (Laid from the tool's left edge it would end past the window's right, 8 px kept)
+  expect(tool.x + box.width).toBeGreaterThan(300 - 8);
+  expect(box.x + box.width).toBeCloseTo(300 - 8, 0);
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  expect(await onTopAt(menu)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
+
+test("the settings on top whole; Esc closes them", async ({ page, space }) => {
+  await space.open({ Page: BLOCK("table"), ...TASKS }, "Page");
+  await runCommand(page, "Silverware Database: Settings");
+  const settings = page.locator(".swd-settings").filter({ has: page.locator(".swd-settings-tabs") });
+  await expect(settings).toBeVisible();
+  expect(await onTopAt(settings)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
 });

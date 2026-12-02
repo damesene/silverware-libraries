@@ -1381,6 +1381,11 @@ Editor 3). The rest of the plan leans on this step.
     the same at 46c1ba8c and 05d40af6, before step 5) (2026-12-01; silverware-layout/ui-tests/grid.spec.ts, "a cell's
     text set bold and then plain, … (known: drawn empty)"). The user's other report, the next cell taking no press
     after some edit of the first, not reproduced. Expected fixed in step K.
+  - Esc in Silverware Database's Properties' option palette (an option's colour pressed) closes the dialog with it,
+    where the dialog's icon picker's and a formula's names' Esc close them alone: the palette has no key handler
+    (`modules/properties/dialog.ts` `palette`), so the dialog's Esc takes it (2026-12-02, step 6's first task;
+    silverware-database/ui-tests/stacking.spec.ts, "Properties' option palette on top whole; … (known: the dialog closed
+    with it)"). Expected closed alone once the palette is an overlay of the core's stack (step 7).
 
 ### 1. The core's skeleton (1 week)
 

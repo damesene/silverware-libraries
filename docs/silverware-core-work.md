@@ -124,6 +124,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
 | shared/popupmenu.ts (gone, 2026-12-02: step 7, unit 3; its marking now the core's menu's own, src/ui/menu.tsx), silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
+| silverware-database/src/views/fileseditor.ts (a file's menu in a value's files) | a menu of its own (`.swd-files-menu`, its buttons, placing, Esc and press within the files' popup), not shared/menu.ts' (found by step 7, unit 4: decision 17) | `overlays.menu` (or the popup's own overlay, rule (d)) | step 7, unit 8, with the files editor |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 
@@ -146,7 +147,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 next |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 18); unit 5 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -2086,6 +2087,42 @@ Editor 3). The rest of the plan leans on this step.
      menus (core/menu.ts `floatingMenu`, its host's placing). What a plugin's menus look like (their classes, a theme
      may select them) kept: the core's menu given the caller's classes where they differ, not the plugin's classes
      changed.
+     Done (2026-12-02): the core's menu given what the three plugins' menus needed, generic (decisions 12 to 14):
+     `classes` (the box's classes the caller's), `placement` (`side` below, above or right; `align` end, start or
+     center), a box of the window as an anchor (`MenuBox`), `Menu.place(at?)`, `follows` (placed again as the page
+     scrolls, closed as its anchor leaves the page), `takes` (values from the anchor's computed style), a point's menu
+     leftwards where it has no room at its right, its `max-width` the style page's at most; Tab past its edges closes
+     it (decision 14), as does the focus gone elsewhere; a press on a companion is beside an overlay no field opened
+     (decision 18). Silverware Chart's ⋯ menu by `overlays.menu` at its bar (src/core/toolbar.ts; its own box, Esc and
+     press gone; the *Known* entry and `test.fail` of one menu to assistive technology taken off). Silverware
+     Database's tool menus (the view picker from its tool's left edge, the sort's, ⋯ and its submenus: Group, Group by,
+     Visible properties, Color by, Start, End) by `overlays.menu` (core/placemenu.ts `toolMenu`: `swd-menu swd-lifted`,
+     the place's values taken along, following its tool; liftOut, its own placing, Esc, Tab, `focusout` and press
+     gone; entries closing by the core's rule, decision 15; the style page's `.swd-menu` fixed, its rules for the
+     tool's box gone; silverware-database/CLAUDE.md). A file's menu in a value's files left for unit 8 (decision 17,
+     *Own ways found*). Silverware Table's menus (the ⋯ and cell menus' `TableMenu`, a row's and a column's grips',
+     a sheet's tab's and empty cell's) by `TableHost.floatingMenu`, now the core's (core/menu.ts: `swt-floating
+     swt-menu swt-visible`), each owner told as it closes (`closed`), a submenu by `show`, placed again by `place`; the
+     controller's, the grips' and the sheet's own Esc and press handling of menus gone (decision 16); a column type's
+     list a row's option that `keepsOpen`; `focusMenu` gone from `TableHost`; its tests' Esc dispatched at the menu
+     (`closeMenu` in src/testing/page.ts), its keys at the shared menu inside the box. Also, first (re-review of unit
+     3): a finger's menu gives the focus back to anything but the page's editor, the pointer read from the last press
+     (decision 11 updated). **Baselines** (each rewritten in a commit of its own after its plugin's): Chart's menu's
+     DOM (2 files: `role="menu"` gone from the box, its inline style `left,max-width,top` where it was
+     `left,right,top`); Database's 32 DOM files (the menus' box's inline style without `bottom`, `max-height`,
+     `position`, `right`, now `max-width`; the hidden holder `div.swd-menu[hidden]` gone from the tool's box in the
+     calendar's, timeline's, board's, list's and table's place); Table's 6 DOM files (cell, column, ⋯: the core's box
+     around the shared menu's `[role=menu]`, which held the classes before, its inline style `left,max-width,top`). No
+     look or place baseline changed (a column's menu opened by a point, first placed from the point, now by a box of
+     no size there, centred as before). Runs (CET): `test:ui:sb` of silverware-chart 37 passed, its menu's 2 DOM baselines failing until rewritten, then its baselines 10 passed (17:05 to 17:09),
+     silverware-database 243 passed, 30 skipped (18:03 to 18:22), silverware-table 296 passed, 1 flaky (18:59 to 19:19:
+     autofill.spec.ts:16, SilverBullet's own "Plug index not found … mq.getQueueStats" at its start, 10 of 10 after,
+     19:19 to 19:20), `test:ui` of silverware-table 205 passed (18:59 to 19:04); the whole `test:ui:sb` first 1004
+     passed, 2 failed (cross-plugin's one menu open across plugins: decision 18) (19:22 to 20:30), then cross-plugin
+     14 passed (20:34 to 20:35); the whole suites at the end: `test:ui:sb` 1006 passed, 34 skipped, 1 flaky (20:35 to
+     21:44: database.spec.ts:419, the network changed under the run, a module not fetched; 10 of 10 after, 21:44 to
+     21:45), `test:ui` 334 passed (20:35 to 20:43). The re-review's scenarios `--repeat-each 10`: grid-touch.spec.ts:24
+     and align-touch.spec.ts 40 passed (16:49 to 16:57).
   5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
      Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
      search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries
@@ -2229,6 +2266,65 @@ Editor 3). The rest of the plan leans on this step.
      shadow root's field by unit tests (src/ui/menu.test.tsx, and a mouse's press on a coarse window, a finger's on a
      fine one). silverware-assets/ui-tests/align-touch.spec.ts: a file's menu closed by Esc on a phone, nothing written
      (no widget drawn anew to take the focus), the editor not focused.
+  12. What a plugin's menu looks like as the core draws it (unit 4: Chart's `swc-floating swc-menu swc-visible`,
+     Table's alike, Database's `swd-menu swd-lifted`, where the core's box is `<base>-popup <base>-menu`). Weighed: (a)
+     `MenuOptions.classes`, the box's classes the caller's where they differ, the sheet's class still added; (b) each
+     style page taking `<base>-popup` (a class of the plugin's changed, against the unit's text: a theme may select
+     them); (c) the core's box given a class of its own besides the plugin's. **(a)**: nothing of a plugin's look or
+     selectors changes; the DOM baselines change only by the box's inline style (the core sets `left`, `max-width`,
+     `top`) and, for Chart, by `role="menu"` gone from the box (one menu to assistive technology, its *Known* entry
+     taken off).
+  13. Where a plugin's menu lies (unit 4: Database's view picker from its left edge, Table's row menus at their grip's
+     right, its column menus centred under the grip and kept by their cell as the page scrolls, Database's following
+     its tool, a sheet's tab's menu over the tab). Weighed: (a) the core's placing given what it lacks, generic:
+     `placement` (`side`: below, above, right; `align`: end, start, center), an anchor that is a box of the window
+     (`MenuBox`, a grip's box kept by its cell), `Menu.place(at?)` (placed again, at another anchor: a toolbar drawn
+     anew), `follows` (placed again as the page scrolls, closed as its anchor leaves the page), a point's menu
+     leftwards where it has no room at its right (as Table's cell menu did); (b) a callback placing the box, each
+     plugin's own placing kept: the way of its own the plan removes; (c) the core's one placing for all: the view
+     picker's menu moved left of its button, a row's menu under its grip, every such baseline changed. **(a)**. What
+     still differs: the room kept from the window's edges is the core's 8 px (Table's was 4: a menu near an edge
+     lies 4 px further in), a menu not fitting under its anchor flips over it where there is room (Table's moved up
+     to fit; Database's took the side with more room and capped its height at 60% of the window, now its style page's
+     `max-height: 60vh` alone), the core's `max-width` the style page's own at most (`min(...)`, so a page's `max-width`
+     still holds). No look or place baseline changed (Chart, Database); Table's: see unit 4's *Done*.
+  14. Tab in a menu (unit 4: Database closed its menu as Tab left its first or last control, the focus back on its
+     tool). Weighed: (a) the core's menu closes so for every plugin (the focus back by the stack's rule); (b) the
+     database's own handler on the core's box: a way of its own. **(a)**: a menu in the body has no next control in
+     the page, Tab out of it went to SilverBullet's or nothing with the menu left open; Assets', Layout's, Chart's and
+     Table's menus now close alike (a change for them, none of their scenarios Tabbed out of a menu).
+  15. How a database menu's entry closes it (unit 4). Its own wrapper ran the entry, then closed the menu where the
+     entry showed nothing in its place; on the core's stack that closed what the entry opened over the menu (Delete
+     database…'s dialog: closing an overlay closes those over it). Weighed: (a) the core's rule, the menu closed
+     before the entry runs but for an item marked `submenu` (the database's builders mark every submenu,
+     shared/menuslots.ts); (b) the menu closed alone, those over it left (a new rule of the stack's for one caller).
+     **(a)**: the rule every other plugin's menus follow; the eyes in Visible properties and Group are the list's own
+     buttons, no entry, so the menu stays as they are pressed.
+  16. Silverware Table's menus' owners (unit 4: the ⋯ and cell menus' `TableMenu`, the grips', a sheet's tab's and
+     empty cell's). Weighed: (a) each owner keeps its state, told by the menu's `closed` whichever way it closes (Esc,
+     ×, a press beside: the core's), a submenu by `show`, its placing by `place`; the controller's and the modules'
+     own Esc and press handling of menus gone; (b) the menus' state moved into the controller, one for all: a larger
+     change of the table's core, for step 10's Preact conversion to weigh. **(a)**. What changes: a press on a table's
+     other controls (the +, a panel) now closes a menu (the core's press beside), where the grips' menu stayed; the
+     toolbar (the ⋯ menu's), the grips (their menus') and a sheet's tabs (a tab's menu's) are kept (`keeps`), as
+     before; the focus goes back as a menu closes to what had it as it opened (the editor, or the board), where Table
+     gave it to the editor only after Esc or × with the focus in the menu.
+  17. Silverware Database's file menu in a value's files (views/fileseditor.ts, listed in unit 4's text): not
+     shared/menu.ts' but its own list of buttons (`.swd-files-menu`, `role="menu"`), laid in the files' popup, its Esc
+     and press its own within the popup. Weighed: (a) left for unit 8 with the files editor (a companion of the
+     cell's editing there: rule (d)); (b) onto `overlays.menu` now: its look changed (the shared menu's markup), its
+     baselines with it. **(a)**: unit 4 keeps every plugin's look; the popup's own overlay is unit 8's.
+  18. One menu open across plugins with a press on Silverware Toolbar or its popup (unit 4: cross-plugin/ui-tests/
+     stacking/stacking.spec.ts' two scenarios failed once the database's menus were the core's: its own `focusout`
+     and press beside had closed them). Weighed: (a) the stack's companion rule narrowed, a press on a companion (the
+     toolbar's bar) not beside only an overlay of a field's (opened, through overlays opened from overlays, from a
+     field or a companion), and the core's menu closed as the focus goes elsewhere (not into its anchor, what it keeps,
+     an overlay of the stack, or for a field's menu a companion); (b) the scenarios changed to the stack's rule of unit
+     3 (a database's menu left open under the toolbar's popup and as Bold is pressed); (c) the database's own
+     `focusout` kept on the core's box: a way of its own. **(a)**: rule (d)'s companions are a field's tools, a menu
+     from the page's ⋯ is no field's; it gives Assets' and Layout's menus in the page back what shared/popupmenu.ts did
+     (closed by a press on the toolbar), unit 3's *Done* listing that change, now undone for those not a field's. Until
+     unit 5 lays the toolbar's popup on the stack, the focus rule is what closes a menu as the popup opens.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

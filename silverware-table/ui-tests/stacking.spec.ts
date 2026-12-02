@@ -67,7 +67,7 @@ test.describe("What a table lays over itself", () => {
     await expect(table(page)).not.toHaveClass(/swt-over-window/);
   });
 
-  test("a choice column's choices (shown while its cell is edited, no layer of their own) on top whole; Esc ends the editing, the list with it, its text as it was", CHOICES, async ({ page }) => {
+  test("a choice column's choices (shown while its cell is edited) on top whole; Esc ends the editing, the list with it, its text as it was", CHOICES, async ({ page }) => {
     await expect(bodyRows(page)).toHaveCount(2);
     await editCell(page, cell(page, 1, 1));
     const list = page.locator(".swt-choices");
@@ -115,6 +115,7 @@ test.describe("What a table lays over itself", () => {
 
   test("the fill's tip by the pointer while the fill handle is dragged on top whole; Esc ends the drag, the tip gone", FRUIT, async ({ page }) => {
     await expect(bodyRows(page)).toHaveCount(3);
+    const before = await markdown(page);
     await press(page, cell(page, 1, 1));
     await drag(page, page.locator(".swt-fill-handle"), cell(page, 3, 1), { release: false });
     const tip = page.locator(".swt-fill-tip");
@@ -122,9 +123,12 @@ test.describe("What a table lays over itself", () => {
     // (It takes no pointer: read as one that takes it)
     expect(await onTopAt(tip, 3, { pointerless: true })).toEqual(ON_TOP);
     await page.keyboard.press("Escape");
-    await page.mouse.up();
+    // (Before the button is let go, which would end the drag too)
     await expect(tip).toBeHidden();
     await expect(page.locator(".swt-fill-edge")).toHaveCount(0);
+    await page.mouse.up();
+    // (Nothing filled: a fill let go would write Qty into the rows under)
+    expect(await markdown(page)).toBe(before);
   });
 
   test("the settings on top whole; Esc closes them", FRUIT, async ({ page }) => {

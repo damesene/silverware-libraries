@@ -184,7 +184,8 @@ export async function withSpace(page: Page, root: string, started: readonly stri
  * where that is more (its computed radii, elliptical too: a point r·(1 − 1/√2) in from the corner on the larger r is
  * inside the arc; a round control's corners so too). An element taking no pointer (`pointer-events: none`: a tip, a
  * mark following the pointer) is never what the document hits; `pointerless` reads it as one that takes it, its inline
- * `pointer-events` set for the reading alone and put back (its stacking unchanged)
+ * `pointer-events` set for the reading alone and its `style` attribute put back as it was (its stacking unchanged).
+ * Only the target is lifted: a layer over it that takes no pointer is still not hit, so not told covering it
  */
 export async function onTopAt(target: Locator, inset = 3, { pointerless = false } = {}): Promise<Record<string, boolean | "outside view">> {
   await boxOf(target);
@@ -222,13 +223,15 @@ export async function onTopAt(target: Locator, inset = 3, { pointerless = false 
       return found;
     };
     const outside = (x: number, y: number) => x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight;
-    const inline = (element as HTMLElement).style;
-    const was = [inline.getPropertyValue("pointer-events"), inline.getPropertyPriority("pointer-events")] as const;
-    if (pointerless) inline.setProperty("pointer-events", "auto", "important");
+    const was = element.getAttribute("style");
+    if (pointerless) (element as HTMLElement).style.setProperty("pointer-events", "auto", "important");
     try {
       return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) => [name, outside(x, y) ? "outside view" : within(deepest(x, y))]));
     } finally {
-      if (pointerless) inline.setProperty("pointer-events", was[0], was[1]);
+      if (pointerless) {
+        if (was === null) element.removeAttribute("style");
+        else element.setAttribute("style", was);
+      }
     }
   }, { inset, pointerless });
 }

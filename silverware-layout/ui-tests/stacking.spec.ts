@@ -34,7 +34,8 @@ test("a grid's cell grip and the grid's handle, each with its menu, on top whole
 });
 
 test("Move to grid: its bar, and the mark and label following the pointer, each on top whole; Esc gives up, the grid kept", async ({ page, space }) => {
-  await space.open({ Page: `# Page\n\n${GRID}\nMoved\n\nAfter\n` }, "Page");
+  const text = `# Page\n\n${GRID}\nMoved\n\nAfter\n`;
+  await space.open({ Page: text }, "Page");
   await gridsDrawn(page);
   // (The page's selection over the paragraph moved)
   await page.evaluate(() => {
@@ -42,7 +43,7 @@ test("Move to grid: its bar, and the mark and label following the pointer, each 
     const at = view.state.doc.toString().indexOf("Moved");
     view.dispatch({ selection: { anchor: at, head: at + "Moved".length } });
   });
-  void runCommand(page, "Silverware Layout: Move to grid");
+  await runCommand(page, "Silverware Layout: Move to grid");
   const bar = page.locator(".swl-pick-bar");
   await expect(bar).toContainText("or in a cell to add it there");
   expect(await onTopAt(bar)).toEqual(ON_TOP);
@@ -60,6 +61,7 @@ test("Move to grid: its bar, and the mark and label following the pointer, each 
   await expect(bar).toHaveCount(0);
   await expect(page.locator(":root[data-swl-picking]")).toHaveCount(0);
   await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(1);
+  expect(await space.saved("Page")).toBe(text);
 });
 
 test("the settings on top whole; Esc closes them", async ({ page, space }) => {

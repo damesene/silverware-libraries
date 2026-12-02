@@ -115,10 +115,12 @@ test("the sort's menu on top whole; Esc closes it alone, the focus back on its t
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(sort).toBeFocused();
-  // The filter's panel: in the place under its bar, its field's Esc leaving the field alone, the panel kept
+  // The filter's panel: in the place under its bar (in its flow, not laid over it), its field's Esc leaving the field
+  // alone, the panel kept
   await press(page, page.locator(".swd-filter-button"));
-  const panel = page.locator(".swd-filter:not([hidden])");
+  const panel = page.locator(".swd-place .swd-filter:not([hidden])");
   await expect(panel).toBeVisible();
+  expect(await panel.evaluate((element) => getComputedStyle(element).position)).toBe("static");
   expect(await onTopAt(panel)).toEqual(ON_TOP);
   await expect(panel.locator("input").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -126,7 +128,7 @@ test("the sort's menu on top whole; Esc closes it alone, the focus back on its t
   await expect(panel).toBeVisible();
 });
 
-test("a tool's menu laid rightwards from its tool, in a window narrower than the tool's left edge and the menu's width: held at the window's right edge, on top whole", async ({ page, space }) => {
+test("a tool's menu laid rightwards from its tool, where it would end past the window's right: held at the window's right edge, on top whole", async ({ page, space }) => {
   await page.setViewportSize({ width: 300, height: 700 });
   await space.open({ Page: BLOCK("table"), ...TASKS }, "Page");
   const picker = page.locator(".swd-view-picker");

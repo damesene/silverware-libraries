@@ -1817,7 +1817,8 @@ Editor 3). The rest of the plan leans on this step.
       (Silverware Table's frame, the fullest: backdrop, box, head, titles, ×, peek, body, foot, the backdrop at the top,
       the peek's way back), each page's size, subtitle's font and body's padding left its own; (b) one page's rules
       whole, sizes too: every other plugin's dialogs would change size in step 7. **(a)**; step 7 sets each page's
-      block and checks its baselines.
+      block and checks its baselines. Whether a dialog held at the top darkens the page is each page's (Silverware
+      Layout's does not, Table's does), as found by the dialog's review.
   14. "A sheet on a phone" for menus. Weighed: (a) the caller asks (`sheet`), with `prefersSheet(win)` (a window 600 px
       wide at most, a coarse pointer) to ask by: today no menu of `showPopup`'s is a sheet, Silverware Toolbar docks
       its own on a phone, so step 7 moves each without a look changed unless it asks; (b) every menu a sheet on a phone

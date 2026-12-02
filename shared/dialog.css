@@ -41,6 +41,7 @@
   cursor: pointer;
 }
 .__base__-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -87,14 +88,14 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .__base__-foot {
   flex: none;
 }
-/* Held at the window's top, the page under it not darkened (anchor: "top") */
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
 .__base__-backdrop.__base__-backdrop-top {
   align-items: flex-start;
-  background: transparent;
 }
 /* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
    presses, the dialog gone */
@@ -125,4 +126,8 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   pointer-events: auto;
+}
+.__base__-peeking > .__base__-peek-back:focus-visible {
+  outline: 2px solid var(--root-color, #000);
+  outline-offset: 2px;
 }

@@ -138,4 +138,31 @@ describe("the core's dialogs", () => {
     for (const part of ["-backdrop {", " {", "-head {", "-title {", "-close,", "-body {", "-foot {", "-peeking > .swk-test-dialog-peek-back {"]) expect(block).toContain(`.swk-test-dialog${part}`);
     expect(block).not.toContain("__base__");
   });
+
+  it("leave a dialog opened above one while its dismiss was asked: the one asked closes alone, once it is on top", async () => {
+    let agree: (yes: boolean) => void = () => {};
+    const dialogs = new Dialogs(document, LOOK);
+    const first = opened(dialogs, options({ dismiss: () => new Promise<boolean>((done) => (agree = done)) }));
+    const asked = dialogs.dismiss();
+    const second = opened(dialogs, options({ title: "Over", above: true }));
+    agree(true);
+    await asked;
+    expect([first.element.isConnected, second.element.isConnected]).toEqual([true, true]);
+  });
+
+  it("draw no box for a bar or a footer that draws nothing, and Preact's bar as the head's sibling", () => {
+    opened(new Dialogs(document, LOOK), options({ footer: null, bar: <nav class="swt-dialog-tabs">Tabs</nav> }));
+    expect(document.querySelector(".swt-dialog-foot")).toBeNull();
+    expect(document.querySelector(".swt-dialog-head + nav.swt-dialog-tabs")?.textContent).toBe("Tabs");
+  });
+
+  it("leave nothing behind once closed: its signals' bindings gone with it", async () => {
+    const dialogs = new Dialogs(document, LOOK);
+    const dialog = opened(dialogs, options());
+    const backdrop = dialog.element.parentElement!;
+    backdrop.querySelector<HTMLButtonElement>(".swt-dialog-peek")!.click();
+    dialog.close();
+    await new Promise((done) => requestAnimationFrame(() => done(undefined)));
+    expect([backdrop.isConnected, backdrop.classList.contains("swt-dialog-peeking"), document.body.children.length]).toEqual([false, false, 0]);
+  });
 });

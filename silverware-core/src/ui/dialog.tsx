@@ -11,9 +11,9 @@
 // on the backdrop meanwhile. With `above`, it opens over the dialog the caller has open, which stays under it (Esc, ×
 // or a press beside close the top one alone); without, the caller's dialogs open are closed first. Over any other
 // plugin's overlay it opens on top, as the stack lays everything.
-import { computed, signal } from "@preact/signals";
+import { computed, type ReadonlySignal, signal } from "@preact/signals";
 import { stack, type Overlay } from "./stack.ts";
-import { type Content, Holding, isNode, mount, type Mounted } from "./mount.tsx";
+import { type Content, hasContent, Holding, isNode, mount, type Mounted } from "./mount.tsx";
 
 export type DialogLook = {
   /** The classes' base */
@@ -65,7 +65,7 @@ type Shown = {
   readonly backdrop: HTMLElement;
   readonly overlay: Overlay;
   readonly options: DialogOptions;
-  readonly peeking: { readonly value: boolean };
+  readonly peeking: ReadonlySignal<boolean>;
   setPeek(on: boolean): void;
 };
 
@@ -117,7 +117,7 @@ export class Dialogs {
 
   /** Whether the open dialog is put aside (peek): the page under it is the user's meanwhile */
   get isPeeking(): boolean {
-    return !!this.top?.peeking.value;
+    return !!this.top?.peeking.peek();
   }
 
   /** Whether a node is an open dialog's */
@@ -176,9 +176,9 @@ export class Dialogs {
             ) : null}
             <button class={`${base}-close`} type="button" title="Close (Esc)" aria-label="Close (Esc)" onClick={() => void this.dismissShown(shown)} dangerouslySetInnerHTML={{ __html: closeIcon }} />
           </div>
-          {options.bar !== undefined && !isNode(options.bar) ? options.bar : null}
+          {hasContent(options.bar) && !isNode(options.bar) ? options.bar : null}
           <Holding class={`${base}-body`} content={options.content} />
-          {options.footer !== undefined ? <Holding class={`${base}-foot`} content={options.footer} /> : null}
+          {hasContent(options.footer) ? <Holding class={`${base}-foot`} content={options.footer!} /> : null}
         </div>
         {withPeek ? (
           <button
@@ -236,6 +236,7 @@ export class Dialogs {
 
   private async dismissShown(shown: Shown): Promise<void> {
     if (shown.options.dismiss && !(await shown.options.dismiss())) return;
-    if (shown.overlay.isOpen) shown.overlay.close();
+    // (Still the caller's top one: one opened above it while it was asked stays)
+    if (this.top === shown && shown.overlay.isOpen) shown.overlay.close();
   }
 }

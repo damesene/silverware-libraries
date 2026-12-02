@@ -30,6 +30,9 @@ export function mount(doc: Document, vnode: VNode): Mounted {
 /** Whether content is a DOM node */
 export const isNode = (content: Content | undefined): content is Node => !!content && typeof content === "object" && typeof (content as Partial<Node>).nodeType === "number";
 
+/** Whether content draws anything: none given, `null`, `false` or an empty text draw nothing (no box made for it) */
+export const hasContent = (content: Content | undefined): boolean => content !== undefined && content !== null && content !== false && content !== "";
+
 /**
  * A box of the core's holding a caller's content: a DOM node put into it as it is drawn (Preact gives it no children
  * of its own, so it never touches the node), or Preact's children drawn in it

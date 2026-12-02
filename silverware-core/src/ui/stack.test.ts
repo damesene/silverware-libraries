@@ -10,6 +10,8 @@ import { overlaysSideOf } from "../host/silverbullet/overlays.ts";
 import { marks } from "./marks.ts";
 import { type Overlay, type OverlayOptions, provideOverlays, stack } from "./stack.ts";
 
+const made: Overlay[] = [];
+
 /** An overlay of a caller's: a box with a field and a button, laid in the stack */
 function overlay(options: OverlayOptions, name = "box"): Overlay & { field: HTMLInputElement; button: HTMLButtonElement } {
   const element = document.createElement("div");
@@ -18,6 +20,7 @@ function overlay(options: OverlayOptions, name = "box"): Overlay & { field: HTML
   const button = document.createElement("button");
   element.append(field, button);
   const opened = stack.open(element, options);
+  made.push(opened);
   return Object.assign(opened, { field, button });
 }
 
@@ -34,7 +37,7 @@ function press(target: Element): PointerEvent {
 }
 
 afterEach(() => {
-  while (stack.top()) stack.top()!.close();
+  for (const one of made.splice(0)) one.close();
   provideOverlays(undefined);
   document.body.innerHTML = "";
 });
@@ -48,10 +51,10 @@ describe("the overlays' stack", () => {
     const closed = vi.fn();
     const one = overlay({ kind: "menu", closed });
     expect(one.element.parentElement).toBe(document.body);
-    expect([one.isOpen, one.onTop, stack.top(), stack.count.value]).toEqual([true, true, one, 1]);
+    expect([one.isOpen, one.onTop, stack.top.value, stack.count.value]).toEqual([true, true, one, 1]);
     one.close();
     one.close();
-    expect([one.isOpen, one.element.isConnected, stack.top(), stack.count.value]).toEqual([false, false, undefined, 0]);
+    expect([one.isOpen, one.element.isConnected, stack.top.value, stack.count.value]).toEqual([false, false, undefined, 0]);
     expect(closed).toHaveBeenCalledOnce();
   });
 
@@ -219,7 +222,7 @@ describe("the overlays' stack", () => {
     const back = vi.fn();
     const aside = overlay({ kind: "dialog", escape: back });
     aside.setAside(true);
-    expect([stack.top(), aside.onTop, aside.z]).toEqual([under, false, LAYERS.dialog]);
+    expect([stack.top.value, aside.onTop, aside.z]).toEqual([under, false, LAYERS.dialog]);
     key(aside.button, "Escape");
     expect([back.mock.calls.length, under.isOpen]).toEqual([1, true]);
     const menu = overlay({ kind: "menu" });
@@ -227,7 +230,7 @@ describe("the overlays' stack", () => {
     press(page);
     expect([menu.isOpen, aside.isOpen, under.isOpen]).toEqual([false, true, true]);
     aside.setAside(false);
-    expect(stack.top()).toBe(aside);
+    expect(stack.top.value).toBe(aside);
   });
 
   it("marks one shown over the window or a side panel as it asks, the marks' signals following them", async () => {
@@ -245,5 +248,92 @@ describe("the overlays' stack", () => {
     const own = document.body.appendChild(document.createElement("div"));
     own.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
     await vi.waitFor(() => expect(marks.overWindow.value).toBe(true), { timeout: 5_000 });
+  });
+  it("keeps one opened from what another's closing tells, and tells every one closed though one fails", () => {
+    let later: Overlay | undefined;
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const told = vi.fn();
+    const first = overlay({ kind: "dialog", closed: told });
+    overlay({ kind: "menu", closed: () => {
+      later = overlay({ kind: "dialog" });
+      throw new Error("a caller's");
+    } });
+    first.close();
+    expect([later?.isOpen, stack.top.value, told.mock.calls.length, errors.mock.calls.length]).toEqual([true, later, 1, 1]);
+    errors.mockRestore();
+  });
+
+  it("leaves Esc anywhere to the host's prompt, a dialog element, a companion, and to a composition", () => {
+    document.body.insertAdjacentHTML("beforeend", `<div class="sb-modal-box"><input class="prompt"></div><dialog open><input class="native"></dialog><div ${COMPANION_ATTRIBUTE}><input class="companion"></div>`);
+    provideOverlays(overlaysSideOf());
+    const menu = overlay({ kind: "menu", escapeAnywhere: true });
+    for (const at of [".prompt", ".native", ".companion"]) expect(key(document.querySelector(at)!, "Escape").defaultPrevented, at).toBe(false);
+    key(menu.field, "Escape", { isComposing: true });
+    expect(menu.isOpen).toBe(true);
+    const outside = document.body.appendChild(document.createElement("input"));
+    key(outside, "Escape", { isComposing: true });
+    expect(menu.isOpen).toBe(true);
+  });
+
+  it("lays an element once: opened again, the overlay it is", () => {
+    const one = overlay({ kind: "menu" });
+    expect(stack.open(one.element, { kind: "dialog" })).toBe(one);
+    expect(stack.count.value).toBe(1);
+  });
+
+  it("gives the focus back where the caller says, or nowhere (null)", () => {
+    const there = document.body.appendChild(document.createElement("input"));
+    const one = overlay({ kind: "dialog", returnFocus: there });
+    one.field.focus();
+    one.close();
+    expect(document.activeElement).toBe(there);
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    const none = overlay({ kind: "dialog", returnFocus: null });
+    none.field.focus();
+    none.close();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves the focus a press beside moved, and gives it back where the press left it at nothing", async () => {
+    const opener = document.body.appendChild(document.createElement("input"));
+    const field = document.body.appendChild(document.createElement("input"));
+    opener.focus();
+    const one = overlay({ kind: "menu" });
+    one.button.focus();
+    press(field);
+    field.focus();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(document.activeElement).toBe(field);
+    opener.focus();
+    const two = overlay({ kind: "menu" });
+    two.button.focus();
+    press(document.body.appendChild(document.createElement("p")));
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener), { timeout: 5_000 });
+  });
+
+  it("keeps Tab within past a field in a shadow root, the last stop", () => {
+    const one = overlay({ kind: "dialog", tabWithin: true });
+    const host = one.element.appendChild(document.createElement("div"));
+    const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("input"));
+    for (const el of [one.field, one.button, host]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    inner.focus();
+    expect(key(inner, "Tab").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(one.field);
+  });
+
+  it("puts back an inline z-index the caller had set, and follows the top one as a signal", () => {
+    const seen: (Overlay | undefined)[] = [];
+    const stop = effect(() => void seen.push(stack.top.value));
+    const dialog = overlay({ kind: "dialog" });
+    const element = document.createElement("div");
+    element.style.zIndex = "61";
+    const menu = stack.open(element, { kind: "menu" });
+    made.push(menu);
+    expect(element.style.zIndex).toBe("101");
+    dialog.setAside(true);
+    expect(element.style.zIndex).toBe("61");
+    stop();
+    expect(seen).toEqual([undefined, dialog, menu]);
   });
 });

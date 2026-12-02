@@ -79,13 +79,14 @@ type Entry = {
   readonly unlisten: () => void;
   aside: boolean;
   z: number;
-  // Whether the stack set its inline z-index (and so may take it off)
-  zSet: boolean;
+  // The inline z-index the element had before the stack set its own (put back as the stack's goes), where it set one
+  zBefore: string | undefined;
 };
 
 let side: OverlaysSide | undefined;
 const entries: Entry[] = [];
-const count = signal(0, { name: "overlays.open" });
+const count = signal(0, { name: "overlays.count" });
+const topOne = signal<Overlay | undefined>(undefined, { name: "overlays.top" });
 
 // A sheet's own panels lie over it (`sheetPanel`): what opens over a sheet goes over those too
 const OVER_SHEET = LAYERS.sheetPanel - LAYERS.sheet + 1;
@@ -110,15 +111,18 @@ function order(): void {
     const own = LAYERS[entry.options.kind];
     const z = entry.aside || !under ? own : Math.max(own, under.z + (under.options.kind === "sheet" ? OVER_SHEET : 1));
     entry.z = z;
+    const { style } = entry.overlay.element;
     if (z !== own) {
-      entry.overlay.element.style.zIndex = String(z);
-      entry.zSet = true;
-    } else if (entry.zSet) {
-      entry.overlay.element.style.removeProperty("z-index");
-      entry.zSet = false;
+      entry.zBefore ??= style.zIndex;
+      style.zIndex = String(z);
+    } else if (entry.zBefore !== undefined) {
+      style.zIndex = entry.zBefore;
+      entry.zBefore = undefined;
     }
     if (!entry.aside) under = entry;
   }
+  count.value = entries.length;
+  topOne.value = top()?.overlay;
 }
 
 /** The element with the focus, within open shadow roots too */
@@ -142,19 +146,23 @@ function runEscape(entry: Entry, event: Event): void {
   else entry.overlay.close();
 }
 
-/** Tab and Shift-Tab kept within an element */
+// What Tab stops at (an editor's field is its host, the element holding its open shadow root, `[tabindex]` or not)
+const FOCUSABLE = "a[href], button, input, select, textarea, [contenteditable]:not([contenteditable='false']), [tabindex]:not([tabindex^='-'])";
+
+/** Tab and Shift-Tab kept within an element (the first and the last stop each with what is in its shadow root) */
 function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
-  const focusable = Array.from(element.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex='0']")).filter(
-    (f) => !(f as HTMLButtonElement).disabled && f.offsetParent !== null,
+  const stops = Array.from(element.querySelectorAll<HTMLElement>("*")).filter(
+    (f) => (f.matches(FOCUSABLE) || !!f.shadowRoot) && !(f as HTMLButtonElement).disabled && f.offsetParent !== null,
   );
-  if (focusable.length === 0) return;
-  const first = focusable[0]!;
-  const last = focusable[focusable.length - 1]!;
+  if (stops.length === 0) return;
+  const first = stops[0]!;
+  const last = stops[stops.length - 1]!;
   const active = deepFocus(element.ownerDocument);
-  if (event.shiftKey && active === first) {
+  if (!active) return;
+  if (event.shiftKey && composedContains(first, active)) {
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && active === last) {
+  } else if (!event.shiftKey && composedContains(last, active)) {
     event.preventDefault();
     first.focus();
   }
@@ -165,7 +173,7 @@ function listen(entry: () => Entry, element: HTMLElement): () => void {
   const keep = (event: Event) => event.stopPropagation();
   const keydown = (event: KeyboardEvent) => {
     event.stopPropagation();
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || composing(event)) return;
     const own = entry();
     if (event.key === "Escape") {
       const to = escapeFor(own);
@@ -182,13 +190,21 @@ function listen(entry: () => Entry, element: HTMLElement): () => void {
   };
 }
 
+// (An Esc ending an input method's composition is the composition's: shared/menu.ts kept it so)
+const composing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
+
+/** Whether a node is in what keeps itself apart from our overlays: a companion of an editor, a `dialog` element, the host's own */
+function apart(node: Node): boolean {
+  const element = elementOf(node);
+  if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}], dialog`)) return true;
+  return !!side?.ownsNode(node);
+}
+
 /** Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is beside it) */
 function besideTop(entry: Entry, node: Node): boolean {
   if (composedContains(entry.overlay.element, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  const element = elementOf(node);
-  if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}], dialog`)) return false;
-  return !side?.ownsNode(node);
+  return !apart(node);
 }
 
 /** The element a press or a key came from, within open shadow roots */
@@ -211,7 +227,7 @@ const origin = (event: Event): Node | undefined => {
         const { beside } = entry.options;
         if (beside === "none") return;
         if (beside) beside(event);
-        else entry.overlay.close();
+        else closeFrom(entry, true);
       },
       true,
     );
@@ -220,10 +236,11 @@ const origin = (event: Event): Node | undefined => {
     win.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
         const entry = top();
         const node = origin(event);
-        if (!entry?.options.escapeAnywhere || (node && entryAt(node))) return;
+        // (Not the host's own prompt's Esc, nor one in a dialog element or a companion: theirs)
+        if (!entry?.options.escapeAnywhere || (node && (entryAt(node) || apart(node)))) return;
         event.stopPropagation();
         runEscape(entry, event);
       },
@@ -237,6 +254,9 @@ const origin = (event: Event): Node | undefined => {
  * keys, presses beside and focus back as the stack's rules say; given back, to close it (taken out of the document)
  */
 function open(element: HTMLElement, options: OverlayOptions): Overlay {
+  // (Laid once: opened again, the overlay it is)
+  const already = entries.find((one) => one.overlay.element === element);
+  if (already) return already.overlay;
   const doc = element.ownerDocument;
   let entry: Entry;
   const overlay: Overlay = {
@@ -258,39 +278,51 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
     },
     close: () => closeFrom(entry),
   };
-  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, z: LAYERS[options.kind], zSet: false };
+  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, z: LAYERS[options.kind], zBefore: undefined };
   if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
   if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
   entries.push(entry);
   if (!element.isConnected) doc.body.append(element);
   order();
-  count.value = entries.length;
   return overlay;
 }
 
 const asHTMLElement = (element: Element | null): HTMLElement | null => (element && typeof (element as HTMLElement).focus === "function" ? (element as HTMLElement) : null);
 
-/** An entry closed, with those over it first, each its focus given back and told */
-function closeFrom(from: Entry): void {
+/**
+ * An entry closed, with those over it first, each its focus given back and then told (in that order, after all are
+ * closed: one told may open another). Closed by a press beside, the focus given back only where the press left it at
+ * nothing, after it moved it (a press into a field keeps the field)
+ */
+function closeFrom(from: Entry, byPress = false): void {
   const at = entries.indexOf(from);
   if (at < 0) return;
+  const closed = entries.splice(at).reverse();
   batch(() => {
-    while (entries.length > at) {
-      const entry = entries.pop()!;
+    for (const entry of closed) {
       const { element } = entry.overlay;
       const doc = element.ownerDocument;
       const active = deepFocus(doc);
       const focusInside = !!active && composedContains(element, active);
-      const focusAtNothing = !active || active === doc.body;
+      const atNothing = (now: Element | null) => !now || now === doc.body;
       entry.unlisten();
       element.remove();
       const back = entry.returnFocus;
-      if ((focusInside || focusAtNothing) && back?.isConnected) back.focus({ preventScroll: true });
-      order();
-      count.value = entries.length;
-      entry.options.closed?.();
+      if (back && (focusInside || atNothing(active))) {
+        if (!byPress) back.isConnected && back.focus({ preventScroll: true });
+        else setTimeout(() => back.isConnected && atNothing(deepFocus(doc)) && back.focus({ preventScroll: true }), 0);
+      }
     }
+    order();
   });
+  for (const entry of closed) {
+    try {
+      entry.options.closed?.();
+    } catch (error) {
+      // (One caller's failure leaves the others told, and the stack whole)
+      console.error(error);
+    }
+  }
 }
 
 /** The overlays' stack, one per window */
@@ -300,6 +332,6 @@ export const stack = {
   count: count as ReadonlySignal<number>,
   /** The overlay a node is in, none where it is in none */
   at: (node: Node): Overlay | undefined => entryAt(node)?.overlay,
-  /** The top one, none where none is open */
-  top: (): Overlay | undefined => top()?.overlay,
+  /** The top one, none where none is open (a signal: what draws by it follows it) */
+  top: topOne as ReadonlySignal<Overlay | undefined>,
 };

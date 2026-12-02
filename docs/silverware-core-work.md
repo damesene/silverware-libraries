@@ -2039,7 +2039,9 @@ Editor 3). The rest of the plan leans on this step.
      (a large image in the files' popup, its box not found in 15 s; unit 1's run), silverware-table/ui-tests/autofill.spec.ts:16
      (SilverBullet's own "Plug index not found while attempting to invoke mq.getQueueStats" at its start; unit 4's run) and
      silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
-     4's run). **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
+     4's run), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
+     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run).
+     **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
      mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
      user's call).
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
@@ -2146,7 +2148,16 @@ Editor 3). The rest of the plan leans on this step.
      23:22): two the network changing under the run (Table's baselines/dialogs.spec.ts:143 on a phone, widths.spec.ts:160),
      silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag, 60 px off) and
      silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time), neither touching a menu, each
-     10 of 10 after (23:22 to 23:24): noted for unit 9.
+     10 of 10 after (23:22 to 23:24): noted for unit 9. What three of its commits carry beyond their subjects (not
+     rewritten): 292c2f70 also the stack's companion rule for a field inside an overlay and a key typed ending a
+     finger's press; 6d1ba7fa also placemenu.ts' comment of the tool's box and a stray blank line gone; 3e1bd3bf also
+     the board's focus after Esc from a sheet tab's and an empty cell's menu, and the ⋯ clicked with no focus (Safari)
+     getting it back.
+     Its re-review's fix (2026-12-02): the room a menu takes is measured from where it may start (the editor's area's
+     top, under the host's bar) to the window's bottom, so a menu taller than that room scrolls, where it spilled past
+     the window's bottom (its room had been the window's whole height); a unit test with an editor's area (flipped, held
+     under the bar, a tall one scrolled, one at an anchor's right). The stack's check of a field inside an overlay named
+     for what it reads (an open shadow root or a companion: the editing surfaces import the stack).
   5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
      Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
      search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries

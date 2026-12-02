@@ -2011,6 +2011,17 @@ Editor 3). The rest of the plan leans on this step.
      silverware-database/ui-tests/stacking.spec.ts (the press, which failed without the fix; Tab), `--repeat-each 10`
      with the palette's Esc: 30 passed (12:16 to 12:19). Runs (CET): `test:ui` whole 334 passed (12:19 to 12:23);
      `test:ui:sb` whole 1001 passed, 34 skipped, none failed or flaky (12:23 to 13:25). No baseline changed.
+     Its re-review's fixes (2026-12-02): a tap below the palette lost too (its click hit again after the palette went):
+     the stack closes such an overlay at the press's click (decision 8, end); a drag of an option's or a property's
+     grip began with the palette open (the rows moved round it, the ghost cloned it): the dialog closes it as a grip's
+     drag starts; the Tab scenario's last check from the palette's last control to the next option's grip, its edges by
+     the stack's own focusable rule; scripts/coreoverlays.ts names the module alone (a `from` it or a bare import).
+     Scenarios: silverware-database/ui-tests/touch.spec.ts (another option's color tapped once, failed 10 of 10
+     before), stacking.spec.ts (an option dragged with the palette open), `--repeat-each 10`: the palette's three on
+     the mouse and the tap 40 passed (13:33 to 13:37), the drag 10 passed (13:37 to 13:39). Runs (CET): `test:ui:sb` whole 1002 passed, 34 skipped, 1 flaky
+     (silverware-table/ui-tests/touch.spec.ts:173, the space tree over a table on a phone, its toolbar not seen in time,
+     passing on its retry; it presses no overlay of the stack's, taken as a race of the load older than this; `--repeat-each
+     10` 10 passed, 14:46 to 14:47) (13:43 to 14:46); `test:ui` whole 334 passed (14:47 to 14:51). No baseline changed.
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2105,6 +2116,19 @@ Editor 3). The rest of the plan leans on this step.
      lets Tab out of the dialog. **(a)**. Unit tests (src/ui/stack.test.ts) and two scenarios
      (silverware-database/ui-tests/stacking.spec.ts: another option's color pressed once with a palette open, by the
      mouse's own down and up, which failed before; Tab and Shift+Tab wrapping at the dialog's edges with it open).
+     Its re-review (2026-12-02) found more, so the press's end is now: (a) the click the press sends (a window's
+     capture listener: the click's target hit while the overlay was there), else `CLICK_AFTER_UP_MS` (350 ms) after the
+     `pointerup` or as the next press begins (a press sending no click, a drag, a long press); weighed against (b) the
+     `pointerup` alone, as before: a tap's click is sent after the finger is up and hit again then, the overlay gone,
+     so a tap on another option's color was lost (a touch scenario, `.tap()` on a Pixel 7, failed 10 of 10 before);
+     **(a)**, the wait a bound on a press that never clicks, not a pause of a test. One press held at a time (a second
+     finger's replaces the first's). An overlay the press opened over it meanwhile (a control opening its own on
+     pointerdown) leaves it open under it, closed with that one: a limit written in stack.ts, none of today's callers
+     meets it (the palette's colors open on their click, after it closed). A drag beginning beside it: weighed (a) the
+     dialog closing the palette as an option's or a property's grip starts its drag, before the drag measures the rows
+     (its own action: it knows its drags), against (b) a rule of the stack's, the overlay closed once the pointer moves
+     past a threshold, which would close it after the drag measured the rows (the rows moved under a drag going on, the
+     ghost holding it); **(a)**.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

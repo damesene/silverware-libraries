@@ -16,5 +16,7 @@ describe("the core's overlays alone", () => {
     expect(beyondOverlays('export * from "silverware-core";', overlays)).toHaveLength(1);
     expect(beyondOverlays('import * as core from "silverware-core";', overlays)).toHaveLength(1);
     expect(beyondOverlays('import { el } from "../shared/elements.ts";', overlays)).toEqual([]);
+    expect(beyondOverlays('export const NAME = "silverware-core";', overlays)).toEqual([]);
+    expect(beyondOverlays('import "silverware-core";', overlays)).toHaveLength(1);
   });
 });

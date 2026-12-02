@@ -18,7 +18,8 @@ export function overlayNames(): ReadonlySet<string> {
  * alone, or nothing
  */
 export function beyondOverlays(text: string, overlays: ReadonlySet<string> = overlayNames()): string[] {
-  const all = text.match(/^(?:import|export)[^"']*["']silverware-core["']/gm) ?? [];
+  // (What names the module: a `from` it, or a bare import of it; never another string an export starts with)
+  const all = text.match(/^(?:(?:import|export)\b[^"';]*?\bfrom\s*|import\s*)["']silverware-core["']/gm) ?? [];
   const named = [...text.matchAll(/^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']silverware-core["']/gm)];
   const names = named.flatMap(([, list]) => list!.split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean));
   const unnamed = all.length - named.length;

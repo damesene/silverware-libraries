@@ -9,9 +9,9 @@
 //   - A press beside the top one closes it alone (or does what it asks): a press on another overlay of the stack is no
 //     press beside that one (only the top one hears presses; on one under it, it is beside the top one, a menu over a
 //     dialog closed by a press in the dialog), as the press begins (or as it ends, `besideOnRelease`: an overlay laid in
-//     a flow, whose going would move what the press is on). None in what the top one keeps (its opener), in a companion of an editor
-//     (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own elements laid over the
-//     page (its modal, its notifications: the binding's `ownsNode`).
+//     a flow, whose going would move what the press is on). None in what the top one keeps (its opener), in a
+//     companion of an editor (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own
+//     elements laid over the page (its modal, its notifications: the binding's `ownsNode`).
 //   - The focus goes back, as one closes, to where it was as it opened (in the one under it, another plugin's too),
 //     where it is still in what closes or at nothing; a focus the user moved elsewhere stays. Closed by a press beside,
 //     a task after it, where the press left the focus at nothing; or as the press begins, where the overlay asks
@@ -30,6 +30,12 @@ import { type Layer, LAYERS, layerVariable } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
 import { composedClosest, composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
+
+/**
+ * How long after a press beside an overlay closing as it ends (`besideOnRelease`) is up its click may come: a tap's is
+ * sent after the finger is up, a moment later; a press sending none (a drag) closes it then
+ */
+const CLICK_AFTER_UP_MS = 350;
 
 /** The layers the stack orders */
 export type OverlayKind = "sheet" | "sheetPanel" | "menu" | "dialog";
@@ -285,9 +291,22 @@ const origin = (event: Event): Node | undefined => {
   const win = doc?.defaultView;
   if (doc && win) {
     applyLayers(doc);
-    // A press beside the top one, as it begins; one that asks it as the press ends, the same press (what it is on was
-    // hit before it goes), none where the press is given up (a touch turned into a scroll)
+    // A press beside the top one, as it begins; one that asks it as the press ends, the same press: at the click the
+    // press sends (its target hit before the overlay goes; a tap's comes after the finger is up, hit then), else a
+    // moment after it is up (a press sending no click: a drag, a long press); none where it is given up (a touch turned
+    // into a scroll). The press then over it is left open: one the press opened over it meanwhile (a control opening
+    // its own on pointerdown) keeps it under it, closed with it
+    // (One press held, of one pointer: a second finger's press beside replaces the first's)
     let pressed: { readonly entry: Entry; readonly pointer: number } | undefined;
+    // A press ended, waiting for its click
+    let released: { readonly entry: Entry; readonly timer: ReturnType<typeof setTimeout> } | undefined;
+    const endRelease = (event: Event | undefined) => {
+      const was = released;
+      if (!was) return;
+      released = undefined;
+      clearTimeout(was.timer);
+      if (was.entry === top()) pressBeside(was.entry, event ?? new Event("pointerup"));
+    };
     const pressBeside = (entry: Entry, event: Event) => {
       const { beside } = entry.options;
       if (beside === "none") return;
@@ -298,6 +317,8 @@ const origin = (event: Event): Node | undefined => {
       "pointerdown",
       (event) => {
         pressed = undefined;
+        // (A press ended whose click never came: closed as the next begins)
+        endRelease(event);
         const entry = top();
         const node = origin(event);
         if (!entry || !node || !besideTop(entry, node)) return;
@@ -312,10 +333,12 @@ const origin = (event: Event): Node | undefined => {
         const was = pressed;
         if (!was || was.pointer !== event.pointerId) return;
         pressed = undefined;
-        if (was.entry === top()) pressBeside(was.entry, event);
+        endRelease(undefined);
+        released = { entry: was.entry, timer: setTimeout(() => endRelease(undefined), CLICK_AFTER_UP_MS) };
       },
       true,
     );
+    win.addEventListener("click", (event) => endRelease(event), true);
     win.addEventListener(
       "pointercancel",
       (event) => {

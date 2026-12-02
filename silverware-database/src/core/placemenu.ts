@@ -29,9 +29,8 @@ export type PlaceMenuBuilder = MenuBuilder<PlaceMenuSlot>;
 
 const LOOK: MenuLook = { base: "swd", closeIcon: ICONS.close, renameIcon: ICONS.rename };
 
-
 export type PlaceMenu = {
-  /** The tool's box: its button and, while open, the menu */
+  /** The tool's box: its button (the menu, Silverware Core's, lies in the body) */
   readonly box: HTMLElement;
   close(): void;
   /** Opened at a submenu, by the labels of the items leading to it (its value after a colon left out): the menu shown, undefined where one is missing */

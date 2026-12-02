@@ -140,8 +140,6 @@ describe("a place", () => {
     document.body.append(element);
     await place.render();
     const more = element.querySelector<HTMLButtonElement>(".swd-more")!;
-    // (Pressed, a browser's button takes the focus)
-    more.focus();
     more.click();
     const menu = document.querySelector<HTMLElement>(".swd-menu")!;
     expect([menu.parentElement, menu.classList.contains("swd-lifted"), more.getAttribute("aria-expanded")]).toEqual([document.body, true, "true"]);
@@ -581,8 +579,6 @@ describe("a place", () => {
     await place.render();
     expect(told).toEqual([]);
     const more = element.querySelector<HTMLButtonElement>(".swd-more")!;
-    // (Pressed, a browser's button takes the focus)
-    more.focus();
     more.click();
     expect(told.at(-1)).toContain("its menu gave no list of groups");
     expect(menuShown().map(([label]) => label)).toEqual(["Visible properties: All shown", "Group: None", "Color by: None"]);

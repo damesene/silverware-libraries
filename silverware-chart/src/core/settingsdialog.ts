@@ -5,7 +5,7 @@
 // (series, the source's columns, a pie's labels). Nothing is written until
 // Save, then one edit of the block, the changes applied in the settings'
 // order (a column drawn before its color is set). It knows no setting by name.
-import { Dialogs } from "../../../shared/dialog.ts";
+import { overlays } from "silverware-core";
 import { settingRow, switchControl } from "../../../shared/controls.ts";
 import { tabs } from "../../../shared/tabs.ts";
 import type { ChartFormat } from "./format.ts";
@@ -237,7 +237,7 @@ export function openSettings(doc: Document, options: SettingsDialogOptions): voi
   save.type = "button";
   save.className = `${BASE}-save`;
   save.textContent = "Save";
-  const dialog = new Dialogs(doc, { base: BASE, closeIcon: CLOSE_ICON }).open({
+  const dialog = overlays.dialogs(doc, { base: BASE, closeIcon: CLOSE_ICON }).open({
     title: "Chart settings",
     subtitle: model.title,
     bar: names.length > 1 ? tabbed.bar : undefined,

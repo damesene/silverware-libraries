@@ -62,6 +62,7 @@ export const SHARED_STYLES = [
       { page: "silverware-toolbar/silverware-toolbar-style.md", base: "swb-settings" },
       { page: "silverware-layout/silverware-layout-style.md", base: "swl-dialog" },
       { page: "silverware-assets/silverware-assets-style.md", base: "swa-dialog" },
+      { page: "silverware-database/silverware-database-style.md", base: "swd-settings" },
     ],
   },
   {

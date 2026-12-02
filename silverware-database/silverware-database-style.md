@@ -2513,15 +2513,20 @@ tr:focus-within .swd-open {
   cursor: grab;
 }
 
-/* The settings dialog (the command "Silverware Database: Settings"):
-   the toolbar's settings' look: tabs, rows in cards, switches; of one height, so switching tabs moves nothing */
-/* Over the part of the window an on-screen keyboard leaves (shared/dialog.ts sets where it is) */
+/* The settings dialog (the command "Silverware Database: Settings"), Properties, a conflict, a database deleted
+   (Silverware Core's dialogs, base swd-settings): the toolbar's settings' look, its frame the template's; tabs, rows in
+   cards, switches; of one height, so switching tabs moves nothing */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swd-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swd-settings-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
@@ -2532,15 +2537,12 @@ tr:focus-within .swd-open {
 .swd-settings {
   --swd-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
   --swd-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 32px));
-  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   color: var(--root-color);
   background: var(--root-background-color);
   border: 1px solid var(--swd-settings-line);
@@ -2558,6 +2560,7 @@ tr:focus-within .swd-open {
   cursor: pointer;
 }
 .swd-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -2577,7 +2580,8 @@ tr:focus-within .swd-open {
   font-size: 12px;
   opacity: 0.65;
 }
-.swd-settings-close {
+.swd-settings-close,
+.swd-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -2585,13 +2589,74 @@ tr:focus-within .swd-open {
   border-radius: 6px;
   opacity: 0.65;
 }
-.swd-settings-close:hover {
+.swd-settings-close:hover,
+.swd-settings-peek:hover,
+.swd-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swd-settings-card);
 }
-.swd-settings-close svg {
+.swd-settings-close svg,
+.swd-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swd-settings-peek {
+  touch-action: none;
+}
+.swd-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swd-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swd-settings-backdrop.swd-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swd-settings-backdrop.swd-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swd-settings-peeking > .swd-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swd-settings-peek-back {
+  display: none;
+}
+.swd-settings-peeking > .swd-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ui-accent-color, #4a7cf0);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swd-settings-peeking > .swd-settings-peek-back:focus-visible {
+  outline: 2px solid var(--root-color, #000);
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swd-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 560px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 32px));
+  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swd-settings-tabs {
@@ -2624,9 +2689,6 @@ tr:focus-within .swd-open {
   border-bottom-color: var(--ui-accent-color);
 }
 .swd-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swd-settings-panel[hidden] {

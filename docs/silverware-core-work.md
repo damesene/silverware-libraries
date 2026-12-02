@@ -145,7 +145,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
-| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); units 1 to 4 done (2026-12-02); unit 5 next; steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
+| 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
@@ -163,6 +163,23 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 6, units 5 to 12: the overlays in the core; step 6 done (2026-12-02)**. Next: step 7, the plugins onto the
+  overlays (its *Scope*; decisions 1, 13 to 18 name what it takes up: each page's frame block, Assets' `overWindow` and
+  `widthKey`, the peek's `closesBeside`, the database's `liftOut` look and class, menus' entries from `PopupMenu`).
+  (1) What was built, silverware-core/src/ui/: the stack (`overlays.open`, layers ordered by place, Esc and Tab the
+  top one's, keys kept from SilverBullet, a press beside the top one, the focus back, `setAside`, `adopt`, `opener`,
+  `origin`; the marks' signals `overlays.overWindow`, `overlays.sidePanel`; the layers' variables set as the core is
+  evaluated), dialogs (`Dialogs`, the frame's DOM as shared/dialog.ts', shared/dialog.css), menus (`overlays.menu`,
+  `opensMenu`, `prefersSheet`), side panels (`overlays.openSidePanel`, shared/sidepanel.css), what floats
+  (`overlays.float`, `liftOut`, `useFloating`, `useKeptFocus`), rule (d) in src/surfaces.ts; the proof of the chain
+  (chain.tsx) gone. Every unit reviewed by a fresh agent given its diff, its findings fixed and the fixes reviewed
+  again (each unit's *Done* and decisions 8 to 19 say what changed). (2) The core's UI tests
+  (silverware-core/ui-tests/overlays.spec.ts) found one bug of the new code, fixed: a menu took no Esc on itself.
+  (3) Left as limits, said in silverware-core/CLAUDE.md: a field's blur waiting through a companion while the focus
+  goes into an overlay opened from another field is not told; an overlay over a dialog takes the `dragged` layer's
+  number; what floats keeps the z-index it was lifted with. (4) The commits are local: the session's pushes are the
+  user's (the previous session's were refused by its permissions).
 
 - **Step 6, units 3 and 4: what step S left recorded, the baselines of every dialog, menu and side panel in place
   (2026-12-02)**. Next: unit 5, the stack and its layers in the core. (1) Unit 3, a commit per plugin (Table,
@@ -1764,6 +1781,11 @@ Editor 3). The rest of the plan leans on this step.
       into the body then). Runs (CET), 3 workers: 3 tests 04:38 to 04:39, `--repeat-each 10` 30 passed 04:39 to 04:42;
       after the review's fixes `--repeat-each 10` 30 passed 04:48 to 04:50.
   12. **The suites whole**: `test:ui:sb`, `test:ui:sb:edge`, `test:ui`; the rendering baselines hold.
+      Done (2026-12-02), 3 workers on SilverBullet, 6 on the playground, none failed or flaky, the known `test.fail`
+      counted as passed, no baseline changed: `test:ui:sb` on 22d1062a 999 passed, 34 skipped (04:53 to 05:57 CET);
+      after the last review's test fixes the core's folder `--repeat-each 10` 130 passed (05:57 to 06:04); on 96d1fc79
+      the playground 334 passed, 722 skipped (06:06 to 06:10), `test:ui:sb:edge` 999 passed, 34 skipped (06:10 to
+      07:16).
 - **Steps 6 and 7 done autonomously** (the user's decision, 2026-12-02): one report at the end, not a stop per
   question; a decision or a departure from the plan is made by the agent after weighing at least two alternatives
   against the whole plan (docs/silverware-core.md, steps 7 to 11) and the code's upkeep, and recorded here as

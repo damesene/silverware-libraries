@@ -1,5 +1,5 @@
 [
-  "div.swd-option-palette [data-option=\"Todo\"]",
+  "div.swd-option-palette [data-option=\"Todo\" style=\"z-index\"]",
   "  button.swd-option-auto.swd-option-swatch [aria-pressed=\"true\" title=\"The color of its place among the options\" type=\"button\"] \"Auto\"",
   "  button.swd-option-swatch [aria-label=\"Todo: gray\" aria-pressed=\"false\" data-color-name=\"gray\" title=\"gray\" type=\"button\"]",
   "    span.swd-pill [data-color=\"0\"] \"gray\"",

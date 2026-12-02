@@ -146,7 +146,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 in part (Chart, Tags, Toolbar, Layout on the core's dialogs and shared/dialog.css; Assets, Database, Table next) |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -1962,7 +1962,8 @@ Editor 3). The rest of the plan leans on this step.
      its baselines checked, any change explained or fixed. Silverware Database's Properties' option palette onto the
      stack as an overlay of its own (its Esc closes it alone: *Known*, expected here). shared/dialog.ts and its test
      go with the last caller.
-     Done in part (2026-12-02): Chart, Tags, Toolbar, Layout done; Assets, Database, Table next. Each in two commits:
+     Done (2026-12-02): every plugin's dialogs the core's; shared/dialog.ts and its test gone. Chart, Tags, Toolbar,
+     Layout first, each in two commits:
      its dialogs by `overlays.dialogs(doc, look)` (Chart's core/settingsdialog.ts, Tags' settings.ts and ui/dialog.ts,
      Toolbar's settings/dialog.ts, Layout's ui/pagedialog.ts; every name `@since 1.0`), then its style page taking
      shared/dialog.css in place of its hand-written frame (backdrop, box, head, titles, ×, body, foot), its own rules
@@ -1977,6 +1978,31 @@ Editor 3). The rest of the plan leans on this step.
      Runs (CET): `test:ui:sb` of silverware-chart, -tags, -toolbar, -layout and cross-plugin 323 passed, 2 skipped,
      none flaky (09:45 to 10:04); `test:ui` of silverware-tags and -toolbar 108 passed, 34 skipped, none flaky (09:45
      to 09:47). No *Known* entry passed (Tags' manager on a phone, 760 px tall, still known: its baseline as before).
+     Then Assets, Database and Table alike (a first commit fixing the first half's review: the template's header, the
+     variables Toolbar's and Tags' pages set twice, the 560 px comments, Layout's docs and isolation test). Assets: its
+     settings window, insert dialog and Rename by `overlays.dialogs` (ui/settingswindow.ts, ui/dialoglook.ts,
+     decorate.ts, host/silverbullet/index.ts), its `ui/` and decorate.ts allowed the core's overlays alone (decision 6:
+     the check of both isolation tests, Layout's and Assets', now scripts/coreoverlays.ts); its page's block for
+     `swa-dialog`, its width, min and max height, `*` box-sizing, subtitle's wrapping and body's padding its own.
+     Database: its settings, Properties, conflict and Delete database dialogs (core/settings.ts, conflictdialog.ts,
+     deletedatabase.ts, modules/properties/dialog.ts); **Properties' option palette an overlay of the stack** in its
+     place under its row (decision 7: `overlays.open`, `kind: "menu"`, its button kept, closed as the dialog is drawn
+     anew), so Esc closes it alone: the *Known* entry and the `test.fail` of silverware-database/ui-tests/stacking.spec.ts
+     taken off, a unit test added (properties.test.ts); its page's block for `swd-settings`, the size and body's padding
+     its own. Table: core/dialog.ts now `tableDialogs(doc)` (the core's, in the table's look), settings.ts by
+     `overlays.dialogs`; its page's blocks for `swt-dialog` and `swt-settings` (decision 4, mark
+     `shared-dialog-settings`), its own after each: the settings' 720 px height, the feature dialog's width, its
+     subtitle on one line in the editor's font, the way back's motion, its room from the top, its body (a column,
+     `overflow: auto`), the phone rules. shared/dialog.ts and shared/dialog.test.ts removed with the last caller: the
+     core's unit test compares its drawing with what shared/dialog.ts drew, recorded before it went (two cases);
+     scripts/uiislands.test.ts' entry gone. **Baselines**: one change, Database's option palette (6 files of
+     properties.baselines, `optionPalette-*`): an inline `z-index` (101, the stack's over the dialog's 100) on its
+     element, in its DOM (`style="z-index"`) and its look (`z-index` 101 for `auto`): the stack lays every overlay over
+     the one under it; the palette is not positioned, so nothing moves. Rewritten in a commit of its own. Every other
+     baseline held: each plugin's baselines folder on SilverBullet after each commit (Assets 21, Database 132 and with
+     stacking.spec.ts 140, Table 70, 10:19 to 11:07 CET). Runs (CET): `test:ui:sb` of silverware-assets, -database,
+     -table, cross-plugin and silverware-core 673 passed, 32 skipped, none failed or flaky (11:10 to 11:54); the palette's
+     scenario `--repeat-each 10` 10 passed (11:54 to 11:56); `test:ui` whole 334 passed, none failed or flaky (11:54 to 11:59).
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2040,6 +2066,21 @@ Editor 3). The rest of the plan leans on this step.
      `Dialogs`), `ui/` importing nothing of the core. **(a)**: the overlays are a service of the window, not of a
      host; unit 3 brings the handle's and a grid cell's menus (ui/handle.ts, grid/ui) onto `overlays.menu` too, and
      (b) would thread each through the app; the page's geometry stays the host's to give.
+  6. Silverware Assets' `ui/` and `decorate.ts` (its dialogs) importing Silverware Core, which its isolation test kept to
+     the host and the entry. Weighed: (a) as decision 5, the core's overlays alone, the test reading each name imported
+     (one helper for both plugins, scripts/coreoverlays.ts, in place of Layout's own copy); (b) the dialogs made by the
+     binding and handed down (`AssetHost` given a `Dialogs`, `SettingsWindow` given one). **(a)**: the same rule as
+     Layout's, unit 3 brings Assets' file menu and ⋯ (ui/moremenu.ts, decorate.ts) onto `overlays.menu` too, which (b)
+     would thread through the host as well.
+  7. Silverware Database's Properties' option palette (unit 2). Weighed: (a) an overlay of the stack opened on its
+     element in its place under the option's row (`overlays.open`, `kind: "menu"`, `keeps` its button, `returnFocus` it,
+     closed as the dialog is drawn anew and as it closes), its DOM as before; (b) a key handler of its own (Esc
+     prevented), not on the stack: a way of its own, against the plan; (c) the palette moved into the body as a menu by
+     `overlays.menu` or floating: its look and place changed, its baselines too. **(a)**. Its cost: a press elsewhere in
+     the dialog now closes it (a press beside the top overlay), where it stayed open before until its button or a color
+     was pressed; a press on another option's color opens that one's at once (closed by the press, opened by its click).
+     While it is open the dialog is not the stack's top, so Tab is not kept within the dialog (its last control's Tab
+     leaves it); the stack's inline z-index on it (101) changes its baselines (unit 2's *Done*).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

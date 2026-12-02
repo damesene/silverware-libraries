@@ -2393,7 +2393,8 @@ Editor 3). The rest of the plan leans on this step.
      max-height and a menu spilling at its full height). Weighed: (a) where the menu does not fit whole under the bar
      (its height measured before any max-height) and the room there is under a least room (120 px), the bar's rule
      gives way, the menu laid from the window's seen top with its whole height as its room, over the bar; a menu that
-     fits under the bar stays there however short the room (its fourth review); (b) the bar's rule kept, the menu given
+     fits under the bar stays there however short the room (its fourth review), covering its anchor where it fits on
+     neither side of it, as any menu held in the window does; (b) the bar's rule kept, the menu given
      a room of no less than a few px: a menu no one can use; (c) the menu as a sheet there: a look no caller asked for
      (step 6's decision 14). **(a)**: covering the bar beats an unusable menu; 120 px is a judgement, the room below
      which scrolling a menu taller than it is no longer worth keeping the bar clear. Unit tested (src/ui/menu.test.tsx).

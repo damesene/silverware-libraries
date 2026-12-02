@@ -43,3 +43,12 @@ describe("the shared menu's style", () => {
     expect(withSharedBlock("no marks", "m", "x")).toHaveProperty("problem");
   });
 });
+
+describe("the shared styles' pages", () => {
+  it("give each block of a page a mark of its own (a style taken for two bases, the second named)", () => {
+    for (const { mark, pages } of SHARED_STYLES as { mark: string; pages: { page: string; mark?: string }[] }[]) {
+      const blocks = pages.map((one) => `${one.page} ${one.mark ?? mark}`);
+      expect(new Set(blocks).size, mark).toBe(blocks.length);
+    }
+  });
+});

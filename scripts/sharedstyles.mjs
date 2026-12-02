@@ -4,7 +4,11 @@
 // changed and npm run build not run).
 import { readFile, writeFile } from "node:fs/promises";
 
-/** Each shared style: its template, its marks' name, the pages it goes into with their base */
+/**
+ * Each shared style: its template, its marks' name, the pages it goes into with their base. A page taking a style for
+ * two bases (Silverware Tags' dialogs and settings, each a dialog's frame) holds a block for each, the second marked by
+ * a name of its own (`mark` of its entry), so each lies beside its base's own rules
+ */
 export const SHARED_STYLES = [
   {
     // (Each page's own boxes that scroll, `__scrolls__`: the plugin's, never SilverBullet's page)
@@ -51,7 +55,11 @@ export const SHARED_STYLES = [
     // writes it for a base too
     template: "shared/dialog.css",
     mark: "shared-dialog",
-    pages: [{ page: "silverware-chart/silverware-chart-style.md", base: "swc-settings" }],
+    pages: [
+      { page: "silverware-chart/silverware-chart-style.md", base: "swc-settings" },
+      { page: "silverware-tags/silverware-tags-style.md", base: "swg-dialog" },
+      { page: "silverware-tags/silverware-tags-style.md", base: "swg-settings", mark: "shared-dialog-settings" },
+    ],
   },
   {
     // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 (as the dialog's)
@@ -115,9 +123,9 @@ export function withSharedBlock(text, mark, block) {
 /** Writes (or, `check`, compares) every page's blocks; the number of pages that differ (`check`) or cannot be written */
 export async function sharedStyles(check) {
   let wrong = 0;
-  for (const { template, mark, pages } of SHARED_STYLES) {
+  for (const { template, mark: styleMark, pages } of SHARED_STYLES) {
     const css = (await readFile(template, "utf8")).replaceAll("\r\n", "\n");
-    for (const { page, base, scrolls } of pages) {
+    for (const { page, base, scrolls, mark = styleMark } of pages) {
       const text = (await readFile(page, "utf8")).replaceAll("\r\n", "\n");
       const made = withSharedBlock(text, mark, sharedBlock(css, mark, base, scrolls));
       if ("problem" in made) {

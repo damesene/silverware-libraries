@@ -1,0 +1,46 @@
+/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; __base__ the panel's base,
+   swa-side-panel): at the right of the editor's area (the core places it), over part of the window (the sheet's layer),
+   in the page's colors; what is in it (its head, its body) the plugin's page's own */
+.__base__ {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--sw-layer-sheet);
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  color: var(--root-color);
+  background: var(--root-background-color);
+  border-left: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  box-shadow: -6px 0 24px rgba(0, 0, 0, 0.18);
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+/* Its left edge dragged to set its width: a zone to hit over its height, the cursor saying what it does, nothing drawn
+   but a line in the accent's color while pointed at or focused */
+.__base__-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 1;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.__base__-resize::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--ui-accent-color, #4a90e2);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.__base__-resize:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}

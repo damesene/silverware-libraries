@@ -27,6 +27,7 @@ describe("a file drawing with Preact", () => {
       "silverware-core/src/ui/marks.ts: @preact/signals",
       "silverware-core/src/ui/menu.tsx: JSX",
       "silverware-core/src/ui/mount.tsx: JSX",
+      "silverware-core/src/ui/sidepanel.tsx: JSX",
       "silverware-core/src/ui/stack.ts: @preact/signals",
     ]);
     expect(preactIn(["silverware-core/src/ui/dialog.tsx", "silverware-core/src/index.ts"])).toEqual(["silverware-core/src/ui/dialog.tsx: JSX"]);

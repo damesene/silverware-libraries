@@ -110,3 +110,11 @@ export { type Content, type Dialog, type DialogLook, type DialogOptions, Dialogs
  * @since 1.0
  */
 export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./overlays.ts";
+
+/**
+ * The side panels the core draws (src/ui/sidepanel.tsx), through `overlays.openSidePanel`: at the right of the editor's
+ * area, its width dragged, keyed and kept by its kind, a second on top of the first (its frame's CSS the template
+ * shared/sidepanel.css)
+ * @since 1.0
+ */
+export type { SidePanel, SidePanelOptions } from "./overlays.ts";

@@ -54,6 +54,12 @@ export const SHARED_STYLES = [
     pages: [],
   },
   {
+    // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 (as the dialog's)
+    template: "shared/sidepanel.css",
+    mark: "shared-sidepanel",
+    pages: [],
+  },
+  {
     // A formula's field (shared/formulafield.ts)
     template: "shared/formulafield.css",
     mark: "shared-formulafield",

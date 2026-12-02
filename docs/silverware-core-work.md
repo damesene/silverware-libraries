@@ -1726,6 +1726,11 @@ Editor 3). The rest of the plan leans on this step.
   8. **Side panels**: the frame at `page.editor.sheetArea()`, the whole view on a phone, its width dragged or keyed
      and kept by its kind, Esc and a press beside; a second on top of the first, Esc or its back takes it off; the
      frame's CSS a template, shared/sidepanel.css. Unit tests.
+     Done (2026-12-02): silverware-core/src/ui/sidepanel.tsx (`overlays.openSidePanel`; `overlays.sidePanel` is unit
+     5's signal), shared/sidepanel.css (registered with no page, as the dialog's); unit tests src/ui/sidepanel.test.tsx
+     (the frame as Silverware Assets' panel draws it, the marks, the editor's area and the window, a phone, the width
+     keyed, taken back, kept by its key, a second on top of the first, Esc and a press beside, the template). Decision
+     17 below.
   9. **Floating and kept focus**: `useFloating` (views/float.ts' `liftOut` and `floatPanel` with all they do: the
      mark where it came from, back into its place while CodeMirror takes the block out, closed as its holder leaves
      the page, its origin's computed variables) and `useKeptFocus`. Unit tests.
@@ -1835,6 +1840,12 @@ Editor 3). The rest of the plan leans on this step.
       left under what was chosen); (b) shared/popupmenu.ts' rule alone (back only for a field's menu): a menu from a
       button leaves the focus at nothing as it closes, a keyboard's user lost. **(a)**: a change for menus from a
       button (the focus on it again), which step 7's UI tests check.
+  17. The side panel's frame and its width's key. Weighed: (a) Silverware Assets' frame (an aside, its grip first,
+      the content after it; the peek's frame moves onto it in step 7, its look changed by the user's decision) and the
+      key given by the caller (`widthKey`: Assets keeps `silverware.assets.peekWidth`, the peek its own, so the width a
+      user set is not lost as each moves); (b) a key made by the core from a kind's name: every user's width set
+      forgotten once in step 7. **(a)**. The whole window on a phone by the window's width (600 px), as the panels'
+      pages lay it out today; Esc anywhere (Silverware Assets closes its panel by Esc in the page today).
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

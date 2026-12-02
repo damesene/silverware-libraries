@@ -1,15 +1,17 @@
 // The overlays (docs/silverware-core.md, *Services* C), one stack per window for every plugin: what is laid over the
 // page and closed again (src/ui/stack.ts), the marks every plugin knows followed as signals (src/ui/marks.ts), and
-// what the core draws in it: dialogs (src/ui/dialog.tsx), menus (src/ui/menu.tsx).
+// what the core draws in it: dialogs (src/ui/dialog.tsx), menus (src/ui/menu.tsx), side panels (src/ui/sidepanel.tsx).
 import { type DialogLook, Dialogs } from "./ui/dialog.tsx";
 import { marks } from "./ui/marks.ts";
 import { opensMenu, prefersSheet, showMenu } from "./ui/menu.tsx";
+import { openSidePanel } from "./ui/sidepanel.tsx";
 import { stack } from "./ui/stack.ts";
 
 export type { Overlay, OverlayKind, OverlayOptions } from "./ui/stack.ts";
 export type { Dialog, DialogLook, DialogOptions } from "./ui/dialog.tsx";
 export type { Content } from "./ui/mount.tsx";
 export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./ui/menu.tsx";
+export type { SidePanel, SidePanelOptions } from "./ui/sidepanel.tsx";
 
 /** The overlays, one stack per window */
 export const overlays = {
@@ -33,6 +35,8 @@ export const overlays = {
   opensMenu,
   /** Whether a menu would better be a sheet on this window (a phone) */
   prefersSheet,
+  /** A side panel at the right of the editor's area (the whole window on a phone), its width kept by its kind; a second on top of the first */
+  openSidePanel,
 };
 
 export { Dialogs };

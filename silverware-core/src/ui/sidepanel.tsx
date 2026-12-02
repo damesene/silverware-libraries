@@ -1,0 +1,180 @@
+// A side panel (docs/silverware-core.md, *Services* C: Silverware Assets' file panel, a database's peek, onto it in step
+// 7), drawn by the core in Preact and laid in the overlays' stack as a sheet: at the right of the editor's area
+// (`page.editor.sheetArea()`, the window's where the host gives none), the whole window seen on a phone (a window
+// `PHONE_WIDTH` wide at most), its width dragged by its left edge, keyed (← →) or taken back to its style page's (a
+// double click), and kept by its kind on this device (`widthKey`: the browser's storage, where it keeps anything).
+// Esc (wherever the focus is) and a press beside close the top one alone: a second panel lies on top of the first,
+// which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the
+// caller's content (its head with its own ×, its body); marked a side panel (`data-silverware-side-panel`), and shown
+// over the window where it asks (`overWindow`). Its CSS the template shared/sidepanel.css.
+import { effect } from "@preact/signals";
+import { page } from "../page.ts";
+import { type Content, isNode, mount } from "./mount.tsx";
+import { type Overlay, stack } from "./stack.ts";
+
+// The narrowest a panel may be dragged to, and a step of the arrow keys (px)
+const MIN_WIDTH = 320;
+const KEY_STEP = 40;
+// A window this wide at most is a phone's: the panel is the whole window seen
+export const PHONE_WIDTH = 600;
+
+export type SidePanelOptions = {
+  /** The classes' base (`swa-side-panel`) */
+  readonly base: string;
+  /** What it shows, for assistive technology (a file's name) */
+  readonly label: string;
+  /** The key its width is kept by on this device, one for each kind of panel (`silverware.assets.peekWidth`) */
+  readonly widthKey: string;
+  /** What is in it after its grip: a DOM node (a fragment's nodes each) or Preact's children */
+  readonly content: Content;
+  /** Marked as shown over the whole window too (a database's peek) */
+  readonly overWindow?: boolean;
+  /** The element focused as it opens (else none: the focus stays where it is) */
+  readonly focus?: HTMLElement;
+  /** Told once it is closed, whichever way */
+  readonly closed?: () => void;
+};
+
+export type SidePanel = {
+  readonly element: HTMLElement;
+  readonly isOpen: boolean;
+  close(): void;
+};
+
+function keptWidth(key: string): number | undefined {
+  try {
+    const width = Number(localStorage.getItem(key));
+    return Number.isFinite(width) && width >= MIN_WIDTH ? width : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function keepWidth(key: string, width: number | undefined): void {
+  try {
+    if (width === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(width));
+  } catch {
+    // (Not kept: the width holds for this panel alone)
+  }
+}
+
+/** A side panel open on top of the stack */
+export function openSidePanel(doc: Document, options: SidePanelOptions): SidePanel {
+  const win = doc.defaultView;
+  const { base } = options;
+  let root: HTMLElement | null = null;
+  // The width set (none: its style page's), within the window
+  let width: number | undefined;
+  const widest = () => win?.innerWidth ?? Infinity;
+  const setWidth = (wanted: number | undefined) => {
+    width = wanted === undefined ? undefined : Math.round(Math.min(Math.max(MIN_WIDTH, wanted), Math.max(MIN_WIDTH, widest())));
+    place();
+  };
+  const keep = () => keepWidth(options.widthKey, width);
+  const grip = {
+    onPointerDown: (event: PointerEvent) => {
+      if (event.button !== 0 || !root) return;
+      event.preventDefault();
+      const handle = event.currentTarget as HTMLElement;
+      const start = { x: event.clientX, width: root.getBoundingClientRect().width };
+      handle.setPointerCapture?.(event.pointerId);
+      const move = (moved: PointerEvent) => setWidth(start.width + start.x - moved.clientX);
+      const up = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+        keep();
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    },
+    onDblClick: () => {
+      setWidth(undefined);
+      keep();
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !root) return;
+      event.preventDefault();
+      setWidth(root.getBoundingClientRect().width + (event.key === "ArrowLeft" ? KEY_STEP : -KEY_STEP));
+      keep();
+    },
+  };
+  const mounted = mount(
+    doc,
+    // (`role` as Silverware Assets' panel has it: JSX's types allow an aside fewer roles than the browser does)
+    <aside ref={(element) => void (root = element)} class={base} {...({ role: "dialog" } as object)} aria-label={options.label}>
+      <div
+        class={`${base}-resize`}
+        title="Drag to set the panel's width (a double click: its default)"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="The panel's width"
+        tabIndex={0}
+        {...grip}
+      />
+      {isNode(options.content) ? null : options.content}
+    </aside>,
+  );
+  const panel = mounted.element;
+  // (A node given lies in the panel itself after its grip, as the caller drew it: a fragment's nodes each)
+  if (isNode(options.content)) panel.append(options.content);
+
+  /** Over the right of the editor's area (the window's where the host gives none), the whole window seen on a phone */
+  function place(): void {
+    if (!win) return;
+    const style = panel.style;
+    const seenTop = win.visualViewport?.offsetTop ?? 0;
+    const seenHeight = win.visualViewport?.height ?? win.innerHeight;
+    if (win.innerWidth <= PHONE_WIDTH) {
+      style.top = `${seenTop}px`;
+      style.right = "0px";
+      style.height = `${seenHeight}px`;
+      style.bottom = "auto";
+      style.width = `${win.innerWidth}px`;
+      style.maxWidth = `${win.innerWidth}px`;
+      return;
+    }
+    const area = page.editor.rect() ?? new DOMRect(0, 0, win.innerWidth, win.innerHeight);
+    style.top = `${Math.max(0, area.top)}px`;
+    style.right = `${Math.max(0, win.innerWidth - area.right)}px`;
+    style.height = `${Math.max(0, Math.min(area.bottom, win.innerHeight) - Math.max(0, area.top))}px`;
+    style.bottom = "auto";
+    style.maxWidth = `${Math.max(0, Math.round(Math.min(area.width, win.innerWidth)))}px`;
+    if (width === undefined) style.removeProperty("width");
+    else style.width = `${width}px`;
+  }
+
+  width = keptWidth(options.widthKey);
+  place();
+  // (Placed again as the editor's area may have moved, or the window changed)
+  const stopArea = effect(() => {
+    page.editor.changed.value;
+    place();
+  });
+  win?.addEventListener("resize", place);
+  win?.visualViewport?.addEventListener("resize", place);
+  let overlay: Overlay;
+  overlay = stack.open(panel, {
+    kind: "sheet",
+    sidePanel: true,
+    overWindow: !!options.overWindow,
+    escapeAnywhere: true,
+    closed: () => {
+      stopArea();
+      win?.removeEventListener("resize", place);
+      win?.visualViewport?.removeEventListener("resize", place);
+      mounted.unmount();
+      options.closed?.();
+    },
+  });
+  options.focus?.focus({ preventScroll: true });
+  return {
+    element: panel,
+    get isOpen() {
+      return overlay.isOpen;
+    },
+    close: () => overlay.close(),
+  };
+}

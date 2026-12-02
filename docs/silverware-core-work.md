@@ -146,7 +146,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*) |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone) |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -1940,6 +1940,25 @@ Editor 3). The rest of the plan leans on this step.
      `overWindowOf`: what a plugin's own element over the window, a table in full screen, marks for good). No plugin
      calls `applyLayers` (the core sets the variables as it is evaluated, before any plugin starts); the playground's
      pages alike. Unit tests moved with what they test.
+     Done (2026-12-02): Silverware Toolbar's controller and Silverware Layout's app subscribe to `overlays.overWindow`
+     and `overlays.sidePanel` (told as the value changes, not as the subscription starts; ended as each stops) and read
+     them bare by `peek()`; `watchMark` and `ENDED_MS` are silverware-core/src/ui/marks.ts' own, shared/watchmark.ts
+     gone, shared/overwindow.ts keeping `OVER_WINDOW_ATTRIBUTE`, `markOverWindow`, `overWindowOf` and shared/sidepanel.ts
+     `SIDE_PANEL_ATTRIBUTE`, `markSidePanel`; the watcher's tests moved to src/ui/marks.test.ts (both marks), shared's
+     overwindow.test.ts keeping the mark and `overWindowOf`; Silverware Table's fullscreen.test.ts and Silverware
+     Assets' panels.test.ts read the attribute in the document themselves. `applyLayers` moved into the core's stack
+     (src/ui/stack.ts, its one caller; shared/layers.ts keeps `LAYERS` and `layerVariable`): the calls of Assets, Chart,
+     Database, Layout, Table, Tags, Toolbar and of playground/database.ts and layout.ts gone (every playground page
+     bundles the core's stack, checked by esbuild's metafile); Silverware Table's start.test.ts now checks that the
+     variables are set as its module is evaluated (by the core it imports) and that `start` sets none. Decisions 1 to 3
+     below. No baseline changed. Runs (CET): `test:ui:sb` of silverware-toolbar, silverware-layout, cross-plugin and
+     silverware-core 257 passed, 2 skipped, none flaky (07:27 to 07:46); `test:ui` whole 334 passed, none flaky (07:27
+     to 07:35); `test:ui:sb` of silverware-table, -database, -assets, -chart, -tags 702 passed, 32 skipped, 2 flaky
+     (Database's baselines/dialogs.spec.ts:198 "deleteDatabase opened in the dark theme" on a phone, its dialog 17 px
+     shorter; files.spec.ts:286 "a large image in the files' popup", its box not found in 15 s), each passing on its
+     retry (07:46 to 08:31); those two `--repeat-each 10` (dialogs.spec.ts:198 runs every dialog, 450 tests) all passed
+     (08:32 to 09:07). Neither reads a mark or a layer's value (a geometry and a load), so taken as races older than
+     this unit, under the whole suite's load: noted for unit 9 to watch, not fixed now.
   2. **Dialogs onto the core's**, a plugin at a time (Chart, Tags, Toolbar, Layout, Assets, Database, Table): its
      `Dialogs` the core's (`overlays.dialogs(doc, look)`), its types from `silverware-core`; the DOM as before (the
      core's unit test compares it), so its baselines hold. Then its style page takes shared/dialog.css (registered in
@@ -1979,6 +1998,22 @@ Editor 3). The rest of the plan leans on this step.
      silverware-core/CLAUDE.md's "until step 7", each plugin's) made true.
   9. **The suites whole**: `test:ui:sb` and `test:ui:sb:edge` (3 workers), `test:ui` (6 workers); the rendering
      baselines hold or changed by a recorded decision; *Known* entries that passed taken off. Then checkpoint B.
+- **Decided by Claude, to confirm (2026-12-02)**, as the units were done:
+  1. Where `applyLayers` goes (unit 1). Weighed: (a) kept in shared/layers.ts, no plugin calling it; (b) moved into
+     the core's stack, its one caller, shared/layers.ts keeping the scale and the variables' names. **(b)**: shared/ is
+     bundled into each plugin, so a function there invites a plugin's call again (and a second writer of the root's
+     style); the core alone writes them, as with the room and the zoom (`page.setRoom`), and the unit's watchmark.ts
+     moved alike.
+  2. What Silverware Toolbar reads to stand back (unit 1). Weighed: (a) the core's signal everywhere, told and read
+     bare (`overlays.overWindow.peek()`); (b) the signal for being told, a query of the document for the bare read, as
+     `overWindowShown` did. **(a)**: one truth for both, and the plan's "watchers go" leaves no reader of the document
+     in the plugin; its cost: as the last mark goes, the toolbar stands back up to the signal's end (some 100 ms)
+     before it shows, where it showed at once before (and a mark drawn anew, gone a moment, no longer shows it
+     between). The UI tests (toolbar on SilverBullet and the playground, cross-plugin) pass unchanged.
+  3. How a plugin's unit test checks its own mark (unit 1: Table's full screen, Assets' side panel). Weighed: (a) a
+     query of the attribute in the test; (b) the core's signal, awaited past its end. **(a)**: the test is of what
+     the plugin marks, now; the signal's watcher is the core's test (src/ui/marks.test.ts), and waiting its end would
+     slow each test by its moment.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

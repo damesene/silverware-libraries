@@ -159,10 +159,49 @@ describe("the core's menus", () => {
     expect(over.element.style.top).toBe(`${250 - 4 - 120}px`);
     const point = showMenu(document, { look: LOOK, title: "T", entries: [], at: { x: 390, y: 10 } });
     shown.push(point);
-    expect([point.element.style.top, point.element.style.left]).toEqual(["10px", `${400 - 200 - 8}px`]);
+    // (A point with no room at its right: the menu leftwards from it, as a context menu)
+    expect([point.element.style.top, point.element.style.left]).toEqual(["10px", `${390 - 200}px`]);
     const sheet = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, sheet: true });
     shown.push(sheet);
     expect([sheet.element.className, sheet.element.style.left, sheet.element.style.width, sheet.element.style.top]).toEqual(["swl-popup swl-menu swl-popup-sheet", "8px", "384px", `${300 - 8 - 120}px`]);
+  });
+
+  it("are placed as their caller asks: from the anchor's left, centred under it, at its right; by a box; in its classes, its values taken from the anchor; placed again by another anchor", () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(400);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.classList.contains("swl-menu") ? 120 : 0;
+      return { left: 0, top: 0, width: 100, height, right: 100, bottom: height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const button = document.body.appendChild(document.createElement("button"));
+    boxed(button, { left: 100, top: 100, width: 40, height: 20 });
+    button.style.setProperty("--swl-line", "red");
+    const placed = (more: Partial<Parameters<typeof showMenu>[1]>) => {
+      const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, ...more });
+      shown.push(one);
+      return [one.element.style.left, one.element.style.top];
+    };
+    expect(placed({ placement: { align: "start" } })).toEqual(["100px", "124px"]);
+    expect(placed({ placement: { align: "center" } })).toEqual(["70px", "124px"]);
+    expect(placed({ placement: { side: "right" } })).toEqual(["144px", "100px"]);
+    // (At its right, near the bottom: moved up to be whole in the window)
+    expect(placed({ placement: { side: "right" }, at: { left: 10, top: 250, right: 30, bottom: 270 } })).toEqual(["34px", `${300 - 120 - 8}px`]);
+    const classed = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, classes: "swl-floating swl-menu swl-visible", takes: ["--swl-line"] });
+    shown.push(classed);
+    expect([classed.element.className, classed.element.style.getPropertyValue("--swl-line")]).toEqual(["swl-floating swl-menu swl-visible", "red"]);
+    classed.place({ x: 20, y: 30 });
+    expect([classed.element.style.left, classed.element.style.top]).toEqual(["20px", "30px"]);
+  });
+
+  it("follow their anchor as the page scrolls where they ask", async () => {
+    const button = anchor();
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button, follows: true });
+    shown.push(one);
+    const before = one.element.style.top;
+    boxed(button, { left: 300, top: 40, width: 24, height: 20 });
+    document.body.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(one.element.style.top).toBe("64px"), { timeout: 5_000 });
+    expect(before).toBe("124px");
   });
 
   it("show a submenu in their place, focused", () => {

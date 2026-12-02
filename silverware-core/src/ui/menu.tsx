@@ -23,8 +23,18 @@ const MARGIN = 8;
 // The gap between a menu and the element it opened under
 const GAP = 4;
 
-/** Where a menu opens: under an element, or at a point of the window (a context menu) */
-export type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
+/** A box of the window (px): what a menu opens by where its caller measures it (a grip's box, kept by its cell) */
+export type MenuBox = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+
+/** Where a menu opens: by an element or a box of the window (under it, or at its right), or at a point (a context menu) */
+export type MenuAnchor = HTMLElement | MenuBox | { readonly x: number; readonly y: number };
+
+/**
+ * Where a menu lies by an element or a box: under it (`below`, the default) or at its right (`right`, its top by the
+ * anchor's top); under it, which of its edges it lines up with: its right (`end`, the default), its left (`start`: a
+ * picker at a bar's start), or centred under it (`center`)
+ */
+export type MenuPlacement = { readonly side?: "below" | "right"; readonly align?: "end" | "start" | "center" };
 
 /** What a menu shows: its title and entries, a way back where it is a submenu, its title a name to set */
 export type MenuContent = { readonly title: string; readonly entries: readonly MenuEntry[]; readonly back?: MenuBack; readonly naming?: MenuNaming };
@@ -38,6 +48,14 @@ export type MenuOptions = MenuContent & {
   readonly closesOnRun?: boolean;
   /** Elements a press in is not beside it, beyond its anchor */
   readonly keeps?: readonly Node[];
+  /** Where it lies by its anchor (an element or a box): under it, its right edges at one, by default */
+  readonly placement?: MenuPlacement;
+  /** Its box's classes where the plugin's own differ from `<base>-popup <base>-menu` (a theme may select them) */
+  readonly classes?: string;
+  /** Properties (a plugin's variables) whose computed values its box takes from its anchor (an element), where they are set */
+  readonly takes?: readonly string[];
+  /** Placed again as anything but itself scrolls or the window resizes (once a frame), its anchor followed */
+  readonly follows?: boolean;
   /** Told once it is closed, whichever way */
   readonly closed?: () => void;
 };
@@ -48,6 +66,8 @@ export type Menu = {
   readonly isOpen: boolean;
   /** Its content replaced (a submenu in its place, or back), placed again and focused */
   show(content: MenuContent): void;
+  /** Placed again by its anchor (moved: the page scrolled), or by another (its anchor drawn anew) */
+  place(at?: MenuAnchor): void;
   close(): void;
 };
 
@@ -55,6 +75,7 @@ export type Menu = {
 let openMenu: Menu | undefined;
 
 const isElement = (at: MenuAnchor): at is HTMLElement => typeof (at as Partial<HTMLElement>).getBoundingClientRect === "function";
+const isPoint = (at: MenuAnchor): at is { readonly x: number; readonly y: number } => !isElement(at) && typeof (at as { x?: unknown }).x === "number";
 
 /** Whether a menu on this window would better be a sheet: a narrow window with a coarse pointer (a phone) */
 export function prefersSheet(win: Window): boolean {
@@ -90,10 +111,11 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   if (openMenu?.isOpen && stack.top.value?.element === openMenu.element) openMenu.close();
   // (Read after that one closed: it may have given the one under its dialog back)
   const previous = openMenu?.isOpen ? openMenu : undefined;
-  const { look, at } = options;
+  const { look } = options;
+  let at = options.at;
   const base = look.base;
   let holder: HTMLElement | null = null;
-  const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${base}-popup ${base}-menu${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
+  const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${options.classes ?? `${base}-popup ${base}-menu`}${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
   const box = holder!;
   // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
   // keeps the field's surface (marked until rule (d) takes it, by its anchor, the opener)
@@ -115,6 +137,28 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   // as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
   if (host && overWindowOf(host) && !stack.at(host)) box.style.zIndex = `calc(var(${layerVariable("sheetPanel")}) + 1)`;
+  // (The plugin's values where it opened from: a space-style's, set on its place, not on the body the menu lies in)
+  const view = doc.defaultView;
+  if (anchorElement && options.takes?.length && view) {
+    const style = view.getComputedStyle(anchorElement);
+    for (const property of options.takes) box.style.setProperty(property, style.getPropertyValue(property));
+  }
+  const placeNow = () => place(doc, box, at, !!options.sheet, options.placement ?? {});
+  // Followed as the page scrolls or the window resizes (once a frame; not as the menu itself scrolls)
+  const following = new AbortController();
+  if (options.follows && view) {
+    let queued = false;
+    const follow = (event: Event) => {
+      if (queued || (event.target instanceof Node && box.contains(event.target))) return;
+      queued = true;
+      view.requestAnimationFrame(() => {
+        queued = false;
+        if (overlay.isOpen) placeNow();
+      });
+    };
+    doc.addEventListener("scroll", follow, { capture: true, passive: true, signal: following.signal });
+    view.addEventListener("resize", follow, { signal: following.signal });
+  }
   let overlay: Overlay;
   const close = () => overlay.close();
   const draw = (content: MenuContent) => {
@@ -142,12 +186,13 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     // (Its anchor its logical parent; at a point, what had the focus)
     ...(anchorElement ? { opener: anchorElement } : {}),
     closed: () => {
+      following.abort();
       mounted.unmount();
       if (openMenu === menu) openMenu = previous?.isOpen ? previous : undefined;
       options.closed?.();
     },
   });
-  place(doc, box, at, !!options.sheet);
+  placeNow();
   focusMenu(rendered, look);
   const menu: Menu = {
     element: box,
@@ -157,8 +202,13 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     show: (content) => {
       if (!overlay.isOpen) return;
       const shown = draw(content);
-      place(doc, box, at, !!options.sheet);
+      placeNow();
       focusMenu(shown, look);
+    },
+    place: (to) => {
+      if (!overlay.isOpen) return;
+      if (to) at = to;
+      placeNow();
     },
     close,
   };
@@ -180,7 +230,7 @@ function closingRuns(entries: readonly MenuEntry[], close: () => void): MenuEntr
 }
 
 /** A menu's box placed in the window: by its anchor (flipped, held in, scrolled), or as a sheet along the bottom */
-function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean): void {
+function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, placement: MenuPlacement): void {
   const win = doc.defaultView;
   const windowWidth = win?.innerWidth ?? Infinity;
   const seenTop = win?.visualViewport?.offsetTop ?? 0;
@@ -198,13 +248,34 @@ function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean):
     box.style.top = `${seenTop + seenHeight - MARGIN - box.getBoundingClientRect().height}px`;
     return;
   }
-  const anchor = isElement(at) ? at.getBoundingClientRect() : { top: at.y, bottom: at.y, left: at.x, right: at.x };
-  box.style.top = `${anchor.bottom + (isElement(at) ? GAP : 0)}px`;
-  // (Its right edge by what opened it, a point its left; all of it in the window: as wide as it is drawn)
-  if (Number.isFinite(windowWidth)) box.style.maxWidth = `${windowWidth - 2 * MARGIN}px`;
+  const point = isPoint(at);
+  const anchor: MenuBox = isElement(at) ? at.getBoundingClientRect() : point ? { top: at.y, bottom: at.y, left: at.x, right: at.x } : at;
+  const right = !point && placement.side === "right";
+  const gap = point ? 0 : GAP;
+  box.style.top = `${right ? anchor.top : anchor.bottom + gap}px`;
+  // (All of it in the window: as wide as it is drawn, at most its own most, its style page's)
+  box.style.maxWidth = "";
+  if (Number.isFinite(windowWidth)) {
+    const own = win?.getComputedStyle(box).maxWidth;
+    const most = `${windowWidth - 2 * MARGIN}px`;
+    box.style.maxWidth = own && own !== "none" ? `min(${own}, ${most})` : most;
+  }
   box.style.left = `${MARGIN}px`;
   const width = box.getBoundingClientRect().width || 220;
-  const wanted = isElement(at) ? anchor.right - width : anchor.left;
+  // (By an anchor: its right edge by the anchor's, its left, or centred, or at its right; a point: from it, leftwards
+  // where it has no room at its right, as a context menu)
+  const align = placement.align ?? "end";
+  const wanted = point
+    ? anchor.left + width > windowWidth - MARGIN && anchor.left - width >= MARGIN
+      ? anchor.left - width
+      : anchor.left
+    : right
+      ? anchor.right + gap
+      : align === "start"
+        ? anchor.left
+        : align === "center"
+          ? (anchor.left + anchor.right) / 2 - width / 2
+          : anchor.right - width;
   box.style.left = `${Math.max(MARGIN, Math.min(wanted, windowWidth - width - MARGIN))}px`;
   if (box.getBoundingClientRect().height > room) {
     box.style.maxHeight = `${room}px`;
@@ -212,7 +283,11 @@ function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean):
   }
   const height = box.getBoundingClientRect().height;
   const bottom = seenTop + seenHeight;
-  const gap = isElement(at) ? GAP : 0;
+  if (right) {
+    // (At its right: moved up as far as it must to be whole in the window)
+    if (anchor.top + height > bottom - MARGIN) box.style.top = `${Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+    return;
+  }
   if (anchor.bottom + gap + height > bottom) {
     const above = anchor.top - gap - height;
     box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;

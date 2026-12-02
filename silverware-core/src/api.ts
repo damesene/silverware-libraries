@@ -109,7 +109,7 @@ export { type Content, type Dialog, type DialogLook, type DialogOptions, Dialogs
  * shared/menu.ts, at an anchor or as a sheet, one open across plugins
  * @since 1.0
  */
-export type { Menu, MenuAnchor, MenuContent, MenuOptions } from "./overlays.ts";
+export type { Menu, MenuAnchor, MenuBox, MenuContent, MenuOptions, MenuPlacement } from "./overlays.ts";
 
 /**
  * The side panels the core draws (src/ui/sidepanel.tsx), through `overlays.openSidePanel`: at the right of the editor's

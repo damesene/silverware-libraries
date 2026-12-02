@@ -75,12 +75,18 @@ test("two callers' overlays one over another: keys kept from the page, Esc to th
   const dialog = page.locator(".swk-test-dialog");
   const field = dialog.locator(".a-field");
   await expect(field).toBeFocused();
-  // Keys typed in the dialog are its own: SilverBullet's shortcut (its page picker's) runs none, the field takes what
-  // is typed after it
-  await page.keyboard.press("Control+k");
+  // Keys typed in the dialog are its own: SilverBullet's shortcut (its page picker's) never reaches the document, where
+  // SilverBullet takes its shortcuts; the field takes what is typed after it, the page's text none of it
+  await page.evaluate(() => {
+    const heard: string[] = [];
+    (window as unknown as { swkHeard: string[] }).swkHeard = heard;
+    document.addEventListener("keydown", (event) => void heard.push(event.key));
+  });
+  await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("abc");
   await expect(field).toHaveValue("abc");
-  await expect(page.locator(".sb-nav-root-modal")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { swkHeard: string[] }).swkHeard)).toEqual([]);
+  await expect(page.locator("#sb-main .cm-content")).not.toContainText("abc");
   // B's menu over A's dialog
   await dialog.locator(".a-button").click();
   const menu = page.locator(".swk-test-b-popup");
@@ -100,12 +106,13 @@ test("two callers' overlays one over another: keys kept from the page, Esc to th
   await expect(dialog).toBeVisible();
   // Tab stays in the dialog
   await field.focus();
-  // (Its stops: the field, its button, the ×: from the last, back to the first)
-  await page.locator(".swk-test-dialog-close").focus();
+  // (Its stops: the × in its head, the field, its button: from the last, back to the first, and back again)
+  await dialog.locator(".a-button").focus();
   await page.keyboard.press("Tab");
-  await expect(field).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
   await expect(page.locator(".swk-test-dialog-close")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.locator(".a-button")).toBeFocused();
+  await expect(page.locator(".sb-nav-root-modal")).toHaveCount(0);
   // Esc closes the dialog, the focus back in the page's text
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

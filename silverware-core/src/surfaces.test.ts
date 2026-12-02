@@ -180,6 +180,11 @@ describe("the surface focused", () => {
     const opened = stack.open(dialog, { kind: "dialog", opener: companion });
     input.focus();
     expect([surfaces.focused.value, surfaces.keeps(input)]).toEqual([{ kind: "field", field: one }, true]);
+    // (Its opener taken out of the page: the rule holds no more)
+    companion.remove();
+    one.focus();
+    input.focus();
+    expect([surfaces.focused.value.kind, surfaces.keeps(input)]).toEqual(["page", false]);
     opened.close();
   });
 

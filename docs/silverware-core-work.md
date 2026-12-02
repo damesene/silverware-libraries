@@ -1849,8 +1849,11 @@ Editor 3). The rest of the plan leans on this step.
       the content after it; the peek's frame moves onto it in step 7, its look changed by the user's decision) and the
       key given by the caller (`widthKey`: Assets keeps `silverware.assets.peekWidth`, the peek its own, so the width a
       user set is not lost as each moves); (b) a key made by the core from a kind's name: every user's width set
-      forgotten once in step 7. **(a)**. The whole window on a phone by the window's width (600 px), as the panels'
-      pages lay it out today; Esc anywhere (Silverware Assets closes its panel by Esc in the page today).
+      forgotten once in step 7. **(a)**. The whole window on a phone by the window's width (600 px): new (Assets'
+      panel is `min(560px, 100vw)` today, nearly the whole window there), its grip doing nothing there. Esc anywhere,
+      the page's editor too, before it (Silverware Assets closes its panel by Esc in the page today). A press beside
+      closes it only where the caller asks (`closesBeside`, the peek's): Assets' panel leaves the page beside it to be
+      used, as today (found by its review); Assets passes `overWindow: true` in step 7, as it marks its panel today.
   18. What floats, and its mark. Weighed: (a) the caller gives what is its own (the variables taken along, its class,
       the mark left in its place, a node it makes: the core makes no element, scripts/uiislands.test.ts' rule), the core
       the rules (lifted, placed, followed, back in its place, gone); its z-index over the overlay of the stack it came

@@ -212,4 +212,15 @@ describe("the core's menus", () => {
     menu([menuItem({ label: "C", run: () => {} })]);
     expect(first.isOpen).toBe(false);
   });
+
+  it("are one open still after a chain over a dialog: a menu closing another gives back the one under the dialog", () => {
+    const first = menu([menuItem({ label: "A", run: () => {} })], { closesOnRun: false });
+    const dialog = stack.open(document.createElement("div"), { kind: "dialog" });
+    menu([menuItem({ label: "B", run: () => {} })]);
+    const third = menu([menuItem({ label: "C", run: () => {} })]);
+    third.close();
+    dialog.close();
+    menu([menuItem({ label: "D", run: () => {} })]);
+    expect(first.isOpen).toBe(false);
+  });
 });

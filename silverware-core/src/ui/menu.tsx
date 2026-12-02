@@ -64,7 +64,9 @@ export function prefersSheet(win: Window): boolean {
 export function showMenu(doc: Document, options: MenuOptions): Menu {
   // (The one open closed where it is on top: one under what it opened, a dialog, stays with it, the one open again as
   // this one closes)
-  const previous = openMenu?.isOpen && stack.top.value?.element === openMenu.element ? (openMenu.close(), undefined) : openMenu;
+  if (openMenu?.isOpen && stack.top.value?.element === openMenu.element) openMenu.close();
+  // (Read after that one closed: it may have given the one under its dialog back)
+  const previous = openMenu?.isOpen ? openMenu : undefined;
   const { look, at } = options;
   const base = look.base;
   let holder: HTMLElement | null = null;

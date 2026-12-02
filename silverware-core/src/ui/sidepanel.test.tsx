@@ -74,16 +74,45 @@ describe("the core's side panels", () => {
     expect(panel({ widthKey: "silverware.test.other" }).element.style.width).toBe("");
   });
 
-  it("lie a second on top of the first: Esc takes the top one off, the first as it was; a press beside closes the top one alone", () => {
-    const first = panel();
-    const second = panel({ label: "other.png" });
-    expect(second.element.style.zIndex).not.toBe("");
+  it("lie a second on top of the first: Esc takes the top one off, the first as it was; a press beside closes the top one alone where they ask", () => {
+    const first = panel({ closesBeside: true });
+    const second = panel({ label: "other.png", closesBeside: true });
+    expect([first.element.style.zIndex, second.element.style.zIndex]).toEqual(["", "76"]);
     const page = document.body.appendChild(document.createElement("input"));
     page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect([first.isOpen, second.isOpen, first.element.isConnected]).toEqual([true, false, true]);
-    const third = panel();
+    const third = panel({ closesBeside: true });
     page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect([first.isOpen, third.isOpen]).toEqual([true, false]);
+    // (Else the page beside it is the user's: Silverware Assets' panel)
+    const kept = panel();
+    page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(kept.isOpen).toBe(true);
+  });
+
+  it("take their width from a drag of the grip, kept as it is let go; on a phone the grip does nothing", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(640, 0, 560, 800));
+    const one = panel();
+    const grip = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
+    grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 640 }));
+    grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 540 }));
+    expect([one.element.style.width, localStorage.getItem(KEY)]).toEqual(["660px", null]);
+    grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    expect(localStorage.getItem(KEY)).toBe("660");
+    one.close();
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
+    const phone = panel();
+    phone.element.querySelector<HTMLElement>(".swa-side-panel-resize")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    expect([phone.element.style.width, localStorage.getItem(KEY)]).toEqual(["390px", "660"]);
+  });
+
+  it("are told closed once, and follow the window no more after", () => {
+    const closed = vi.fn();
+    const one = panel({ closed });
+    one.close();
+    one.element.style.top = "7px";
+    window.dispatchEvent(new Event("resize"));
+    expect([closed.mock.calls.length, one.element.style.top]).toEqual([1, "7px"]);
   });
 
   it("have their frame's CSS a template, written for a base as the shared styles are", () => {

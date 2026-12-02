@@ -1,10 +1,11 @@
 // A side panel (docs/silverware-core.md, *Services* C: Silverware Assets' file panel, a database's peek, onto it in step
 // 7), drawn by the core in Preact and laid in the overlays' stack as a sheet: at the right of the editor's area
-// (`page.editor.sheetArea()`, the window's where the host gives none), the whole window seen on a phone (a window
-// `PHONE_WIDTH` wide at most), its width dragged by its left edge, keyed (← →) or taken back to its style page's (a
-// double click), and kept by its kind on this device (`widthKey`: the browser's storage, where it keeps anything).
-// Esc (wherever the focus is) and a press beside close the top one alone: a second panel lies on top of the first,
-// which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the
+// (`page.editor.rect()`, followed by `page.editor.changed`; the window's where the host gives none), the whole window
+// seen on a phone (a window `PHONE_WIDTH` wide at most, its grip doing nothing there), its width dragged by its left
+// edge, keyed (← →) or taken back to its style page's (a double click), and kept by its kind on this device
+// (`widthKey`: the browser's storage, where it keeps anything). Esc (wherever the focus is, the page's editor too)
+// closes the top one alone, and a press beside it where it asks (`closesBeside`: a database's peek; Silverware Assets'
+// panel leaves the page beside it to be used): a second panel lies on top of the first, which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the
 // caller's content (its head with its own ×, its body); marked a side panel (`data-silverware-side-panel`), and shown
 // over the window where it asks (`overWindow`). Its CSS the template shared/sidepanel.css.
 import { effect } from "@preact/signals";
@@ -27,8 +28,10 @@ export type SidePanelOptions = {
   readonly widthKey: string;
   /** What is in it after its grip: a DOM node (a fragment's nodes each) or Preact's children */
   readonly content: Content;
-  /** Marked as shown over the whole window too (a database's peek) */
+  /** Marked as shown over the whole window too (a database's peek, Silverware Assets' panel) */
   readonly overWindow?: boolean;
+  /** Closed by a press beside it too (a database's peek); else the page beside it is the user's */
+  readonly closesBeside?: boolean;
   /** The element focused as it opens (else none: the focus stays where it is) */
   readonly focus?: HTMLElement;
   /** Told once it is closed, whichever way */
@@ -72,9 +75,11 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     place();
   };
   const keep = () => keepWidth(options.widthKey, width);
+  // (On a phone the panel is the whole window: its grip moves nothing, and keeps no width for a wider one)
+  const onPhone = () => !!win && win.innerWidth <= PHONE_WIDTH;
   const grip = {
     onPointerDown: (event: PointerEvent) => {
-      if (event.button !== 0 || !root) return;
+      if (event.button !== 0 || !root || onPhone()) return;
       event.preventDefault();
       const handle = event.currentTarget as HTMLElement;
       const start = { x: event.clientX, width: root.getBoundingClientRect().width };
@@ -91,11 +96,12 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
       handle.addEventListener("pointercancel", up);
     },
     onDblClick: () => {
+      if (onPhone()) return;
       setWidth(undefined);
       keep();
     },
     onKeyDown: (event: KeyboardEvent) => {
-      if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !root) return;
+      if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !root || onPhone()) return;
       event.preventDefault();
       setWidth(root.getBoundingClientRect().width + (event.key === "ArrowLeft" ? KEY_STEP : -KEY_STEP));
       keep();
@@ -127,7 +133,7 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     const style = panel.style;
     const seenTop = win.visualViewport?.offsetTop ?? 0;
     const seenHeight = win.visualViewport?.height ?? win.innerHeight;
-    if (win.innerWidth <= PHONE_WIDTH) {
+    if (onPhone()) {
       style.top = `${seenTop}px`;
       style.right = "0px";
       style.height = `${seenHeight}px`;
@@ -146,8 +152,8 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     else style.width = `${width}px`;
   }
 
-  width = keptWidth(options.widthKey);
-  place();
+  // (Held within the window as it opens)
+  setWidth(keptWidth(options.widthKey));
   // (Placed again as the editor's area may have moved, or the window changed)
   const stopArea = effect(() => {
     page.editor.changed.value;
@@ -155,16 +161,19 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
   });
   win?.addEventListener("resize", place);
   win?.visualViewport?.addEventListener("resize", place);
+  win?.visualViewport?.addEventListener("scroll", place);
   let overlay: Overlay;
   overlay = stack.open(panel, {
     kind: "sheet",
     sidePanel: true,
     overWindow: !!options.overWindow,
     escapeAnywhere: true,
+    beside: options.closesBeside ? undefined : "none",
     closed: () => {
       stopArea();
       win?.removeEventListener("resize", place);
       win?.visualViewport?.removeEventListener("resize", place);
+      win?.visualViewport?.removeEventListener("scroll", place);
       mounted.unmount();
       options.closed?.();
     },

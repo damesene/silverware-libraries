@@ -8,10 +8,11 @@
 // of every action, or a separator), Modules (each one's switch).
 // It reads the configuration when it opens and writes nothing until Save; a
 // module or the key changed: Save and reload (modules are created and the
-// command defined when the toolbar starts). The shared dialog, tabs and
-// controls (shared/), in the table's settings' look (classes `swb-settings-*`).
+// command defined when the toolbar starts). Silverware Core's dialog, the shared
+// tabs and controls (shared/), in the table's settings' look (classes
+// `swb-settings-*`).
+import { type Dialog, type Dialogs, overlays } from "silverware-core";
 import { settingRow, switchControl } from "../../../shared/controls.ts";
-import { type Dialog, Dialogs } from "../../../shared/dialog.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { tabs } from "../../../shared/tabs.ts";
 import { DEFAULT_SHORTCUT, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULE_NAMES, type ModuleName, PATHS, readSettings, readShortcut } from "../config.ts";
@@ -97,7 +98,7 @@ export class SettingsDialog {
   private hostBar = false;
 
   constructor(private readonly context: SettingsContext) {
-    this.dialogs = new Dialogs(context.doc, { base: BASE, closeIcon: ICONS.close });
+    this.dialogs = overlays.dialogs(context.doc, { base: BASE, closeIcon: ICONS.close });
     this.icons = context.icons ?? iconsOf(undefined);
   }
 
@@ -1394,7 +1395,7 @@ export class SettingsDialog {
     const row = forRow ? target.row : target.at.row;
     const slot = forRow ? undefined : this.kindOf(target.at)?.slots.find((s) => s.key === target.key);
     const picker = this.el("div", `${BASE}-picker`);
-    // Scrolled into view with its list as its field is focused and the on-screen keyboard comes (shared/dialog.ts)
+    // Scrolled into view with its list as its field is focused and the on-screen keyboard comes (the core's dialog)
     picker.dataset.swReveal = "";
     const field = this.el("input", `${BASE}-pick-field`);
     field.type = "text";

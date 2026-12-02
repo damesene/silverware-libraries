@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-import { appendToPage, commandDefined, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { appendToPage, commandDefined, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
@@ -44,6 +44,8 @@ export const test = base.extend<{ space: Space }>({
   page: async ({ page }, use) => {
     test.skip(!onSilverBullet, "files are drawn by SilverBullet: tested against SilverBullet only");
     const errors: string[] = [];
+    // (The list `expectNoPageErrorsYet` reads before a known bug's mark)
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {

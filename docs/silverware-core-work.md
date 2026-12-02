@@ -145,7 +145,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 3 | The formulas' registries (G), P1 | done (2026-11-29): one commit, *Where the work stands* |
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
-| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); units 1 and 2 done (2026-12-02); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
+| 6 | Overlays in the core (C) | in progress (2026-12-01): units planned (step 6, *Its units*); units 1 to 4 done (2026-12-02); unit 5 next; steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section |
 | 7 | The plugins onto the overlays | not started |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
@@ -163,6 +163,30 @@ P1 to P3 and I1 to I6 its *API changes*.
 ### Where the work stands and what is next (2026-11-29)
 
 Read this first; the dated entries below are the record of what each item did and found.
+
+- **Step 6, units 3 and 4: what step S left recorded, the baselines of every dialog, menu and side panel in place
+  (2026-12-02)**. Next: unit 5, the stack and its layers in the core. (1) Unit 3, a commit per plugin (Table,
+  Database, Layout, Assets, Toolbar, Tags, Icons), then the review's fixes: each layer step S's item 3 had left on top
+  whole and its Esc, Icons' picker's states, the database's tool menu held at the window's right edge (step 6, *Its
+  units*, 3). One bug found, older than the work: Esc in Properties' option palette closes the dialog too (*Known*,
+  expected by step 7). `onTopAt` reads a layer taking no pointer (decision 6). (2) Unit 4: the list written in *Its
+  units*, 4; six parts were missing (Assets' insert dialog, Rename and side panel, Layout's cell grip menu, the
+  toolbar's Turn into list, on a phone its docked choices), recorded in a commit of their own, 30 new baseline files, no other baseline changed
+  (decision 5). (3) A fresh review of unit 3's diff: fixed, the fill tip's Esc checked before the button is let go and
+  nothing filled after; `pointerless` putting the `style` attribute back as it was, its limit said; Move to grid's
+  command awaited, the page unchanged after Esc checked; the filter's panel checked in the place's flow; two titles
+  made exact. Left as nits: `propertiesOpen` taken from the baselines' parts.ts, a route's release not in a `finally`,
+  two checks right after a key (the key's handler runs in its task). A fresh review of unit 4's diff: the side panel's
+  body found in the browser's serif font (*Known*, its test in assets.spec.ts; Silverware Assets' fixture now hands its
+  errors to `expectNoPageErrorsYet`), Turn into's docked choices on a phone given their own part, the insert dialog's
+  sample waited for loaded, comments made exact. Runs (CET), every new or changed test `--repeat-each 10`, none
+  failed or flaky, the known `test.fail` counted as passed: the playground (6 workers) Table's 50 (02:04 to 02:05), Icons',
+  Toolbar's and Tags' 50 (02:22 to 02:24), Table's stacking whole after the fixes 90 (02:33 to 02:34); SilverBullet (3
+  workers) Table's 50 (02:05 to 02:08), Database's 50 (02:12 to 02:17), Layout's, Assets', Toolbar's and Tags' 70 (02:22
+  to 02:28), the fixed stacking tests and the new baselines 230 (02:45 to 03:03), the review's parts and known test 170
+  (03:07 to 03:18); the three baselines folders whole, checking, 45 and the known test (03:03 to 03:06); verify 3512
+  passed. (4) The pushes
+  of this session's commits were refused by the session's permissions: for the user to push `silverware-core`.
 
 - **Step 5's follow-up: the user's checks by hand (2026-12-01)**, in SilverBullet 3.0.0 on a phone and a PC, a page with
   a grid of two cells ("Left text in a cell", "Right cell"). (1) A toolbar command from SilverBullet's palette opened
@@ -1386,6 +1410,11 @@ Editor 3). The rest of the plan leans on this step.
     (`modules/properties/dialog.ts` `palette`), so the dialog's Esc takes it (2026-12-02, step 6's first task;
     silverware-database/ui-tests/stacking.spec.ts, "Properties' option palette on top whole; … (known: the dialog closed
     with it)"). Expected closed alone once the palette is an overlay of the core's stack (step 7).
+  - Silverware Assets' side panel draws its body in the browser's default font (Times New Roman), its head alone in the
+    interface's: `.swa-side-panel` sets no font, `.swa-panel-head` does, so a text in the body (a file that failed to
+    load) is serif (2026-12-02, found by the review of step 6's unit 4; silverware-assets/ui-tests/baselines/assets.spec.ts,
+    "the side panel's body in the interface's font, as its head (known: the browser's)"). Expected fixed in step K (or
+    with the side panels' one frame, step 7); the side panel's baseline changes with it.
 
 ### 1. The core's skeleton (1 week)
 
@@ -1617,10 +1646,52 @@ Editor 3). The rest of the plan leans on this step.
      switched). A database's tool menu held at the window's right edge (`core/placemenu.ts`' clamp to `innerWidth`,
      a window narrower than the tool's left edge plus its menu's width). A bug found is marked `test.fail` and listed
      in *Known*; each new test `--repeat-each 10`; the plugin's `test:ui:sb` (and `test:ui` where it runs there).
+     Done (2026-12-02), a commit per plugin, in each `ui-tests/stacking.spec.ts` (Icons' in `states.spec.ts`): every
+     layer named on top whole, and its Esc: Table's choices (Esc ends the cell's editing, the list with it: shown while
+     the cell is edited), cell popup (Esc ends the editing: the popup is where the long cell is edited), formula help
+     (Esc closes the names it offers alone, a second the help and the editing), fill tip (Esc ends the drag, nothing
+     filled), settings; Database's Properties' option palette (**known**: its Esc closes the dialog too, *Known*) and a
+     formula's names (closed alone), the sort's menu (closed alone, the focus back on its tool; the filter's panel lies
+     in the place, in its flow, no layer: its field's Esc leaves the field), the view picker's menu in a window 300 px
+     wide held at the window's right edge less 8 px, settings; Layout's Move to grid bar, mark and label (Esc gives up,
+     nothing written), settings; Assets' Rename (closed alone, nothing written), the insert dialog (closed alone,
+     nothing written) and the upload's progress, settings; Toolbar's and Tags' settings; Icons' picker: Nothing found
+     (no icon current, Enter picks nothing), a group with a search ("Found in Arrows", that group's alone; emptied, the
+     group whole), a tab switched (the search emptied and named for the set, the groups at All, the first icon current,
+     the focus in the search). `onTopAt` reads a layer taking no pointer (`pointerless`: the fill's tip, the formula's
+     help, Move to grid's mark and label).
   4. **The baselines of every dialog, menu and side panel checked in place**: the dialogs (shared/dialog.ts' callers,
      step 7's 17 files), the menus (shared/menu.ts', shared/popupmenu.ts', the toolbar's popup) and both side panels
      listed against the parts of `*/ui-tests/baselines/`, the list written here; one missing gets its part in its
      plugin's baselines spec, its new baseline shown to the user.
+     Done (2026-12-02). **The list** (a part's name in its spec's `.baselines/` folder):
+     - *Dialogs*: Assets' settings (`assets`: settings), insert dialog (insert, **new**), Rename (rename, **new**);
+       Chart's settings (`chart`: settings); Database's settings (`dialogs`: settings, settingsViews), a save's
+       conflict (conflict), Delete database (deleteDatabase), Properties (`overlays`: properties); Layout's page
+       dialog (`layout`: settings); Table's settings, result, conditions, pivot, view, Excel export, choices and
+       functions (`dialogs`: settings, result, conditions, pivot, view, excel, choices, functions); Tags' settings and
+       manager (`tags`: settings, manager); Toolbar's settings (`toolbar`: settings).
+     - *Menus*, shared/menu.ts: Chart's ⋯ (`chart`: menu); Database's ⋯ (`overlays`: menu; `menus`: lowMenu), view
+       picker, sort, Group, Group by, Visible properties (`dialogs`: viewMenu, sortMenu, groupMenu, groupByMenu,
+       shownMenu), Color by, Start, End, the name's field (`menus`: colorByMenu, startMenu, endMenu, renameField), a
+       file's menu in a value's files (`editors`: fileMenu); Table's cell, column and ⋯ menus (`menus`: cellMenu,
+       columnMenu, moreMenu; a row's or a column's grip opens the same menu). shared/popupmenu.ts: Assets' file menu
+       (`assets`: fileMenu; a link's is the same), Layout's handle's menu (`layout`: handleMenu) and a grid's cell
+       grip's menu (cellMenu, **new**; a phone's has Grid… too, a phone having no grid handle). The toolbar's popup
+       (`toolbar`: popup) and Turn into's list (turnInto, **new**, a desktop's; on a phone, docked, the popup at its
+       choices: turnIntoDocked, **new**).
+     - *Side panels*: the database's peek (`overlays`: peek), Assets' file panel (sidePanel, **new**).
+     - Not dialogs, menus or side panels, so not in the list (each recorded by step S item 3 on top whole): Assets' file
+       enlarged, the toolbar's action panel (the emoji picker), the table's floating lists (their baselines are
+       `menus`': choices, formulaHint, cellPopup, filterBubble). Decision 5 below.
+     The six new parts are of the shared code's callers item 5 had left out on purpose (step S, its narrowing of
+     2026-11-27), which step 7 now moves: 30 files, each part opened on a desktop and a phone in both themes (Turn
+     into's list a desktop's, its docked choices a phone's), every element `seen` but these: the insert
+     dialog's path field `hidden (display: none)` (shown as its ✎ is pressed) and, on a phone, the side panel's resize
+     grip `clipped left by the window` (the panel the whole view, its grip at its left edge); and the docked choices'
+     options `clipped right by div.swb-list`, as the popup's are (the known 16 px, *Known*). The side panel's body
+     is recorded in the browser's serif font, a bug older than the work (*Known*). The ids Rename's and the insert
+     dialog's fields point at (made afresh each run) are opaque, as the database's are. No other baseline changed.
   5. **The stack and its layers in the core** (Preact, `src/ui/`; host-free, the marks and the host's own elements
      the binding's): one stack per window, what opens on top; Esc, Tab and the keys kept from SilverBullet to the top
      one alone; a press beside the top one closes it, one on another overlay of the stack is none; the focus back
@@ -1677,6 +1748,25 @@ Editor 3). The rest of the plan leans on this step.
      commit, once every baseline holds its lines, so one that loses them fails; (b) kept, generic for a key added
      later, but a baseline silently checked by less. **(a)**: a later added key brings its own fallback for its own
      rewrite. The update's keeping of numbers within the tolerance stays (a rewrite shows what changed alone).
+  5. Unit 4's list beyond the plan's three kinds. Weighed: (a) the three kinds alone (shared/dialog.ts',
+     shared/menu.ts' and shared/popupmenu.ts' callers, the toolbar's popup, the two side panels), Turn into's list
+     added as the toolbar's other menu (step 7 moves menus onto the core's; on a phone its choices are the popup's);
+     (b) every layer a plugin lays (the file enlarged, the action panel, the table's floating lists) given a baseline
+     now. **(a)**: the floating lists have theirs already; the file enlarged and the action panel are neither dialog,
+     menu nor side panel, and step 7 names none of them; if it moves one, that one's baseline is written first (step
+     S's rule, *Rules of this work*).
+  6. A layer that takes no pointer (a fill's tip, a formula's help, Move to grid's mark): `elementFromPoint` never
+     finds it, so `onTopAt` read it covered. Weighed: (a) `onTopAt`'s `pointerless` option, its inline style set to
+     take the pointer for the reading alone and the `style` attribute put back as it was; (b) the elements' boxes
+     compared with what lies over them by z-index, which needs every stacking context read and guesses what the
+     browser draws. **(a)**: the browser's own hit test, the stacking unchanged; its limit (a layer over it taking no
+     pointer is still not hit) said in its comment.
+  7. Unit 3's Esc where it ends more than the layer: Table's choices list and cell popup end the cell's editing with
+     them. Weighed: (a) today's design, recorded as it is: the list shows while the cell is edited and the popup is
+     where a long cell is edited, neither a layer opened over the editing; (b) marked known as the Properties
+     palette's is. **(a)**: the code has no key of its own for either, the editor's Esc cancels (`core/editor.ts`),
+     and the formula's names, a list the user opens by typing, close alone; the palette is marked, as its siblings in
+     the same dialog (the icon picker, the formula's names) close alone.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

@@ -1,0 +1,10 @@
+[
+  "aside.swa-side-panel [aria-label=\"A\" data-silverware-over-window=\"\" data-silverware-side-panel=\"\" role=\"dialog\" style=\"bottom,height,max-width,right,top\"]",
+  "  div.swa-side-panel-resize [aria-label=\"The panel's width\" aria-orientation=\"vertical\" role=\"separator\" tabindex=\"0\" title=\"Drag to set the panel's width (a double click: its default)\"]",
+  "  div.swa-panel-head",
+  "    button.swa-panel-close [aria-label=\"Close\" title=\"Close (Esc)\" type=\"button\"] \"×\"",
+  "    span.swa-panel-title [title=\"A\"] \"A\"",
+  "    button.swa-panel-button [type=\"button\"] \"Open in a new tab\"",
+  "  div.swa-panel-body",
+  "    img.swa-medium [style=\"max-width\" title=\"A\"]"
+]

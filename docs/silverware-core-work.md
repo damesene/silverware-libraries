@@ -2166,6 +2166,11 @@ Editor 3). The rest of the plan leans on this step.
      not scroll it), a menu with room over its anchor only over the bar held under it (192 px, 36 over the bar without
      the area), an anchor partly under the bar (58 px, 42 without), a room too short under the bar (the window's top, 8
      px), one at an anchor's right (58 px); a flip with room over its anchor checks the flip alone.
+     Its fourth review's fixes (2026-12-02): a menu that fits whole under the bar stays there however short the room
+     (decision 20 updated; a 60 px menu in a 160 px window kept at 92 px, where 16 px lay over the bar); a point at the
+     area's top edge counts as in the area (50 px, scrolled in the room under the bar, 12 px over it without); the flip's
+     8 px margins unit tested (a 22 px menu flipped over its anchor at 224 px, 274 without the margin; a menu over its
+     anchor 4 px from the window's top held by the margin, at 92 px); silverware-core/CLAUDE.md made true.
   5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
      Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
      search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries
@@ -2385,11 +2390,13 @@ Editor 3). The rest of the plan leans on this step.
      peek, once on the stack in unit 6: the toolbar acts on its editor).
   20. A menu where the room under the host's bar is too short (unit 4's third review: a window made short by an on-screen
      keyboard in landscape, or a pinch zoom, left a room of zero or less under SilverBullet's bar, an invalid
-     max-height and a menu spilling at its full height). Weighed: (a) below a least room (120 px) the bar's rule gives
-     way, the menu laid from the window's seen top with its whole height as its room, over the bar; (b) the bar's rule
-     kept, the menu given a room of no less than a few px: a menu no one can use; (c) the menu as a sheet there: a look
-     no caller asked for (step 6's decision 14). **(a)**: covering the bar beats an unusable menu; 120 px holds a title
-     and three items. Unit tested (src/ui/menu.test.tsx).
+     max-height and a menu spilling at its full height). Weighed: (a) where the menu does not fit whole under the bar
+     (its height measured before any max-height) and the room there is under a least room (120 px), the bar's rule
+     gives way, the menu laid from the window's seen top with its whole height as its room, over the bar; a menu that
+     fits under the bar stays there however short the room (its fourth review); (b) the bar's rule kept, the menu given
+     a room of no less than a few px: a menu no one can use; (c) the menu as a sheet there: a look no caller asked for
+     (step 6's decision 14). **(a)**: covering the bar beats an unusable menu; 120 px is a judgement, the room below
+     which scrolling a menu taller than it is no longer worth keeping the bar clear. Unit tested (src/ui/menu.test.tsx).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

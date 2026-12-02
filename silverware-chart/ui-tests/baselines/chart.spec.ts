@@ -71,6 +71,5 @@ test("a switch in the chart's settings turned on: its rows the same nodes, nothi
 test("the chart's menu one menu to assistive technology: no menu inside a menu", async ({ page, open }) => {
   const menu = await menuOpen({ page, open });
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-28): the chart's floating box has role=menu (src/core/toolbar.ts) and the shared menu inside it has its own (shared/menu.ts), a menu in a menu; expected one, as Silverware Layout's popup, once the core's menus place it (step 6)");
   expect(await menu.evaluate((box) => (box.getAttribute("role") === "menu" ? 1 : 0) + box.querySelectorAll('[role="menu"]').length)).toBe(1);
 });

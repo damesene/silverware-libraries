@@ -1390,10 +1390,6 @@ Editor 3). The rest of the plan leans on this step.
     kept, nothing blinks (`views/editors.ts`, `list.replaceChildren`) (2026-11-28;
     silverware-database/ui-tests/baselines/editors.spec.ts, "a reference's search typed on: … (known: its list drawn
     anew)"). Expected kept by the Preact conversion of the editors (step 10, checkpoint C's measure).
-  - Silverware Chart's ⋯ menu is a menu inside a menu to assistive technology: its floating box has `role="menu"`
-    (`src/core/toolbar.ts`) and the shared menu inside it its own (`shared/menu.ts`); Silverware Layout's popup has
-    one (2026-11-28; silverware-chart/ui-tests/baselines/chart.spec.ts, "the chart's menu one menu to assistive
-    technology: …"). Expected one once the core's menus place it (step 6); the menu's DOM baseline changes with it.
   - Silverware Tags' manager is not over the whole screen on a phone, as its settings and every plugin's dialog are:
     the style page's phone rule (`max-width: 640px`) takes `.swg-dialog` alone, and `.swg-dialog.swg-workspace` keeps
     its height of at most 760 px over it, the manager centred with the page above and below (a rule of the window's

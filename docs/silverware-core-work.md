@@ -2036,7 +2036,12 @@ Editor 3). The rest of the plan leans on this step.
      silverware-table/ui-tests/touch.spec.ts:173 (the space tree over a table on a phone: the table's toolbar not seen
      in time; 13:43 to 14:46 run), silverware-database/ui-tests/baselines/dialogs.spec.ts:198 (deleteDatabase in the
      dark theme on a phone, its dialog 17 px shorter; unit 1's run) and silverware-database/ui-tests/files.spec.ts:286
-     (a large image in the files' popup, its box not found in 15 s; unit 1's run).
+     (a large image in the files' popup, its box not found in 15 s; unit 1's run), silverware-table/ui-tests/autofill.spec.ts:16
+     (SilverBullet's own "Plug index not found while attempting to invoke mq.getQueueStats" at its start; unit 4's run) and
+     silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
+     4's run). **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
+     mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
+     user's call).
   3. **Menus of shared/popupmenu.ts onto the core's** (Silverware Assets' file menu and ⋯, Silverware Layout's
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
@@ -2103,7 +2108,9 @@ Editor 3). The rest of the plan leans on this step.
      *Own ways found*). Silverware Table's menus (the ⋯ and cell menus' `TableMenu`, a row's and a column's grips',
      a sheet's tab's and empty cell's) by `TableHost.floatingMenu`, now the core's (core/menu.ts: `swt-floating
      swt-menu swt-visible`), each owner told as it closes (`closed`), a submenu by `show`, placed again by `place`; the
-     controller's, the grips' and the sheet's own Esc and press handling of menus gone (decision 16); a column type's
+     controller's, the grips' and the sheet's own Esc and press handling of menus gone (decision 16: a grip's menu now
+     closes on a press on the table's + or a panel, as on another plugin's toolbar, and stays open on a press on
+     SilverBullet's own elements, its modal box and notifications, which the stack sets apart); a column type's
      list a row's option that `keepsOpen`; `focusMenu` gone from `TableHost`; its tests' Esc dispatched at the menu
      (`closeMenu` in src/testing/page.ts), its keys at the shared menu inside the box. Also, first (re-review of unit
      3): a finger's menu gives the focus back to anything but the page's editor, the pointer read from the last press
@@ -2123,6 +2130,23 @@ Editor 3). The rest of the plan leans on this step.
      21:44: database.spec.ts:419, the network changed under the run, a module not fetched; 10 of 10 after, 21:44 to
      21:45), `test:ui` 334 passed (20:35 to 20:43). The re-review's scenarios `--repeat-each 10`: grid-touch.spec.ts:24
      and align-touch.spec.ts 40 passed (16:49 to 16:57).
+     Its review's fixes (2026-12-02): a menu keeps where it was scrolled as it is placed again (a grip's menu at each
+     move over a cell, the toolbar's, `follows`), Shift+Tab on the menu itself as it opened closes it, a key typed makes
+     the last press no finger's, the focus to its anchor where nothing had it (decision 19), never over the host's bar
+     above the editor's area, a field inside an overlay keeping it from a press on a companion (decision 19's end);
+     unit tests of each (src/ui/menu.test.tsx, stack.test.ts). Scenarios: Silverware Table's menus.spec.ts (Tab and
+     Shift+Tab out of the ⋯ menu, the focus back; the settings from ⋯ kept, the menu closed; a column's menu scrolled
+     in a short window kept as the pointer goes over cells), sheet-tabs.spec.ts and sheet-move.spec.ts (a tab's menu,
+     an empty cell's: Esc gives the board the focus), Silverware Chart's stacking.spec.ts (Tab and Shift+Tab out of
+     its menu, ⋯ focused), cross-plugin stacking.spec.ts (a table's grip menu closed by a press on the toolbar; Delete
+     database… from ⋯, its dialog kept; ⋯ clicked with no focus, Esc gives ⋯ the focus); a menu a field opened kept by
+     a press on the toolbar stays the stack's unit test (in the page the toolbar hides as such a menu takes the focus).
+     `--repeat-each 10`: `test:ui` 50 passed (22:02 to 22:03), `test:ui:sb` 80 passed (22:03 to 22:07). Runs (CET):
+     `test:ui` whole 339 passed (22:13 to 22:22); `test:ui:sb` whole 1011 passed, 34 skipped, 4 flaky (22:13 to
+     23:22): two the network changing under the run (Table's baselines/dialogs.spec.ts:143 on a phone, widths.spec.ts:160),
+     silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag, 60 px off) and
+     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time), neither touching a menu, each
+     10 of 10 after (23:22 to 23:24): noted for unit 9.
   5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
      Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
      search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries
@@ -2325,6 +2349,21 @@ Editor 3). The rest of the plan leans on this step.
      from the page's ⋯ is no field's; it gives Assets' and Layout's menus in the page back what shared/popupmenu.ts did
      (closed by a press on the toolbar), unit 3's *Done* listing that change, now undone for those not a field's. Until
      unit 5 lays the toolbar's popup on the stack, the focus rule is what closes a menu as the popup opens.
+  19. Where a menu gives the focus back when nothing had it as it opened (unit 4's review: Database's ⋯ always took the
+     focus back after its menu closed by a key; a click on a button focuses it in Chromium but not in Safari, so on
+     Safari the core gave it back to nothing). Weighed: (a) the core's menu gives it to its anchor where nothing (none,
+     the body) had it and Tab reaches the anchor (a button, a field, a link or `tabindex`, not `tabindex="-1"`: Silverware
+     Table's toolbar keeps the focus in the page and its ⋯ is out of Tab's way); (b) every button anchor always, as the
+     database did: a desktop's editor would lose its cursor to a menu's button (step 6's decision 16 undone); (c) left as
+     the stack's rule (back to nothing on Safari: a keyboard's user lost). **(a)**: a scenario (cross-plugin
+     stacking.spec.ts: ⋯ clicked with no focus, Esc gives it to ⋯); Database's unit test no longer focuses ⋯ first.
+     Also by the review: the menu itself focused as it opens counts as before its first control (Shift+Tab closes it,
+     where the focus fell through to what lay before it in the body); a key typed makes the last press no finger's (a
+     menu opened by a key after a tap gives the focus back to the page's editor); where a menu was scrolled is kept as
+     it is placed again (by its cell, its anchor, the page scrolled), its top as it shows other content; a menu is never
+     laid over the host's bar above its editor's area where its anchor is in that area (`page.editor.rect()`); and the
+     stack's companion rule (decision 18) also keeps an overlay holding the focus in a field inside it (the database's
+     peek, once on the stack in unit 6: the toolbar acts on its editor).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

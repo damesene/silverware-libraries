@@ -87,3 +87,11 @@ export { page, type RoomEdge, type ScreenRect } from "./page.ts";
  * @since 1.0
  */
 export { type FieldSurface, type PageSurface, type Surface, surfaces } from "./surfaces.ts";
+
+/**
+ * The overlays (src/overlays.ts), one stack per window: what a plugin lays over the page and closes again, on top as it
+ * opens (`open`: Esc, Tab, keys kept from the host, a press beside, the focus back), the layers ordered by the stack, and
+ * whether something is shown over the window or a side panel is open, whoever marked it (`overWindow`, `sidePanel`)
+ * @since 1.0
+ */
+export { type Overlay, type OverlayKind, type OverlayOptions, overlays } from "./overlays.ts";

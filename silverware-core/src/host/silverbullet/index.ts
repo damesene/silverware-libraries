@@ -2,13 +2,15 @@
 // plugin takes (src/host.ts), our widgets kept from SilverBullet's widget menu (src/widgets.ts), SilverBullet's panels
 // and editor's area for the page's geometry (src/page.ts), and what the core's API page calls as Space Lua loads:
 // SilverBullet's API handed over, its events told; its page's editor and command palette for the editing surfaces
-// (src/surfaces.ts).
+// (src/surfaces.ts); its own elements over the page for the overlays' stack (src/ui/stack.ts).
 import { provideHost } from "../../host.ts";
 import { providePage } from "../../page.ts";
 import { provideSurfaces } from "../../surfaces.ts";
+import { provideOverlays } from "../../ui/stack.ts";
 import { keepOwnWidgets } from "../../widgets.ts";
 import { editorAreaOf } from "./editorarea.ts";
 import { navPanelsOf } from "./navpanels.ts";
+import { overlaysSideOf } from "./overlays.ts";
 import { surfacesSideOf } from "./surfaces.ts";
 import { keepWidget, type SilverBulletApi, type SilverBulletEvent, silverBulletHost } from "./silverbullet.ts";
 
@@ -19,6 +21,7 @@ keepOwnWidgets(keepWidget);
 if (typeof document !== "undefined") {
   providePage({ panels: navPanelsOf(document), editorArea: editorAreaOf(document) });
   provideSurfaces(surfacesSideOf(document));
+  provideOverlays(overlaysSideOf());
 }
 
 /** SilverBullet's API, handed over by the core's API page each load */

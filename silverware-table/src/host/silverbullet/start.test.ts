@@ -21,6 +21,8 @@ describe("Silverware Table started in SilverBullet, on the core's host", () => {
   it("sets the layers its style page lays its elements in, as a plugin alone in a space (no other sets them)", async () => {
     vi.resetModules();
     const { start } = await import("./api.ts");
+    // (Silverware Core sets them too as it is evaluated, step 6: taken off, so the table's own setting is what is seen)
+    document.documentElement.removeAttribute("style");
     expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).toBe("");
     start({}, host().host);
     expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).not.toBe("");

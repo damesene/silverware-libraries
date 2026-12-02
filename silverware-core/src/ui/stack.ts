@@ -1,0 +1,305 @@
+// The overlays' stack (docs/silverware-core.md, *Services* C), one per window for every plugin: what a plugin lays over
+// the page and closes again (a dialog, a menu, a side panel) goes on top as it opens, so one plugin's never comes out
+// under another's opened after it, and the keys and presses are the top one's:
+//   - Esc goes to the top one alone (pressed in any overlay of the stack, or anywhere where the top one asks for it: a
+//     menu whose opener kept the focus), after what the focus is in had its say (a field's own list closed first: an
+//     Esc whose default is prevented is not the overlay's). Tab stays in the top one where it asks (a dialog). Every
+//     key typed in an overlay is kept from the host (SilverBullet takes its shortcuts at the document).
+//   - A press beside the top one closes it alone (or does what it asks): a press on another overlay of the stack is no
+//     press beside that one (only the top one hears presses; on one under it, it is beside the top one, a menu over a
+//     dialog closed by a press in the dialog). None in what the top one keeps (its opener), in a companion of an editor
+//     (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own elements laid over the
+//     page (its modal, its notifications: the binding's `ownsNode`).
+//   - The focus goes back, as one closes, to where it was as it opened (in the one under it, another plugin's too),
+//     where it is still in what closes or at nothing; a focus the user moved elsewhere stays.
+// Its layers: `sheet`, `sheetPanel`, `menu` and `dialog` of shared/layers.ts ordered by the place in the stack (a menu
+// opened from a dialog over it, a dialog opened from a menu over that), each at least its own layer; over a sheet, over
+// the sheet's own panels too. An overlay whose layer is its own gets no inline z-index (its style page's rule holds);
+// the other layers (`lifted`, `overWindow`, `control`, `dragged`) are not the stack's. The `--sw-layer-*` variables are
+// set as this module is evaluated in a document (the plugins' `applyLayers` sets the same values, until step 7).
+// The marks every plugin knows (`data-silverware-over-window`, `data-silverware-side-panel`) are written on an
+// overlay's element as it asks, as the plugins write them today; the signals following them are marks.ts'.
+// Host-free: the binding hands what is the host's own (`provideOverlays`); without one, nothing is.
+import { batch, type ReadonlySignal, signal } from "@preact/signals";
+import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
+import { applyLayers, LAYERS } from "../../../shared/layers.ts";
+import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
+import { composedClosest, composedContains } from "../../../shared/shadow.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
+
+/** The layers the stack orders */
+export type OverlayKind = "sheet" | "sheetPanel" | "menu" | "dialog";
+
+export type OverlayOptions = {
+  /** Its layer, the least it lies at */
+  readonly kind: OverlayKind;
+  /** Esc while it is on top (default: closed) */
+  readonly escape?: () => void;
+  /** Esc wherever the focus is, not only within the stack's overlays (a menu whose opener kept the focus) */
+  readonly escapeAnywhere?: boolean;
+  /** A press beside it while it is on top (default: closed); `"none"`: it stays */
+  readonly beside?: ((event: Event) => void) | "none";
+  /** Nodes a press in is not beside it (what opened it) */
+  readonly keeps?: readonly Node[];
+  /** Tab and Shift-Tab kept within it (a dialog) */
+  readonly tabWithin?: boolean;
+  /** Marked as shown over the whole window (`data-silverware-over-window`) */
+  readonly overWindow?: boolean;
+  /** Marked as a side panel (`data-silverware-side-panel`) */
+  readonly sidePanel?: boolean;
+  /** Where the focus goes back as it closes (default: what had it as it opened) */
+  readonly returnFocus?: HTMLElement | null;
+  /** Told once it is closed, whichever way */
+  readonly closed?: () => void;
+};
+
+/** An overlay open in the stack */
+export type Overlay = {
+  readonly element: HTMLElement;
+  readonly kind: OverlayKind;
+  /** Whether it is still open */
+  readonly isOpen: boolean;
+  /** Whether it is the top one (keys and presses are its) */
+  readonly onTop: boolean;
+  /** Its z-index now (its layer's, or over the one under it) */
+  readonly z: number;
+  /** Put aside (out of the stack's order meanwhile: a dialog peeked under, the page the user's) or back */
+  setAside(on: boolean): void;
+  /** Closed at once, with the overlays over it first */
+  close(): void;
+};
+
+/** What the host's binding hands the stack: its own elements laid over the page, which a press in is not beside ours */
+export type OverlaysSide = { ownsNode(node: Node): boolean };
+
+type Entry = {
+  readonly overlay: Overlay;
+  readonly options: OverlayOptions;
+  readonly returnFocus: HTMLElement | null;
+  readonly unlisten: () => void;
+  aside: boolean;
+  z: number;
+  // Whether the stack set its inline z-index (and so may take it off)
+  zSet: boolean;
+};
+
+let side: OverlaysSide | undefined;
+const entries: Entry[] = [];
+const count = signal(0, { name: "overlays.open" });
+
+// A sheet's own panels lie over it (`sheetPanel`): what opens over a sheet goes over those too
+const OVER_SHEET = LAYERS.sheetPanel - LAYERS.sheet + 1;
+
+/** The host's side handed by its binding (once, as it loads; a test anew, undefined for none) */
+export function provideOverlays(given: OverlaysSide | undefined): void {
+  side = given;
+}
+
+const elementOf = (node: Node): Element | undefined => (node.nodeType === 1 ? (node as Element) : (node.parentElement ?? undefined));
+
+/** The top one: the last not put aside */
+function top(): Entry | undefined {
+  for (let i = entries.length - 1; i >= 0; i--) if (!entries[i]!.aside) return entries[i];
+  return undefined;
+}
+
+/** Each one's z-index by its place: at least its layer, over the one under it (over a sheet's panels, over a sheet) */
+function order(): void {
+  let under: Entry | undefined;
+  for (const entry of entries) {
+    const own = LAYERS[entry.options.kind];
+    const z = entry.aside || !under ? own : Math.max(own, under.z + (under.options.kind === "sheet" ? OVER_SHEET : 1));
+    entry.z = z;
+    if (z !== own) {
+      entry.overlay.element.style.zIndex = String(z);
+      entry.zSet = true;
+    } else if (entry.zSet) {
+      entry.overlay.element.style.removeProperty("z-index");
+      entry.zSet = false;
+    }
+    if (!entry.aside) under = entry;
+  }
+}
+
+/** The element with the focus, within open shadow roots too */
+function deepFocus(doc: Document): Element | null {
+  let active: Element | null = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+/** The entry an element is in, none where it is in none */
+const entryAt = (node: Node): Entry | undefined => entries.find((entry) => composedContains(entry.overlay.element, node));
+
+/** Esc for an entry: the top one's, or one put aside its own (its way back) */
+function escapeFor(entry: Entry | undefined): Entry | undefined {
+  return entry?.aside ? entry : top();
+}
+
+function runEscape(entry: Entry, event: Event): void {
+  event.preventDefault();
+  if (entry.options.escape) entry.options.escape();
+  else entry.overlay.close();
+}
+
+/** Tab and Shift-Tab kept within an element */
+function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
+  const focusable = Array.from(element.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex='0']")).filter(
+    (f) => !(f as HTMLButtonElement).disabled && f.offsetParent !== null,
+  );
+  if (focusable.length === 0) return;
+  const first = focusable[0]!;
+  const last = focusable[focusable.length - 1]!;
+  const active = deepFocus(element.ownerDocument);
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+/** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */
+function listen(entry: () => Entry, element: HTMLElement): () => void {
+  const keep = (event: Event) => event.stopPropagation();
+  const keydown = (event: KeyboardEvent) => {
+    event.stopPropagation();
+    if (event.defaultPrevented) return;
+    const own = entry();
+    if (event.key === "Escape") {
+      const to = escapeFor(own);
+      if (to) runEscape(to, event);
+    } else if (event.key === "Tab" && own === top() && own.options.tabWithin) tabWithin(element, event);
+  };
+  element.addEventListener("keydown", keydown);
+  element.addEventListener("keyup", keep);
+  element.addEventListener("keypress", keep);
+  return () => {
+    element.removeEventListener("keydown", keydown);
+    element.removeEventListener("keyup", keep);
+    element.removeEventListener("keypress", keep);
+  };
+}
+
+/** Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is beside it) */
+function besideTop(entry: Entry, node: Node): boolean {
+  if (composedContains(entry.overlay.element, node)) return false;
+  if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
+  const element = elementOf(node);
+  if (element && composedClosest(element, `[${COMPANION_ATTRIBUTE}], dialog`)) return false;
+  return !side?.ownsNode(node);
+}
+
+/** The element a press or a key came from, within open shadow roots */
+const origin = (event: Event): Node | undefined => {
+  const first = event.composedPath()[0];
+  return first && typeof (first as Partial<Node>).nodeType === "number" ? (first as Node) : undefined;
+};
+
+{
+  const doc = typeof document === "undefined" ? undefined : document;
+  const win = doc?.defaultView;
+  if (doc && win) {
+    applyLayers(doc);
+    win.addEventListener(
+      "pointerdown",
+      (event) => {
+        const entry = top();
+        const node = origin(event);
+        if (!entry || !node || !besideTop(entry, node)) return;
+        const { beside } = entry.options;
+        if (beside === "none") return;
+        if (beside) beside(event);
+        else entry.overlay.close();
+      },
+      true,
+    );
+    // Esc outside every overlay, for a top one that asks for it (within one, its element's listener has it, after what
+    // the focus is in)
+    win.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        const entry = top();
+        const node = origin(event);
+        if (!entry?.options.escapeAnywhere || (node && entryAt(node))) return;
+        event.stopPropagation();
+        runEscape(entry, event);
+      },
+      true,
+    );
+  }
+}
+
+/**
+ * An element laid over the page in the stack, on top (put into the document's body where it is in no document): its
+ * keys, presses beside and focus back as the stack's rules say; given back, to close it (taken out of the document)
+ */
+function open(element: HTMLElement, options: OverlayOptions): Overlay {
+  const doc = element.ownerDocument;
+  let entry: Entry;
+  const overlay: Overlay = {
+    element,
+    kind: options.kind,
+    get isOpen() {
+      return entries.includes(entry);
+    },
+    get onTop() {
+      return top() === entry;
+    },
+    get z() {
+      return entry.z;
+    },
+    setAside(on: boolean) {
+      if (!entries.includes(entry) || entry.aside === on) return;
+      entry.aside = on;
+      order();
+    },
+    close: () => closeFrom(entry),
+  };
+  entry = { overlay, options, returnFocus: options.returnFocus === undefined ? asHTMLElement(deepFocus(doc)) : options.returnFocus, unlisten: listen(() => entry, element), aside: false, z: LAYERS[options.kind], zSet: false };
+  if (options.overWindow) element.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
+  if (options.sidePanel) element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
+  entries.push(entry);
+  if (!element.isConnected) doc.body.append(element);
+  order();
+  count.value = entries.length;
+  return overlay;
+}
+
+const asHTMLElement = (element: Element | null): HTMLElement | null => (element && typeof (element as HTMLElement).focus === "function" ? (element as HTMLElement) : null);
+
+/** An entry closed, with those over it first, each its focus given back and told */
+function closeFrom(from: Entry): void {
+  const at = entries.indexOf(from);
+  if (at < 0) return;
+  batch(() => {
+    while (entries.length > at) {
+      const entry = entries.pop()!;
+      const { element } = entry.overlay;
+      const doc = element.ownerDocument;
+      const active = deepFocus(doc);
+      const focusInside = !!active && composedContains(element, active);
+      const focusAtNothing = !active || active === doc.body;
+      entry.unlisten();
+      element.remove();
+      const back = entry.returnFocus;
+      if ((focusInside || focusAtNothing) && back?.isConnected) back.focus({ preventScroll: true });
+      order();
+      count.value = entries.length;
+      entry.options.closed?.();
+    }
+  });
+}
+
+/** The overlays' stack, one per window */
+export const stack = {
+  open,
+  /** How many overlays are open (put aside ones too) */
+  count: count as ReadonlySignal<number>,
+  /** The overlay a node is in, none where it is in none */
+  at: (node: Node): Overlay | undefined => entryAt(node)?.overlay,
+  /** The top one, none where none is open */
+  top: (): Overlay | undefined => top()?.overlay,
+};

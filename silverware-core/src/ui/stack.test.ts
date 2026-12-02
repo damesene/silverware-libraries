@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+import { effect } from "@preact/signals";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
+import { LAYERS, layerVariable } from "../../../shared/layers.ts";
+import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
+import { ENDED_MS } from "../../../shared/watchmark.ts";
+import { overlaysSideOf } from "../host/silverbullet/overlays.ts";
+import { marks } from "./marks.ts";
+import { type Overlay, type OverlayOptions, provideOverlays, stack } from "./stack.ts";
+
+/** An overlay of a caller's: a box with a field and a button, laid in the stack */
+function overlay(options: OverlayOptions, name = "box"): Overlay & { field: HTMLInputElement; button: HTMLButtonElement } {
+  const element = document.createElement("div");
+  element.className = name;
+  const field = document.createElement("input");
+  const button = document.createElement("button");
+  element.append(field, button);
+  const opened = stack.open(element, options);
+  return Object.assign(opened, { field, button });
+}
+
+function key(target: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, composed: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function press(target: Element): PointerEvent {
+  const event = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, composed: true });
+  target.dispatchEvent(event);
+  return event;
+}
+
+afterEach(() => {
+  while (stack.top()) stack.top()!.close();
+  provideOverlays(undefined);
+  document.body.innerHTML = "";
+});
+
+describe("the overlays' stack", () => {
+  it("sets every layer's variable as it is evaluated", () => {
+    for (const [layer, z] of Object.entries(LAYERS)) expect(document.documentElement.style.getPropertyValue(layerVariable(layer as keyof typeof LAYERS))).toBe(String(z));
+  });
+
+  it("lays an overlay in the body on top, and takes it out as it closes, told once", () => {
+    const closed = vi.fn();
+    const one = overlay({ kind: "menu", closed });
+    expect(one.element.parentElement).toBe(document.body);
+    expect([one.isOpen, one.onTop, stack.top(), stack.count.value]).toEqual([true, true, one, 1]);
+    one.close();
+    one.close();
+    expect([one.isOpen, one.element.isConnected, stack.top(), stack.count.value]).toEqual([false, false, undefined, 0]);
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("orders the layers by the place in the stack: a menu over a dialog, a dialog over that; alone, its own layer and no inline z-index", () => {
+    const dialog = overlay({ kind: "dialog" });
+    const menu = overlay({ kind: "menu" });
+    const second = overlay({ kind: "dialog" });
+    expect([dialog.z, menu.z, second.z]).toEqual([LAYERS.dialog, LAYERS.dialog + 1, LAYERS.dialog + 2]);
+    expect([dialog.element.style.zIndex, menu.element.style.zIndex, second.element.style.zIndex]).toEqual(["", "101", "102"]);
+    second.close();
+    menu.close();
+    const alone = overlay({ kind: "menu" });
+    expect([dialog.z, alone.z, alone.element.style.zIndex]).toEqual([LAYERS.dialog, LAYERS.dialog + 1, "101"]);
+    dialog.close();
+    // (The one under it gone: closed with it, as an overlay closes those over it)
+    expect(alone.isOpen).toBe(false);
+  });
+
+  it("lays what opens over a sheet over the sheet's own panels too", () => {
+    const sheet = overlay({ kind: "sheet" });
+    const menu = overlay({ kind: "menu" });
+    expect([sheet.z, menu.z]).toEqual([LAYERS.sheet, LAYERS.sheetPanel + 1]);
+  });
+
+  it("gives Esc to the top one alone, wherever in the stack it is pressed", () => {
+    const first = overlay({ kind: "dialog" });
+    const second = overlay({ kind: "menu" });
+    key(first.field, "Escape");
+    expect([first.isOpen, second.isOpen]).toEqual([true, false]);
+    const event = key(first.field, "Escape");
+    expect([first.isOpen, event.defaultPrevented]).toEqual([false, true]);
+  });
+
+  it("leaves Esc to what has the focus first: one whose default it prevented is not the overlay's", () => {
+    const one = overlay({ kind: "dialog" });
+    one.field.addEventListener("keydown", (event) => event.preventDefault());
+    key(one.field, "Escape");
+    expect(one.isOpen).toBe(true);
+  });
+
+  it("runs its own Esc where it gives one, else closes", () => {
+    const escape = vi.fn();
+    const one = overlay({ kind: "dialog", escape });
+    key(one.button, "Escape");
+    expect([escape.mock.calls.length, one.isOpen]).toEqual([1, true]);
+  });
+
+  it("takes Esc from anywhere for a top one asking for it, and from within the stack alone otherwise", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    const one = overlay({ kind: "dialog" });
+    key(outside, "Escape");
+    expect(one.isOpen).toBe(true);
+    const menu = overlay({ kind: "menu", escapeAnywhere: true });
+    const seen = vi.fn();
+    document.addEventListener("keydown", seen);
+    key(outside, "Escape");
+    document.removeEventListener("keydown", seen);
+    expect([menu.isOpen, one.isOpen, seen.mock.calls.length]).toEqual([false, true, 0]);
+  });
+
+  it("keeps every key typed in an overlay from the host (no listener of the document hears it)", () => {
+    const one = overlay({ kind: "dialog" });
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+    document.addEventListener("keyup", heard);
+    key(one.field, "k", { ctrlKey: true });
+    one.field.dispatchEvent(new KeyboardEvent("keyup", { key: "k", bubbles: true }));
+    document.removeEventListener("keydown", heard);
+    document.removeEventListener("keyup", heard);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("keeps Tab within the top one where it asks", () => {
+    const one = overlay({ kind: "dialog", tabWithin: true });
+    // (jsdom lays nothing out: every element has no offsetParent; given one, as a browser does to what is shown)
+    for (const el of [one.field, one.button]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    one.button.focus();
+    expect(key(one.button, "Tab").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(one.field);
+    expect(key(one.field, "Tab", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(one.button);
+    const loose = overlay({ kind: "menu" });
+    for (const el of [loose.field, loose.button]) Object.defineProperty(el, "offsetParent", { get: () => document.body });
+    loose.button.focus();
+    expect(key(loose.button, "Tab").defaultPrevented).toBe(false);
+  });
+
+  it("closes the top one alone on a press beside it; a press on another overlay of the stack is beside the top one, not that one", () => {
+    const page = document.body.appendChild(document.createElement("p"));
+    const first = overlay({ kind: "sheet" });
+    const second = overlay({ kind: "menu" });
+    press(first.button);
+    expect([first.isOpen, second.isOpen]).toEqual([true, false]);
+    const third = overlay({ kind: "menu" });
+    press(third.button);
+    expect(third.isOpen).toBe(true);
+    press(page);
+    expect([first.isOpen, third.isOpen]).toEqual([true, false]);
+    press(page);
+    expect(first.isOpen).toBe(false);
+  });
+
+  it("hears no press in what it keeps (its opener), in a companion, a dialog element or the host's own elements", () => {
+    const opener = document.body.appendChild(document.createElement("button"));
+    const companion = document.body.appendChild(document.createElement("div"));
+    companion.setAttribute(COMPANION_ATTRIBUTE, "");
+    const native = document.body.appendChild(document.createElement("dialog"));
+    document.body.insertAdjacentHTML("beforeend", `<div class="sb-notifications"><div class="sb-notification"><button>OK</button></div></div>`);
+    const notification = document.querySelector<HTMLElement>(".sb-notification button")!;
+    provideOverlays(overlaysSideOf());
+    const one = overlay({ kind: "menu", keeps: [opener] });
+    for (const at of [opener, companion, native, notification]) press(at);
+    expect(one.isOpen).toBe(true);
+    provideOverlays(undefined);
+    press(notification);
+    expect(one.isOpen).toBe(false);
+  });
+
+  it("runs its own press beside where it gives one, and none where it asks for none", () => {
+    const page = document.body.appendChild(document.createElement("p"));
+    const beside = vi.fn();
+    const one = overlay({ kind: "sheet", beside });
+    press(page);
+    expect([beside.mock.calls.length, one.isOpen]).toEqual([1, true]);
+    one.close();
+    const kept = overlay({ kind: "sheet", beside: "none" });
+    press(page);
+    expect(kept.isOpen).toBe(true);
+  });
+
+  it("gives the focus back where it was as it opened, in the one under it too; a focus moved elsewhere stays", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    const first = overlay({ kind: "dialog" });
+    first.field.focus();
+    const second = overlay({ kind: "menu" });
+    second.button.focus();
+    second.close();
+    expect(document.activeElement).toBe(first.field);
+    first.close();
+    expect(document.activeElement).toBe(outside);
+    const third = overlay({ kind: "menu" });
+    third.field.focus();
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    elsewhere.focus();
+    third.close();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("closes the overlays over one closed first, the focus back down the stack", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    const order: string[] = [];
+    const first = overlay({ kind: "dialog", closed: () => order.push("first") });
+    first.field.focus();
+    overlay({ kind: "menu", closed: () => order.push("second") }).button.focus();
+    first.close();
+    expect(order).toEqual(["second", "first"]);
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it("puts one aside out of the order: its Esc its own, the top one the one under it, presses not its", () => {
+    const page = document.body.appendChild(document.createElement("p"));
+    const under = overlay({ kind: "sheet" });
+    const back = vi.fn();
+    const aside = overlay({ kind: "dialog", escape: back });
+    aside.setAside(true);
+    expect([stack.top(), aside.onTop, aside.z]).toEqual([under, false, LAYERS.dialog]);
+    key(aside.button, "Escape");
+    expect([back.mock.calls.length, under.isOpen]).toEqual([1, true]);
+    const menu = overlay({ kind: "menu" });
+    expect(menu.z).toBe(LAYERS.sheetPanel + 1);
+    press(page);
+    expect([menu.isOpen, aside.isOpen, under.isOpen]).toEqual([false, true, true]);
+    aside.setAside(false);
+    expect(stack.top()).toBe(aside);
+  });
+
+  it("marks one shown over the window or a side panel as it asks, the marks' signals following them", async () => {
+    const seen: [boolean, boolean][] = [];
+    const stop = effect(() => void seen.push([marks.overWindow.value, marks.sidePanel.value]));
+    const panel = overlay({ kind: "sheet", sidePanel: true, overWindow: true });
+    expect([panel.element.hasAttribute(SIDE_PANEL_ATTRIBUTE), panel.element.hasAttribute(OVER_WINDOW_ATTRIBUTE)]).toEqual([true, true]);
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([true, true]), { timeout: 5_000 });
+    panel.close();
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([false, false]), { timeout: 5_000 });
+    // (Its end told a moment after the last went: an element drawn anew is not an end)
+    expect(ENDED_MS).toBeGreaterThan(0);
+    stop();
+    // A plugin's own mark (until step 7) alike, read bare
+    const own = document.body.appendChild(document.createElement("div"));
+    own.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
+    await vi.waitFor(() => expect(marks.overWindow.value).toBe(true), { timeout: 5_000 });
+  });
+});

@@ -1700,6 +1700,12 @@ Editor 3). The rest of the plan leans on this step.
      the same values, stay until step 7). The marks (`data-silverware-over-window`, `data-silverware-side-panel`)
      written by the overlay host as today, their watchers signals of the core (shared/watchmark.ts stays for the
      plugins until step 7). `@since` in api.ts; unit tests (two callers' overlays, keys, focus back, press beside).
+     Done (2026-12-02): silverware-core/src/ui/stack.ts (`overlays.open`, `count`, `at`, `top`; an `Overlay`'s `close`,
+     `setAside`, `onTop`, `z`), src/ui/marks.ts (`overlays.overWindow`, `overlays.sidePanel`), the binding's
+     src/host/silverbullet/overlays.ts (SilverBullet's modal box and notifications), src/overlays.ts the API's object;
+     unit tests src/ui/stack.test.ts (two callers' overlays, the layers' order, Esc to the top one and after the
+     focused field's own, keys kept, Tab, a press beside, what is not beside, the focus back, one put aside, the marks).
+     Decisions 8 to 10 below.
   6. **Dialogs** (from shared/dialog.ts): the frame and classes by the caller's base, `peek` (out of the stack
      meanwhile), `above`, `dismiss`; the frame's CSS a template, shared/dialog.css, by scripts/sharedstyles.mjs.
      Unit tests (the frame's DOM as shared/dialog.ts draws it today, compared).
@@ -1767,6 +1773,24 @@ Editor 3). The rest of the plan leans on this step.
      palette's is. **(a)**: the code has no key of its own for either, the editor's Esc cancels (`core/editor.ts`),
      and the formula's names, a list the user opens by typing, close alone; the palette is marked, as its siblings in
      the same dialog (the icon picker, the formula's names) close alone.
+  8. *Its units*, 5: "a press beside the top one closes it, a press on another overlay of the stack is no press
+     beside". Weighed: (a) only the top one hears presses, a press on an overlay under it beside the top one (a menu
+     over a dialog closed by a press in the dialog, the dialog staying), so no overlay under the top is closed by a
+     press, as the database's peek keeps a dialog's presses today (`NOT_BESIDE`); (b) a press on any overlay of the
+     stack beside none, the top one staying: a menu over a dialog would stay open as the dialog is pressed, unlike
+     every menu today. **(a)**: the sentence read for the overlays under the top one; each menu as today.
+  9. The layers' order by the place in the stack. Weighed: (a) each at least its own layer, over the one under it by
+     1, over a sheet by its panels' step too (`sheetPanel + 1`, where a menu from the peek lies today), an inline
+     z-index only where it is not its layer's own, so a lone overlay draws as its style page says (no DOM change for
+     the baselines); (b) every overlay a z-index of the stack's band, `sheet + place`, an inline style always: a
+     dialog under the peek's floating panels, and a style attribute on every frame. **(a)**; its limit: an overlay
+     over a dialog takes `dialog + 1`, the `dragged` layer's number (what is dragged lies in the top one's own box,
+     appended after it, so drawn over it alike).
+  10. The marks' signals. Weighed: (a) a watcher of the document for the window's life, from the module's evaluation
+      (shared/watchmark.ts', as the plugins' today; a bare read right, as page.ts' room); (b) a watcher from the first
+      subscriber to the last (page.ts' panels), cheaper while nothing reads it but a bare read stale. **(a)**: the
+      plugins read them bare (Silverware Layout's `sidePanelOpen` as it starts); the plugins' own watchers go in step 7,
+      so the document is watched once, not more than today.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

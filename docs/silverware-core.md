@@ -442,6 +442,13 @@ One stack of what is laid over the page and closed again, across plugins:
   only (its modal, notifications: the binding's `ModuleHost.overPage` since
   step 4; `dialog` elements).
 
+- Built (2026-12-02, step 6, unit 5): the stack (silverware-core/src/ui/stack.ts, `overlays` in the API): `open`
+  an element on top, its layer ordered by its place, Esc and Tab the top one's (Esc after what has the focus there),
+  every key typed in one kept from the host, a press beside the top one closing it alone (one on an overlay under it
+  is beside it; SilverBullet's modal box and notifications, a companion, a `dialog` element, what it keeps are not),
+  the focus back as it opened; `setAside` for a dialog peeked under. The marks followed by two signals of the core
+  for the window's life (`overWindow`, `sidePanel`), the layers' variables set as it is evaluated.
+
 ### D. The page's geometry
 
 - The view less SilverBullet's panels (shared/silverbullet/navpanels.ts,

@@ -6,7 +6,7 @@
 // part of the window seen (an on-screen keyboard's room out); or, as the caller asks (a phone), a sheet along the seen
 // window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open where that is
 // on top. Closed by a press beside it (not on what opened it), Esc wherever the focus is (but in the host's own
-// elements or a `dialog` element), Tab past its edges, its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
+// elements or a `dialog` element), Tab past its edges, the focus gone elsewhere, its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
 // option that `keepsOpen`); a submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The
 // focus goes into it as it opens and back to what had it as it closes (the stack's rule; from a field, after a press
 // beside too); opened by a finger, never to the page's editor (whose focus raises the on-screen keyboard).
@@ -217,6 +217,15 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
       if (openMenu === menu) openMenu = previous?.isOpen ? previous : undefined;
       options.closed?.();
     },
+  });
+  // The focus gone elsewhere (another plugin's popup outside the stack taking it): closed, one menu open across plugins.
+  // Not into what opened it or it keeps, an overlay (one an entry opened over it), nor, for a field's, a companion
+  box.addEventListener("focusout", (event) => {
+    const to = event.relatedTarget;
+    if (!overlay.isOpen || !(to instanceof Node) || box.contains(to)) return;
+    if (anchorElement?.contains(to) || options.keeps?.some((kept) => kept.contains(to)) || stack.at(to)) return;
+    if (fromField && inCompanion(to)) return;
+    close();
   });
   placeNow();
   focusMenu(rendered, look);

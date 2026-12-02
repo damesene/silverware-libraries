@@ -256,7 +256,9 @@ describe("the overlays' stack", () => {
     expect(first.isOpen).toBe(false);
   });
 
-  it("hears no press in what it keeps (its opener), in a companion, a dialog element or the host's own elements", () => {
+  it("hears no press in what it keeps (its opener), in a companion where a field's, a dialog element or the host's own elements", () => {
+    // (Opened from a field: an editor's, in its shadow root)
+    const field = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).appendChild(document.createElement("textarea"));
     const opener = document.body.appendChild(document.createElement("button"));
     const companion = document.body.appendChild(document.createElement("div"));
     companion.setAttribute(COMPANION_ATTRIBUTE, "");
@@ -264,12 +266,16 @@ describe("the overlays' stack", () => {
     document.body.insertAdjacentHTML("beforeend", `<div class="sb-notifications"><div class="sb-notification"><button>OK</button></div></div>`);
     const notification = document.querySelector<HTMLElement>(".sb-notification button")!;
     provideOverlays(overlaysSideOf());
-    const one = overlay({ kind: "menu", keeps: [opener] });
+    const one = overlay({ kind: "menu", keeps: [opener], opener: field });
     for (const at of [opener, companion, native, notification]) press(at);
     expect(one.isOpen).toBe(true);
     provideOverlays(undefined);
     press(notification);
     expect(one.isOpen).toBe(false);
+    // Opened elsewhere (a database's ⋯ in the page): a press on a companion (the toolbar) is beside it
+    const elsewhere = overlay({ kind: "menu", keeps: [opener], opener });
+    press(companion);
+    expect(elsewhere.isOpen).toBe(false);
   });
 
   it("runs its own press beside where it gives one, and none where it asks for none", () => {

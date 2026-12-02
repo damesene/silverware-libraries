@@ -230,6 +230,20 @@ describe("the core's menus", () => {
     expect([two.isOpen, document.activeElement]).toEqual([false, opener]);
   });
 
+  it("close as the focus goes elsewhere (another plugin's popup outside the stack), not into what opened them, what they keep or an overlay", () => {
+    const opener = anchor();
+    const kept = document.body.appendChild(document.createElement("button"));
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [menuItem({ label: "A", run: () => {} })], at: opener, keeps: [kept] });
+    shown.push(one);
+    opener.focus();
+    kept.focus();
+    expect(one.isOpen).toBe(true);
+    one.element.querySelector<HTMLElement>("button")!.focus();
+    elsewhere.focus();
+    expect(one.isOpen).toBe(false);
+  });
+
   it("show a submenu in their place, focused", () => {
     const one = menu([menuItem({ label: "Type", submenu: true, run: () => {} })], { closesOnRun: false });
     one.show({ title: "Type", entries: [menuItem({ label: "Stars", checked: true, run: () => {} })], back: { icon: "<svg></svg>", run: () => {} } });

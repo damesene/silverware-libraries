@@ -261,11 +261,30 @@ function apart(node: Node, companions = true): boolean {
   return !!side?.ownsNode(node);
 }
 
-/** Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is beside it) */
+/**
+ * Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is
+ * beside it); a press on a companion of an editor (Silverware Toolbar's bar) is none only for an overlay of a field's
+ * (opened, through overlays opened from overlays, from a field or a companion: the field's tools act on it), one opened
+ * elsewhere (a database's ⋯) closing as the toolbar is pressed
+ */
 function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  return !apart(node);
+  return !apart(node, fieldsOwn(entry));
+}
+
+/** Whether an overlay was opened from a field (an editor's shadow root) or a companion, through overlays opened from overlays */
+function fieldsOwn(entry: Entry): boolean {
+  let at: Node | undefined = entry.opener;
+  // (A chain no longer than the stack: an opener in an overlay opened after it would loop)
+  for (let steps = 0; at && steps <= entries.length; steps++) {
+    const next = entryAt(at);
+    if (!next) break;
+    at = next.opener;
+  }
+  const element = at ? elementOf(at) : undefined;
+  if (!element) return false;
+  return element.getRootNode() !== element.ownerDocument || !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`);
 }
 
 /** The layers set as CSS variables on the document's root (shared/layers.ts), once, before any plugin starts */

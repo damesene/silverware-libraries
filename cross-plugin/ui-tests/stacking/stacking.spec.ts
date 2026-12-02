@@ -227,9 +227,9 @@ test("Silverware Toolbar over a grid's cell edited: the toolbar and its popup on
   await expect(cell).toHaveCount(0);
 });
 
-// One menu open across plugins holds today by the focus leaving a menu or a press beside it, no rule the plugins
-// share: a menu of the database's closes as the focus leaves it (silverware-database/src/core/placemenu.ts,
-// `focusout`) or by a press beside it, the toolbar's popup by a press outside it. The core's one stack of overlays (step 6) makes it a rule; these keep it so.
+// One menu open across plugins: a menu of Silverware Core's (a database's) closes as the focus leaves it for what is
+// outside the stack (the toolbar's popup, until it is on the stack) or by a press beside it (the toolbar's bar too, the
+// menu being no field's), the toolbar's popup by a press outside it.
 test("one menu open across plugins: Silverware Toolbar's popup shown closes a database's menu open", async ({ page, space }) => {
   const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n`;
   await space.open({ Page: BLOCK("table"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");

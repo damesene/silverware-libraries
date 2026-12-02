@@ -2155,9 +2155,17 @@ Editor 3). The rest of the plan leans on this step.
      getting it back.
      Its re-review's fix (2026-12-02): the room a menu takes is measured from where it may start (the editor's area's
      top, under the host's bar) to the window's bottom, so a menu taller than that room scrolls, where it spilled past
-     the window's bottom (its room had been the window's whole height); a unit test with an editor's area (flipped, held
-     under the bar, a tall one scrolled, one at an anchor's right). The stack's check of a field inside an overlay named
-     for what it reads (an open shadow root or a companion: the editing surfaces import the stack).
+     the window's bottom (its room had been the window's whole height). The stack's check of a field inside an overlay
+     named for what it reads (an open shadow root or a companion: the editing surfaces import the stack).
+     Its third review's fixes (2026-12-02): an anchor partly scrolled under the bar counts as in the editor's area (its
+     bottom in it), so a menu following it does not jump over the bar; where the room under the bar is too short to use,
+     the menu takes the window's whole height, over the bar (decision 20); flipping and the room under an anchor both
+     keep the 8 px from the window's edges and the bar, as the fallbacks did; the stack's check named
+     `focusInFieldInside`. The unit test with an editor's area (src/ui/menu.test.tsx) now holds cases only the bar's
+     rule passes: a tall menu scrolled from under the bar (top 58, max-height 734, where the window's whole height would
+     not scroll it), a menu with room over its anchor only over the bar held under it (192 px, 36 over the bar without
+     the area), an anchor partly under the bar (58 px, 42 without), a room too short under the bar (the window's top, 8
+     px), one at an anchor's right (58 px); a flip with room over its anchor checks the flip alone.
   5. **Silverware Toolbar's popup and Turn into's list onto the stack**: laid by `overlays.open` (a `menu`), their keys,
      Esc and a press beside the stack's; their drawing their own (the popup is not a menu of entries: its actions, a
      search, docked on a phone). The toolbar's Esc while a selection shows the bar weighed against the *Known* entries
@@ -2375,6 +2383,13 @@ Editor 3). The rest of the plan leans on this step.
      laid over the host's bar above its editor's area where its anchor is in that area (`page.editor.rect()`); and the
      stack's companion rule (decision 18) also keeps an overlay holding the focus in a field inside it (the database's
      peek, once on the stack in unit 6: the toolbar acts on its editor).
+  20. A menu where the room under the host's bar is too short (unit 4's third review: a window made short by an on-screen
+     keyboard in landscape, or a pinch zoom, left a room of zero or less under SilverBullet's bar, an invalid
+     max-height and a menu spilling at its full height). Weighed: (a) below a least room (120 px) the bar's rule gives
+     way, the menu laid from the window's seen top with its whole height as its room, over the bar; (b) the bar's rule
+     kept, the menu given a room of no less than a few px: a menu no one can use; (c) the menu as a sheet there: a look
+     no caller asked for (step 6's decision 14). **(a)**: covering the bar beats an unusable menu; 120 px holds a title
+     and three items. Unit tested (src/ui/menu.test.tsx).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

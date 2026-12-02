@@ -18,13 +18,13 @@
 // opened from a dialog over it, a dialog opened from a menu over that), each at least its own layer; over a sheet, over
 // the sheet's own panels too. An overlay whose layer is its own gets no inline z-index (its style page's rule holds);
 // the other layers (`lifted`, `overWindow`, `control`, `dragged`) are not the stack's. The `--sw-layer-*` variables are
-// set as this module is evaluated in a document (the plugins' `applyLayers` sets the same values, until step 7).
+// set as this module is evaluated in a document, before any plugin starts (none sets them).
 // The marks every plugin knows (`data-silverware-over-window`, `data-silverware-side-panel`) are written on an
 // overlay's element as it asks, as the plugins write them today; the signals following them are marks.ts'.
 // Host-free: the binding hands what is the host's own (`provideOverlays`); without one, nothing is.
 import { batch, type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
-import { applyLayers, LAYERS } from "../../../shared/layers.ts";
+import { type Layer, LAYERS, layerVariable } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
 import { composedClosest, composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
@@ -244,6 +244,15 @@ function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
   return !apart(node);
+}
+
+/** The layers set as CSS variables on the document's root (shared/layers.ts), once, before any plugin starts */
+function applyLayers(doc: Document): void {
+  const style = doc.documentElement.style;
+  for (const [layer, z] of Object.entries(LAYERS)) {
+    const name = layerVariable(layer as Layer);
+    if (style.getPropertyValue(name) !== String(z)) style.setProperty(name, String(z));
+  }
 }
 
 /** The element a press or a key came from, within open shadow roots */

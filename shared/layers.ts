@@ -1,10 +1,9 @@
 // The layers every Silverware plugin lays its elements over the page in (z-index): one scale for all of them, so one
 // plugin's never come out over another's where they should not (a table's + over a database's peek). This file is the
-// one place they are set. A style page cannot import it: each plugin sets them as it starts (`applyLayers`), CSS
-// variables on the root (`--sw-layer-control`), which its rules take their z-index from (`var(--sw-layer-control)`, a
-// step `calc(var(--sw-layer-control) + 1)` for its own order within a layer). Everything laid in them is the plugins'
-// JS's own (their controls, a widget over the window, a peek), so they are set before any is shown (Space Style is
-// active only after Space Lua, which starts the plugins). Under 30: the order within a widget (its held header, a cell).
+// one place they are set. A style page cannot import it: Silverware Core sets them as CSS variables on the root
+// (`--sw-layer-control`) as it is evaluated, before any plugin starts (its overlays' stack, src/ui/stack.ts), and a
+// style page's rules take their z-index from them (`var(--sw-layer-control)`, a step `calc(var(--sw-layer-control) + 1)`
+// for its own order within a layer). Under 30: the order within a widget (its held header, a cell).
 
 /** Each layer's z-index */
 export const LAYERS = {
@@ -30,12 +29,3 @@ export type Layer = keyof typeof LAYERS;
 
 /** A layer's CSS variable (`--sw-layer-sheet-panel`) */
 export const layerVariable = (layer: Layer): string => `--sw-layer-${layer.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-
-/** The layers set as CSS variables on the document's root, as a plugin starts (every plugin sets the same) */
-export function applyLayers(doc: Document): void {
-  const style = doc.documentElement.style;
-  for (const [layer, z] of Object.entries(LAYERS)) {
-    const name = layerVariable(layer as Layer);
-    if (style.getPropertyValue(name) !== String(z)) style.setProperty(name, String(z));
-  }
-}

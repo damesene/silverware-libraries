@@ -2,7 +2,6 @@
 //   js.importFromSpace("Library/damesene/silverware-tags.js").start({})
 // (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
 // then its commands defined by `commandNames()`, each running `runCommand(name)`.
-import { applyLayers } from "../../shared/layers.ts";
 import { host as coreHost, type Host } from "silverware-core";
 import { type Bridge, missingBridgeFunctions, readSettings, type Settings } from "./bridge.ts";
 import { Controller } from "./core/controller.ts";
@@ -55,8 +54,6 @@ export async function init(bridge: Bridge): Promise<void> {
  * given
  */
 export async function startOn(space: Space, platform: WritingPlatform, notifier: Notifier, settings: Settings, store?: SettingsStore): Promise<Controller> {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   const dialog = store ? new SettingsDialog(document, store, space.hostPages?.where) : undefined;
   const controller = new Controller(document, space, platform, notifier, { protectMeta: settings.protectMeta, newTagsForm: settings.newTagsForm, settings: dialog ? () => dialog.open() : undefined });
   setNewTagsForm(settings.newTagsForm);

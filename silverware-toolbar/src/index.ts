@@ -1,7 +1,6 @@
 // Silverware Toolbar entry point, loaded by the init page's Space Lua:
 //   js.importFromSpace("Library/damesene/silverware-toolbar.js").start({ ... what is its own ... })
 // (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
-import { applyLayers } from "../../shared/layers.ts";
 import { iconsOf } from "../../shared/icons.ts";
 import { host as coreHost, type Host } from "silverware-core";
 import { hostCommands } from "./host/silverbullet/index.ts";
@@ -45,8 +44,6 @@ export function start(own: Own, given: Host | undefined = coreHost()): Promise<v
 
 /** Started on a host (SilverBullet's, the core's, through `start`; the playground's the core's test host) with what is its own */
 export async function init(host: ToolbarHost, own: Own = {}): Promise<void> {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   const read = await readSettings(host.platform.settings);
   // (A switch being written: the configuration read may not have it yet, the switch's toolbars count)
   const settings = pendingSwitch ? { ...read, toolbars: pendingSwitch } : read;

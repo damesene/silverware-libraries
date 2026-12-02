@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // The plugins' layers (shared/layers.ts): one scale every style page takes its z-index from, so one plugin's elements
 // never come out over another's where they should not (a table's + showed over a database's peek, each page's own
-// number deciding). The scale in order, set as CSS variables, and no style page laying anything over the page by a
+// number deciding). The scale in order, its CSS variables' names, and no style page laying anything over the page by a
 // number of its own.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyLayers, type Layer, LAYERS, layerVariable } from "./layers.ts";
+import { type Layer, LAYERS, layerVariable } from "./layers.ts";
 
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n");
@@ -27,10 +27,8 @@ describe("the plugins' layers", () => {
     expect(LAYERS.menu - LAYERS.control).toBeGreaterThan(7);
   });
 
-  it("are set as CSS variables on the root as a plugin starts, each named after its layer", () => {
+  it("are CSS variables each named after its layer (set on the root by Silverware Core: its stack's test)", () => {
     expect(layerVariable("sheetPanel")).toBe("--sw-layer-sheet-panel");
-    applyLayers(document);
-    for (const [layer, z] of Object.entries(LAYERS)) expect(document.documentElement.style.getPropertyValue(layerVariable(layer as Layer))).toBe(String(z));
   });
 
   it("every style page takes a layer it lays out by from them", () => {

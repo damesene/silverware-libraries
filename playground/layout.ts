@@ -3,7 +3,6 @@
 // code widget). The provider keeps each widget's entries in memory and, written, draws the widget anew (a new element,
 // as SilverBullet does after an edit); "Refuse writes" makes it refuse them, as a table with its metadata setting off.
 // Its style page's CSS applied as SilverBullet would.
-import { applyLayers } from "../shared/layers.ts";
 import stylePage from "../silverware-layout/silverware-layout-style.md";
 import type { LayoutChanges, LayoutEntries, LayoutProvider } from "../shared/layout.ts";
 import { layoutOf } from "../shared/layout.ts";
@@ -19,8 +18,6 @@ import { layOutWidgets } from "../silverware-layout/src/widgetlayout.ts";
 import { flash, setUpTheme } from "./common.ts";
 
 setUpTheme();
-// The layers its style page lays its elements in, as Silverware Layout's init sets them
-applyLayers(document);
 const style = document.createElement("style");
 style.textContent = /```space-style\r?\n([\s\S]*?)```/.exec(stylePage)?.[1] ?? "";
 document.head.append(style);

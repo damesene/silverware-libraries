@@ -5,7 +5,6 @@
 // converters (`defineViews`, `defineTypes`, `defineConverters`), before
 // `init`, as Space Lua loads.
 import { host as coreHost, type Host, ownWidget } from "silverware-core";
-import { applyLayers } from "../../../../shared/layers.ts";
 import { iconsOf } from "../../../../shared/icons.ts";
 import { editorsOf } from "../../../../shared/editor.ts";
 import { keptKeys } from "../../../../shared/silverbullet/keptkeys.ts";
@@ -154,8 +153,6 @@ const COMMANDS: Readonly<Record<string, () => Promise<void>>> = {
 /** Started as Space Lua loads: `bridge` the other plugins' APIs, `given` SilverBullet's (the core's host; a test's own) */
 export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
   if (!given) throw new Error("Silverware Database: Silverware Core gave no host (its API page did not run)");
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   // Space Lua loaded again: the places of before let go (their listeners with them), one tidying; the blocks shown are
   // taken over and drawn anew below (SilverBullet may keep their elements)
   const before = app?.shown ?? new Map<HTMLElement, Shown>();

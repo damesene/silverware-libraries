@@ -5,7 +5,6 @@
 // and calls `pageLoaded` and `pageOpened`; the page edited is told by the core's host.
 import { host as coreHost, type Host, ownWidget } from "silverware-core";
 import { bridgeOf, type OwnBridge } from "./bridgeof.ts";
-import { applyLayers } from "../../../../shared/layers.ts";
 import { type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
 import { LayoutApp, type LayoutStore } from "../../app.ts";
 import { type Bridge, missingBridgeFunctions } from "../../bridge.ts";
@@ -97,8 +96,6 @@ export function start(own: OwnBridge, given: Host | undefined = coreHost()): Pro
 
 /** Started on a bridge (SilverBullet's through `start`, a test's own) */
 export async function init(bridge: Bridge): Promise<void> {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
     console.error(`Silverware Layout: its bridge lacks ${missing.join(", ")}`);

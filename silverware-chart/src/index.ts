@@ -2,7 +2,6 @@
 //   js.importFromSpace("Library/damesene/silverware-chart.js").start({ ... the other plugins' APIs ... })
 // then a code widget defined for each of `languages()`, rendering `render(…)`; SilverBullet's API and the page's edits
 // are the core's host's (host/silverbullet/index.ts).
-import { applyLayers } from "../../shared/layers.ts";
 import { host as coreHost, type Host, ownWidget } from "silverware-core";
 import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
 import { layoutOf } from "../../shared/layout.ts";
@@ -91,8 +90,6 @@ function tableApi(bridge: Bridge): TableApi | undefined {
 
 /** The core and the modules on, over a host's API (SilverBullet's, or the playground's) */
 export function startOn(doc: Document, settings: Settings, env: Omit<ConstructorParameters<typeof Controller>[1], "height">): Controller {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(doc);
   const before = slot[GLOBAL_KEY];
   const controller = new Controller(doc, { ...env, height: settings.height });
   controller.setModules(createModules(settings, (name) => controller.hostFor(name)));

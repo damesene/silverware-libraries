@@ -3,7 +3,6 @@
 // under these names, which the Lua calls them by:
 //   js.importFromSpace("Library/damesene/silverware-table.js").start({ ... what is the table's own ... })
 // SilverBullet's API is the core's host (`start`); the playground hands a bridge of its own (`init`).
-import { applyLayers } from "../../../../shared/layers.ts";
 import { customSeries, customSeriesAnew, defineCustomSeries } from "../../autofill/index.ts";
 import { type Bridge, listOf, missingBridgeFunctions } from "../../bridge.ts";
 import { bridgeWriter, hostTablePlatform, type OwnBridge, tablePlatform } from "./platform.ts";
@@ -451,8 +450,6 @@ export function init(bridge: Bridge, sources: SourceProvider = spaceSources): vo
 
 /** Started on a platform: one controller per window, a new platform handed to it as Space Lua loads again */
 function begin(platform: TablePlatform, documents: DocumentWriter, error: (message: string) => void, sources: SourceProvider): void {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   // A source that failed is said once until it changes (SilverBullet's sources: another host gives its own)
   if (sources === spaceSources) spaceSources.connect(error);
   const global = globalThis as unknown as Record<string, Controller | undefined>;

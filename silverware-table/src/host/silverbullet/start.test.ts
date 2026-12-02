@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
-import { layerVariable } from "../../../../shared/layers.ts";
+import { LAYERS, layerVariable } from "../../../../shared/layers.ts";
 import { hostTablePlatform } from "./platform.ts";
 
 /** SilverBullet's API over one page, as the core's API page hands it */
@@ -18,14 +18,14 @@ afterEach(() => {
 });
 
 describe("Silverware Table started in SilverBullet, on the core's host", () => {
-  it("sets the layers its style page lays its elements in, as a plugin alone in a space (no other sets them)", async () => {
+  it("finds the layers its style page lays its elements in set by Silverware Core, evaluated before it starts (it sets none)", async () => {
+    document.documentElement.removeAttribute("style");
     vi.resetModules();
     const { start } = await import("./api.ts");
-    // (Silverware Core sets them too as it is evaluated, step 6: taken off, so the table's own setting is what is seen)
+    expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).toBe(String(LAYERS.dialog));
     document.documentElement.removeAttribute("style");
-    expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).toBe("");
     start({}, host().host);
-    expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).not.toBe("");
+    expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).toBe("");
   });
 
   it("is the host's editor, space, user and settings, with what the init page hands over of its own", async () => {

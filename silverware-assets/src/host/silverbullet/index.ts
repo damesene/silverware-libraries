@@ -7,7 +7,6 @@ import { layoutOf } from "../../../../shared/layout.ts";
 import { host as coreHost, type Host } from "silverware-core";
 import { bridgeOf, type OwnBridge } from "./bridgeof.ts";
 import type { AddedFile, Assets, FilesPlace, GivenFiles } from "../../../../shared/assets.ts";
-import { applyLayers } from "../../../../shared/layers.ts";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
 import { renderedOf } from "../../../../shared/rendered.ts";
 import { type SyntaxModeWatcher, watchSyntaxMode } from "../../../../shared/syntaxmode.ts";
@@ -254,8 +253,6 @@ function pageLoaded(page: unknown): void {
 
 /** Started on a bridge (SilverBullet's through `start`, a test's own), again as Space Lua loads again */
 export function init(bridge: Bridge): void {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
     console.error(`Silverware Assets: its bridge lacks ${missing.join(", ")}`);

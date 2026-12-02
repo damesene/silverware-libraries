@@ -2030,6 +2030,11 @@ Editor 3). The rest of the plan leans on this step.
      the palette's four mouse scenarios and the tap `--repeat-each 10` 50 passed (14:57 to 15:01); `test:ui:sb` of
      silverware-database 243 passed, 30 skipped, none failed or flaky (15:02 to 15:21). The full suite not run again:
      nothing but an overlay asking `besideOnRelease` (the palette alone) sees the change.
+     Its fourth review's fix (2026-12-02): after a press beside whose click never came, any click closed the palette (a
+     key's on a control in it, a script's); now only the press's own click counts (`detail` over 0, landing beside
+     it), a key typed ending the waiting (decision 8). Runs (CET): the core's unit tests 31 passed; the palette's
+     scenarios and the tap `--repeat-each 10` 50 passed (15:26 to 15:30); `test:ui:sb` of silverware-database 243
+     passed, 30 skipped, none failed or flaky (15:30 to 15:50).
      **Open for unit 9** (flaky, each passing on its retry and `--repeat-each 10`, never failing twice; not passes):
      silverware-table/ui-tests/touch.spec.ts:173 (the space tree over a table on a phone: the table's toolbar not seen
      in time; 13:43 to 14:46 run), silverware-database/ui-tests/baselines/dialogs.spec.ts:198 (deleteDatabase in the
@@ -2140,9 +2145,14 @@ Editor 3). The rest of the plan leans on this step.
      which decides alone (beside it: followed in turn, closed at its own click; in it: nothing closes, never gone under
      it; nor does a press closing it go on to close the one under it). **(c)**. `beside(event)` gets the event the press
      is handled at (its pointerdown; the click or the pointerup ending it). One press followed at a time: any new press,
-     a second finger's too, ends the following of the one before. An overlay the press opened over it meanwhile (a control opening its own on
-     pointerdown) leaves it open under it, closed with that one: a limit written in stack.ts, none of today's callers
-     meets it (the palette's colors open on their click, after it closed). A drag beginning beside it: weighed (a) the
+     a second finger's too, ends the following of the one before. Only the press's own click counts (fourth review): a
+     click no press sent (`detail` 0: a key's, a form's default button's, a script's) leaves it waiting, a click
+     landing in it is no press beside it, and a key typed ends the waiting (the overlay stays). Known limits, in
+     stack.ts: a right press beside may get no pointerup (the host's context menu), the overlay then waiting for the
+     next press; a press of chorded buttons ends at the last one's pointerup. An overlay the press opened over it
+     meanwhile (a control opening its own on pointerdown) leaves it open under it, closed with that one: a limit
+     written in stack.ts, none of today's callers meets it (the palette's colors open on their click, after it
+     closed). A drag beginning beside it: weighed (a) the
      dialog closing the palette as an option's or a property's grip starts its drag, before the drag measures the rows
      (its own action: it knows its drags), against (b) a rule of the stack's, the overlay closed once the pointer moves
      past a threshold, which would close it after the drag measured the rows (the rows moved under a drag going on, the

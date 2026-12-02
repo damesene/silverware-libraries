@@ -264,13 +264,21 @@ function apart(node: Node, companions = true): boolean {
 /**
  * Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is
  * beside it); a press on a companion of an editor (Silverware Toolbar's bar) is none only for an overlay of a field's
- * (opened, through overlays opened from overlays, from a field or a companion: the field's tools act on it), one opened
- * elsewhere (a database's ⋯) closing as the toolbar is pressed
+ * (opened, through overlays opened from overlays, from a field or a companion, or with the focus in a field inside it:
+ * the field's tools act on it), one opened elsewhere (a database's ⋯) closing as the toolbar is pressed
  */
 function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  return !apart(node, fieldsOwn(entry));
+  return !apart(node, fieldsOwn(entry) || editsInIt(entry, node));
+}
+
+/** Whether the focus is in a field inside an overlay (a database's peek's editor: the toolbar acts on it) */
+function editsInIt(entry: Entry, node: Node): boolean {
+  const doc = node.ownerDocument;
+  const active = doc ? deepActiveElement(doc) : null;
+  if (!active || !inEntry(entry, active)) return false;
+  return active.getRootNode() !== active.ownerDocument || !!composedClosest(active, `[${COMPANION_ATTRIBUTE}]`);
 }
 
 /** Whether an overlay was opened from a field (an editor's shadow root) or a companion, through overlays opened from overlays */

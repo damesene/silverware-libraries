@@ -276,6 +276,12 @@ describe("the overlays' stack", () => {
     const elsewhere = overlay({ kind: "menu", keeps: [opener], opener });
     press(companion);
     expect(elsewhere.isOpen).toBe(false);
+    // But not where the focus is in a field inside it (a peek's editor: the toolbar acts on it)
+    const peek = overlay({ kind: "sheet", opener });
+    const inside = peek.element.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).appendChild(document.createElement("textarea"));
+    inside.focus();
+    press(companion);
+    expect(peek.isOpen).toBe(true);
   });
 
   it("runs its own press beside where it gives one, and none where it asks for none", () => {

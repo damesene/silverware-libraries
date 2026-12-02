@@ -244,6 +244,49 @@ describe("the core's menus", () => {
     expect(one.isOpen).toBe(false);
   });
 
+  it("close as Shift+Tab is pressed on the menu itself, as it opened focused (its first control's edge too)", () => {
+    const opener = anchor();
+    opener.focus();
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [menuItem({ label: "A", run: () => {} })], at: opener });
+    shown.push(one);
+    const itself = one.element.querySelector<HTMLElement>("[role=menu]")!;
+    expect(document.activeElement).toBe(itself);
+    itself.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    expect([one.isOpen, document.activeElement]).toEqual([false, opener]);
+  });
+
+  it("keep where they were scrolled as they are placed again, from their top as they show other content", () => {
+    const one = menu([menuItem({ label: "A", run: () => {} })]);
+    one.element.scrollTop = 40;
+    one.place();
+    expect(one.element.scrollTop).toBe(40);
+    one.show({ title: "B", entries: [menuItem({ label: "B", run: () => {} })] });
+    expect(one.element.scrollTop).toBe(0);
+  });
+
+  it("give the focus back to their anchor where nothing had it as they opened (a button a click left unfocused, Safari's)", () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    const opener = anchor();
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [menuItem({ label: "A", run: () => {} })], at: opener });
+    one.element.querySelector<HTMLElement>("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect([one.isOpen, document.activeElement]).toEqual([false, opener]);
+  });
+
+  it("are no finger's once a key is typed after a tap (a menu opened by a key gives the focus back to the page's editor)", () => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false }) });
+    try {
+      const text = document.body.appendChild(document.createElement("textarea"));
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      text.focus();
+      text.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));
+      const one = menu([menuItem({ label: "Go", run: () => {} })]);
+      one.element.querySelector<HTMLElement>(".swl-menu-item")!.click();
+      expect(document.activeElement).toBe(text);
+    } finally {
+      delete (window as Partial<Window>).matchMedia;
+    }
+  });
+
   it("show a submenu in their place, focused", () => {
     const one = menu([menuItem({ label: "Type", submenu: true, run: () => {} })], { closesOnRun: false });
     one.show({ title: "Type", entries: [menuItem({ label: "Stars", checked: true, run: () => {} })], back: { icon: "<svg></svg>", run: () => {} } });

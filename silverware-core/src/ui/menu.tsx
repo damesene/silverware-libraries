@@ -15,6 +15,7 @@ import { layerVariable } from "../../../shared/layers.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
 import { COMPANION_ATTRIBUTE, inCompanion } from "../../../shared/editor.ts";
 import { deepActiveElement } from "../../../shared/shadow.ts";
+import { page } from "../page.ts";
 import { mount } from "./mount.tsx";
 import { type Overlay, stack } from "./stack.ts";
 
@@ -87,19 +88,21 @@ export function prefersSheet(win: Window): boolean {
 }
 
 // The kind of pointer of each document's last press (`pointerType`: a finger, a pen, a mouse), read as it begins (a
-// capture listener of the document, before any element's own)
+// capture listener of the document, before any element's own); a key typed since makes it the keyboard's (a menu
+// opened by a key after a tap is no finger's)
 const lastPress = new WeakMap<Document, string>();
 function followPresses(doc: Document): void {
   if (lastPress.has(doc)) return;
   lastPress.set(doc, "");
   doc.addEventListener("pointerdown", (event) => void lastPress.set(doc, event.pointerType), { capture: true });
+  doc.addEventListener("keydown", () => void lastPress.set(doc, "keyboard"), { capture: true });
 }
 // (The window's own document followed as the core is evaluated: the press opening the first menu is seen)
 if (typeof document !== "undefined") followPresses(document);
 
 /**
  * Whether the menu was opened by a finger (where a text's focus raises an on-screen keyboard): the last press's
- * pointer, else the window's (`pointer: coarse`, where no press was seen yet)
+ * pointer (none after a key typed), else the window's (`pointer: coarse`, where no press nor key was seen yet)
  */
 function byFinger(doc: Document): boolean {
   followPresses(doc);
@@ -137,6 +140,10 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   const inField = !!active && (active.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot) || inCompanion(active));
   const pageEditor = !!active && active !== doc.body && !inField && !stack.at(active);
   const giveBackNothing = !fromField && !anchorHeld && pageEditor && byFinger(doc);
+  // Nothing had it (a button pressed in a browser that focuses none on a click, Safari's): back to its anchor where Tab
+  // reaches it (not one kept out of Tab's way, `tabindex="-1"`: a toolbar keeping the focus in the page), a keyboard's
+  // way on from there (step 7's decision 19)
+  const toAnchor = !!anchorElement && (!active || active === doc.body) && anchorElement.matches('button, input, select, textarea, a[href], [tabindex]') && anchorElement.getAttribute("tabindex") !== "-1";
   // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
   // as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
@@ -162,7 +169,8 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     };
     doc.addEventListener("scroll", follow, { capture: true, passive: true, signal: following.signal });
     view.addEventListener("resize", follow, { signal: following.signal });
-    // (Its anchor gone, on any change of the document while it is open: one check a change)
+    // (Its anchor gone, on any change of the document while it is open: one check a change, an observer of the body's
+    // whole tree for each menu that follows, while it is open)
     if (anchorElement && view.MutationObserver) {
       const watched = new view.MutationObserver(() => {
         if (!anchorElement.isConnected) close();
@@ -191,8 +199,11 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
       (event) => {
         if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
         const controls = [...rendered.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((one) => !one.matches(":disabled") && !one.closest("[hidden]"));
+        const at = deepActiveElement(doc);
         const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
-        if (edge && deepActiveElement(doc) !== edge) return;
+        // (Shift+Tab on the menu itself, as it opened focused, or on none of its controls: past its first edge too)
+        const past = !edge || at === edge || (event.shiftKey && !controls.some((control) => control === at));
+        if (!past) return;
         event.preventDefault();
         close();
       },
@@ -207,7 +218,7 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     escapeAnywhere: true,
     // (From a field: the focus back there however it closes, the field not left under what was chosen)
     focusBackOnPress: fromField,
-    ...(giveBackNothing ? { returnFocus: null } : {}),
+    ...(giveBackNothing ? { returnFocus: null } : toAnchor ? { returnFocus: anchorElement } : {}),
     keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
     // (Its anchor its logical parent; at a point, what had the focus)
     ...(anchorElement ? { opener: anchorElement } : {}),
@@ -237,6 +248,8 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
     show: (content) => {
       if (!overlay.isOpen) return;
       const shown = draw(content);
+      // (Other content: from its top)
+      box.scrollTop = 0;
       placeNow();
       focusMenu(shown, look);
     },
@@ -264,8 +277,17 @@ function closingRuns(entries: readonly MenuEntry[], close: () => void): MenuEntr
   });
 }
 
-/** A menu's box placed in the window: by its anchor (flipped, held in, scrolled), or as a sheet along the bottom */
+/**
+ * A menu's box placed in the window: by its anchor (flipped, held in, scrolled), or as a sheet along the bottom; where
+ * it was scrolled kept (placed again as the page scrolls or its anchor moves, it does not jump back to its top)
+ */
 function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, placement: MenuPlacement): void {
+  const scrolled = box.scrollTop;
+  placeBox(doc, box, at, sheet, placement);
+  if (scrolled) box.scrollTop = scrolled;
+}
+
+function placeBox(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, placement: MenuPlacement): void {
   const win = doc.defaultView;
   const windowWidth = win?.innerWidth ?? Infinity;
   const seenTop = win?.visualViewport?.offsetTop ?? 0;
@@ -287,7 +309,10 @@ function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, 
   const anchor: MenuBox = isElement(at) ? at.getBoundingClientRect() : point ? { top: at.y, bottom: at.y, left: at.x, right: at.x } : at;
   const right = !point && placement.side === "right";
   const gap = point ? 0 : GAP;
-  box.style.top = `${right ? anchor.top : anchor.bottom + gap}px`;
+  // (Never over the host's bar above its editor's area, where the anchor is in that area: SilverBullet's top bar)
+  const editorTop = page.editor.rect()?.top;
+  const top = editorTop !== undefined && anchor.top >= editorTop ? Math.max(seenTop, editorTop) : seenTop;
+  box.style.top = `${right ? Math.max(anchor.top, top + MARGIN) : anchor.bottom + gap}px`;
   // (All of it in the window: as wide as it is drawn, at most its own most, its style page's)
   box.style.maxWidth = "";
   if (Number.isFinite(windowWidth)) {
@@ -320,21 +345,21 @@ function place(doc: Document, box: HTMLElement, at: MenuAnchor, sheet: boolean, 
   const bottom = seenTop + seenHeight;
   if (right) {
     // (At its right: moved up as far as it must to be whole in the window)
-    if (anchor.top + height > bottom - MARGIN) box.style.top = `${Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+    if (Math.max(anchor.top, top + MARGIN) + height > bottom - MARGIN) box.style.top = `${Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
     return;
   }
   const above = anchor.top - gap - height;
   const under = anchor.bottom + gap;
   // (Over it where asked and there is room, or under it where there is none there and is under it)
-  if (!point && placement.side === "above" && (above >= seenTop || under + height > bottom)) {
-    box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+  if (!point && placement.side === "above" && (above >= top || under + height > bottom)) {
+    box.style.top = `${above >= top ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
     return;
   }
   if (!point && placement.side === "above") {
     box.style.top = `${under}px`;
     return;
   }
-  if (under + height > bottom) box.style.top = `${above >= seenTop ? above : Math.max(seenTop + MARGIN, bottom - height - MARGIN)}px`;
+  if (under + height > bottom) box.style.top = `${above >= top ? above : Math.max(top + MARGIN, bottom - height - MARGIN)}px`;
 }
 
 /**

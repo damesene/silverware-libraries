@@ -52,6 +52,30 @@ describe("the core's menus", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("on a coarse pointer give the focus back to their anchor or field alone, never to what else had it (no keyboard raised)", () => {
+    // (jsdom has no matchMedia: a finger's answer given)
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ matches: query === "(pointer: coarse)" }) });
+    try {
+      const text = document.body.appendChild(document.createElement("textarea"));
+      const choose = (one: Menu) => one.element.querySelector<HTMLElement>(".swl-menu-item")!.click();
+      // The page's text focused, the anchor pressed (an opener holds the press): the focus is left at nothing
+      text.focus();
+      choose(menu([menuItem({ label: "Go", run: () => {} })]));
+      expect(document.activeElement).toBe(document.body);
+      text.focus();
+      const escaped = menu([menuItem({ label: "Go", run: () => {} })]);
+      escaped.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect([escaped.isOpen, document.activeElement]).toEqual([false, document.body]);
+      // The anchor focused (pressed by a key): back to it
+      const opener = anchor();
+      opener.focus();
+      choose(showMenu(document, { look: LOOK, title: "Grid", at: opener, entries: [menuItem({ label: "Go", run: () => {} })] }));
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      delete (window as Partial<Window>).matchMedia;
+    }
+  });
+
   it("stay open as an entry runs where the caller asks", () => {
     const one = menu([menuItem({ label: "Go", run: () => {} })], { closesOnRun: false });
     one.element.querySelector<HTMLElement>(".swl-menu-item")!.click();

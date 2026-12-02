@@ -24,3 +24,18 @@ test("on a phone a tap on a file shows its bar for its menu alone: aligned right
     return Math.round(now.x + now.width);
   }).toBe(Math.round(textRight));
 });
+
+test("on a phone a choice in a file's bar's menu leaves the page's editor unfocused, though it had the focus (no keyboard raised)", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n` }, "Page", { "a.png": PIXEL_PNG });
+  const content = page.locator("#sb-main .cm-content");
+  await content.getByText("Text above.").tap();
+  await expect(content).toBeFocused();
+  const image = page.locator("#sb-main [data-swa-type='image']");
+  await expect(image).toBeVisible();
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true });
+  await page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar").tap();
+  await page.locator(".swl-popup .swl-segment[title='Right']").tap();
+  await expect.poll(() => space.saved("Page")).toContain(`![[${space.folder}/a.png|Photo|120|{ align: right }]]`);
+  await expect(page.locator(".swl-popup")).toHaveCount(0);
+  await expect(content).not.toBeFocused();
+});

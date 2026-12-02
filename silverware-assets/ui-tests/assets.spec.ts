@@ -1101,3 +1101,15 @@ test("a card opens its menu from the arrow after its name, no button over it; wh
   await showAs(page, "Link").click();
   await expect.poll(() => space.saved("Page")).toBe(`# Page\n\n[[${space.folder}/archive.zip]]\n`);
 });
+
+test("a file's menu opened from the page's text with a mouse: an entry chosen gives the focus back to the page's editor, its cursor kept", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\nSee [[${space.folder}/archive.zip]] here.\n\nText under.\n` }, "Page", { "archive.zip": "zip" });
+  const content = page.locator("#sb-main .cm-content");
+  await content.getByText("Text under.").click();
+  await expect(content).toBeFocused();
+  await page.locator("#sb-main [data-swa-link] .swa-link-marker").click();
+  await showAs(page, "Card").click();
+  await expect.poll(() => space.saved("Page")).toContain(`![[${space.folder}/archive.zip|||{ view: card }]]`);
+  await expect(page.locator(".swa-popup")).toHaveCount(0);
+  await expect(content).toBeFocused();
+});

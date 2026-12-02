@@ -1,7 +1,7 @@
-// A menu over the page (docs/silverware-core.md, *Services* C, from shared/popupmenu.ts, which the plugins leave in
-// step 7), laid in the overlays' stack: its entries data (`MenuEntry`), drawn by shared/menu.ts' markup with the
-// caller's base (`<base>-menu-item`…), in a box of the plugin's own look (`<base>-popup <base>-menu`, its style page
-// placing and drawing it). Opened at an anchor (an element: under it, its right edge by the element's; a point: there),
+// A menu over the page (docs/silverware-core.md, *Services* C, from shared/popupmenu.ts, gone in step 7), laid in
+// the overlays' stack: its entries data (`MenuEntry`), drawn by shared/menu.ts' markup with the caller's base
+// (`<base>-menu-item`…), in a box of the plugin's own look (`<base>-popup <base>-menu`, its style page placing and
+// drawing it). Opened at an anchor (an element: under it, its right edge by the element's; a point: there),
 // flipped over it where it has no room under it and has above, else as low as it fits, scrolled where taller than the
 // part of the window seen (an on-screen keyboard's room out); or, as the caller asks (a phone), a sheet along the seen
 // window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open where that is
@@ -9,11 +9,13 @@
 // elements or a `dialog` element), its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
 // option that `keepsOpen`); a submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The
 // focus goes into it as it opens and back to what had it as it closes (the stack's rule; from a field, after a press
-// beside too, as shared/popupmenu.ts gave it).
+// beside too); on a coarse pointer (a phone) only to its anchor where that had it, or to the field it was opened
+// from, never to what else had it (the page's editor, whose focus raises the on-screen keyboard).
 import { focusMenu, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
 import { layerVariable } from "../../../shared/layers.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
 import { COMPANION_ATTRIBUTE, inCompanion } from "../../../shared/editor.ts";
+import { deepActiveElement } from "../../../shared/shadow.ts";
 import { mount } from "./mount.tsx";
 import { type Overlay, stack } from "./stack.ts";
 
@@ -60,6 +62,9 @@ export function prefersSheet(win: Window): boolean {
   return !!win.matchMedia?.("(max-width: 600px) and (pointer: coarse)").matches;
 }
 
+/** Whether the window's pointer is coarse (a finger): where a text's focus raises an on-screen keyboard */
+const coarsePointer = (win: Window | null): boolean => !!win?.matchMedia?.("(pointer: coarse)").matches;
+
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
   // (The one open closed where it is on top: one under what it opened, a dialog, stays with it, the one open again as
@@ -73,11 +78,17 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${base}-popup ${base}-menu${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
   const box = holder!;
   // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
-  // keeps the field's surface (marked until step 7, as shared/popupmenu.ts marks it; rule (d) by its anchor, the opener)
+  // keeps the field's surface (marked until rule (d) takes it, by its anchor, the opener)
   const anchorElement = isElement(at) ? at : undefined;
   const inShadow = !!anchorElement && anchorElement.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot);
   const fromField = !!anchorElement && (inShadow || inCompanion(anchorElement));
   if (fromField) box.setAttribute(COMPANION_ATTRIBUTE, "");
+  // On a finger, the focus given back to what had it only where that is the anchor (a button pressed by a key) or the
+  // field: the page's editor, which kept it as the anchor was pressed (an opener holds the press), would raise the
+  // on-screen keyboard after every choice. A fine pointer gives it back (the editor's cursor kept, step 6's decision 16)
+  const active = deepActiveElement(doc);
+  const anchorHeld = !!anchorElement && !!active && anchorElement.contains(active);
+  const giveBackNothing = !fromField && !anchorHeld && coarsePointer(doc.defaultView);
   // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
   // as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
@@ -102,8 +113,9 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   overlay = stack.open(box, {
     kind: "menu",
     escapeAnywhere: true,
-    // (From a field: the focus back there however it closes, as shared/popupmenu.ts gave it, the field not left)
+    // (From a field: the focus back there however it closes, the field not left under what was chosen)
     focusBackOnPress: fromField,
+    ...(giveBackNothing ? { returnFocus: null } : {}),
     keeps: [...(anchorElement ? [anchorElement] : []), ...(options.keeps ?? [])],
     // (Its anchor its logical parent; at a point, what had the focus)
     ...(anchorElement ? { opener: anchorElement } : {}),

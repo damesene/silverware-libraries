@@ -204,6 +204,26 @@ describe("the core's menus", () => {
     expect(before).toBe("124px");
   });
 
+  it("close as Tab goes past their last control or Shift+Tab past their first, the focus back where it was; not within", () => {
+    const opener = anchor();
+    opener.focus();
+    const one = showMenu(document, { look: LOOK, title: "T", entries: [menuItem({ label: "A", run: () => {} }), menuItem({ label: "B", run: () => {} })], at: opener });
+    shown.push(one);
+    const tab = (shift: boolean) => (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: shift, bubbles: true, cancelable: true }));
+    const controls = [...one.element.querySelectorAll<HTMLElement>("button")];
+    controls[1]!.focus();
+    tab(false);
+    expect(one.isOpen).toBe(true);
+    controls[controls.length - 1]!.focus();
+    tab(false);
+    expect([one.isOpen, document.activeElement]).toEqual([false, opener]);
+    const two = showMenu(document, { look: LOOK, title: "T", entries: [menuItem({ label: "A", run: () => {} })], at: opener });
+    shown.push(two);
+    two.element.querySelector<HTMLElement>("button")!.focus();
+    tab(true);
+    expect([two.isOpen, document.activeElement]).toEqual([false, opener]);
+  });
+
   it("show a submenu in their place, focused", () => {
     const one = menu([menuItem({ label: "Type", submenu: true, run: () => {} })], { closesOnRun: false });
     one.show({ title: "Type", entries: [menuItem({ label: "Stars", checked: true, run: () => {} })], back: { icon: "<svg></svg>", run: () => {} } });

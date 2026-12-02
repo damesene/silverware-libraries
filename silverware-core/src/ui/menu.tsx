@@ -6,7 +6,7 @@
 // part of the window seen (an on-screen keyboard's room out); or, as the caller asks (a phone), a sheet along the seen
 // window's bottom (`<base>-popup-sheet`). One menu open across plugins: one opening closes the one open where that is
 // on top. Closed by a press beside it (not on what opened it), Esc wherever the focus is (but in the host's own
-// elements or a `dialog` element), its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
+// elements or a `dialog` element), Tab past its edges, its ×, or an entry run (before it runs; not an item opening a submenu, nor a row's
 // option that `keepsOpen`); a submenu takes the menu's place (`show`), its way back the caller's (`MenuBack`). The
 // focus goes into it as it opens and back to what had it as it closes (the stack's rule; from a field, after a press
 // beside too); opened by a finger, never to the page's editor (whose focus raises the on-screen keyboard).
@@ -172,6 +172,20 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
       event.preventDefault();
       close();
     });
+    // Tab past its first or last control closes it, the focus back where it was (in the body the next control would
+    // be none, or anything of the host's, the menu left open); on its way down, as its markup keeps its keys
+    rendered.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+        const controls = [...rendered.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((one) => !one.matches(":disabled") && !one.closest("[hidden]"));
+        const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
+        if (edge && deepActiveElement(doc) !== edge) return;
+        event.preventDefault();
+        close();
+      },
+      true,
+    );
     box.replaceChildren(rendered);
     return rendered;
   };

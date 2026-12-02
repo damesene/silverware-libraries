@@ -123,7 +123,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
-| shared/popupmenu.ts, silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
+| shared/popupmenu.ts (gone, 2026-12-02: step 7, unit 3; its marking now the core's menu's own, src/ui/menu.tsx), silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 
@@ -146,7 +146,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 next |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -2044,6 +2044,23 @@ Editor 3). The rest of the plan leans on this step.
      handle's and a grid cell's grip's menus): `overlays.menu` and `overlays.opensMenu`, their `PopupMenu` sections
      made `MenuEntry` (shared/menu.ts' `menuItem`, `menuSegmented`, `menuSeparator`); shared/popupmenu.ts and its test
      go. Their baselines hold (the core places and draws as popupmenu.ts did).
+     Done (2026-12-02): Silverware Assets' file menus (the "…" of an embed, the arrow after a link's text, in the page
+     and in a field, a card's arrow) by `overlays.opensMenu` (ui/moremenu.ts: `menuOf`, a `MoreMenu` as the core's
+     menu's options, and `opensMoreMenu`, which decorate.ts' three openers and `addMoreButton` call); Silverware Layout's
+     handle's menu by `overlays.menu` (ui/handle.ts, at the handle's box, `closeMenu` the menu's `close`), a cell's grip's
+     menu by `overlays.opensMenu` and the grid's own (its *Grid…*) by `overlays.menu` (grid/ui/columngrips.ts;
+     `GridMenuItem` a type of its own). Sections joined by `menuSections` (shared/menu.ts, new, with a unit test:
+     decision 9); a grid menu's Auto shown anew in place by the menu's `show` (decision 10). No sheet on a phone (step
+     6's decision 14: none of these was one). shared/popupmenu.ts and its test removed, scripts/uiislands.test.ts'
+     entry gone, the style pages' comments, silverware-assets/CLAUDE.md and silverware-layout/CLAUDE.md (the handle and
+     `grid/ui/` take the core's menus, under decisions 5 and 6) made true; *Own ways found*'s row of companions no
+     longer names popupmenu.ts. What changes, by the core's rules (step 6's decisions 15 and 16): one menu open across
+     plugins (a cell's menu opened closes the grid's or the handle's, where two could be open before); the focus back
+     to what opened the menu as it closes by Esc, × or an entry (before, only from a field); a menu opened from within
+     a dialog lies over it (the stack's z-index). No baseline changed. Runs (CET): `test:ui:sb` of silverware-assets,
+     -layout and cross-plugin 254 passed, 2 skipped, none failed or flaky (15:56 to 16:09); `test:ui` of
+     silverware-assets and -layout 13 passed, 242 skipped (SilverBullet's alone), none flaky (15:56 to 15:57). No test
+     changed or added but the unit test of `menuSections`.
   4. **Menus of shared/menu.ts placed by the plugin onto the core's**, a plugin at a time: Silverware Chart's ⋯ (its
      own floating box gone: one menu to assistive technology, *Known*, expected here), Silverware Database's menus
      (core/placemenu.ts: the view picker, sort, Group, Group by, Visible properties, Color by, Start, End, a file's
@@ -2157,6 +2174,18 @@ Editor 3). The rest of the plan leans on this step.
      (its own action: it knows its drags), against (b) a rule of the stack's, the overlay closed once the pointer moves
      past a threshold, which would close it after the drag measured the rows (the rows moved under a drag going on, the
      ghost holding it); **(a)**.
+  9. How a menu's sections become entries (unit 3: Assets' file menu, Layout's handle's and grid's menus). Weighed:
+     (a) a helper of shared/menu.ts, `menuSections(sections)`, a separator between each two (renderMenu already draws
+     none at the ends nor between two), each caller making its items `menuItem` / `menuSegmented`; (b) each caller
+     joining its sections itself (three copies of one line); (c) the core's menu taking sections (`PopupMenu`'s shape)
+     besides entries: two shapes of one thing in the core's API, what step 6's decision 15 refused. **(a)**: the shared
+     menu's own markup is where entries are made, one helper there; unit 4's callers (Chart, Database, Table) may take it.
+  10. A grid menu's choice that keeps it open (Auto, its min width next), from a cell's *Grid…* (unit 3). Weighed: (a)
+     the menu shown anew in place by the core's `Menu.show` once the choice is written (its focus kept in it); (b)
+     closed and opened again, as shared/popupmenu.ts' caller did (the focus back to the grip, then into the new menu).
+     **(a)**: the core's way for a caller showing its menu anew (`keepsOpen`'s contract), no close and open between;
+     the handle's own menu still opens anew (`shownAnew`), since it finds its widget again first (drawn anew by what
+     was written), which `show` would not.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

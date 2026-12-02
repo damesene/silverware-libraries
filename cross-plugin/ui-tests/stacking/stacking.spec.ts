@@ -267,6 +267,48 @@ test("one menu open across plugins, as a user goes: the toolbar's popup closed b
   await expect(menu).toHaveCount(0);
 });
 
+// (A menu a field opened is kept by a press on the toolbar: the stack's unit test, src/ui/stack.test.ts; in the page the
+// toolbar hides as the field's menu takes the focus, so no press on it is to be had)
+test("a table's grip menu closed by a press on Silverware Toolbar's bar (no field's menu)", async ({ page, space }) => {
+  await space.open({ Page: "# Page\n\n| Item | Qty |\n|---|---|\n| Pear | 3 |\n\nSome words below\n" }, "Page");
+  const bar = page.locator(".swb-bar.swb-visible");
+  await page.locator(".cm-line", { hasText: "Some words below" }).dblclick({ position: { x: 4, y: 6 } });
+  await expect(bar).toBeVisible();
+  // The column's grip: its menu (opened from the page, no field's)
+  await page.locator(".sb-table-widget.swt-table tr[data-swt-row] td").first().hover();
+  const grip = page.locator(".swt-grip-column.swt-visible");
+  await expect(grip).toBeVisible();
+  // (Its first click selects the column, a second opens its menu)
+  await grip.click();
+  await grip.click();
+  const menu = page.locator(".swt-menu");
+  await expect(menu).toHaveCount(1);
+  await expect(bar).toBeVisible();
+  await bar.locator('[data-swb-action="formats.bold"]').click();
+  await expect(menu).toHaveCount(0);
+});
+
+test("a database's ⋯ entry opening a dialog: the menu closed first, the dialog stays; ⋯ pressed where the click focuses nothing (Safari) gets the focus back as Esc closes its menu", async ({ page, space }) => {
+  const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n`;
+  await space.open({ Page: BLOCK("table"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");
+  const more = page.locator(".swd-more");
+  const menu = page.locator(".swd-menu:visible");
+  await more.click();
+  await chooseIn(page, "Delete database…").click();
+  const dialog = page.locator(".swd-settings.swd-delete-database");
+  await expect(dialog).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // A click that focuses nothing, as Safari's on a button: the focus nowhere as the menu opens
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await more.dispatchEvent("click");
+  await expect(menu).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
+
 test("a database over the whole window: its own menu on top whole; Silverware Toolbar stands back while it is", async ({ page, space }) => {
   const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n`;
   await space.open({ Page: `${BLOCK("table")}\nSome words below\n`, ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");

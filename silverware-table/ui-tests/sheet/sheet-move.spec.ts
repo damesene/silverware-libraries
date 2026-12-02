@@ -174,6 +174,17 @@ test.describe("Adding a table of the page to the sheet", () => {
     await expect(page.locator(".swt-menu")).toHaveCount(0);
   });
 
+  test("an empty cell's menu closed by Esc: the board focused again, its keys its own", async ({ page }) => {
+    const rowHeight = await openPlan(page, CODES);
+    const point = await sheetPoint(page, "F", 4, rowHeight);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    const menu = page.locator(".swt-menu");
+    await expect(menu.locator(".swt-menu-title-text")).toHaveText("Cell F4");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(page.locator(".swt-sheet-board")).toBeFocused();
+  });
+
   test("on a table alone's board, both go on a new sheet in one edit: it at A1, the one added at the cell", startingOn(`# Test\n\n| Item | Qty |\n|---|---|\n| Pear | 3 |\n${CODES}`), async ({ page }) => {
     await expect(table(page, 1).locator("tr[data-swt-row]")).toHaveCount(1);
     await hoverCell(page, cell(page, 1, 0));

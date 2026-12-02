@@ -89,6 +89,17 @@ test.describe("The sheets' tabs", () => {
     await expect(drawn(page)).toContainText("Pear");
   });
 
+  test("the tab's menu closed by Esc: the board focused again (Ctrl+Shift+PageDown goes to the next sheet)", async ({ page }) => {
+    await openPlan(page);
+    await tab(page, "Plan").click();
+    await expect(page.locator(".swt-menu")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".swt-menu")).toHaveCount(0);
+    await expect(page.locator(".swt-sheet-board")).toBeFocused();
+    await page.keyboard.press("Control+Shift+PageDown");
+    await expect(tab(page, "Q3")).toHaveAttribute("aria-selected", "true");
+  });
+
   test("a sheet renamed in another case only is renamed", async ({ page }) => {
     await openPlan(page);
     await tab(page, "Plan").click();

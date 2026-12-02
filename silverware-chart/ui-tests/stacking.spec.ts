@@ -33,3 +33,22 @@ test("a chart's toolbar, its menu and its settings dialog each on top whole; Esc
   await expect(page.locator(".swc-chart")).toHaveCount(1);
   expect(await charts(page)).toHaveLength(1);
 });
+
+test("a chart's menu closed by Tab past its last control, and by Shift+Tab as it opened; the focus back on ⋯", async ({ page, open }) => {
+  await open(CHART);
+  await expect.poll(async () => (await charts(page)).length).toBe(1);
+  await page.locator(".swc-chart").first().hover({ position: { x: 200, y: 100 } });
+  const more = page.locator(".swc-bar.swc-visible .swc-bar-more");
+  const menu = page.locator(".swc-menu").filter({ has: page.locator(".swc-menu-item") });
+  await more.click();
+  await expect(menu).toBeVisible();
+  await menu.locator(".swc-menu-item").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await more.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+});

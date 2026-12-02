@@ -75,6 +75,55 @@ test.describe("Toolbar and menus", () => {
   });
 });
 
+// Silverware Core's menus (step 7, unit 4): Tab out of a menu closes it, an entry's dialog stays, a menu scrolled stays
+// scrolled as it is placed again
+test.describe("Menus as Silverware Core's", () => {
+  /** What has the focus now, marked so it is found again */
+  const markFocused = (page: Page) => page.evaluate(() => document.activeElement?.setAttribute("data-test-focused", ""));
+  const markedFocused = (page: Page) => page.evaluate(() => !!document.activeElement?.hasAttribute("data-test-focused"));
+
+  test("Tab past the ⋯ menu's last control closes it, and Shift+Tab as it opened; the focus back where it was", async ({ page }) => {
+    await cell(page, 1, 0).click();
+    await markFocused(page);
+    await hoverCell(page, cell(page, 1, 0));
+    await page.locator(".swt-bar.swt-visible .swt-bar-more").click();
+    await expect(menu(page)).toHaveCount(1);
+    await menu(page).locator(".swt-menu-item").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(menu(page)).toHaveCount(0);
+    expect(await markedFocused(page)).toBe(true);
+    await hoverCell(page, cell(page, 1, 0));
+    await page.locator(".swt-bar.swt-visible .swt-bar-more").click();
+    await expect(menu(page)).toHaveCount(1);
+    await page.keyboard.press("Shift+Tab");
+    await expect(menu(page)).toHaveCount(0);
+    expect(await markedFocused(page)).toBe(true);
+  });
+
+  test("an entry opening a dialog: the menu closed first, the dialog stays", async ({ page }) => {
+    await hoverCell(page, cell(page, 2, 1));
+    await page.locator(".swt-bar .swt-bar-more").click();
+    await menu(page).locator(".swt-menu-item").filter({ hasText: "Silverware Table settings…" }).click();
+    await expect(page.locator(".swt-settings")).toBeVisible();
+    await expect(menu(page)).toHaveCount(0);
+    // (Still there once the click is done with: nothing of the menu's closing took it)
+    await expect(page.locator(".swt-settings")).toBeVisible();
+  });
+
+  test("a column's menu scrolled in a short window stays scrolled as the pointer goes on over the cells", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 320 });
+    await header(page, 1).click({ button: "right" });
+    await expect(menuTitle(page)).toContainText("Column");
+    const box = menu(page);
+    await expect.poll(() => box.evaluate((one) => one.scrollHeight > one.clientHeight)).toBe(true);
+    await box.evaluate((one) => void (one.scrollTop = 60));
+    // (Each move over a cell places the menu again by its cell)
+    await hoverCell(page, cell(page, 1, 0));
+    await hoverCell(page, cell(page, 2, 0));
+    await expect.poll(() => box.evaluate((one) => one.scrollTop)).toBe(60);
+  });
+});
+
 test.describe("Grips", () => {
   const rowGrip = (page: Page) => page.locator(".swt-grip:not(.swt-grip-column)");
 

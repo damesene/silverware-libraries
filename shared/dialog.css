@@ -1,0 +1,128 @@
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; __base__ the dialog's base, swt-dialog):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
+.__base__-backdrop {
+  position: fixed;
+  inset: 0;
+  top: var(--sw-view-top, 0);
+  bottom: auto;
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
+  z-index: var(--sw-layer-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+.__base__ {
+  --__base__-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
+  --__base__-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
+  display: flex;
+  flex-direction: column;
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
+  box-sizing: border-box;
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--root-color);
+  background: var(--root-background-color);
+  border: 1px solid var(--__base__-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  font-size: 14px;
+  overflow: hidden;
+}
+.__base__:focus {
+  outline: none;
+}
+.__base__ button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.__base__-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px 8px;
+}
+.__base__-titles {
+  flex: 1;
+  min-width: 0;
+}
+.__base__-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.__base__-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  opacity: 0.65;
+}
+.__base__-close,
+.__base__-peek {
+  display: inline-flex;
+  padding: 5px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  opacity: 0.65;
+}
+.__base__-close:hover,
+.__base__-peek:hover,
+.__base__-peek[aria-pressed="true"] {
+  opacity: 1;
+  background: var(--__base__-card);
+}
+.__base__-close svg,
+.__base__-peek svg {
+  width: 16px;
+  height: 16px;
+}
+.__base__-peek {
+  touch-action: none;
+}
+.__base__-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.__base__-foot {
+  flex: none;
+}
+/* Held at the window's top, the page under it not darkened (anchor: "top") */
+.__base__-backdrop.__base__-backdrop-top {
+  align-items: flex-start;
+  background: transparent;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.__base__-backdrop.__base__-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.__base__-peeking > .__base__ {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.__base__-peek-back {
+  display: none;
+}
+.__base__-peeking > .__base__-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ui-accent-color, #4a7cf0);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}

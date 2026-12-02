@@ -1,9 +1,13 @@
 // The overlays (docs/silverware-core.md, *Services* C), one stack per window for every plugin: what is laid over the
-// page and closed again (src/ui/stack.ts), and the marks every plugin knows followed as signals (src/ui/marks.ts).
+// page and closed again (src/ui/stack.ts), the marks every plugin knows followed as signals (src/ui/marks.ts), and
+// what the core draws in it: dialogs (src/ui/dialog.tsx).
+import { type DialogLook, Dialogs } from "./ui/dialog.tsx";
 import { marks } from "./ui/marks.ts";
 import { stack } from "./ui/stack.ts";
 
 export type { Overlay, OverlayKind, OverlayOptions } from "./ui/stack.ts";
+export type { Dialog, DialogLook, DialogOptions } from "./ui/dialog.tsx";
+export type { Content } from "./ui/mount.tsx";
 
 /** The overlays, one stack per window */
 export const overlays = {
@@ -19,4 +23,8 @@ export const overlays = {
   overWindow: marks.overWindow,
   /** Whether a side panel is open, whoever marked it (`data-silverware-side-panel`) */
   sidePanel: marks.sidePanel,
+  /** A caller's dialogs, drawn by the core in its look (classes by its base, as shared/dialog.ts drew them), laid in the stack */
+  dialogs: (doc: Document, look: DialogLook): Dialogs => new Dialogs(doc, look),
 };
+
+export { Dialogs };

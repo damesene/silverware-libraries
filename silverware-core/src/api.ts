@@ -95,3 +95,11 @@ export { type FieldSurface, type PageSurface, type Surface, surfaces } from "./s
  * @since 1.0
  */
 export { type Overlay, type OverlayKind, type OverlayOptions, overlays } from "./overlays.ts";
+
+/**
+ * The dialogs the core draws (src/ui/dialog.tsx), a caller's by its look: its frame and classes by the caller's base, as
+ * shared/dialog.ts drew them (the frame's CSS the template shared/dialog.css), `peek`, `above`, `dismiss`; content a DOM
+ * node or Preact's children (`Content`)
+ * @since 1.0
+ */
+export { type Content, type Dialog, type DialogLook, type DialogOptions, Dialogs } from "./overlays.ts";

@@ -18,16 +18,17 @@ describe("a file drawing with Preact", () => {
   });
 
   it("found in the folders given, each from the repository's root", () => {
-    // (The core's API re-exports Preact; the page's geometry, the surface focused, the overlays and the marks are signals; its component is in JSX)
+    // (The core's API re-exports Preact; the page's geometry, the surface focused, the overlays and the marks are signals; what it draws is in JSX)
     expect(preactIn(["silverware-core/src"]).sort()).toEqual([
       "silverware-core/src/api.ts: preact",
       "silverware-core/src/page.ts: @preact/signals",
       "silverware-core/src/surfaces.ts: @preact/signals",
-      "silverware-core/src/ui/chain.tsx: JSX",
+      "silverware-core/src/ui/dialog.tsx: JSX",
       "silverware-core/src/ui/marks.ts: @preact/signals",
+      "silverware-core/src/ui/mount.tsx: JSX",
       "silverware-core/src/ui/stack.ts: @preact/signals",
     ]);
-    expect(preactIn(["silverware-core/src/ui/chain.tsx", "silverware-core/src/index.ts"])).toEqual(["silverware-core/src/ui/chain.tsx: JSX"]);
+    expect(preactIn(["silverware-core/src/ui/dialog.tsx", "silverware-core/src/index.ts"])).toEqual(["silverware-core/src/ui/dialog.tsx: JSX"]);
   });
 
   it("fails on a folder or file not there, or a folder of no source: a layer renamed checks nothing", () => {

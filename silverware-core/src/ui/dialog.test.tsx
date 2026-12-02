@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dialogs as SharedDialogs } from "../../../shared/dialog.ts";
+// @ts-expect-error: a script of the build (plain JavaScript), its functions tested as they are
+import { sharedBlock } from "../../../scripts/sharedstyles.mjs";
+import { Dialogs, type DialogLook, type DialogOptions } from "./dialog.tsx";
+import { stack } from "./stack.ts";
+
+const LOOK: DialogLook = { base: "swt-dialog", backdropClass: "swt-ui", closeIcon: "<svg><path d='x'></path></svg>", peekIcon: "<svg><circle></circle></svg>" };
+
+/** An element's DOM as text, each element's attributes in order of their names (what is drawn, not the order set) */
+function dom(node: Node): string {
+  if (node.nodeType === 3) return node.textContent ?? "";
+  const element = node as Element;
+  const attributes = [...element.attributes]
+    .filter((a) => a.name !== "style")
+    .map((a) => `${a.name}="${a.value}"`)
+    .sort();
+  return `<${element.localName}${attributes.map((a) => ` ${a}`).join("")}>${[...element.childNodes].map(dom).join("")}</${element.localName}>`;
+}
+
+/** The options of one dialog, its nodes made anew for each drawing */
+function options(more: Partial<DialogOptions> = {}): DialogOptions {
+  const content = document.createElement("p");
+  content.textContent = "Body";
+  const footer = document.createElement("button");
+  footer.textContent = "Save";
+  const bar = document.createElement("nav");
+  bar.className = "swt-dialog-tabs";
+  return { title: "Settings", subtitle: "Page/Sub", className: "swt-settings", content, footer, bar, peek: true, ...more };
+}
+
+const open: { close(): void }[] = [];
+afterEach(() => {
+  for (const one of open.splice(0)) one.close();
+  document.body.innerHTML = "";
+});
+
+function opened(dialogs: Dialogs, given: DialogOptions) {
+  const dialog = dialogs.open(given);
+  open.push(dialogs);
+  return dialog;
+}
+
+describe("the core's dialogs", () => {
+  it("draw the frame as shared/dialog.ts draws it today, its classes by the caller's base", () => {
+    for (const more of [{}, { anchor: "top" as const, subtitle: undefined, bar: undefined, footer: undefined, peek: false }]) {
+      const shared = new SharedDialogs(document, LOOK);
+      shared.open(options(more) as Parameters<SharedDialogs["open"]>[0]);
+      const theirs = dom(document.body.lastElementChild!);
+      shared.close();
+      opened(new Dialogs(document, LOOK), options(more));
+      expect(dom(document.body.lastElementChild!)).toBe(theirs);
+    }
+  });
+
+  it("lay it in the stack as a dialog, its box focused (or what it names), the focus back as it closes", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    const dialogs = new Dialogs(document, LOOK);
+    const dialog = opened(dialogs, options());
+    expect([stack.top.value?.element, stack.top.value?.kind, document.activeElement]).toEqual([dialog.element.parentElement, "dialog", dialog.element]);
+    dialog.close();
+    expect([document.activeElement, dialogs.isOpen, dialog.element.isConnected]).toEqual([outside, false, false]);
+    const field = document.createElement("input");
+    opened(dialogs, options({ content: field, focus: field }));
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("take Preact's children as content", () => {
+    opened(new Dialogs(document, LOOK), options({ content: <b class="drawn">Drawn</b>, footer: undefined }));
+    expect(document.querySelector(".swt-dialog-body > b.drawn")?.textContent).toBe("Drawn");
+  });
+
+  it("close by Esc, × or a press on the backdrop once dismiss agrees, told once", async () => {
+    let agree = false;
+    const closed = vi.fn();
+    const dialogs = new Dialogs(document, LOOK);
+    const dialog = opened(dialogs, options({ dismiss: () => agree, closed }));
+    const esc = () => dialog.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    esc();
+    document.querySelector<HTMLButtonElement>(".swt-dialog-close")!.click();
+    const backdrop = dialog.element.parentElement!;
+    backdrop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    expect(dialogs.isOpen).toBe(true);
+    agree = true;
+    // (A press in the box is not one on the backdrop)
+    dialog.element.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    expect(dialogs.isOpen).toBe(true);
+    esc();
+    await vi.waitFor(() => expect(dialogs.isOpen).toBe(false), { timeout: 5_000 });
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("open one above another where asked, the top one closed alone; else the caller's open one closed first", async () => {
+    const dialogs = new Dialogs(document, LOOK);
+    const first = opened(dialogs, options());
+    const second = opened(dialogs, options({ title: "Functions", above: true }));
+    expect(stack.top.value?.element).toBe(second.element.parentElement);
+    second.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(second.element.isConnected).toBe(false), { timeout: 5_000 });
+    expect(first.element.isConnected).toBe(true);
+    expect(document.activeElement).toBe(first.element);
+    opened(dialogs, options({ title: "Other" }));
+    expect(first.element.isConnected).toBe(false);
+    // (Another caller's open one stays: each caller's own)
+    const other = opened(new Dialogs(document, { ...LOOK, base: "swb-dialog" }), options({ title: "Toolbar" }));
+    expect([document.querySelectorAll(".swt-dialog").length, other.element.isConnected]).toEqual([1, true]);
+  });
+
+  it("put aside by peek, out of the stack's order, Esc or Back bringing it back", async () => {
+    const peeked = vi.fn();
+    const dialogs = new Dialogs(document, LOOK);
+    const dialog = opened(dialogs, options({ peeked }));
+    const backdrop = dialog.element.parentElement!;
+    const peek = backdrop.querySelector<HTMLButtonElement>(".swt-dialog-peek")!;
+    const back = backdrop.querySelector<HTMLButtonElement>(".swt-dialog-peek-back")!;
+    // (The signals' classes and attributes drawn as signals' bindings draw them: before the next frame)
+    const drawn = (on: boolean) => vi.waitFor(() => expect([backdrop.classList.contains("swt-dialog-peeking"), peek.getAttribute("aria-pressed")]).toEqual([on, String(on)]), { timeout: 5_000 });
+    peek.click();
+    expect([dialogs.isPeeking, document.activeElement, stack.top.value]).toEqual([true, back, undefined]);
+    await drawn(true);
+    back.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect([dialogs.isPeeking, stack.top.value?.element]).toEqual([false, backdrop]);
+    await drawn(false);
+    peek.click();
+    back.click();
+    expect([dialogs.isPeeking, document.activeElement, peeked.mock.calls]).toEqual([false, peek, [[true], [false], [true], [false]]]);
+  });
+
+  it("have their frame's CSS a template, written for a base as the shared styles are", () => {
+    const template = readFileSync(join(import.meta.dirname, "../../../shared/dialog.css"), "utf8");
+    const block = sharedBlock(template, "shared-dialog", "swk-test-dialog");
+    for (const part of ["-backdrop {", " {", "-head {", "-title {", "-close,", "-body {", "-foot {", "-peeking > .swk-test-dialog-peek-back {"]) expect(block).toContain(`.swk-test-dialog${part}`);
+    expect(block).not.toContain("__base__");
+  });
+});

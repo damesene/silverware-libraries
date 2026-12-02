@@ -1709,6 +1709,12 @@ Editor 3). The rest of the plan leans on this step.
   6. **Dialogs** (from shared/dialog.ts): the frame and classes by the caller's base, `peek` (out of the stack
      meanwhile), `above`, `dismiss`; the frame's CSS a template, shared/dialog.css, by scripts/sharedstyles.mjs.
      Unit tests (the frame's DOM as shared/dialog.ts draws it today, compared).
+     Done (2026-12-02): silverware-core/src/ui/dialog.tsx (`Dialogs`, `overlays.dialogs(doc, look)`; content a DOM node
+     or Preact's children, `Content`), src/ui/mount.tsx (an overlay's root drawn in a fragment, its outer element laid
+     in the stack), shared/dialog.css (registered in scripts/sharedstyles.mjs with no page: decision 2); the proof of
+     the chain (src/ui/chain.tsx) gone, the dialog carrying it. Unit tests src/ui/dialog.test.tsx: the DOM of
+     shared/dialog.ts' drawing and the core's compared (attributes by name), the stack, Preact's children, Esc, × and
+     the backdrop with `dismiss`, `above`, `peek`, the template for a base. Decisions 11 to 13 below.
   7. **Menus** (from shared/popupmenu.ts): at an anchor, flipped at the window's edges, a sheet on a phone, submenus,
      one open across plugins, closed by a press beside or Esc; entries `MenuEntry` drawn by shared/menu.ts' markup
      (`menuslots.ts` stays). Unit tests.
@@ -1791,6 +1797,22 @@ Editor 3). The rest of the plan leans on this step.
       subscriber to the last (page.ts' panels), cheaper while nothing reads it but a bare read stale. **(a)**: the
       plugins read them bare (Silverware Layout's `sidePanelOpen` as it starts); the plugins' own watchers go in step 7,
       so the document is watched once, not more than today.
+  11. An overlay's root drawn by Preact with no holder round it (the frame's DOM as shared/dialog.ts drew it: the
+      backdrop a child of the body). Weighed: (a) rendered into a document fragment, its one element then laid in the
+      body by the stack, drawn once at the top (only what is inside it changes); (b) a holder element made by
+      `createElement` and rendered into: one more element in the DOM (every baseline of a dialog changes in step 7) and
+      an entry in scripts/uiislands.test.ts' list, which only the user adds to; (c) `render` into the body: Preact
+      takes a container's children as its own and would remove SilverBullet's. **(a)**.
+  12. A dialog's state drawn by signals bound to its attributes (`${base}-peeking`, `aria-pressed`): @preact/signals
+      draws such a binding before the next frame, not at once as shared/dialog.ts did. Weighed: (a) kept, the state
+      itself (`isPeeking`, the stack's order) at once, a unit test waiting for the drawing; (b) the classes written by
+      hand on the element, against the rule of no imperative change in a tree Preact draws. **(a)**: a frame is not
+      seen; the UI tests wait for what they check.
+  13. The frame's template (shared/dialog.css) from today's ten pages, which differ. Weighed: (a) what they share
+      (Silverware Table's frame, the fullest: backdrop, box, head, titles, ×, peek, body, foot, the backdrop at the top,
+      the peek's way back), each page's size, subtitle's font and body's padding left its own; (b) one page's rules
+      whole, sizes too: every other plugin's dialogs would change size in step 7. **(a)**; step 7 sets each page's
+      block and checks its baselines.
 
 ### 7. The plugins onto the overlays (3 to 4 weeks)
 

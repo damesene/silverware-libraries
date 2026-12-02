@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 /**
  * Each shared style: its template, its marks' name, the pages it goes into with their base. A page taking a style for
- * two bases (Silverware Tags' dialogs and settings, each a dialog's frame) holds a block for each, the second marked by
+ * two bases (Silverware Tags' and Table's dialogs and settings, each a dialog's frame) holds a block for each, the second marked by
  * a name of its own (`mark` of its entry), so each lies beside its base's own rules
  */
 export const SHARED_STYLES = [
@@ -63,6 +63,8 @@ export const SHARED_STYLES = [
       { page: "silverware-layout/silverware-layout-style.md", base: "swl-dialog" },
       { page: "silverware-assets/silverware-assets-style.md", base: "swa-dialog" },
       { page: "silverware-database/silverware-database-style.md", base: "swd-settings" },
+      { page: "silverware-table/silverware-table-style.md", base: "swt-dialog" },
+      { page: "silverware-table/silverware-table-style.md", base: "swt-settings", mark: "shared-dialog-settings" },
     ],
   },
   {

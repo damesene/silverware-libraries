@@ -1039,9 +1039,18 @@ body.swt-resizing * {
 /* The settings dialog (Silverware Table settings… in a table's ⋯ menu, "Silverware Table:
    Settings"): tabs, rows in cards (the name and what it does left, the control
    right), switches */
+/* Its frame the template's (Silverware Core's dialogs, base swt-settings), its size its own */
+/* <shared-dialog-settings> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swt-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swt-settings-backdrop {
   position: fixed;
   inset: 0;
+  top: var(--sw-view-top, 0);
+  bottom: auto;
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
@@ -1052,15 +1061,12 @@ body.swt-resizing * {
 .swt-settings {
   --swt-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
   --swt-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(720px, calc(100vh - 32px));
-  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   color: var(--root-color);
   background: var(--root-background-color);
   border: 1px solid var(--swt-settings-line);
@@ -1078,6 +1084,7 @@ body.swt-resizing * {
   cursor: pointer;
 }
 .swt-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1097,7 +1104,8 @@ body.swt-resizing * {
   font-size: 12px;
   opacity: 0.65;
 }
-.swt-settings-close {
+.swt-settings-close,
+.swt-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -1105,13 +1113,74 @@ body.swt-resizing * {
   border-radius: 6px;
   opacity: 0.65;
 }
-.swt-settings-close:hover {
+.swt-settings-close:hover,
+.swt-settings-peek:hover,
+.swt-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swt-settings-card);
 }
-.swt-settings-close svg {
+.swt-settings-close svg,
+.swt-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swt-settings-peek {
+  touch-action: none;
+}
+.swt-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swt-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swt-settings-backdrop.swt-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swt-settings-backdrop.swt-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swt-settings-peeking > .swt-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swt-settings-peek-back {
+  display: none;
+}
+.swt-settings-peeking > .swt-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ui-accent-color, #4a7cf0);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swt-settings-peeking > .swt-settings-peek-back:focus-visible {
+  outline: 2px solid var(--root-color, #000);
+  outline-offset: 2px;
+}
+/* </shared-dialog-settings> */
+.swt-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(720px, calc(100vh - 32px));
+  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swt-settings-tabs {
@@ -1144,9 +1213,6 @@ body.swt-resizing * {
   border-bottom-color: var(--ui-accent-color);
 }
 .swt-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swt-settings-panel[hidden] {
@@ -1298,11 +1364,16 @@ body.swt-resizing * {
   opacity: 0.45;
   cursor: default;
 }
-/* A feature's dialog (the Functions dialog): as the settings dialog looks */
+/* A feature's dialog (the Functions dialog; Silverware Core's dialogs, base swt-dialog): as the settings dialog looks,
+   its frame the template's; its width, its subtitle (a page's name, on one line), the way back's motion, its room from
+   the top and its body's its own */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swt-dialog` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swt-dialog-backdrop {
   position: fixed;
   inset: 0;
-  /* Over the part of the window in view (an on-screen keyboard leaves the rest): the shared dialog's --sw-view-* */
   top: var(--sw-view-top, 0);
   bottom: auto;
   height: 100vh;
@@ -1319,11 +1390,10 @@ body.swt-resizing * {
   --swt-dialog-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
   display: flex;
   flex-direction: column;
-  width: min(640px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   color: var(--root-color);
   background: var(--root-background-color);
   border: 1px solid var(--swt-dialog-line);
@@ -1341,6 +1411,7 @@ body.swt-resizing * {
   cursor: pointer;
 }
 .swt-dialog-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1357,30 +1428,10 @@ body.swt-resizing * {
 }
 .swt-dialog-subtitle {
   margin: 2px 0 0;
-  overflow: hidden;
-  font-family: var(--editor-font, monospace);
   font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   opacity: 0.65;
 }
-.swt-dialog-close {
-  display: inline-flex;
-  padding: 5px;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  opacity: 0.65;
-}
-.swt-dialog-close:hover {
-  opacity: 1;
-  background: var(--swt-dialog-card);
-}
-.swt-dialog-close svg {
-  width: 16px;
-  height: 16px;
-}
-/* The look at the page under the dialog: its button by the ×, the dialog gone meanwhile, a way back on a touch screen */
+.swt-dialog-close,
 .swt-dialog-peek {
   display: inline-flex;
   padding: 5px;
@@ -1388,24 +1439,39 @@ body.swt-resizing * {
   border: 0;
   border-radius: 6px;
   opacity: 0.65;
-  touch-action: none;
 }
+.swt-dialog-close:hover,
 .swt-dialog-peek:hover,
 .swt-dialog-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swt-dialog-card);
 }
+.swt-dialog-close svg,
 .swt-dialog-peek svg {
   width: 16px;
   height: 16px;
 }
-/* The page under it is the user's meanwhile (presses, scrolling): its way back alone takes presses */
+.swt-dialog-peek {
+  touch-action: none;
+}
+.swt-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swt-dialog-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swt-dialog-backdrop.swt-dialog-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
 .swt-dialog-backdrop.swt-dialog-peeking {
   background: transparent;
   pointer-events: none;
-}
-.swt-dialog-peeking > .swt-dialog-peek-back {
-  pointer-events: auto;
 }
 .swt-dialog-peeking > .swt-dialog {
   opacity: 0;
@@ -1429,6 +1495,23 @@ body.swt-resizing * {
   border-radius: 999px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   cursor: pointer;
+  pointer-events: auto;
+}
+.swt-dialog-peeking > .swt-dialog-peek-back:focus-visible {
+  outline: 2px solid var(--root-color, #000);
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swt-dialog {
+  width: min(640px, calc(100vw - 24px));
+}
+.swt-dialog-subtitle {
+  overflow: hidden;
+  font-family: var(--editor-font, monospace);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.swt-dialog-peeking > .swt-dialog-peek-back {
   transition:
     background-color 0.12s,
     box-shadow 0.12s,
@@ -1444,13 +1527,8 @@ body.swt-resizing * {
   transform: translateX(-50%);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
-.swt-dialog-peeking > .swt-dialog-peek-back:focus-visible {
-  outline: 2px solid var(--root-color, #000);
-  outline-offset: 2px;
-}
-/* A dialog held from the top (DialogOptions' anchor): what grows in it grows downwards; a gap above it */
+/* A dialog held from the top (DialogOptions' anchor): a gap above it */
 .swt-dialog-backdrop.swt-dialog-backdrop-top {
-  align-items: flex-start;
   box-sizing: border-box;
   padding-top: min(6vh, 48px);
 }
@@ -1462,15 +1540,8 @@ body.swt-resizing * {
 .swt-dialog-body {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
   padding: 0 16px 12px;
   overflow: auto;
-  overscroll-behavior: contain;
-}
-.swt-dialog-head,
-.swt-dialog-foot {
-  flex: none;
 }
 /* A phone: the dialog nearly the whole screen, a section's name over its fields */
 @media (max-width: 600px) {

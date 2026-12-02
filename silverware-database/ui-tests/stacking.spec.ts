@@ -3,7 +3,7 @@
 // Properties' own option palette and a formula's names, the sort's menu, a tool's menu held at the window's right edge
 // and the settings, each on top whole (what the document has at its middle and corners, not visibility alone), Esc
 // closing the top one alone. Silverware Icons' picker over Properties: cross-plugin/ui-tests/stacking.
-import { boxOf, expect, expectNoPageErrorsYet, item, ON_TOP, onTopAt, press, root, runCommand, test } from "./helpers.ts";
+import { boxOf, expect, item, ON_TOP, onTopAt, press, root, runCommand, test } from "./helpers.ts";
 import { propertiesOpen } from "./baselines/parts.ts";
 
 const TASKS = { "Page/db-tasks": root("tasks", "Tasks"), "Page/db-tasks/Fix login": item("Todo", "a0"), "Page/db-tasks/Write docs": item("Done", "a1") };
@@ -70,7 +70,7 @@ test("the peek's color picker on top whole; Esc closes it alone, the peek kept",
   await expect(peek).toBeVisible();
 });
 
-test("Properties' option palette on top whole; Esc closes it alone, the dialog kept (known: the dialog closed with it)", async ({ page, space }) => {
+test("Properties' option palette on top whole; Esc closes it alone, the dialog kept", async ({ page, space }) => {
   await propertiesOpen(page, space);
   const dialog = page.locator('[role="dialog"]').filter({ has: page.locator(".swd-properties") });
   const status = page.locator('[data-property="status"]');
@@ -82,8 +82,6 @@ test("Properties' option palette on top whole; Esc closes it alone, the dialog k
   expect(await onTopAt(palette)).toEqual(ON_TOP);
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-12-02): Esc in Properties' option palette closes the dialog with it, where its icon picker's and a formula's names' Esc close them alone: the palette has no key handler (modules/properties/dialog.ts `palette`), so the dialog's Esc takes it; expected closed alone once the palette is an overlay of the core's stack (step 7)");
   await expect(dialog).toBeVisible();
 });
 

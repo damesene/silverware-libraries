@@ -7,7 +7,7 @@
 // shows them, refused anew, its own conflict, where they changed again since.
 // Keep theirs closes it, nothing written. The shared dialog in the settings' look (`swd-settings`),
 // a class of its own (`swd-conflict`).
-import { Dialogs } from "../../../shared/dialog.ts";
+import { overlays } from "silverware-core";
 import { diffRuns } from "../../../shared/diffview.ts";
 import { el, openedHere } from "../../../shared/elements.ts";
 import { buttons } from "./dialogparts.ts";
@@ -45,7 +45,7 @@ export function openConflict(host: ConflictHost, conflict: ItemConflict): void {
   if (open.has(conflict)) return;
   open.add(conflict);
   const doc = host.document;
-  const dialogs = new Dialogs(doc, { base: BASE, closeIcon: ICONS.close });
+  const dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: ICONS.close });
   let writing = false;
   const diffs = el(doc, "div", { class: "swd-conflict-diffs", attrs: { "aria-live": "polite" } }, el(doc, "p", { class: "swd-conflict-note", text: "Reading what writing yours would change…" }));
   const write = el(doc, "button", { class: `${BASE}-save swd-conflict-force`, text: "Write mine", run: () => void force() });

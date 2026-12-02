@@ -18,7 +18,7 @@ import { formulaField } from "../../../../shared/formulafield.ts";
 import { formulaErrorsSaid } from "../../domain/formulas/calculate.ts";
 import { formulaDetails } from "./formula.ts";
 import { segmentedControl, switchControl } from "../../../../shared/controls.ts";
-import { Dialogs } from "../../../../shared/dialog.ts";
+import { type Dialogs, type Overlay, overlays } from "silverware-core";
 import { reorder } from "../../../../shared/drag.ts";
 import { el } from "../../../../shared/elements.ts";
 import type { ItemConflict, LooseProperty, Proposal, PropertyEdit, Refused, Result, SchemaEdit } from "../../core/core.ts";
@@ -120,6 +120,9 @@ export class PropertiesDialog {
   private note: HTMLElement | undefined;
   // The picker open under a button of a property's details (its icon's): closed as the dialog is drawn anew
   private pickers: Popovers | undefined;
+  // An option's colors open under its row, an overlay of the stack over the dialog in its place (its Esc, a press beside
+  // it closing it alone): closed as the dialog is drawn anew
+  private paletteOpen: Overlay | undefined;
   private database: Database | undefined;
   // The database's revision the draft is made of: Save against another is a conflict
   private revision = "";
@@ -160,7 +163,7 @@ export class PropertiesDialog {
     private readonly id: string,
     private readonly changed: () => void,
   ) {
-    this.dialogs = new Dialogs(host.document, { base: BASE, closeIcon: CLOSE });
+    this.dialogs = overlays.dialogs(host.document, { base: BASE, closeIcon: CLOSE });
   }
 
   get isOpen(): boolean {
@@ -219,6 +222,7 @@ export class PropertiesDialog {
       },
       closed: () => {
         this.pickers?.close();
+        this.paletteOpen?.close();
         this.dialog = undefined;
         this.closedNow();
       },
@@ -488,6 +492,7 @@ export class PropertiesDialog {
 
   private draw(): void {
     this.pickers?.close();
+    this.paletteOpen?.close();
     this.drawFoot();
     const { document: doc } = this.host;
     const database = this.database;
@@ -1019,13 +1024,16 @@ export class PropertiesDialog {
     return el(doc, "div", "swd-prop-field swd-prop-options", el(doc, "span", "swd-prop-field-name", "Options"), el(doc, "div", "swd-options-box", rows, palette, addRow));
   }
 
-  /** An option's colors to pick, under its row (Auto: its place's; Custom…: one of your own) */
+  /**
+   * An option's colors to pick, under its row (Auto: its place's; Custom…: one of your own): an overlay of the stack in
+   * its place, over the dialog, so Esc or a press beside it closes it alone; its button pressed again closes it
+   */
   private palette(entry: Entry, draft: OptionDraft, button: HTMLElement, palette: HTMLElement, row: HTMLElement): void {
     const { document: doc } = this.host;
     const option = draft.text.trim();
     const shown = !palette.hidden && palette.dataset.option === option;
-    for (const one of palette.parentElement?.querySelectorAll(".swd-option-color[aria-expanded]") ?? []) one.setAttribute("aria-expanded", "false");
-    if (shown) return void (palette.hidden = true);
+    this.paletteOpen?.close();
+    if (shown) return;
     const pick = (color: OptionColor | undefined) => {
       this.edited(() => (draft.color = color));
       // The focus back on the option's color, the dialog drawn anew (a keyboard's user goes on from there)
@@ -1046,6 +1054,19 @@ export class PropertiesDialog {
     row.after(palette);
     palette.hidden = false;
     button.setAttribute("aria-expanded", "true");
+    const open = overlays.open(palette, {
+      kind: "menu",
+      // (Its button is no press beside it: pressed again, it closes it)
+      keeps: [button],
+      returnFocus: button,
+      closed: () => {
+        if (this.paletteOpen === open) this.paletteOpen = undefined;
+        // (Taken out of the dialog by the stack: hidden as it was before it first opened, its button told)
+        palette.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+      },
+    });
+    this.paletteOpen = open;
   }
 
   /** A property added to the draft: its label and type (kept as typed while the dialog is drawn anew) */

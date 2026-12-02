@@ -6,7 +6,7 @@
 // its settings as it is drawn: no reload). The shared dialog, tabs and controls (shared/), in
 // the look of the other plugins' settings (classes `swd-settings-*`).
 import { settingRow, switchControl } from "../../../shared/controls.ts";
-import { type Dialog, Dialogs } from "../../../shared/dialog.ts";
+import { type Dialog, type Dialogs, overlays } from "silverware-core";
 import type { Settings, UserInterface } from "../../../shared/platform.ts";
 import { tabs } from "../../../shared/tabs.ts";
 import { type ModuleDefinition, moduleSettingPath } from "./module.ts";
@@ -56,7 +56,7 @@ export class SettingsDialog {
     private readonly doc: Document,
     private readonly options: SettingsDialogOptions,
   ) {
-    this.dialogs = new Dialogs(doc, { base: BASE, closeIcon: CLOSE });
+    this.dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: CLOSE });
   }
 
   get isOpen(): boolean {

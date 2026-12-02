@@ -6,7 +6,7 @@
 // (`DatabaseCore.planDeleteDatabase`), its progress shown as the documents go.
 // The shared dialog in the settings' look (`swd-settings`), a class of its own
 // (`swd-delete-database`).
-import { Dialogs } from "../../../shared/dialog.ts";
+import { overlays } from "silverware-core";
 import { el } from "../../../shared/elements.ts";
 import { buttons } from "./dialogparts.ts";
 import type { Noun } from "../domain/noun.ts";
@@ -37,7 +37,7 @@ const number = (n: number) => n.toLocaleString("en-US");
 export function openDeleteDatabase(host: DeleteDatabaseHost, id: string, name: string): void {
   const doc = host.document;
   const { noun } = host;
-  const dialogs = new Dialogs(doc, { base: BASE, closeIcon: ICONS.close });
+  const dialogs = overlays.dialogs(doc, { base: BASE, closeIcon: ICONS.close });
   const many = (n: number, one: string, more: string) => `${number(n)} ${n === 1 ? one : more}`;
   const status = el(doc, "p", { class: "swd-delete-status", text: `Reading its ${noun.many}…`, attrs: { role: "status" } });
   const said = el(doc, "ul", { class: "swd-delete-lines", attrs: { hidden: "" } });

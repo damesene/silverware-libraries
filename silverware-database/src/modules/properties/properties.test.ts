@@ -801,6 +801,24 @@ describe("the properties' dialog", () => {
     expect((await schema())[0]!.params).toEqual({ options: ["Todo", "Done", "Later"] });
   });
 
+  it("closes an option's colors alone by Esc, the dialog kept (an overlay of the stack over it), and by its button pressed again", async () => {
+    const { open, q } = await setup();
+    await open();
+    expand("status");
+    const button = q<HTMLButtonElement>('.swd-option-color[aria-label="Color of Done"]');
+    button.click();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    q(".swd-option-palette:not([hidden]) .swd-option-auto").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector(".swd-option-palette:not([hidden])")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(".swd-properties")).not.toBeNull();
+    button.click();
+    expect(document.querySelector(".swd-option-palette:not([hidden])")).not.toBeNull();
+    button.click();
+    expect(document.querySelector(".swd-option-palette:not([hidden])")).toBeNull();
+    expect(document.querySelector(".swd-properties")).not.toBeNull();
+  });
+
   it("gives an option a color of the user's own, shown in its pill", async () => {
     const { open, q, schema } = await setup();
     await open();

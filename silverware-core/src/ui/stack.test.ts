@@ -225,14 +225,20 @@ describe("the overlays' stack", () => {
     page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
     four.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }));
     expect(four.isOpen).toBe(true);
-    four.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-    expect(four.isOpen).toBe(true);
+    // (The press's own click beside it after that one: still followed, it closes it)
+    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(four.isOpen).toBe(false);
+    const five = overlay({ kind: "menu", besideOnRelease: true });
+    press(page);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+    five.button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(five.isOpen).toBe(true);
     // (A key typed: the press over, a click after it none of its)
     press(page);
     page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
-    key(four.field, "a");
+    key(five.field, "a");
     page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-    expect(four.isOpen).toBe(true);
+    expect(five.isOpen).toBe(true);
   });
 
   it("closes the top one alone on a press beside it; a press on another overlay of the stack is beside the top one, not that one", () => {

@@ -67,6 +67,28 @@ test("a grid's menu on a phone (by a cell's Grid…) whole in the window, its ro
   await expect.poll(() => space.saved("Page")).toContain('<grid columns="3">');
 });
 
+test("a grid's menu on a phone (by a cell's Grid…): Auto tapped keeps the same menu open, its Min width row shown then; XS tapped there written with it", async ({ page, space }) => {
+  const text = "# Page\n\n<grid columns=\"2\">\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n\nAfter\n";
+  await space.open({ Page: text }, "Page");
+  await gridsDrawn(page);
+  await page.locator("#sb-main .swl-grid-cell").first().tap();
+  await expect(cellField(page)).toBeVisible();
+  await page.locator("#sb-main .swl-grid-cell").first().locator(".swl-grid-cell-grip").tap();
+  await page.locator(".swl-popup .swl-menu-item", { hasText: "Grid…" }).tap();
+  const menu = page.locator(".swl-popup");
+  await expect(menu.locator(".swl-menu-segmented", { hasText: "Min width" })).toHaveCount(0);
+  // (The menu's element marked: the same one shown anew, not another opened in its place)
+  await menu.evaluate((one) => (one.dataset.test = "first"));
+  await menu.locator(".swl-menu-segmented", { hasText: "Columns" }).locator(".swl-segment", { hasText: /^Auto$/ }).tap();
+  await expect.poll(() => space.saved("Page")).toContain('<grid columns="auto">');
+  await expect(menu.locator(".swl-menu-segmented", { hasText: "Min width" })).toBeVisible();
+  await expect(menu).toHaveCount(1);
+  await expect(menu).toHaveAttribute("data-test", "first");
+  await menu.locator(".swl-menu-segmented", { hasText: "Min width" }).locator(".swl-segment", { hasText: /^XS$/ }).tap();
+  await expect.poll(() => space.saved("Page")).toContain('<grid columns="auto" min-width="xs">');
+  await expect(menu).toHaveCount(0);
+});
+
 test("Move to grid on a phone: a tap shows where (cells one under another: a line across), a second tap on it moves the text there", async ({ page, space }) => {
   const text = "# Page\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n\nAfter\n";
   await space.open({ Page: text }, "Page");

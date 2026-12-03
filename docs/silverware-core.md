@@ -431,7 +431,9 @@ One stack of what is laid over the page and closed again, across plugins:
   own (an editor's panel, the names offered under a field): `liftOut` and
   `floatPanel` (views/float.ts) with all they do (a mark where it came from,
   back into its place while CodeMirror takes the block out, closed as its
-  holder leaves the page, the computed variables of its origin).
+  holder leaves the page, the computed variables of its origin). Since step 7,
+  unit 7, the core's alone (`overlays.float`, `overlays.liftOut`); Silverware
+  Database's views/float.ts gives it the database's look, classes and mark.
 - **The marks stay; their watchers go.** The overlay host writes
   `data-silverware-over-window` and `data-silverware-side-panel` on the
   elements as today: Silverware Layout's CSS selects them, `overWindowOf(node)`

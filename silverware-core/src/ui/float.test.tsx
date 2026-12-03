@@ -74,6 +74,12 @@ describe("floating", () => {
     boxed(low.field, { left: 900, top: 750, width: 120, height: 20 });
     float(low.panel, low.field, { at: "under" });
     expect([low.panel.style.top, low.panel.style.bottom, low.panel.style.left]).toEqual(["auto", `${800 - 748}px`, `${1000 - 150 - 8}px`]);
+    // (Room enough on neither side: under it, cut to the room there, where it is the larger)
+    const tall = place();
+    boxed(tall.field, { left: 100, top: 380, width: 120, height: 20 });
+    boxed(tall.panel, { left: 0, top: 0, width: 150, height: 900 });
+    float(tall.panel, tall.field, { at: "under" });
+    expect([tall.panel.style.top, tall.panel.style.maxHeight]).toEqual(["402px", `${800 - 402 - 8}px`]);
   });
 
   it("leaves a panel in the flow where its page keeps it there", () => {

@@ -1,6 +1,6 @@
 // What a part lays over the page while it is its own (docs/silverware-core.md, *Services* C, "Floating": an editor's
-// panel, the names offered under a field, a tool's menu), from views/float.ts of Silverware Database, which moves onto
-// it in step 7. Taken out of where it was into the document's body while it shows, as every plugin's floating control:
+// panel, the names offered under a field, a tool's menu), made of Silverware Database's own (its views/float.ts now
+// gives this its look, classes and mark alone). Taken out of where it was into the document's body while it shows, as every plugin's floating control:
 // in the page it was in CodeMirror's scroller (a stacking context under the other plugins' controls) and in its place's
 // own (a cell being edited, under a table's held header); in the body it is in the shared layers, over the overlay of
 // the stack it came from (a dialog's, the peek's), else at its layer. Its keys are kept from the host (SilverBullet takes

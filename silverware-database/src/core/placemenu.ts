@@ -9,7 +9,7 @@ import { type Menu, overlays } from "silverware-core";
 import { el } from "../../../shared/elements.ts";
 import type { MenuBack, MenuEntry, MenuLook, MenuNaming } from "../../../shared/menu.ts";
 import { customSections, type MenuBuilder, type MenuGroup, menuBuilder, slotEntries } from "../../../shared/menuslots.ts";
-import { PLACE_LOOK } from "../views/float.ts";
+import { LIFTED_CLASS, PLACE_LOOK } from "../views/float.ts";
 import { ICONS } from "./icons.ts";
 
 /**
@@ -108,7 +108,7 @@ export function toolMenu(
       look: LOOK,
       at: button,
       placement: { align },
-      classes: "swd-menu swd-lifted",
+      classes: `swd-menu ${LIFTED_CLASS}`,
       // (The place's values taken along into the body: a space-style may set them on it)
       takes: PLACE_LOOK,
       follows: true,

@@ -217,3 +217,50 @@ describe("The toolbar and the core's editing surfaces", () => {
     expect(made.pages.get("Page")).toBe("X");
   });
 });
+
+describe("The toolbar's popup and a selection made while it is open", () => {
+  const BY_SELECTION: Toolbar = { name: "Float", useFor: ["click", "touch"], placement: "selection", show: "selection", rows: [[{ id: MORE_ACTION.id }]] };
+  let controller: Controller | undefined;
+
+  afterEach(() => {
+    controller?.stop();
+    controller = undefined;
+    vi.restoreAllMocks();
+    document.getSelection()!.removeAllRanges();
+    document.body.innerHTML = "";
+  });
+
+  it("closes as another place of the text is selected with the focus out of it, not as the text is drawn anew under the same selection", async () => {
+    document.body.innerHTML = `<div id="sb-main"><div id="sb-editor"><div class="cm-editor"><div class="cm-content" contenteditable="true">The end of it</div></div></div></div>`;
+    const content = document.querySelector<HTMLElement>(".cm-content")!;
+    const selection = { from: 0, to: 3 };
+    const made = testHost({ pages: { Page: "The end of it" }, open: "Page", overrides: { getSelection: vi.fn(async () => ({ ...selection })) } });
+    controller = new Controller(document, made.host, {}, { ...SETTINGS, toolbars: [BY_SELECTION] }, () => [MORE_ACTION], () => [], async () => {});
+    controller.start();
+    const rangeOf = (node: Node, from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      // (jsdom lays nothing out)
+      range.getClientRects = () => [new DOMRect(10, 10, 30, 16)] as unknown as DOMRectList;
+      range.getBoundingClientRect = () => new DOMRect(10, 10, 30, 16);
+      return range;
+    };
+    const selected = (range: Range) => (controller as unknown as { selected(range: Range): Promise<void> }).selected(range);
+    const popupShown = () => !!document.querySelector(".swb-popup.swb-visible");
+    document.getSelection()!.addRange(rangeOf(content.firstChild!, 0, 3));
+    await selected(rangeOf(content.firstChild!, 0, 3));
+    await controller.showActions();
+    expect(popupShown()).toBe(true);
+    // The focus back in the text, the line drawn anew (another node), the same place selected: kept
+    content.focus();
+    content.replaceChildren(document.createTextNode("The end of it"));
+    await selected(rangeOf(content.firstChild!, 0, 3));
+    expect(popupShown()).toBe(true);
+    // Another place selected (a long press): closed
+    selection.from = 4;
+    selection.to = 7;
+    await selected(rangeOf(content.firstChild!, 4, 7));
+    expect(popupShown()).toBe(false);
+  });
+});

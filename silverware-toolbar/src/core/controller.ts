@@ -97,6 +97,8 @@ export class Controller {
   private stopped = false;
   // The context the toolbar was last shown for: the state of a list's choices it opens
   private context: Context | undefined;
+  // The field that context was read in (none: the page's editor)
+  private contextField: EditingSurface | undefined;
   // SilverBullet's keyboard bar put in or taken out (it renders it as the keyboard comes and goes, after the events
   // that tell those): the docked toolbar placed again where its line moved, looked at once a frame at most; watched
   // only while docked
@@ -480,6 +482,7 @@ export class Controller {
       return;
     }
     this.context = context;
+    this.contextField = this.field();
     // The first show after Space Lua loaded: the actions read anew (a script's commands), shown once read
     this.refreshIfStale();
     const rows = this.favorites(context);
@@ -505,13 +508,33 @@ export class Controller {
     if (beside) void this.again();
   }
 
+  /** Whether the focus is in the popup or a panel (its search, an emoji's field) */
+  private focusInOwn(): boolean {
+    const active = this.doc.activeElement;
+    return !!active && (this.popup.owns(active) || this.panel.owns(active));
+  }
+
+  /** Whether a context is the selection the toolbar was shown by: the same field, the same place in its text */
+  private shownBy(context: Context): boolean {
+    const shown = this.context;
+    return !!shown && shown.from === context.from && shown.to === context.to && this.contextField === this.field();
+  }
+
   /** A selection made in the page's text: the toolbar by it; none: the toolbar goes (unless shown at the caret) */
   private async selected(range: Range | undefined): Promise<void> {
-    // A selection made while the popup is open with the focus out of it (a finger's long press in the text, sending no
-    // click to close it): the popup done, the toolbar by the selection. Not the one it was opened by, told again as the
-    // focus goes back to the text (a command run from the host's palette)
-    if (this.popup.isOpen && range && !sameRange(range, this.range) && !this.popup.owns(this.doc.activeElement ?? this.doc.body)) this.popup.close();
     const show = ++this.shows;
+    // A selection made while the popup or a panel is open with the focus out of it (a finger's long press in the text,
+    // sending no click to close it): it is done, the toolbar by the selection. Not the one the toolbar was shown by,
+    // told again as the focus goes back to the text (a command run from the host's palette), nor its text drawn anew:
+    // compared by where it is in the text
+    if (range && (this.popup.isOpen || this.panel.isOpen) && !this.focusInOwn()) {
+      const now = await this.read();
+      if (!now || show !== this.shows || this.stopped) return;
+      if (!this.shownBy(now)) {
+        this.popup.close();
+        this.panel.close();
+      }
+    }
     if (!range) {
       // Shown always while writing: it goes to the caret once it settles (caretMoved)
       if (!this.atCaret && !(this.persistent() && (this.writing() || this.stays()))) {
@@ -870,11 +893,6 @@ export class Controller {
     if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTop);
     if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTop, false);
   };
-}
-
-/** Whether two ranges hold the same text, boundary by boundary */
-function sameRange(a: Range, b: Range | undefined): boolean {
-  return !!b && a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
 }
 
 /** Where a selection (or a caret) is on screen: the box around its parts that have a width, else its own */

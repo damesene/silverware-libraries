@@ -240,7 +240,7 @@ test.describe("The toolbar on a phone", () => {
     await expect(popup(page)).toHaveCount(0);
   });
 
-  test("the list of every action open, a selection made in the text with no tap (a long press's): the list closed, the toolbar by the selection", async ({ page }) => {
+  test("the list of every action or an action's panel open, a selection made in the text with no tap (a long press's): closed, the toolbar by the selection", async ({ page }) => {
     await selectByTouch(page, "some text");
     await barButton(page, "actions.more").tap();
     await expect(popup(page)).toBeVisible();
@@ -251,6 +251,16 @@ test.describe("The toolbar on a phone", () => {
     await expect(bar(page)).toBeVisible();
     await expect(barButton(page, "actions.turnInto")).toBeVisible();
     expect(await selected(page)).toBe("Plain paragraph one.");
+    // An action's panel (the emoji picker) alike: closed, not left over the toolbar drawn by the new selection
+    await barButton(page, "actions.more").tap();
+    await popup(page).locator(".swb-search-field").fill("emoji");
+    await page.keyboard.press("Enter");
+    const panel = page.locator(".swb-panel.swb-visible");
+    await expect(panel.locator(".swi-field")).toBeFocused();
+    await select(page, "some text");
+    await expect(panel).toHaveCount(0);
+    await expect(bar(page)).toBeVisible();
+    expect(await selected(page)).toBe("some text");
   });
 
   test("a gesture button docked: a tap runs its first action, a swipe up its second; a swipe sideways runs nothing", async ({ page }) => {

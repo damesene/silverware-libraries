@@ -21,6 +21,14 @@ function panel(more: Partial<SidePanelOptions> = {}): SidePanel {
   return made;
 }
 
+/** Elements laid out as wide as their style sets them (jsdom lays out nothing), `width` where it sets none */
+function laidOut(width: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const set = parseFloat(this.style.width) || width;
+    return new DOMRect(1200 - set, 0, set, 800);
+  });
+}
+
 beforeEach(() => {
   vi.spyOn(window, "innerWidth", "get").mockReturnValue(1200);
   vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
@@ -59,7 +67,7 @@ describe("the core's side panels", () => {
   });
 
   it("keep their width by their kind: keyed, taken back by a double click, read as the next opens", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(640, 0, 560, 800));
+    laidOut(560);
     const one = panel();
     const grip = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
     grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
@@ -91,7 +99,7 @@ describe("the core's side panels", () => {
   });
 
   it("take their width from a drag of the grip, kept as it is let go; on a phone the grip does nothing", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(640, 0, 560, 800));
+    laidOut(560);
     const one = panel();
     const grip = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
     grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 640 }));
@@ -107,7 +115,7 @@ describe("the core's side panels", () => {
   });
 
   it("keep their width where the caller keeps it, in place of a key (a setting of its own)", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(600, 0, 600, 800));
+    laidOut(600);
     const kept: (number | undefined)[] = [];
     const one = panel({ widthKey: undefined, widthKept: { read: () => 600, keep: (width) => void kept.push(width) } });
     expect(one.element.style.width).toBe("600px");
@@ -115,8 +123,23 @@ describe("the core's side panels", () => {
     grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
     grip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect([kept, one.element.style.width, localStorage.length]).toEqual([[640, undefined], "", 0]);
-    // (A width it may not have, none or too narrow: its style page's)
-    expect(panel({ widthKey: undefined, widthKept: { read: () => 100, keep: () => {} } }).element.style.width).toBe("");
+    // (Too narrow: the narrowest a panel may be; none: its style page's)
+    expect(panel({ widthKey: undefined, widthKept: { read: () => 100, keep: () => {} } }).element.style.width).toBe("320px");
+    expect(panel({ widthKey: undefined, widthKept: { read: () => undefined, keep: () => {} } }).element.style.width).toBe("");
+  });
+
+  it("keep the width shown as a drag ends, not one past the editor's area that holds them narrower", () => {
+    providePage({ editorArea: { rect: () => new DOMRect(0, 0, 700, 800), watch: () => () => {} } });
+    const one = panel();
+    const grip = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
+    // (Dragged to 900 px; the area's room, its max-width, shows it 700 px wide)
+    vi.spyOn(one.element, "getBoundingClientRect").mockReturnValue(new DOMRect(500, 0, 600, 800));
+    grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 500 }));
+    grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 200 }));
+    expect(one.element.style.width).toBe("900px");
+    vi.spyOn(one.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 800));
+    grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    expect(localStorage.getItem(KEY)).toBe("700");
   });
 
   it("are named by what is in them where asked (`labelledBy`), and do what the caller asks at Esc and a press beside, the focus given back by it", () => {
@@ -126,14 +149,22 @@ describe("the core's side panels", () => {
     const pressed = vi.fn();
     const one = panel({ label: undefined, labelledBy: "swk-name", escape: escaped, closesBeside: pressed, returnFocus: null });
     expect([one.element.getAttribute("aria-labelledby"), one.element.hasAttribute("aria-label")]).toEqual(["swk-name", false]);
-    const page = document.body.appendChild(document.createElement("input"));
+    const page = document.body.appendChild(document.createElement("div"));
     page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     const down = new PointerEvent("pointerdown", { bubbles: true });
     page.dispatchEvent(down);
     expect([escaped.mock.calls.length, pressed.mock.calls, one.isOpen]).toEqual([1, [[down]], true]);
-    page.focus();
+    // The focus in it as it closes: not sent back to what had it as it opened (the caller gives it back)
+    const inside = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
+    inside.focus();
     one.close();
-    expect(document.activeElement).toBe(page);
+    expect(document.activeElement).not.toBe(opener);
+    // (Without it, the stack's rule: back to the opener)
+    opener.focus();
+    const other = panel();
+    other.element.querySelector<HTMLElement>(".swa-side-panel-resize")!.focus();
+    other.close();
+    expect(document.activeElement).toBe(opener);
   });
 
   it("are told closed once, and follow the window no more after", () => {

@@ -84,10 +84,10 @@ function storedWidth(key: string): KeptWidth {
   };
 }
 
-/** The width kept, where it is one a panel may have */
+/** The width kept, the narrowest a panel may be where it is less; none where none is kept (0, not a number) */
 function keptWidth(kept: KeptWidth | undefined): number | undefined {
   const width = kept?.read();
-  return width !== undefined && Number.isFinite(width) && width >= MIN_WIDTH ? width : undefined;
+  return width !== undefined && Number.isFinite(width) && width > 0 ? Math.max(MIN_WIDTH, width) : undefined;
 }
 
 /** A side panel open on top of the stack */
@@ -103,7 +103,13 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     place();
   };
   const kept = options.widthKept ?? (options.widthKey === undefined ? undefined : storedWidth(options.widthKey));
-  const keep = () => kept?.keep(width);
+  // (The width shown kept: one past the area's room, which holds the panel narrower, is not)
+  const keep = () => {
+    const shown = root ? Math.round(root.getBoundingClientRect().width) : 0;
+    // (Nothing measured, a panel not laid out: the width set)
+    if (width !== undefined && shown > 0) width = shown;
+    kept?.keep(width);
+  };
   // (On a phone the panel is the whole window: its grip moves nothing, and keeps no width for a wider one)
   const onPhone = () => !!win && win.innerWidth <= PHONE_WIDTH;
   const grip = {

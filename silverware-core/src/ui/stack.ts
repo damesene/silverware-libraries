@@ -111,8 +111,14 @@ export type Overlay = {
   adopt(node: Node): () => void;
 };
 
-/** What the host's binding hands the stack: its own elements laid over the page, which a press in is not beside ours */
-export type OverlaysSide = { ownsNode(node: Node): boolean };
+/**
+ * What the host's binding hands the stack: its own elements laid over the page, which a press in is not beside ours; its
+ * page's editor (an Esc there is no field's of ours)
+ */
+export type OverlaysSide = {
+  ownsNode(node: Node): boolean;
+  isPageEditor?(node: Node): boolean;
+};
 
 type Entry = {
   readonly overlay: Overlay;
@@ -230,6 +236,21 @@ function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
     event.preventDefault();
     focus(first, false);
   }
+}
+
+// What a field is: text typed into it (an input of text, a text area, a list, an editable element: an editor's)
+const NOT_TYPED = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"]);
+
+/**
+ * Whether the focus is in a field of ours outside the stack: an editable element (an editor's field, in a shadow root
+ * too; a table's cell's input) in no overlay and not the host's page's editor
+ */
+function inOwnField(doc: Document): boolean {
+  const active = deepActiveElement(doc);
+  if (!active || active === doc.body || entryAt(active) || side?.isPageEditor?.(active)) return false;
+  if (active instanceof HTMLElement && active.isContentEditable) return true;
+  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return true;
+  return active instanceof HTMLInputElement && !NOT_TYPED.has(active.type);
 }
 
 /** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */
@@ -397,20 +418,31 @@ const origin = (event: Event): Node | undefined => {
       true,
     );
     // Esc outside every overlay, for a top one that asks for it (within one, its element's listener has it, after what
-    // the focus is in)
+    // the focus is in). Not where the focus is in a field of ours outside the stack (a table's cell edited, a grid's
+    // cell's field, a lifted editor): that field has it first, as it ends its editing; one it leaves (its default not
+    // prevented, not stopped) closes the top one as it reaches the window
+    const anywhere = (event: KeyboardEvent): Entry | undefined => {
+      if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return undefined;
+      const entry = top();
+      const node = origin(event);
+      // (Not the host's own prompt's Esc, nor one in a dialog element: theirs)
+      if (!entry?.options.escapeAnywhere || (node && (entryAt(node) || apart(node, false)))) return undefined;
+      return entry;
+    };
     win.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
-        const entry = top();
-        const node = origin(event);
-        // (Not the host's own prompt's Esc, nor one in a dialog element: theirs)
-        if (!entry?.options.escapeAnywhere || (node && (entryAt(node) || apart(node, false)))) return;
+        const entry = anywhere(event);
+        if (!entry || inOwnField(win.document)) return;
         event.stopPropagation();
         runEscape(entry, event);
       },
       true,
     );
+    win.addEventListener("keydown", (event) => {
+      const entry = anywhere(event);
+      if (entry && inOwnField(win.document)) runEscape(entry, event);
+    });
   }
 }
 

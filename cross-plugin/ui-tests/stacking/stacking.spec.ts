@@ -169,6 +169,47 @@ test("Silverware Assets' side panel over a database's peek: on top whole; Esc cl
   await expect(peek).toHaveCount(0);
 });
 
+/** Silverware Assets' side panel opened from a preview's menu in the page, as a user opens it */
+async function sidePanelOf(page: Page): Promise<Locator> {
+  const preview = page.locator("#sb-main [data-swa-type='image'][data-swa-view='preview']");
+  await preview.hover();
+  await preview.locator(".swa-more").click();
+  await page.locator(".swa-popup .swa-menu-item", { hasText: "Open in side panel" }).click();
+  const panel = page.locator(".swa-side-panel");
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+test("Silverware Assets' side panel open, a table's cell edited beside it: Esc ends the cell's editing, the panel kept; the next Esc closes it", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\n| Item | Qty |\n|---|---|\n| Pear | 3 |\n\nAfter\n` }, "Page", { "a.png": PNG });
+  const panel = await sidePanelOf(page);
+  const cell = page.locator(".sb-table-widget.swt-table tr[data-swt-row] td").first();
+  await cell.click();
+  await page.keyboard.press("Enter");
+  const editor = page.locator(".swt-cell-editor");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
+test("Silverware Assets' side panel open, a grid's cell edited beside it: Esc leaves the cell, the panel kept; the next Esc closes it", async ({ page, space }) => {
+  const grid = "<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n";
+  await space.open({ Page: `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\n${grid}\nAfter\n` }, "Page", { "a.png": PNG });
+  await expect(page.locator("#sb-main .swl-grid-cell").first()).toBeVisible();
+  const panel = await sidePanelOf(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await expect(field).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
 test("Silverware Icons' picker over a database's Properties dialog: Tab and Shift+Tab wrap at the dialog's edges, the focus never in the page under it", async ({ page, space }) => {
   const { properties, picker } = await iconPickerInProperties(page, space);
   const frame = page.locator('[role="dialog"]').filter({ has: properties });

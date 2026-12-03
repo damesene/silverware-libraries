@@ -114,6 +114,32 @@ describe("the overlays' stack", () => {
     expect([menu.isOpen, one.isOpen, seen.mock.calls.length]).toEqual([false, true, 0]);
   });
 
+  it("leaves an Esc anywhere to a field of ours outside the stack first (a cell's being edited): one it takes is its alone, one it leaves closes the top one; the page's editor none of ours", () => {
+    const menu = overlay({ kind: "sheet", escapeAnywhere: true });
+    const cell = document.body.appendChild(document.createElement("textarea"));
+    const ends = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    cell.addEventListener("keydown", ends);
+    cell.focus();
+    key(cell, "Escape");
+    expect(menu.isOpen).toBe(true);
+    // (Left by the field: the top one's as it reaches the window)
+    cell.removeEventListener("keydown", ends);
+    key(cell, "Escape");
+    expect(menu.isOpen).toBe(false);
+    // The host's page's editor (an editable element, but no field of ours): the top one's at once
+    const sheet = overlay({ kind: "sheet", escapeAnywhere: true });
+    const page = Object.assign(document.body.appendChild(document.createElement("div")), { contentEditable: "true", tabIndex: 0 });
+    provideOverlays({ ownsNode: () => false, isPageEditor: (node) => node === page });
+    page.addEventListener("keydown", ends);
+    page.focus();
+    key(page, "Escape");
+    expect(sheet.isOpen).toBe(false);
+  });
+
   it("keeps every key typed in an overlay from the host (no listener of the document hears it)", () => {
     const one = overlay({ kind: "dialog" });
     const heard = vi.fn();

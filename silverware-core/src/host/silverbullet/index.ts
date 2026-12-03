@@ -20,8 +20,9 @@ keepOwnWidgets(keepWidget);
 // (No document where the bundle is evaluated without a window: nothing to measure)
 if (typeof document !== "undefined") {
   providePage({ panels: navPanelsOf(document), editorArea: editorAreaOf(document) });
-  provideSurfaces(surfacesSideOf(document));
-  provideOverlays(overlaysSideOf());
+  const surfaces = surfacesSideOf(document);
+  provideSurfaces(surfaces);
+  provideOverlays(overlaysSideOf(surfaces));
 }
 
 /** SilverBullet's API, handed over by the core's API page each load */

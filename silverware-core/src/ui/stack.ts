@@ -267,8 +267,11 @@ function fieldFirst(entry: Entry, doc: Document): boolean {
   const element = from ? elementOf(from) : undefined;
   if (!element) return true;
   // Opened from within the field itself, by its editor's host (an editor in a shadow root: its content drawn anew keeps
-  // the host), or from a companion of an editor (a handle's box in a grid's cell, a toolbar's bar): the field's own. One
-  // opened from what holds the field (the page's editor around a table's cell) is not
+  // the host), or from a companion of an editor (a handle's box in a grid's cell, a toolbar's bar): the field's own. Any
+  // editor's companion, not only the focused field's: the stack knows no editing surface (they import it), and a
+  // companion shows for the field being edited or hovered, an overlay it opens taking the focus as it opens (the core's
+  // menus) or opened by the field focused. One opened from what holds the field (the page's editor around a table's
+  // cell) is not
   const root = field.getRootNode();
   const holder = root instanceof ShadowRoot ? root.host : field;
   return !(composedContains(holder, element) || !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`));

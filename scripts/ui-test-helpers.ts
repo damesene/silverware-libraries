@@ -43,6 +43,18 @@ export async function commandDefined(page: Page, name: string): Promise<void> {
   await page.waitForFunction((command) => !!(window as unknown as { client?: Commands }).client?.clientSystem?.commandHook?.buildAllCommands().has(command), name);
 }
 
+/**
+ * Silverware Editor's CodeMirror loaded and evaluated (it loads when the browser is idle after SilverBullet starts: a
+ * field opened before is the stand-in's, a plain text area), so a field opened next is CodeMirror's: its file's request
+ * seen ended, then the module imported here too, which resolves once it is evaluated (its own import's handler, there
+ * first, has kept it by then)
+ */
+export async function editorLoaded(page: Page): Promise<void> {
+  const file = await page.waitForFunction(() => performance.getEntriesByType("resource").find((entry) => entry.name.includes("silverware-editor-codemirror.js") && (entry as PerformanceResourceTiming).responseEnd > 0)?.name);
+  const url = (await file.jsonValue()) as string;
+  await page.evaluate(async (from) => void (await import(from)), url);
+}
+
 type Runs = { runCommandByName(name: string): Promise<void>; clientSystem?: { commandHook?: { buildAllCommands(): Map<string, unknown> } } };
 
 /**

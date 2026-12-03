@@ -3,7 +3,7 @@
 // view into the embed it is on (the same file in a grid and outside it apart), a file SilverBullet cannot draw as a card,
 // a width dragged (in the page, and within a grid's cell), a PDF and a zip in a cell, a link's icon, the settings'
 // card fields and a click shown in the side panel.
-import { ASSETS_SETTINGS, expect, gridsDrawn, MOVED_PREVIEWS, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { ASSETS_SETTINGS, editorLoaded, expect, gridsDrawn, MOVED_PREVIEWS, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
 
 const cell = (text: string) => `<cell>\n\n${text}\n\n</cell>`;
 // What shows a PDF in its frame, whoever draws it: the browser's viewer (Silverware Assets' own type), or Silverware
@@ -543,11 +543,10 @@ test("an image's handle menu in a grid's cell being edited: Esc closes the menu 
   await space.open({ Page: `# Page\n\n${grid(`Text\n\n![[${space.folder}/photo.png|Photo|100]]`, "Right")}` }, "Page", { "photo.png": PIXEL_PNG });
   await gridsDrawn(page);
   const field = page.locator("#sb-main .swl-grid-editor");
-  await expect(async () => {
-    if (await field.count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
-    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Its field CodeMirror's once Silverware Editor has loaded it)
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
   const frame = field.locator(".swe-embed [data-swa-type='image']");
   const box = (await frame.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -563,7 +562,7 @@ test("an image's handle menu in a grid's cell being edited: Esc closes the menu 
   // stack's rule for an overlay opened at a companion while the cell keeps the focus is its unit test's)
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(field.locator(".cm-content")).toBeVisible();
+  await expect(field.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(field).toHaveCount(0);
 });

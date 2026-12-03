@@ -135,7 +135,11 @@ export const test = base.extend<{ space: Space }>({
         await watchReloads(page);
         await page.goto(`http://127.0.0.1:${server().port}/${folder}/${open}`);
         await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-        // Once the index has the views' Space Lua block: loaded again, it runs
+        // Once the index has the views' Space Lua block: loaded again, it runs. Its first index complete first: loaded
+        // again while it indexes, SilverBullet keeps the pages queued then unanswered and indexes them again once their
+        // time runs out (its queue's ack timeout, some 10 s later), its index busy meanwhile, so a database whose root
+        // page was not indexed as its block was drawn said "No database" past a test's waits
+        await loaded(page);
         await waitForIndex(page, "space-lua", `Library/${folder}/Views@`);
         await page.reload();
         await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);

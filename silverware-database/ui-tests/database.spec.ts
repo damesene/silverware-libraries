@@ -304,7 +304,10 @@ test("a press beside the block, on its lines, does not show its markdown", async
         return same;
       }).toBe(true);
       const c = await closing();
-      return [c.x + 40, c.y + c.height / 2];
+      // (SilverBullet 3.0 draws the hidden fence with no height, at the widget's line's bottom: its top is the edge
+      // of that line and the next, which the browser's hit test gives either of, the next line's taking the caret by
+      // the block, its markdown shown. Pressed then on the row of the widget's line just over it, where the fence lies)
+      return [c.x + 40, c.height >= 1 ? c.y + c.height / 2 : c.y - 1];
     }],
     ["the content's padding, left", async () => {
       const [w, c] = [await widget(), await content()];

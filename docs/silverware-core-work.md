@@ -123,11 +123,11 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | Table's and Layout's `expand` (their init pages) beside the core's `renderMarkdown` | markdown rendered three ways | one `host.renderMarkdown(text, options)` | done (2026-11-30): `RenderOptions` (`expand`, `positions`), the init pages hand none |
 | Tags' `queryTags` (its init page) | the index's tags queried its own way | the core's `index.objects("tag")` | done (2026-11-30): its binding's `tagRecordsIn` of `tag` and `table` objects; the init page hands nothing |
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
-| shared/popupmenu.ts (gone, 2026-12-02: step 7, unit 3; its marking now the core's menu's own, src/ui/menu.tsx), silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
-| silverware-database/src/views/fileseditor.ts (a file's menu in a value's files) | a menu of its own (`.swd-files-menu`, its buttons, placing, Esc and press within the files' popup), not shared/menu.ts' (found by step 7, unit 4: decision 17) | `overlays.menu` (or the popup's own overlay, rule (d)) | step 7, unit 8, with the files editor |
-| shared/silverbullet/keptkeys.ts:77, silverware-assets/src/ui/renamedialog.ts:149 and insertdialog.ts:591, silverware-icons/src/picker.ts:229, silverware-table/src/features/excel.ts:293 and selection.ts:368, silverware-table/src/core/editor.ts:268 (found by step 7, unit 5's review) | a composition's key told by `isComposing` alone, where Safari ends one with an Enter not marked composing (`keyCode` 229) | shared/keys.ts' `composing` | 11, or as each is touched |
+| shared/popupmenu.ts (gone, 2026-12-02: step 7, unit 3; its marking now the core's menu's own, src/ui/menu.tsx), silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | done (2026-12-03, step 7, unit 8): what a field opens is its by its opener (rule (d)), no mark: the core's menus by their anchor, Assets' Rename by what had the focus, its insert dialog by the field's element (`DialogOptions.opener`); the files' popup asks `overlays.openedFrom`; `NOT_BESIDE` gone, the stack's rule alone (decisions 35, 36, 38); companions left: Silverware Toolbar's bar, popup and panel and Silverware Layout's handle's box, by `surfaces.markCompanion` |
+| silverware-database/src/views/fileseditor.ts (a file's menu in a value's files) | a menu of its own (`.swd-files-menu`, its buttons, placing, Esc and press within the files' popup), not shared/menu.ts' (found by step 7, unit 4: decision 17) | `overlays.menu` (or the popup's own overlay, rule (d)) | done (2026-12-03, step 7, unit 8): its own element laid in the stack where it is drawn, its Esc, a press beside and the focus back the stack's (decision 37) |
+| shared/silverbullet/keptkeys.ts:77, silverware-assets/src/ui/renamedialog.ts:149 and insertdialog.ts:591, silverware-icons/src/picker.ts:229, silverware-table/src/features/excel.ts:293 and selection.ts:368, silverware-table/src/core/editor.ts:268 (found by step 7, unit 5's review) | a composition's key told by `isComposing` alone, where Safari ends one with an Enter not marked composing (`keyCode` 229) | shared/keys.ts' `composing` | done (2026-12-03, step 7, unit 8): each of them `composing` |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
-| silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | step 7, unit 8 (or 11): removed, `ActionContext.sheetArea` weighed as the API's |
+| silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | done (2026-12-03, step 7, unit 8): `ModuleHost.editorArea`, `onEditorAreaChanged`, `editorAreaHost`, `markSidePanel` and the peek's own `keyKept` (`ModuleHost.keyKept`) removed; `ActionContext.sheetArea` and `AssetHost.sheetArea` kept, Silverware Assets' API to other plugins' actions (decision 39, for the user) |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
@@ -149,7 +149,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 next |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 40); unit 9 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -2434,6 +2434,33 @@ Editor 3). The rest of the plan leans on this step.
      is the field's (rule (d)), `surfaces.markCompanion` where one stays; `NOT_BESIDE` keeps the host's own elements
      alone; *Own ways found*'s rows of step 7 closed; every CLAUDE.md naming what went (the root's shared/ section,
      silverware-core/CLAUDE.md's "until step 7", each plugin's) made true.
+     Done (2026-12-03): what a field opens is its by its opener (rule (d)), a companion only what acts on a field without
+     being opened from it (Silverware Toolbar's bar, popup and panel, Silverware Layout's handle's box, by
+     `surfaces.markCompanion`): decision 35. The core (b3b5615e): its menu's own companion mark gone (its anchor its
+     opener), `DialogOptions.opener`, `overlays.openedFrom(node, element)` (decision 36), the comments "until step 7"
+     made true (the menu over a table or a database in full screen). Silverware Database (f94ed0b7): the files' popup
+     kept by what it opened through `openedFrom`, not the dialog's mark; a file's menu its own element laid in the stack
+     (decision 37). (d0977d2c): the peek's `NOT_BESIDE` and `ModuleHost.overPage` gone, the stack's rule alone (decision
+     38); `ModuleHost.editorArea`, `onEditorAreaChanged`, `editorAreaHost` gone (decision 39). Silverware Assets
+     (33f2363a): the insert and Rename dialogs marked no more, Rename the field's by what had the focus, the insert
+     dialog by the field's element; api.spec.ts' assertion of the mark taken off (planned by this unit). (4a4526dc):
+     shared/sidepanel.ts' `markSidePanel` gone. (6323936b): the older `isComposing`-only checks `composing`
+     (keptkeys.ts, Assets' insert and Rename dialogs, Icons' picker, Table's cell editor, selection and Excel name).
+     (5169a008): the peek's own `keyKept` and `ModuleHost.keyKept` gone, the stack telling it (decision 39). A revert
+     of the frames' merge (63b552c4) now takes d0977d2c, 4a4526dc and 5169a008 back first. Decision 40: a grid cell's
+     grip's menu left as it is. *Own ways found*'s rows of step 7 closed. CLAUDE.md made true: the root's (sidepanel.ts,
+     keptkeys.ts), silverware-core's (surfaces, menus, dialogs, `openedFrom`), Assets', Database's, Editor's; docs
+     (silverware-core.md, silverware-assets*.md, silverware-database*.md). Unit tests: the stack's `openedFrom`, a
+     dialog's `opener`, a menu from a shadow root unmarked (its origin its anchor), the files' popup kept by the dialog
+     it opened (it fails without `openedFrom`), a file's menu on the stack (Esc, a press beside, drawn anew).
+     Scenarios (ebce2ee6): silverware-assets/ui-tests/assets.spec.ts (Rename… of an image in a grid's cell edited: the
+     cell kept while the dialog shows, its title written there), silverware-database/ui-tests/stacking.spec.ts (a file's
+     menu in the peek's files' popup: on top, Esc closes it alone, its ⋯ focused, a press beside it closes it alone, then
+     the popup, then the peek). No baseline changed. The stack's Esc rule (decisions 31 to 33) reads a companion only on
+     an overlay's first opener, outside the stack: none of the marks removed counted there. Runs (CET, 2026-12-03):
+     `verify` 3619 passed on each commit's tree; `test:ui` whole 343 passed (17:17 to 17:25); `test:ui:sb` whole 1026
+     passed, 34 skipped, none failed or flaky (17:17 to 18:25; the known `test.fail` among them); the two new scenarios
+     `--repeat-each 10` 20 passed (18:25 to 18:27). The new scenarios came after the whole runs, alone.
   9. **The suites whole**: `test:ui:sb` and `test:ui:sb:edge` (3 workers), `test:ui` (6 workers); the rendering
      baselines hold or changed by a recorded decision; *Known* entries that passed taken off. Then checkpoint B.
 - **Decided by Claude, to confirm (2026-12-02)**, as the units were done:
@@ -2811,6 +2838,60 @@ Editor 3). The rest of the plan leans on this step.
      overlay of the stack. Were a place ever laid in a sheet, the inline z-index (the sheet's + 1) would take the place
      of `.swd-floated`'s own layer (the sheet's panels', higher): written in the core's float.ts, left until a caller
      meets it (its review).
+  35. What stays a companion of an editor (unit 8: Silverware Assets' insert and Rename dialogs, the core's menus marked
+     themselves, as the peek's `NOT_BESIDE` and the files' popup read the mark). Weighed: (a) a companion is only what acts
+     on a field without being opened from it (Silverware Toolbar's bar, popup and panel, Silverware Layout's handle's box,
+     each by `surfaces.markCompanion`); what a field opens is its by its opener, rule (d): the core's menus by their anchor
+     (their own mark gone), Assets' Rename by what had the focus as it opened (the menu gives the field the focus back
+     before its entry runs), its insert dialog by an opener its binding gives (the field's element: it opens after
+     reading two settings, the focus maybe moved by then), a new generic `DialogOptions.opener`; (b) the dialogs still
+     marked, through `surfaces.markCompanion`: Assets' `ui/` may take the core's overlays alone (decision 6), and a mark
+     keeps any field focused, not the one it was opened from; (c) the toolbar's popup and panel by rule (d) too: opened
+     by a command from SilverBullet's palette they have no field for opener, which the mark covers. **(a)**. The stack's
+     Esc rule (decisions 31 to 33) reads a companion only on an overlay's first opener, outside the stack, so neither
+     the dialogs' marks nor the menus' ever counted there; `focusInFieldInside` and `fieldsOwn` find the field by the
+     opener as before. What changes: a press in an Assets dialog opened from a field closes a core menu opened from that
+     dialog (the dialog was a companion: such a press was not beside a field's menu); the textarea stand-in's blur
+     (shared/editor.ts' default `keeps`, the mark alone) no longer kept by a core menu at an anchor marked a companion,
+     none of which opens without Silverware Editor.
+  36. What keeps Silverware Database's files' popup open under the upload dialog it opened (unit 8; it read the dialog's
+     companion mark). Weighed: (a) a query of the core's, `overlays.openedFrom(node, element)`: whether a node is in an
+     overlay opened from within the element, through overlays opened from overlays, the element in an overlay itself or
+     not (the popup in the peek: `stack.origin` would go past it to the peek's opener), asked as the focus leaves the
+     popup and as a press comes; (b) `overlays.at(node).opener` walked by the database: the stack's chain copied into a
+     plugin; (c) the popup itself an overlay of the stack: one of the five editors' panels (decision 34) alone on it, its
+     Esc (put aside) and press beside (written) through the stack's options, a larger change for no case met. **(a)**.
+  37. Silverware Database's file's menu in a value's files (decision 17, left for this unit). Weighed: (a) its own element
+     laid in the stack where it is drawn (`overlays.open`, `kind: "menu"`, `oneOpen`, `keeps`, `opener` and `returnFocus`
+     its ⋯, `focusBackOnPress` so a press in the popup, whose buttons take no focus, leaves it in the popup), its look
+     and placing its own, as Silverware Toolbar's popup (decisions 23, 24); the stack takes the element out as it closes,
+     so it is put back hidden in its row; closed as the focus leaves it and as its row is drawn anew (the stack would keep
+     an element gone); (b) `overlays.menu`: the shared menu's markup, its look and baselines changed (a theme may select
+     `.swd-files-menu`). **(a)**. What changes: in the peek a press beside it closes it alone (the stack tells the top
+     one), where the peek closed with it; Tab past its last item or Shift+Tab to its ⋯ closes it; opening it closes
+     another plugin's menu open (one open across plugins); its own Esc and press handling gone.
+  38. The peek's `NOT_BESIDE` (unit 8's text: it "keeps the host's own elements alone"). The stack already sets apart, before
+     it tells the peek: SilverBullet's modal box and notifications (its binding's `ownsNode`, the selector of
+     `ModuleHost.overPage`), `dialog` elements, every other overlay (only the top one hears a press: the core's dialogs,
+     the toolbar's popup and panel, Assets' enlarged view), and a companion where the focus is in a field inside the peek
+     (decisions 18, 19). Weighed: (a) `NOT_BESIDE` and `overPage` gone, the stack's rule alone; (b) `overPage` kept as
+     `NOT_BESIDE`'s one part: a copy of the binding's selector, read after the stack decided. **(a)**. What changes: a
+     press on a companion (Silverware Toolbar's bar) with the focus not in a field inside the peek (its name, a property's
+     field, nothing) now closes the peek, as it closes any overlay no field opened (decision 18); the bar shows by a
+     selection in a field or the page's text, so only a bar shown always meets it, then acting on the page.
+  39. What was left so the frames' merge (63b552c4) reverts alone (unit 6): `ModuleHost.editorArea`, `onEditorAreaChanged`,
+     `editorAreaHost`, `markSidePanel`, and the peek's own `keyKept` on `.swd-peek-scroll` (`ModuleHost.keyKept`, told
+     once beside the stack's). Weighed: (a) removed now, each part in a commit of its own (d0977d2c, 4a4526dc, 5169a008),
+     a revert of the merge then reverting those first; (b) left until the user confirms the merge (checkpoint B) or step
+     11. **(a)**: the unit's text and *Own ways found* hand them here, and the revert is still a few commits.
+     `ActionContext.sheetArea` (shared/assets.ts) and `AssetHost.sheetArea` kept: Silverware Assets' API to another
+     plugin's action (decision 25), public; no plugin of ours reads it now (for the user).
+  40. A grid cell's grip's menu left open as its grid is drawn anew (unit 3's review, left here to weigh with the
+     companions). Weighed: (a) as it is: `cellAction` finds the grid again after the cells' writes, no scenario shows a
+     wrong write, and a phone's tap on the grip of the cell edited draws the grid anew on purpose as the menu opens;
+     (b) closed as its grip leaves the page (the core's menu's `follows`): closes the menu that tap just opened; (c) the
+     grid drawn keeping the grip's element: a change of Silverware Layout's drawing beyond this unit. **(a)**, for step
+     11 to look at again; nothing of it is a companion (the grip's menu is the cell's by its anchor, rule (d)).
 - **For the user at the end (unit 6)**, user-visible texts not changed:
   - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
     "(on a phone, a window 600 px wide at most, over the whole window)".
@@ -2824,6 +2905,12 @@ Editor 3). The rest of the plan leans on this step.
     shows a line in the accent's color while pointed at or focused; `tabindex` and `data-item` are on `.swd-peek-scroll`,
     and the peek has no `aria-modal`." Silverware Assets' changelog: "The side panel's text is in the interface's font,
     and on a phone it covers the whole window, without an edge."
+  - (unit 8) `ActionContext.sheetArea` (shared/assets.ts) and `AssetHost.sheetArea`: no plugin of ours reads them since
+    unit 6; they are Silverware Assets' API to another plugin's action, so removing them is the user's call (decision 39).
+  - (unit 8) A revert of the frames' merge (63b552c4), if wanted, now takes d0977d2c, 4a4526dc and 5169a008 back first
+    (decision 39).
+  - (unit 8) The peek now closes on a press on Silverware Toolbar's bar where the focus is not in a field inside it
+    (decision 38): met only with the bar shown always.
   - Retry loops of their own (a click retried within `expect(async () => …).toPass(…)` while Silverware Editor's
     CodeMirror loads, which it does when the browser is idle: a field opened before is a plain text area), older than
     this work, to replace by one wait for what really makes the first click land, `editorLoaded(page)`

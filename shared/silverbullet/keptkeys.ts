@@ -16,9 +16,11 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 // CodeMirror's editing, which SilverBullet lists as its commands too (on arrows, Enter, Backspace): a field's own
 const EDITING = /^Editor: /;
 // What a browser's own text field does by itself with a key and a modifier, by the platform's keys: on a Mac, Option
-// with an arrow, Backspace or Delete (a word moved over or taken out) or with a key typing a sign (Option+e, Option+2),
-// Cmd with an arrow or Backspace (a line's end) and with a letter (all selected, copied, cut, pasted, undone), Ctrl with
-// the Emacs letters of its text fields (a line's start and end, a line taken out, a character moved over); elsewhere Ctrl
+// with an arrow, Backspace or Delete (a word moved over or taken out) or with a key typing a sign (Option+2) or starting
+// one (Option+e, a dead key: an accent), Cmd with an arrow or Backspace (a line's end) and with a letter (all selected,
+// copied, cut, pasted, undone), Ctrl with the Emacs letters of its text fields (a line's start and end, a line taken out
+// or put back, a character moved over, a line opened, a page down), with Shift those moving the caret selecting as they
+// go (a, e, b, f, n, p); elsewhere Ctrl
 // with an arrow, Home, End, Backspace, Delete or Insert (copied) and with a letter (Ctrl+Y done again too). Shift held
 // with a letter only for what it does then: Z done again, and V off a Mac pasted plain. It works there, so it is never
 // told (Alt with an arrow off a Mac is the browser's Back or Forward, no text field's: told where it is a command of
@@ -27,7 +29,8 @@ const MAC_OPTION_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp"
 const MAC_CMD_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace"];
 const MAC_LETTERS: readonly string[] = ["a", "c", "v", "x", "z"];
 const MAC_SHIFT_LETTERS: readonly string[] = ["z"];
-const MAC_CTRL_LETTERS: readonly string[] = ["a", "e", "k", "d", "h", "f", "b", "n", "p", "t", "y"];
+const MAC_CTRL_LETTERS: readonly string[] = ["a", "e", "k", "d", "h", "f", "b", "n", "p", "t", "y", "o", "v"];
+const MAC_CTRL_SHIFT_LETTERS: readonly string[] = ["a", "e", "b", "f", "n", "p"];
 const CTRL_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Backspace", "Delete", "Insert"];
 const CTRL_LETTERS: readonly string[] = ["a", "c", "v", "x", "z", "y"];
 const CTRL_SHIFT_LETTERS: readonly string[] = ["z", "v"];
@@ -44,9 +47,9 @@ export function textFieldKey(event: KeyboardEvent): boolean {
   const letter = (plain: readonly string[], shifted: readonly string[]) => (event.shiftKey ? shifted : plain).includes(name);
   const only = (ctrl: boolean, alt: boolean, meta: boolean) => event.ctrlKey === ctrl && event.altKey === alt && event.metaKey === meta;
   if (isMac()) {
-    if (only(false, true, false)) return MAC_OPTION_KEYS.includes(event.key) || [...event.key].length === 1;
+    if (only(false, true, false)) return MAC_OPTION_KEYS.includes(event.key) || event.key === "Dead" || [...event.key].length === 1;
     if (only(false, false, true)) return MAC_CMD_KEYS.includes(event.key) || letter(MAC_LETTERS, MAC_SHIFT_LETTERS);
-    if (only(true, false, false)) return letter(MAC_CTRL_LETTERS, []);
+    if (only(true, false, false)) return letter(MAC_CTRL_LETTERS, MAC_CTRL_SHIFT_LETTERS);
     return false;
   }
   if (only(true, false, false)) return CTRL_KEYS.includes(event.key) || letter(CTRL_LETTERS, CTRL_SHIFT_LETTERS);

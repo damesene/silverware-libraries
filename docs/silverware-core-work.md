@@ -2375,14 +2375,23 @@ Editor 3). The rest of the plan leans on this step.
      three Esc scenarios `--repeat-each 10` 30 passed (12:59 to 13:01), the same folders 605 passed, 32 skipped, none
      failed or flaky (13:01 to 13:40), `test:ui` whole 343 passed (13:40 to 13:44); `verify` 3617 passed.
      Its third review's fixes (2026-12-03), ac7339b6: what an overlay keeps no longer makes it the focused field's
-     (decision 31, its end); a text field's keys by the platform's and a letter by its key code, Shift+Insert and
-     Ctrl+Insert off a Mac (decision 33); one predicate of a browser's own text field (shared/keys.ts `isTextField`, the
+     (decision 31, its end); a text field's keys by the platform's and a letter by its key code, Ctrl+Insert off a Mac
+     (decision 33; Shift+Insert, also named then, was never looked up, dropped by the fourth review); one predicate of a browser's own text field (shared/keys.ts `isTextField`, the
      stack's and keptkeys.ts'); the stack's comment on an overlay opened with no opener of its own; unit tests (a menu's
      shape, its anchor holding the field, opener and kept; the text keys on a Mac and off it, a non-Latin layout, a box
      ticked and an editable element still told). Runs (CET, 2026-12-03): `verify` 3619 passed; the three Esc scenarios
      `--repeat-each 10` 30 passed (13:51 to 13:55); `test:ui:sb` of silverware-core, cross-plugin, -toolbar, -layout,
      -database, -assets 605 passed, 32 skipped, none failed or flaky (13:55 to 14:36); `test:ui` whole 343 passed (13:51
      to 13:59).
+     Its fourth review's fixes (2026-12-03): a1d8f3e8, an overlay opened at a companion of an editor or from its field's
+     editor's host is the focused field's (decision 31, its end; a unit test with a field in a shadow root, which failed
+     without it; a case pinning that an overlay opened elsewhere keeping what holds the field is not); a scenario
+     (silverware-assets/ui-tests/assets.spec.ts: an image's handle menu in a grid's cell edited, Esc closes the menu
+     alone, the next leaves the cell; it passes without the fix too, the menu taking the focus as it opens). 0e58a8bf,
+     the text field's keys (decision 33, its fourth review's lines). Runs (CET, 2026-12-03): `verify` 3620 passed; the
+     scenario `--repeat-each 10` 10 passed (14:48 to 14:49); `test:ui:sb` of silverware-core, cross-plugin, -toolbar,
+     -layout, -database, -assets 606 passed, 32 skipped, none failed or flaky (14:49 to 15:32); `test:ui` whole 343
+     passed (14:48 to 14:55).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2714,7 +2723,13 @@ Editor 3). The rest of the plan leans on this step.
      their own: one rule for any field's overlay (a table's cell with a menu over it alike). Its third review: what it
      `keeps` no longer counts (the core's menus keep their anchor, which may hold a field, so one opened from around a
      field took Esc from it, where its opener alone left it to the field; no overlay needs it: Turn into's list, the
-     toolbar's popup and panel are opened with the field focused, their opener the field). An overlay opened with no
+     toolbar's popup and the bar's panel are opened with the field focused, their opener the field; a panel opened from
+     the popup has the popup's search for its opener, in the stack, and so the field the popup was opened from). Its
+     fourth review: an overlay opened at a companion of an editor (Silverware Layout's handle's menu at its box in a
+     grid's cell, the box marked a companion of the cell's field) or from the field's editor's host (its content drawn
+     anew keeps the host) is the field's too, as `fieldsOwn` reads a companion; the core's menus take the focus as they
+     open and close as it goes into the field, so the handle's menu itself never met it (its scenario pins the outcome,
+     the unit test the rule). An overlay opened with no
      opener of its own takes what had the focus as its opener, so one a script opens while a field merely has the focus
      counts as that field's (written in stack.ts).
   32. SilverBullet's shortcuts pressed in an overlay (its review: Silverware Assets' side panel and enlarged view on the
@@ -2728,10 +2743,14 @@ Editor 3). The rest of the plan leans on this step.
      input, a word moved over or taken out, a line's end, select all, copy, cut, paste, undo, redo prevent nothing, so
      one that is also a command of SilverBullet's was told though it worked). By the platform's keys (its third review):
      on a Mac Option with an arrow, Backspace or Delete, Cmd with an arrow or Backspace and with a, c, v, x, z; elsewhere
-     Ctrl with an arrow, Home, End, Backspace, Delete or Insert and with a, c, v, x, z, y, and Shift+Insert; a letter by
-     its key code too, as `keyMatches` takes it (Ctrl+ф on a Russian layout); Alt with an arrow off a Mac is the
-     browser's Back or Forward, so Navigate: Back on Alt-ArrowLeft is still told there. Left as they are: a read-only
-     field's keys and a date's or a time's input (counted as text fields). Which element is a browser's own text field is
+     Ctrl with an arrow, Home, End, Backspace, Delete or Insert and with a, c, v, x, z, y; a letter by its key code where
+     the key typed is no Latin letter, as `keyMatches` takes it (Ctrl+ф on a Russian layout; Dvorak with Cmd as QWERTY
+     types the letter itself); Alt with an arrow off a Mac is the browser's Back or Forward, so Navigate: Back on
+     Alt-ArrowLeft is still told there. Its fourth review: Shift with a letter only where it does something (Z done
+     again; V off a Mac, pasted plain), Ctrl/Cmd+Shift+A told; on a Mac Option with a key typing a sign and Ctrl's Emacs
+     letters of a text field (a, e, k, d, h, f, b, n, p, t, y) covered; Shift+Insert dropped (a key with no Ctrl, Alt or
+     Cmd is never looked up). Left as they are: a read-only field's keys and a date's or a time's input (counted as text
+     fields). Which element is a browser's own text field is
      one predicate, shared/keys.ts' `isTextField`, the stack's fields and keptkeys.ts alike. Weighed: (a) keptkeys.ts leaves such keys alone where the key was typed in an input of text
      or a text area (every surface telling through it, the stack too); (b) the stack alone skipping them: the peek's and
      the readers' own calls would still tell them; (c) the fields preventing what they do: a browser's own editing cannot

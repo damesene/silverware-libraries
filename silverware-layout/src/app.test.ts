@@ -6,7 +6,7 @@ import { LayoutApp, type LayoutStore } from "./app.ts";
 import { Registry } from "./core/registry.ts";
 import type { PageHost } from "./host/page.ts";
 import { DEFAULT_GUIDES, type Settings, type TextAlign } from "./model/settings.ts";
-import { markSidePanel } from "../../shared/sidepanel.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../shared/sidepanel.ts";
 import { type Width } from "./model/width.ts";
 import { page as pageGeometry } from "silverware-core";
 
@@ -107,7 +107,7 @@ describe("Silverware Layout's app over a page of no host's", () => {
     expect(aligned()).toBe("center");
     expect(root.style.getPropertyValue("--swl-text-shift")).toBe("0px");
     const panel = document.createElement("aside");
-    markSidePanel(panel, true);
+    panel.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
     document.body.append(panel);
     await vi.waitFor(() => expect(aligned()).toBe("left"));
     // A page of its own at the left, or centred: as it says, the panel open or not

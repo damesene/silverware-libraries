@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markOverWindow, OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
-import { markSidePanel, SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
 import { ENDED_MS, watchMark } from "./marks.ts";
 
 // Fake timers: the watcher's moment (ENDED_MS) passes as the test moves it, not as a loaded machine lets a real wait end
@@ -70,7 +70,7 @@ describe("A mark's watcher: what is shown over the whole window", () => {
 
 const panel = () => {
   const element = document.createElement("aside");
-  markSidePanel(element, true);
+  element.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
   return element;
 };
 

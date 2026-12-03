@@ -30,7 +30,7 @@ describe("a document's reader", () => {
     expect(inPage.zoom).toBe(1);
   });
 
-  it("keeps a press and a key in it its own: the editor around it moves no cursor, shows no markdown", () => {
+  it("keeps a press and a key in it its own (the editor around it moves no cursor, shows no markdown), Esc going on", () => {
     const shell = readerShell(document, { base: "swz" }, { name: "a.docx", height: 480 });
     const holder = document.createElement("div");
     const outside = vi.fn();
@@ -40,5 +40,8 @@ describe("a document's reader", () => {
     shell.scroller.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     shell.scroller.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     expect(outside).not.toHaveBeenCalled();
+    // (But Esc: the overlay it lies in closes by it)
+    shell.scroller.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(outside).toHaveBeenCalledTimes(1);
   });
 });

@@ -61,10 +61,11 @@ export function readerShell(
   // (Its height as the content's scale makes it: shared/contentscale.ts)
   if (options.height !== undefined) root.style.height = scaledPx(Math.round(options.height));
   else root.classList.add(`${p}-fills`);
-  // (Presses and keys in the reader its own: the editor around it moves no cursor, shows no markdown)
+  // (Presses and keys in the reader its own: the editor around it moves no cursor, shows no markdown. Esc goes on: the
+  // overlay it lies in closes by it, Silverware Core's side panel or a file enlarged, as their element hears it)
   for (const type of ["mousedown", "pointerdown"]) root.addEventListener(type, (event) => event.stopPropagation());
   root.addEventListener("keydown", (event) => {
-    event.stopPropagation();
+    if (event.key !== "Escape") event.stopPropagation();
     options.keyKept?.(event);
   });
   let zoom = 1;

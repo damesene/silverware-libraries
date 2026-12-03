@@ -8,8 +8,7 @@ import { sampleLook } from "../../../../shared/editorlook.ts";
 import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
 import { CONTENT_SCALE } from "../../../../shared/contentscale.ts";
 import type { IndexChange, Platform } from "../../../../shared/platform.ts";
-import { type Host, page } from "silverware-core";
-import type { ModuleHost } from "../../core/module.ts";
+import type { Host } from "silverware-core";
 import { PAGE_KEYS, pageDates, referablePages, tasksOfPages } from "./pages.ts";
 import { settledIndex } from "./settledindex.ts";
 
@@ -69,17 +68,6 @@ export function databasePlatform(host: Host, bridge: () => Bridge): Platform {
     },
     settings: host.settingsIn(OWN_MARKER),
   };
-}
-
-/**
- * SilverBullet's editor's area, where the peek goes, as the modules ask for it: Silverware Core's page geometry
- * (`page.editor`, the one watcher of `#sb-editor` for every plugin; Silverware Assets' side panel reads it alike). Its
- * rect none without the core's binding (the window then); its listener told as the area may have changed, at most once
- * a frame, not as the watch starts
- */
-export function editorAreaHost(): Pick<ModuleHost, "editorArea" | "onEditorAreaChanged"> {
-  const area = page.editor.sheetArea();
-  return { editorArea: () => area.rect(), onEditorAreaChanged: (listener) => area.watch(listener) };
 }
 
 /**

@@ -111,12 +111,6 @@ export type ModuleHost = DocumentsHost & MentionsHost & MediaHost & {
   documentHref?(item: Item): string | undefined;
   /** A conflict the core gave back shown in its dialog (each document's lines, Write mine, Keep theirs); `done` told once the dialog is done with it, written or not (its `written()`) */
   showConflict?(conflict: ItemConflict, done: () => void): void;
-  /** The host's own elements laid over the page (a selector: its dialog, its notifications): a press there is not beside a panel; none: only the page's own dialogs */
-  readonly overPage?: string;
-  /** The editor's area on screen, where a panel beside the document goes (undefined: the window); what the host keeps in it for its own (a toolbar docked at its top) left out */
-  editorArea(): DOMRect | undefined;
-  /** `listener` told as the editor's area changes (a toolbar docked over it or gone, a sidebar opened); its end given back. None: the window's resize alone */
-  onEditorAreaChanged?(listener: () => void): () => void;
   /** How the page's text looks (CSS properties: its font, size, line height, color), for what a module shows beside it; none: the style page's */
   editorLook?(): Readonly<Record<string, string>> | undefined;
   /** A key a panel of a module's kept from the page (it stops every key), told where it is a shortcut of the host's that does nothing there (none: nothing told) */

@@ -39,7 +39,6 @@ async function setup(on = true) {
       body: async () => undefined,
       openDocument: async () => {},
       ...documentsHost(undefined, DOCUMENT, ui),
-      editorArea: () => undefined,
       onChanged: () => () => {},
       onDocumentOpened: () => () => {},
       refreshPlaces: () => {},

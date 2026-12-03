@@ -3,7 +3,7 @@ import { editorsOf } from "../../../../shared/editor.ts";
 import { iconsOf } from "../../../../shared/icons.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCore } from "../../core/core.ts";
-import { type ModuleHost, Modules } from "../../core/module.ts";
+import { Modules } from "../../core/module.ts";
 import { DatabasePlace, VIEW_KEY } from "../../core/place.ts";
 import { ViewRegistry } from "../../core/views.ts";
 import { TypeRegistry } from "../../domain/types/registry.ts";
@@ -14,7 +14,6 @@ import { BUILT_IN_VIEWS } from "../../views/builtin/index.ts";
 import { PROPERTIES_MODULE } from "../properties/index.ts";
 import { PEEK_MODULE } from "./index.ts";
 import { CLICK_WAIT_MS } from "./panel.ts";
-import { editorAreaHost } from "../../host/silverbullet/platform.ts";
 import { providePage } from "../../../../silverware-core/src/page.ts";
 import { editorAreaOf } from "../../../../silverware-core/src/host/silverbullet/editorarea.ts";
 import { stack } from "../../../../silverware-core/src/ui/stack.ts";
@@ -29,7 +28,7 @@ const TASKS: Database = {
   ],
 };
 
-async function setup(answer = true, withProperties = false, configured: Record<string, unknown> = {}, viewState: Record<string, unknown> = {}, area: Pick<ModuleHost, "editorArea" | "onEditorAreaChanged"> = { editorArea: () => undefined }) {
+async function setup(answer = true, withProperties = false, configured: Record<string, unknown> = {}, viewState: Record<string, unknown> = {}) {
   const saved: Record<string, unknown>[] = [];
   const store = new MemoryStore([{ database: TASKS, items: [{ name: "Fix login", values: { status: "Todo", estimate: 3 }, rank: "a0", body: "Steps" }, { name: "Write docs", values: {}, rank: "a1" }] }]);
   const types = new TypeRegistry();
@@ -70,7 +69,6 @@ async function setup(answer = true, withProperties = false, configured: Record<s
       openByName: async (name) => void opened.push(name),
       validateDocumentName: () => undefined,
       noun: { one: "page", many: "pages" },
-      ...area,
       onChanged: (listener) => store.onChanged((one) => listener(one.database)),
       onDocumentOpened: (listener) => {
         openedListeners.add(listener);
@@ -871,7 +869,7 @@ describe("the peek's place", () => {
     };
     providePage({ editorArea: { rect: side.rect, watch } });
     const box = editor(new DOMRect(200, 50, 1000, 700));
-    const { q, peek } = await setup(true, false, {}, {}, editorAreaHost());
+    const { q, peek } = await setup();
     await peek("Fix login");
     // (Inside the editor's padding: its bottom 40px left out)
     expect(placed()).toEqual(["50px", "400px", "660px", "600px", "1000px"]);
@@ -890,7 +888,7 @@ describe("the peek's place", () => {
   it("is over the window's right without the core's binding (a test, the playground), the editor there or not", async () => {
     Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true });
     editor(new DOMRect(200, 50, 1000, 700));
-    const { peek } = await setup(true, false, {}, {}, editorAreaHost());
+    const { peek } = await setup();
     await peek("Fix login");
     expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", "1600px"]);
     document.documentElement.style.setProperty("--swd-test", "1");

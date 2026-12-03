@@ -145,8 +145,6 @@ function start(): void {
       ...documentsHost(PAGES, core.noun, ui),
       ...mentionsHost(EDITOR, ui),
       media: mediaHost(MEDIA, store, ui, document),
-      // (The playground's page has no editor apart: the window)
-      editorArea: () => undefined,
       onChanged: (listener) => store.onChanged((change) => listener(change.database)),
       // (The playground's page is never left)
       onDocumentOpened: () => () => {},

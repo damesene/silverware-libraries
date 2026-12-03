@@ -116,9 +116,9 @@ function byFinger(doc: Document): boolean {
 
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
-  // (The one open closed where it is on top, any plugin's, a popup of its own laid as one of them too: one under what it
-  // opened, a dialog, stays with it, the one open again as this one closes)
-  stack.closeOneOpen();
+  // (The one open closed where it is on top, any plugin's, a popup of its own laid as one of them too, but where this one
+  // opens from inside it: one under what it opened, a dialog, stays with it, the one open again as this one closes)
+  stack.closeOneOpen(isElement(options.at) ? options.at : undefined);
   // (Read after that one closed: it may have given the one under its dialog back)
   const previous = openMenu?.isOpen ? openMenu : undefined;
   const { look } = options;

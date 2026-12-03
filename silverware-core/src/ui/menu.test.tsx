@@ -127,6 +127,18 @@ describe("the core's menus", () => {
     expect([first.isOpen, second.isOpen, first.element.isConnected]).toEqual([false, true, false]);
   });
 
+  it("close a popup of a plugin's own laid as one of them (`oneOpen`) as they open, but one they open from inside", () => {
+    const popup = document.createElement("div");
+    const inside = popup.appendChild(document.createElement("button"));
+    boxed(inside, { left: 300, top: 100, width: 24, height: 20 });
+    const laid = stack.open(popup, { kind: "menu", oneOpen: true });
+    const within = menu([menuItem({ label: "A", run: () => {} })], { at: inside });
+    expect([laid.isOpen, within.isOpen]).toEqual([true, true]);
+    within.close();
+    const elsewhere = menu([menuItem({ label: "B", run: () => {} })]);
+    expect([laid.isOpen, elsewhere.isOpen]).toEqual([false, true]);
+  });
+
   it("close by Esc wherever the focus is, a press beside, their ×; not by a press on what opened them", () => {
     const page = document.body.appendChild(document.createElement("input"));
     const esc = menu([menuItem({ label: "A", run: () => {} })]);

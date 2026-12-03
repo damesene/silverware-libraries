@@ -508,6 +508,25 @@ describe("the overlays' stack", () => {
     expect(stack.origin(loose.field)).toBeUndefined();
   });
 
+  it("closes one asking it as a finger's press beside ends at its click, a mouse's as it begins, where it asks for a finger's alone; a finger's scroll beside closes nothing", () => {
+    const page = document.body.appendChild(document.createElement("p"));
+    const down = (pointerType: string, pointerId: number) => page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, pointerType, pointerId, button: 0 }));
+    const one = overlay({ kind: "menu", besideOnRelease: "touch" });
+    down("touch", 7);
+    expect(one.isOpen).toBe(true);
+    // (Given up: a scroll)
+    page.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 7 }));
+    expect(one.isOpen).toBe(true);
+    down("touch", 8);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8, button: 0 }));
+    expect(one.isOpen).toBe(true);
+    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(one.isOpen).toBe(false);
+    const two = overlay({ kind: "menu", besideOnRelease: "touch" });
+    down("mouse", 1);
+    expect(two.isOpen).toBe(false);
+  });
+
   it("keeps one menu open across plugins: one asking it closes the top one asking it too, before the focus is read; not one under another, nor one it is laid in, nor one not asking", () => {
     const field = document.body.appendChild(document.createElement("input"));
     field.focus();

@@ -254,18 +254,24 @@ function fieldOutside(doc: Document): Element | undefined {
 
 /**
  * Whether an Esc goes first to the field outside the stack the focus is in, before the top overlay asking Esc from
- * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it); one
- * opened from what holds the field (the page's editor a table's cell is drawn in, a menu's anchor around a field) is
- * not, whatever it keeps. An overlay opened with no opener of its own takes what had the focus as its opener, so one a
+ * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it or its
+ * editor's host, or from a companion of an editor: a handle's menu at its box in a grid's cell); one opened from what
+ * holds the field (the page's editor a table's cell is drawn in, a menu's anchor around a field) is not, whatever it
+ * keeps. An overlay opened with no opener of its own takes what had the focus as its opener, so one a
  * script opens while a field merely has the focus counts as that field's
  */
 function fieldFirst(entry: Entry, doc: Document): boolean {
   const field = fieldOutside(doc);
   if (!field) return false;
   const from = firstOpener(entry);
-  // (Opened from within the field itself: one opened from what holds it, the page's editor around a table's cell, is not
-  // the field's)
-  return !from || !composedContains(field, from);
+  const element = from ? elementOf(from) : undefined;
+  if (!element) return true;
+  // Opened from within the field itself, by its editor's host (an editor in a shadow root: its content drawn anew keeps
+  // the host), or from a companion of an editor (a handle's box in a grid's cell, a toolbar's bar): the field's own. One
+  // opened from what holds the field (the page's editor around a table's cell) is not
+  const root = field.getRootNode();
+  const holder = root instanceof ShadowRoot ? root.host : field;
+  return !(composedContains(holder, element) || !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`));
 }
 
 /** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */

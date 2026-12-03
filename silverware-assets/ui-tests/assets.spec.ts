@@ -539,6 +539,35 @@ test("an image in a grid's cell being edited: its handle inside it, dragged to a
   await expect.poll(() => space.saved("Page")).toContain(`![[${space.folder}/photo.png|Photo|100%|{ align: right }]]`);
 });
 
+test("an image's handle menu in a grid's cell being edited: Esc closes the menu alone, the cell still edited; the next Esc leaves it", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\n${grid(`Text\n\n![[${space.folder}/photo.png|Photo|100]]`, "Right")}` }, "Page", { "photo.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await expect(async () => {
+    if (await field.count()) await page.keyboard.press("Escape");
+    await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const frame = field.locator(".swe-embed [data-swa-type='image']");
+  const box = (await frame.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const bar = page.locator(".swl-handle-bar");
+  await expect(bar).toBeVisible();
+  const grip = (await bar.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2, { steps: 4 });
+  await page.mouse.down();
+  await page.mouse.up();
+  const menu = page.locator(".swl-popup");
+  await expect(menu).toBeVisible();
+  // (The menu takes the focus as it opens, the core's menus all do, so its Esc is its own: this pins the outcome; the
+  // stack's rule for an overlay opened at a companion while the cell keeps the focus is its unit test's)
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(field.locator(".cm-content")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+});
+
 test("Clean up previews takes away the previews kept of files gone and of versions gone", async ({ page, space }) => {
   // (Written before the page is opened: SilverBullet lists the files it knows as it starts, as it knows those it writes)
   await space.writeKept("gone.pdf.1731600000000-4.webp", "kept");

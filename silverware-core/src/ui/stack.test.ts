@@ -155,16 +155,43 @@ describe("the overlays' stack", () => {
     const anchored = overlay({ kind: "menu", escapeAnywhere: true, opener: bar, keeps: [bar] });
     key(cell, "Escape");
     expect([anchored.isOpen, leaves.mock.calls.length]).toEqual([false, 1]);
+    // (One opened elsewhere keeping what holds the field: the field's first, what it keeps not counted)
+    const keeping = overlay({ kind: "menu", escapeAnywhere: true, opener: document.body.appendChild(document.createElement("button")), keeps: [bar] });
+    cell.focus();
+    key(cell, "Escape");
+    expect([keeping.isOpen, leaves.mock.calls.length]).toEqual([false, 2]);
     // (One opened from what holds the field, a page's editor a cell is drawn in: the field's first)
     const holder = overlay({ kind: "menu", escapeAnywhere: true, opener: bar });
     cell.focus();
     key(cell, "Escape");
-    expect([holder.isOpen, leaves.mock.calls.length]).toEqual([false, 2]);
+    expect([holder.isOpen, leaves.mock.calls.length]).toEqual([false, 3]);
     // (One opened from elsewhere: the field's first)
     const other = overlay({ kind: "menu", escapeAnywhere: true, opener: document.body.appendChild(document.createElement("button")) });
     cell.focus();
     key(cell, "Escape");
-    expect([other.isOpen, leaves.mock.calls.length]).toEqual([false, 3]);
+    expect([other.isOpen, leaves.mock.calls.length]).toEqual([false, 4]);
+  });
+
+  it("gives an Esc to an overlay opened at a companion of an editor (a handle's box) or from its field's host, the focus in a field in a shadow root", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const shadow = host.attachShadow({ mode: "open" });
+    const content = Object.assign(document.createElement("div"), { contentEditable: "true", tabIndex: 0 });
+    shadow.append(content);
+    const leaves = vi.fn();
+    content.addEventListener("keydown", (event) => event.key === "Escape" && leaves());
+    // (jsdom has no isContentEditable: the element taken as editable as a browser takes it)
+    Object.defineProperty(content, "isContentEditable", { value: true });
+    const box = document.body.appendChild(document.createElement("div"));
+    box.setAttribute(COMPANION_ATTRIBUTE, "");
+    content.focus();
+    const menu = overlay({ kind: "menu", escapeAnywhere: true, opener: box, keeps: [box] });
+    key(content, "Escape");
+    expect([menu.isOpen, leaves.mock.calls.length]).toEqual([false, 0]);
+    // (From the field's host: an editor's content drawn anew keeps it)
+    content.focus();
+    const fromHost = overlay({ kind: "menu", escapeAnywhere: true, opener: host });
+    key(content, "Escape");
+    expect([fromHost.isOpen, leaves.mock.calls.length]).toEqual([false, 0]);
   });
 
   it("tells a key kept in an overlay to the host's side (told once whichever surface tells it: shared/silverbullet/keptkeys.ts)", () => {

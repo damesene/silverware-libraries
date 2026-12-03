@@ -2026,7 +2026,7 @@ Editor 3). The rest of the plan leans on this step.
      (SilverBullet's own "Plug index not found while attempting to invoke mq.getQueueStats" at its start; unit 4's run) and
      silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
      4's run), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
-     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292, :288 and the new :221 (alike, a first tap's caret; unit 5's runs), database.spec.ts:1091 (a peek's Esc after its color palette not closing it; unit 5's review runs, twice) and the unit test history.test.ts' row added at a table's end under a concurrent `test:ui:sb` (unit 5).
+     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292, :288 and the new :221 (alike, a first tap's caret; unit 5's runs) and the unit test history.test.ts' row added at a table's end under a concurrent `test:ui:sb` (unit 5).
      **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
      mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
      user's call).
@@ -2303,10 +2303,14 @@ Editor 3). The rest of the plan leans on this step.
      shows; the content's field 476 px high, was 486); on a phone (`peek-phone-dark/-light`) the peek over the whole
      window (top 0, 839 px, was 56 and 783: decision 30), so the pointer left where the item was pressed lies over
      + Add a property, not the name (their hover's colors swapped), and the icon's and color's popovers opened from it
-     56 px higher (`iconPopover-phone-*`, `colorPopover-phone-*`, 145 to 89). Checked: database.spec.ts:1091 (Esc
-     after the color palette closing the peek, in *Open for unit 9*) passed 10 of 10 (08:58 to 09:00 CET): the peek's
-     Esc is the stack's now, from anywhere (where the focus lies after the palette, at nothing, the peek's element never
-     heard it), so it may be off that list; the toolbar over the peek (cross-plugin stacking.spec.ts:115, Esc hides
+     56 px higher (`iconPopover-phone-*`, `colorPopover-phone-*`, 145 to 89). The merge (63b552c4) and its baselines
+     (2f01e946) change Silverware Assets' side panel on a phone too (the template's phone rule: no edge, no shadow, no
+     grip), not the peek's alone. What else changes (its review): a press on the page no longer closes the peek while
+     another overlay lies over it (Silverware Assets' side panel, a menu): the stack tells only the top one of a press
+     beside it, where the peek's own listener of the document heard every press. Checked: database.spec.ts:1091 (Esc
+     after the color palette closing the peek, was in *Open for unit 9*) passed 10 of 10 (08:58 to 09:00 CET): the
+     peek's Esc is the stack's now, from anywhere (where the focus lies after the palette, at nothing, the peek's element
+     never heard it), so it is taken off that list (its review); the toolbar over the peek (cross-plugin stacking.spec.ts:115, Esc hides
      the bar, the next closes the peek; :132, a press on the toolbar with the focus in the peek's content leaves it
      open: the stack's companion rule keeps it from the peek's `closesBeside`, its own `NOT_BESIDE` still kept for
      unit 8) 10 of 10 each; Assets' and Database's touch scenarios in the runs below. Runs (CET, 2026-12-03):
@@ -2320,7 +2324,32 @@ Editor 3). The rest of the plan leans on this step.
      1 flaky (08:45 to 08:58); the repeats above. The suites whole: `test:ui` 343 passed, none failed or flaky (09:00 to
      09:09); `test:ui:sb` 1017 passed, 34 skipped, none failed, 3 flaky, each the network changing under the run
      (Database's baselines/dialogs.spec.ts:198 the view menu in the dark theme on a desktop, Table's widths.spec.ts:37,
-     Toolbar's toolbar.spec.ts:219) (09:00 to 10:10). Not reviewed yet by a fresh agent (the coordinator's).
+     Toolbar's toolbar.spec.ts:219) (09:00 to 10:10).
+     Its review's fixes (2026-12-03): an Esc from anywhere (a side panel's, a menu's) is left first to a field of ours
+     outside the stack where the focus is (a table's cell edited, a grid's cell's field, a lifted editor: an editable
+     element in no overlay, not the host's page's editor, which the binding tells by its surfaces' side), the top one
+     closed by it only where that field leaves it (as it reaches the window); before, the stack took it at the window's
+     capture, the cell's editing never ended (decision 31 updated). A shortcut of SilverBullet's pressed in any overlay
+     is said to do nothing there, by the stack (the binding's `keyKept`, shared/silverbullet/keptkeys.ts of the host's
+     commands), told once whichever surface tells it (a mark on the event): Silverware Assets' side panel and enlarged
+     view, which kept every key silently, the peek's whole frame (its grip too), every dialog and menu (decision 32).
+     The core's side panel holds a width read under 320 px at 320 (it dropped it), and keeps the width shown as a drag
+     or a key ends (not one past the area's room, which holds the panel narrower); its `returnFocus: null` unit test
+     now proves the focus is not sent back. Scenarios: cross-plugin stacking.spec.ts (Assets' side panel open, a
+     table's cell edited, then a grid's cell: Esc ends the editing, the panel kept, the next Esc closes it; both failed
+     without the fix), Silverware Assets' and Database's stacking.spec.ts (Ctrl+K in the side panel, the file enlarged,
+     on the peek's grip: said so). Commits: 8425b615 (the width), 4fc69cbb (the Esc), ae740c6e (the keys kept),
+     3d364efe (the width kept as computed: the box's width counted its 1 px edge, so a panel reopened was 1 px wider each
+     time, assets.spec.ts:933; it also carries silverware-core/CLAUDE.md's lines of the Esc and the keys kept),
+     9640e780 (the toolbar's playground tells the stack its page's editor as the binding does, `silverBulletPage` of
+     `silverware-core/testing`: there CodeMirror's own Esc collapsed the selection under Turn into's list); none touches
+     what 63b552c4 changed, so it still reverts alone (the peek's own `keyKept` on `.swd-peek-scroll` stays, told once).
+     Runs (CET, 2026-12-03): the new scenarios `--repeat-each 10` 40 passed (10:29 to 10:31); the suites whole after
+     the Esc and the keys: `test:ui` 342 passed, 1 failed (the toolbar's stacking.spec.ts:35 on the playground, fixed by
+     9640e780) (10:32 to 10:36), `test:ui:sb` 1023 passed, 34 skipped, 1 failed (assets.spec.ts:933, fixed by 3d364efe),
+     none flaky (10:36 to 11:41); after the fixes: assets.spec.ts:933 `--repeat-each 5` 5 passed, `test:ui` of
+     silverware-toolbar 82 passed (11:43 to 11:44), `test:ui` whole 343 passed (11:49 to 11:53), the width scenarios of
+     Database and Assets on SilverBullet 13 passed (11:53 to 11:54).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2639,7 +2668,32 @@ Editor 3). The rest of the plan leans on this step.
   31. The peek's Esc from anywhere (the core's side panels', step 6's decision 17). It closed only by an Esc in it;
      now also from the page's editor or nothing (database.spec.ts:1091: after the color palette the focus was at
      nothing). Kept: the peek focuses itself as it opens, and the stack leaves the host's prompt and `dialog` elements
-     their own Esc.
+     their own Esc. Updated by its review: Esc from anywhere is left first to a field of ours outside the stack where the
+     focus is (decision 31's limit before: a table's cell edited beside Silverware Assets' side panel never ended by Esc,
+     the stack taking it at the window's capture). Weighed: (a) the stack leaves it to an editable element in no overlay
+     and not the host's page's editor (the binding tells which is the page's by its surfaces' side), closing the top one
+     only where that field leaves it unprevented to the window; (b) the stack asking the editing surfaces (src/surfaces.ts)
+     which field is focused: a table's cell's input is no surface, and the surfaces import the stack. **(a)**.
+  32. SilverBullet's shortcuts pressed in an overlay (its review: Silverware Assets' side panel and enlarged view on the
+     stack kept every key silently, the peek told them only in what it shows). Weighed: (a) the stack tells every key
+     kept in an overlay through its host's side (`keyKept`: the binding's shared/silverbullet/keptkeys.ts over the host's
+     commands and notifications), once whichever surface tells it (keptKeys marks the event: each bundle has its own
+     copy); (b) each plugin wiring keptkeys.ts on its overlays (Assets as the peek): the same in several places, dialogs
+     and menus left silent. **(a)**: one place for every overlay (every dialog and menu now says so too); the peek's
+     own call stays (63b552c4 reverts alone), told once.
+- **For the user at the end (unit 6)**, user-visible texts not changed:
+  - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
+    "(on a phone, a window 600 px wide at most, over the whole window)".
+  - The peek's Width setting's hint (silverware-database/src/modules/peek/index.ts:11), "at most most of the editor's
+    area" could read "at most the editor's area".
+  - Silverware Database's changelog, its breaking line at its release, drafted: "**Breaking:** the peek is Silverware
+    Core's side panel, as Silverware Assets' file panel is: a theme's rules for `.swd-peek-whole` no longer apply (on a
+    phone, a window 600 px wide at most, the peek covers the whole window); what the peek shows scrolls in
+    `.swd-peek-scroll`, which now has its padding, so rules for `.swd-peek`'s scrolling or padding move there; its edge's
+    color is `--button-border-color` (was `--swd-line`); its left edge (`.swd-peek-resize`) is placed over the edge and
+    shows a line in the accent's color while pointed at or focused; `tabindex` and `data-item` are on `.swd-peek-scroll`,
+    and the peek has no `aria-modal`." Silverware Assets' changelog: "The side panel's text is in the interface's font,
+    and on a phone it covers the whole window, without an edge."
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

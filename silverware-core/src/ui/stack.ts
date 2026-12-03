@@ -259,7 +259,6 @@ function listen(entry: () => Entry, element: HTMLElement, tab = true): () => voi
   };
 }
 
-
 /**
  * Whether a node is in what keeps itself apart from our overlays: a `dialog` element, the host's own, and (for a press,
  * not for Esc: a menu opened from a toolbar's bar closes by Esc there) a companion of an editor

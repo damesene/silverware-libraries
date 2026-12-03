@@ -1,6 +1,7 @@
-// A key event matched against a key by CodeMirror's names, and whether one is an input method's composition's (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
-// the same way, `Ctrl-k`, `Cmd-Shift-8`). Pure: shared/editor.ts (an editor's user's keys) and shared/silverbullet/keptkeys.ts
-// (SilverBullet's shortcuts a surface keeps) take it.
+// A key event matched against a key by CodeMirror's names (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
+// the same way, `Ctrl-k`, `Cmd-Shift-8`), and whether a key event is an input method's composition's. Pure:
+// shared/editor.ts (an editor's user's keys) and shared/silverbullet/keptkeys.ts (SilverBullet's shortcuts a surface
+// keeps) take the first; Silverware Core's stack and menu, shared/menu.ts and Silverware Toolbar the second.
 
 /**
  * Whether a key event belongs to an input method's composition (Enter or Esc ending it): the composition's, not a key

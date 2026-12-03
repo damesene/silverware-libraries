@@ -26,6 +26,7 @@ import { currentTable, type ExportedTable, exportedTable } from "../export/table
 import { type FormulasOffer } from "../formulas/offers.ts";
 import { totalRows } from "silverware-core/formulas";
 import { ICONS } from "../icons.ts";
+import { composing } from "../../../shared/keys.ts";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const FUNCTIONS_PATH = "silverware.table.modules.excel.functions";
@@ -290,7 +291,7 @@ export class Excel implements Feature {
     };
     download.addEventListener("click", save);
     nameInput.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
+      if (e.key !== "Enter" || composing(e)) return;
       e.preventDefault();
       save();
     });

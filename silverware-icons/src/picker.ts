@@ -10,6 +10,7 @@ import { findByWords } from "../../shared/search.ts";
 import type { Drawing } from "./draw.ts";
 import type { Registry, SetInfo } from "./registry.ts";
 import type { SearchData, SearchIcon } from "./set.ts";
+import { composing } from "../../shared/keys.ts";
 
 // Up to this many groups a row of their icons; more, a dropdown of their names (emoji: 9, Lucide: 43)
 export const ROW_GROUPS = 10;
@@ -226,7 +227,7 @@ export function picker(registry: Registry, drawing: Drawing, into: HTMLElement, 
   });
   input.addEventListener("keydown", (e) => {
     // (An input method composing: its keys)
-    if (e.isComposing) return;
+    if (composing(e)) return;
     const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (!shown.length || (across && !inGrid && input.value)) {

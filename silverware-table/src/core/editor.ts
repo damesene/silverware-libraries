@@ -13,6 +13,7 @@ import { type AdapterFeature, type CellField, type CellRef, type FocusTarget, PA
 import { STICKY_GAP } from "./layout.ts";
 import { type Growth, growTo, insertRowWith, MOVE_BLOCKED } from "./structure.ts";
 import type { TableKey } from "./tables.ts";
+import { composing } from "../../../shared/keys.ts";
 
 // Ctrl+Alt + these keys move the edited cell's row or column
 // An arrow's step: rows and columns
@@ -265,7 +266,7 @@ export class CellEditing {
     });
     // (Through HTMLElement: on the input | textarea union the events lose their types)
     (field as HTMLElement).addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (composing(e)) return;
       const editing = this.editor;
       if (editing?.field === field && this.context.features.some((f) => f.editorKeyDown?.(e, editing))) {
         e.preventDefault();

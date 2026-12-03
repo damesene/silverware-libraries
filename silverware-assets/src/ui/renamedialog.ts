@@ -6,6 +6,7 @@
 import type { Dialogs } from "silverware-core";
 import { el } from "../../../shared/elements.ts";
 import { fileNameOfTitle, pathParts, takenBy, validateFileName, validateTitle } from "../core/rename.ts";
+import { composing } from "../../../shared/keys.ts";
 
 export type RenameInput = {
   // What the title is: an embed's (its alt text, "Title") or a link's (the text it shows, "Text")
@@ -142,7 +143,7 @@ export function openRenameDialog(doc: Document, dialogs: Dialogs, input: RenameI
   });
   // Enter saves (not on a button: its own)
   dialog.element.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing || (event.target as HTMLElement).closest("button")) return;
+    if (event.key !== "Enter" || event.shiftKey || composing(event) || (event.target as HTMLElement).closest("button")) return;
     event.preventDefault();
     finish();
   });

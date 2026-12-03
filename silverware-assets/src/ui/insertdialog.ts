@@ -12,6 +12,7 @@ import { el } from "../../../shared/elements.ts";
 import { suggestionList } from "../../../shared/suggest.ts";
 import { cleanName, extensionOf, type FileSource, nameOf, pathIn, pathsApart, validateFilePath, webNameOf } from "../core/insert.ts";
 import type { InsertAs, View } from "../model/settings.ts";
+import { composing } from "../../../shared/keys.ts";
 
 /** A file to insert, where it comes from; its address on the web where the browser gave it (an image of a web page) */
 export type InsertFile = {
@@ -585,7 +586,7 @@ export function openInsertDialog(
   });
   // Enter inserts, where the focus is on no button nor choice (a field's Enter: the dialog's)
   dialog.element.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    if (event.key !== "Enter" || event.shiftKey || composing(event)) return;
     const target = event.target as HTMLElement;
     // (Ctrl+Enter from anywhere; Enter where no control takes it)
     if (!(event.ctrlKey || event.metaKey) && target.closest("button, [role=radio], textarea")) return;

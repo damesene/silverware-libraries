@@ -56,6 +56,7 @@ import type { MenuEntry } from "../menu.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import { EMPTY_CELL, withCellAt } from "../../../shared/table/ops.ts";
 import type { TableKey } from "../core/feature.ts";
+import { composing } from "../../../shared/keys.ts";
 
 // Ctrl+Alt + these keys move the rows (up, down, 10 rows) or columns (left, right, to the first or last) selected, as in the cell editor
 const MOVE_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
@@ -365,7 +366,7 @@ export class Selection implements Feature {
   private editFromKey(e: KeyboardEvent): boolean {
     const selection = this.selection;
     const info = selection && this.host.tableFor(selection.key);
-    if (!selection || !info || e.metaKey || e.isComposing) return false;
+    if (!selection || !info || e.metaKey || composing(e)) return false;
     // AltGr comes as Ctrl+Alt: it types
     const typing = (e.key.length === 1 || e.key === "Dead") && e.ctrlKey === e.altKey;
     const plain = !e.ctrlKey && !e.altKey && !e.shiftKey;

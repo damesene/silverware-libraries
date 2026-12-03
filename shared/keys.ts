@@ -1,8 +1,9 @@
 // A key event matched against a key by CodeMirror's names (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
 // the same way, `Ctrl-k`, `Cmd-Shift-8`), and whether a key event is an input method's composition's. Pure:
 // shared/editor.ts (an editor's user's keys) and shared/silverbullet/keptkeys.ts (SilverBullet's shortcuts a surface
-// keeps) take the first; Silverware Core's stack and menu, shared/menu.ts and Silverware Toolbar the second. And whether
-// an element is a browser's own text field (`isTextField`).
+// keeps) take the first; every check of a composition the second (Silverware Core's stack and menu, shared/menu.ts and
+// shared/silverbullet/keptkeys.ts, Silverware Toolbar, Assets' dialogs, Icons' picker, Table's cell editing, selection
+// and Excel name). And whether an element is a browser's own text field (`isTextField`).
 
 /**
  * Whether a key event belongs to an input method's composition (Enter or Esc ending it): the composition's, not a key

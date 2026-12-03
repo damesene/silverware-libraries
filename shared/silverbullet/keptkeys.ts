@@ -4,7 +4,7 @@
 // is no puzzle. Which keys are SilverBullet's: its commands' (`system.listCommands()`, as the init page's Lua hands it
 // over, read by ./commands.ts), CodeMirror's editing left out ("Editor: …", what a field does itself). Knows no surface:
 // each calls what `keptKeys` gives with every key it stops.
-import { baseKey, isMac, isTextField, keyMatches } from "../keys.ts";
+import { baseKey, composing, isMac, isTextField, keyMatches } from "../keys.ts";
 import { commandsOf, shortcutsOn } from "./commands.ts";
 
 /** A command and its shortcuts on this keyboard, by CodeMirror's names; a sequence of keys with a space between (`Ctrl-q q`) */
@@ -117,7 +117,7 @@ export function keptKeys(listCommands: (() => unknown) | undefined, tell: ((mess
     return read.shortcuts;
   };
   return (event) => {
-    if (event.type !== "keydown" || event.defaultPrevented || event.isComposing) return;
+    if (event.type !== "keydown" || event.defaultPrevented || composing(event)) return;
     // (Typing and plain keys are never SilverBullet's but its editing's: not looked up; nor what AltGr types)
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d+$/.test(event.key)) return;
     if (event.getModifierState?.("AltGraph")) return;

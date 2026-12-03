@@ -8,7 +8,6 @@
 // copy*; one too large for the space linked alone).
 // Nothing is written here: the rows chosen are given back, the host writes them. The host gives what is known of a file's type and draws it (src/decorate.ts' `drawSample`).
 import type { Dialogs } from "silverware-core";
-import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { el } from "../../../shared/elements.ts";
 import { suggestionList } from "../../../shared/suggest.ts";
 import { cleanName, extensionOf, type FileSource, nameOf, pathIn, pathsApart, validateFilePath, webNameOf } from "../core/insert.ts";
@@ -64,9 +63,9 @@ export type InsertDialogHost = {
   typeOf(file: File, path: string): InsertType;
   // The file drawn as it will be (a view of its type, read-only), into `container`, until `signal` ends
   drawSample(container: HTMLElement, file: File, path: string, view: View, signal: AbortSignal): void;
-  // Opened for a field of another plugin's (a grid's cell): the dialog acts on its editor, the focus going to it is not
-  // the field left (shared/editor.ts `COMPANION_ATTRIBUTE`)
-  readonly companion?: boolean;
+  // Opened for a field of another plugin's (a grid's cell): its element, what the dialog is opened from (Silverware
+  // Core's rule (d)), so the focus going to it is not the field left; none: what had the focus
+  readonly opener?: Node;
   // Each file's name asked alone, nothing of how it is shown (another plugin's upload: it writes a link of its own,
   // shared/assets.ts `insertFiles`); a file drawn as the first view its type has
   readonly nameOnly?: boolean;
@@ -511,10 +510,8 @@ export function openInsertDialog(
   // rows compact, each file a small picture: nothing of how it shows in a page to see)
   const content = el(doc, "div", BASE, pickers, allBox, list, empty);
   content.toggleAttribute("data-swa-compact", !!host.nameOnly);
-  // (Its rows there before it opens: the focus given to the first's name as it opens. For a field of another plugin's
-  // the dialog is its companion before the focus comes to it: the field not taken for left as the dialog opens)
+  // (Its rows there before it opens: the focus given to the first's name as it opens)
   for (const one of files) addRow(one);
-  if (host.companion) content.setAttribute(COMPANION_ATTRIBUTE, "");
   const cancel = el(doc, "button", { class: "swa-dialog-cancel", text: "Cancel", attrs: { type: "button" }, run: () => finish(false) });
   const footer = doc.createDocumentFragment();
   footer.append(note, cancel, insert);
@@ -557,6 +554,7 @@ export function openInsertDialog(
     // (The first name to type; a row linked on the web has none shown: its choice of where it is kept, else Insert)
     // (The first row's title, its main field; none given: the field adding one)
     focus: rows[0]?.element.querySelector<HTMLElement>(".swa-insert-title") ?? addField,
+    ...(host.opener ? { opener: host.opener } : {}),
     closed: () => {
       for (const row of rows) {
         row.drawing?.abort();
@@ -568,7 +566,6 @@ export function openInsertDialog(
       }
     },
   });
-  if (host.companion) dialog.element.setAttribute(COMPANION_ATTRIBUTE, "");
   dialog.element.addEventListener("dragover", (event) => {
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();

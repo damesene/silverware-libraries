@@ -600,8 +600,8 @@ describe("Rename… in a file's menu", () => {
     const dialog = openRename();
     expect(field(dialog, "File name")).toBeNull();
     expect(dialog.textContent).toContain("Its file is renamed from its menu in the page, not while this is edited.");
-    // (The field's companion: its focus there is not the field left)
-    expect(dialog.querySelector("[data-silverware-editor-companion]")).not.toBeNull();
+    // (No companion's mark: the field's by its opener, Silverware Core's rule (d))
+    expect(dialog.querySelector("[data-silverware-editor-companion]")).toBeNull();
     typed(field(dialog, "Title"), "A dog");
     save(dialog);
     expect([text, renamed]).toEqual(["![[cat.png|A dog]]", []]);

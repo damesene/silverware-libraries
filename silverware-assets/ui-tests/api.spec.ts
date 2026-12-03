@@ -25,11 +25,10 @@ async function upload(page: Page, folder: string, names: readonly string[]): Pro
 
 const uploaded = (page: Page) => page.evaluate(() => (window as unknown as { uploaded?: readonly unknown[] | null }).uploaded);
 
-test("another plugin's upload: the dialog asks the names alone, as its companion; resolved with the paths once written, nothing put in the page", async ({ page, space }) => {
+test("another plugin's upload: the dialog asks the names alone; resolved with the paths once written, nothing put in the page", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nText\n" }, "Page");
   await upload(page, `${space.folder}/files`, ["photo.png"]);
   await expect(dialog(page)).toBeVisible();
-  await expect(dialog(page)).toHaveAttribute("data-silverware-editor-companion", "");
   // (No choice of how it is shown: the plugin writes its own link)
   await expect(dialog(page).locator(".swa-insert-choices:visible")).toHaveCount(0);
   await expect(dialog(page)).not.toContainText("how it is put in the page");

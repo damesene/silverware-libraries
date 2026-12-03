@@ -256,8 +256,9 @@ Steps 1 to 7 are done: the settings (`insert`), `core/insert.ts`, the contract's
   made in Space Lua by a value of the bundle's left the command waiting. SilverBullet runs a command by the commands its
   UI was told of last (`client.runCommandByName`: `viewState.commands` first), a moment (200 ms) after Space Lua loads:
   the UI tests wait for the one replaced there.
-- **A grid's cell's field**: the dialog marked its companion before it opens (`COMPANION_ATTRIBUTE`, its first row's name
-  focused), the field focused again as it closes; else the cell was taken for left, written and closed before the files
+- **A grid's cell's field**: the dialog opened from the field (Silverware Core's dialog `opener`, its element: rule (d),
+  so the focus in the dialog keeps the field's editing; its first row's name focused), the field focused again as it
+  closes; else the cell was taken for left, written and closed before the files
   were put in. A drop into a field goes to its cursor (a field gives no place of a point).
 - **A drop on a widget** (marked not editable by CodeMirror, a grid's inside a line) puts the files on a line of their own
   beside it, after the front matter where it would be before it.

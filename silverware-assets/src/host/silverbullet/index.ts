@@ -130,7 +130,7 @@ function uploadChosen(bridge: Bridge, drawing: AssetDecorator, settings: AssetSe
 async function openDialog(
   files: readonly InsertFile[],
   folder: string,
-  options: { readonly companion: boolean; readonly nameOnly?: boolean },
+  options: { readonly opener?: Node; readonly nameOnly?: boolean },
   done: (chosen: readonly InsertChoice[] | undefined, by: { readonly bridge: Bridge; readonly drawing: AssetDecorator; readonly settings: AssetSettings }) => void,
 ): Promise<boolean> {
   const bridge = current;
@@ -150,7 +150,7 @@ async function openDialog(
       existing: async () => new Set(bridge.listFiles ? pageNamesOf(await bridge.listFiles()).map((path) => path.toLowerCase()) : []),
       typeOf: (file, path) => drawing.insertTypeOf(file, path, settings),
       drawSample: (container, file, path, view, signal) => drawing.drawSample(container, file, path, view, signal),
-      companion: options.companion,
+      ...(options.opener ? { opener: options.opener } : {}),
       ...(options.nameOnly ? { nameOnly: true } : {}),
       // (Space: the space's files, pages and the previews kept left out; drawn from SilverBullet's files)
       ...(bridge.listFiles ? { spaceFiles: async () => pageNamesOf(await bridge.listFiles!()).filter((path) => !path.endsWith(".md") && !path.startsWith("_")), urlOf: (path: string) => documentUrl(path) } : {}),
@@ -163,7 +163,8 @@ async function openDialog(
 /** The insert dialog opened for these files (none: an upload, picked in it), the files chosen written and put in */
 async function openInsert(files: readonly InsertFile[], target: InsertTarget): Promise<void> {
   const page = target.kind === "page" ? target.page : (lastPage ?? "");
-  await openDialog(files, folderOf(page), { companion: target.kind === "surface" }, (chosen, { bridge, drawing, settings }) => {
+  // (A field of another plugin's: the dialog opened from it, so the focus there is not the field left)
+  await openDialog(files, folderOf(page), target.kind === "surface" ? { opener: target.surface.element } : {}, (chosen, { bridge, drawing, settings }) => {
     // (A field of another plugin's given its focus back at once, as the dialog closes: else it is taken for left, a
     // grid's cell written and closed before the files are put in)
     if (target.kind === "surface") target.surface.focus();
@@ -172,8 +173,8 @@ async function openInsert(files: readonly InsertFile[], target: InsertTarget): P
 }
 
 /**
- * Files uploaded for another plugin (the API's `insertFiles`): the dialog of their names alone, the companion of what
- * opened it (a database's popup stays open under it), the files given by an event its rows (an image's address on the
+ * Files uploaded for another plugin (the API's `insertFiles`): the dialog of their names alone, opened from what has the
+ * focus (a database's popup, which stays open under it: Silverware Core's `overlays.openedFrom`), the files given by an event its rows (an image's address on the
  * web found in what came with them); resolved once written with the targets a link names, undefined where cancelled.
  * Not ruled by the setting of SilverBullet's own pasting (`insert.enabled`): asked for by the plugin
  */
@@ -183,7 +184,7 @@ function uploadFiles(given: GivenFiles | undefined, place: FilesPlace): Promise<
   const link = given && !given.files.length ? given.uriList?.split(/\r?\n/).find((one) => /^https?:\/\//i.test(one.trim()))?.trim() : undefined;
   const files: InsertFile[] = link ? [{ file: new File([], webNameOf(link)), source: "link", url: link, remote: true }] : (given?.files ?? []).map((file) => ({ file, source: given!.source, ...(url ? { url } : {}) }));
   return new Promise((resolve, reject) => {
-    openDialog(files, place.folder, { companion: true, nameOnly: true }, (chosen, { bridge, drawing, settings }) => {
+    openDialog(files, place.folder, { nameOnly: true }, (chosen, { bridge, drawing, settings }) => {
       if (!chosen) return resolve(undefined);
       writeWithProgress(bridge, drawing, settings, chosen).then((written) => resolve(written.map((one) => ({ target: one.url ?? one.path, ...(one.title ? { title: one.title } : {}) }))), reject);
     })

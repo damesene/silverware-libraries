@@ -111,7 +111,9 @@ it, the File name field is left out.
   - SilverBullet's command gives true where it refused (a name taken since the dialog read the files): the rename was
     taken as done and the file's previews taken away. Told by the space's files now (`renameFile`), a test of it.
   - In a field the dialog took the focus before it was marked the editor's companion (the field taken for left, the
-    title then not written): marked before it opens, as the insert dialog is. And a file renamed from a field would
+    title then not written): marked before it opens, as the insert dialog is. (Since Silverware Core's step 7, unit 8, no
+    mark: the dialog is the field's by its opener, what had the focus as it opened, the field given it back as the menu
+    closed: rule (d).) And a file renamed from a field would
     have left the old path in the field's text: a field's Rename sets the title alone (said in the dialog).
   - A title written just before the rename raced SilverBullet's rewrite of the page by its index (a stale range cut
     the wrong text): the file renamed first, the title written once the page refers to the new name, to the same

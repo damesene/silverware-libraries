@@ -418,7 +418,7 @@ export class AssetDecorator {
     const file = asset.kind === "file" && !why ? { path: asset.path, paths: async () => (await this.host.filePaths?.()) ?? [] } : undefined;
     const said = (problem: string) => this.host.problem(`Silverware Assets: ${problem}`);
     const what = of === "link" ? "text" : "title";
-    openRenameDialog(this.doc, this.dialogs, { of, title, untitled: assetName(bare as Asset), ...(file ? { file } : { why: why! }), companion: !!renaming.companion }, (result) => {
+    openRenameDialog(this.doc, this.dialogs, { of, title, untitled: assetName(bare as Asset), ...(file ? { file } : { why: why! }) }, (result) => {
       if (!result) return;
       void (async () => {
         const titled = result.title !== title.trim();
@@ -476,7 +476,6 @@ export class AssetDecorator {
       of: "embed",
       title: found.embed.alt,
       writeTitle: (title) => write(alt(title)),
-      companion: !!fieldEdit,
       ...(!fieldEdit && asset.kind === "file"
         ? {
             inPage: {
@@ -844,7 +843,7 @@ export class AssetDecorator {
                 markdown: async () => markdown,
                 ...(this.deletableInField(asset) ? { deleteFile: (file: Asset & { readonly kind: "file" }) => void this.deleteInField(file, "link", () => inField(linkAsText(link))) } : {}),
                 // (Its text alone: in a field its file is not renamed)
-                rename: () => this.rename(asset, { of: "link", title: link.alias, writeTitle: (shown) => inField(linkWithText(link, shown)), companion: true }),
+                rename: () => this.rename(asset, { of: "link", title: link.alias, writeTitle: (shown) => inField(linkWithText(link, shown)) }),
               });
             opensMoreMenu(this.doc, marker, menu, signal);
           })
@@ -1440,8 +1439,6 @@ type Renaming = {
     readonly order: () => Promise<number | undefined>;
     readonly titleAt: (path: string, order: number, title: string) => Promise<string | undefined>;
   };
-  // Opened from another plugin's field: the dialog that editor's companion
-  readonly companion?: boolean;
 };
 
 // How long a title waits for the page to refer to its file by the new name SilverBullet's rename gave it, and how often

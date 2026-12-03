@@ -4,7 +4,6 @@
 // renamed here (in another plugin's field), has a title alone. What is written, and how, is the caller's: the dialog
 // gives back what was chosen.
 import type { Dialogs } from "silverware-core";
-import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { el } from "../../../shared/elements.ts";
 import { fileNameOfTitle, pathParts, takenBy, validateFileName, validateTitle } from "../core/rename.ts";
 
@@ -23,8 +22,6 @@ export type RenameInput = {
   };
   // Why there is no file's name to change (a file of the web; one in a field being edited)
   readonly why?: string;
-  // Opened from another plugin's field: the dialog is that editor's companion (its focus there is not the field's leave)
-  readonly companion?: boolean;
 };
 
 /** What was chosen: the title, and the file's new path where its name changed */
@@ -128,8 +125,8 @@ export function openRenameDialog(doc: Document, dialogs: Dialogs, input: RenameI
         ]
       : [el(doc, "p", "swa-rename-note", input.why ?? "Its name is not changed here.")]),
   );
-  // (For a field of another plugin's, its companion before the focus comes to it as it opens: the field not taken for left)
-  if (input.companion) content.setAttribute(COMPANION_ATTRIBUTE, "");
+  // (Opened from another plugin's field, with the focus given back to it as the menu closed: the field's by what had the
+  // focus, its opener (Silverware Core's rule (d)), not taken for left as the focus comes here)
   const dialog = dialogs.open({
     title: "Rename",
     subtitle: input.file?.path ?? input.untitled,
@@ -143,7 +140,6 @@ export function openRenameDialog(doc: Document, dialogs: Dialogs, input: RenameI
       done(undefined);
     },
   });
-  if (input.companion) dialog.element.setAttribute(COMPANION_ATTRIBUTE, "");
   // Enter saves (not on a button: its own)
   dialog.element.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing || (event.target as HTMLElement).closest("button")) return;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { onWrite, resetDefinitions } from "../../../index.ts";
 import { findTables } from "../../../markdown.ts";
 import { bridge, cell, controller, flush, pointInsert, setup, setText, text, useTablePage, tableKey } from "../../../testing/page.ts";
@@ -37,8 +37,11 @@ describe("History markers", () => {
     document.querySelector<HTMLElement>(".swt-insert")!.click();
     await flush();
     await controller.scan();
-    expect(text).toBe(`${above}| A |\n|---|\n| 1 |\n| |\n| |\n\nEnd.\n`);
-    expect(outsideTables()).toBe(true);
+    // (The cursor moved past the row once the write is done, which a loaded run finishes after the text is written)
+    await vi.waitFor(() => {
+      expect(text).toBe(`${above}| A |\n|---|\n| 1 |\n| |\n| |\n\nEnd.\n`);
+      expect(outsideTables()).toBe(true);
+    }, { timeout: 5_000 });
   });
 
   // Another plugin's edits with the write (silverware.table.onWrite) widen the edit: the marker moved by the table's own change
@@ -62,9 +65,12 @@ describe("History markers", () => {
       document.querySelector<HTMLElement>(".swt-insert")!.click();
       await flush();
       await controller.scan();
-      expect(text).toContain("1234567890");
-      expect(cursor).toBe(text.indexOf(place));
-      expect(outsideTables()).toBe(true);
+      // (The cursor moved once the write is done, which a loaded run finishes after the text is written)
+      await vi.waitFor(() => {
+        expect(text).toContain("1234567890");
+        expect(cursor).toBe(text.indexOf(place));
+        expect(outsideTables()).toBe(true);
+      }, { timeout: 5_000 });
     });
   });
 

@@ -59,7 +59,7 @@ test("System: Reload with a peek open: what was typed in it written once; the pe
   await expect.poll(() => space.saved("Page/db-tasks/Fix login")).toContain("Typed before the reload");
   expect((await space.saved("Page/db-tasks/Fix login"))!.split("Typed before the reload")).toHaveLength(2);
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): System: Reload closes a database's peek open (its modules made anew); kept once the peek's state is the core's (steps 6 and 10)");
+  test.fail(true, "Known (2026-11-26): System: Reload closes a database's peek open (its modules made anew); kept once the peek's state is the core's (step 10)");
   await expect(peek).toHaveCount(1);
   await expect(page.locator(".swd-peek-name")).toHaveValue("Fix login");
 });

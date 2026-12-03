@@ -216,7 +216,7 @@ test.describe("on a phone", () => {
     const box = (await hint.boundingBox())!;
     test.info().annotations.push({ type: "box", description: JSON.stringify({ box, window: page.viewportSize() }) });
     expectNoPageErrorsYet(page);
-    test.fail(true, "Known (2026-11-27): a formula's help is wider than a phone's window (478 px in 412), its right part out of it; expected within the window once floating panels are placed by the core (step 6)");
+    test.fail(true, "Known (2026-11-27): a formula's help is wider than a phone's window (478 px in 412), its right part out of it; expected within the window once it is placed by the core's floating, overlays.float (step K; steps 6 and 7 did not move it)");
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   });

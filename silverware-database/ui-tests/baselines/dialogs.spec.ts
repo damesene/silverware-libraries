@@ -200,7 +200,7 @@ recordParts(test, (title, body) => test(title, ({ page, space }) => body({ page,
 test("a draft of Properties made of properties changed elsewhere: told under its list before Save (known: told after Save alone)", async ({ page, space }) => {
   await propertiesChangedElsewhere(page, space);
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-27): Properties follows a change made elsewhere only as a place is drawn anew (modules/properties/index.ts placeDrawn), and a place shows a schema changed elsewhere without that, so the open draft is not marked stale and its note says \"Not saved yet\" till Save, which then refuses and offers the conflict (nothing lost); expected told as the change comes (steps 4 and 6: the core's events)");
+  test.fail(true, "Known (2026-11-27): Properties follows a change made elsewhere only as a place is drawn anew (modules/properties/index.ts placeDrawn), and a place shows a schema changed elsewhere without that, so the open draft is not marked stale and its note says \"Not saved yet\" till Save, which then refuses and offers the conflict (nothing lost); expected told as the change comes (step K; steps 4, 6 and 7 did not)");
   await expect(page.locator(".swd-properties-note")).toContainText("changed elsewhere", { timeout: 10_000 });
 });
 

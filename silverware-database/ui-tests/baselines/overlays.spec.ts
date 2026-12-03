@@ -104,7 +104,7 @@ test("the theme switched to dark with the peek open: its text in the dark theme'
   const peekColour = () => peek.locator(".swd-peek-name").evaluate((one) => getComputedStyle(one).color);
   test.info().annotations.push({ type: "peek colour", description: await peekColour() });
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): the peek copies the editor's colour into its inline style once as it opens (host/silverbullet/platform.ts editorLook), so a theme switched while it is open leaves its text in the colour of before, dark on dark; expected to follow the theme once the peek's look is read where it is drawn (steps 6 and 10)");
+  test.fail(true, "Known (2026-11-26): the peek copies the editor's colour into its inline style once as it opens (host/silverbullet/platform.ts editorLook), so a theme switched while it is open leaves its text in the colour of before, dark on dark; expected to follow the theme once the page's look is the core's, read again as a theme changes (step 9)");
   await expect.poll(peekColour, { timeout: 5_000 }).toBe(pageColour);
 });
 

@@ -1355,13 +1355,15 @@ Editor 3). The rest of the plan leans on this step.
   `scripts/ui-test-locks.test.ts` (in `verify`) fails on one without a dated reason or whose file is not named here:
   - Silverware Icons' picker in a database's Properties dialog lies in the dialog's scroller, its bottom under the
     footer (2026-11-26; cross-plugin/ui-tests/stacking/stacking.spec.ts, "on top whole (known: …)"). Expected fixed
-    by step 6.
+    by step 6, then step 7 (step 6's decision 1); neither did (the picker is no overlay of the core's stack): expected
+    fixed in step K (step 7, unit 9, decision 42).
   - A database's view is drawn anew whole as its filter is typed in, and as an item changes elsewhere: every row put
     anew, none kept (2026-11-26; silverware-database/ui-tests/baselines/views.spec.ts, "(known: every row drawn
     anew)", two tests). Expected kept by the Preact conversion of the views (step 10, checkpoint C's measure).
   - Silverware Table's formula help is wider than a phone's window (478 px in Pixel 7's 412), its right part out of it
     (2026-11-27; silverware-table/ui-tests/baselines/menus.spec.ts, "a formula's help whole in the window (known:
-    wider than a phone's)"). Expected placed within the window by the core's floating (step 6).
+    wider than a phone's)"). Expected placed within the window by the core's floating (step 6, then step 7); neither
+    moved it: expected in step K (step 7, unit 9, decision 42).
   - Silverware Database's Properties dialog follows a change made elsewhere only as a place is drawn anew
     (`modules/properties/index.ts` `placeDrawn`; the peek has `host.onChanged` too), and a place shows a schema
     changed elsewhere without that: an open draft is not marked stale, its note says "Not saved yet" till Save, which
@@ -1373,7 +1375,8 @@ Editor 3). The rest of the plan leans on this step.
     `placeDrawn`: "a change made elsewhere … its open dialog follows"), not a decision with the user
     (docs/silverware-database.md guarantees the conflict on Save alone); and `follow()`'s note then says "Save writes
     nothing", where Save offers the conflict: that text to fix with it. Should it ever pass unexpectedly: an index
-    that briefly gives nothing makes `refresh()` draw. Expected told as the change comes (steps 4 and 6).
+    that briefly gives nothing makes `refresh()` draw. Expected told as the change comes (steps 4 and 6, then 7);
+    none did: expected in step K (step 7, unit 9, decision 42).
   - Silverware Database's ⋯ › Visible properties menu is drawn anew whole as an eye in it is pressed, none of its
     rows kept (2026-11-27; silverware-database/ui-tests/baselines/dialogs.spec.ts, "an eye in Visible properties
     pressed: … (known: the menu drawn anew)"). Expected kept by the Preact conversion of the menus (step 10,
@@ -1398,11 +1401,13 @@ Editor 3). The rest of the plan leans on this step.
   - A database's peek keeps the text colour of the theme it was opened in when the theme is switched while it is
     open: it copies the editor's colour into its inline style once (host/silverbullet/platform.ts `editorLook`), dark
     text on the dark theme (2026-11-26; silverware-database/ui-tests/baselines/overlays.spec.ts, "(known: kept
-    light)"). Expected to follow the theme once the peek's look is read where it is drawn (steps 6 and 10).
+    light)"). Expected to follow the theme once the peek's look is read where it is drawn (steps 6 and 10); step 7
+    did not: expected once the page's look is the core's, read again as a theme changes (step 9, I) (step 7, unit 9,
+    decision 42).
   - System: Reload closes a database's peek open: the modules are made anew by a load of Space Lua, the peek among
     them; what was typed in it is written once as it closes (2026-11-26;
     silverware-database/ui-tests/reload.spec.ts, "the peek kept open (known: closed)"). Expected kept once the peek's
-    state is the core's (steps 6 and 10).
+    state is the core's (steps 6 and 10; steps 6 and 7 did not: step 10, step 7's unit 9, decision 42).
   - Silverware Layout's grid: a cell's text set bold and written (the next cell pressed, then the page below the
     grid), then set plain again the same way, leaves the next cell drawn empty: its rendering holds only its grip, its
     markdown and the page unchanged; edited, its text shows in its field, left, it is empty again (the user on a phone
@@ -2922,6 +2927,15 @@ Editor 3). The rest of the plan leans on this step.
      the fix; the unit test in src/ui/stack.test.ts passes without it too (jsdom ends the focus where it was asked), so
      the scenario is the proof. Known and kept as before: the focus leaving for nothing (the window blurred) still gives
      the focus back to what had it as the overlay opened (a file's menu: its ⋯).
+  42. *Known* entries step 7 was expected to fix that still fail at its end (unit 9: none "unexpectedly passed"):
+     Silverware Icons' picker under Properties' footer, Silverware Table's formula help wider than a phone, Properties
+     told a change made elsewhere, the peek's colour kept of its first theme, System: Reload closing the peek. Weighed:
+     (a) each fixed now: a plugin's part moved onto `overlays.float` (the picker, the formula help), the peek's look
+     and Properties' events reworked, beyond unit 9's scope (the suites whole) and into steps 9, 10 and K's work;
+     (b) their "Expected" moved to where the plan now does that work, the marks kept: the picker, the formula help and
+     Properties to step K, the peek's colour to step 9 (I, the page's look read again as a theme changes), Reload to
+     step 10; (c) the marks left naming step 6. **(b)**: the plan's order kept, each mark's reason true (step 6's
+     decision 1 had moved them to step 7 alike), the entries and their marks changed in one commit.
 - **For the user at the end (unit 6)**, user-visible texts not changed:
   - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
     "(on a phone, a window 600 px wide at most, over the whole window)".

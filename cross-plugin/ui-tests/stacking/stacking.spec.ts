@@ -74,7 +74,7 @@ test("Silverware Icons' picker over a database's Properties dialog: Esc closes i
 test("Silverware Icons' picker over a database's Properties dialog: on top whole (known: its bottom under the footer)", async ({ page, space }) => {
   const { picker } = await iconPickerInProperties(page, space);
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): the picker lies in the dialog's scroller, its bottom under the dialog's footer (Cancel, Save); fixed by the overlays in the core (step 6)");
+  test.fail(true, "Known (2026-11-26): the picker lies in the dialog's scroller, its bottom under the dialog's footer (Cancel, Save); not fixed by the overlays in the core (steps 6 and 7: the picker is no overlay of the stack); expected fixed in step K");
   expect(await onTopAt(picker)).toEqual(ON_TOP);
 });
 

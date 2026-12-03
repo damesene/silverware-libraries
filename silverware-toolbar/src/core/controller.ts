@@ -95,7 +95,8 @@ export class Controller {
   private shows = 0;
   // Stopped (a newer controller started): a read answered after it shows nothing
   private stopped = false;
-  // The context the toolbar was last shown for: the state of a list's choices it opens
+  // The context the toolbar or its popup was last shown for: the state of a list's choices it opens, and what a
+  // selection made while the popup or a panel is open is compared with
   private context: Context | undefined;
   // The field that context was read in (none: the page's editor)
   private contextField: EditingSurface | undefined;
@@ -480,7 +481,7 @@ export class Controller {
     if (this.standsBack()) range = undefined;
     this.range = range;
     if (!range) {
-      // (Nothing shown by a context: none kept, a selection made later is not compared with it)
+      // (Nothing shown by a context: none kept, a safeguard so no selection made later is compared with an old one)
       this.context = undefined;
       this.contextField = undefined;
       this.bar.hide();

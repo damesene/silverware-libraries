@@ -9,6 +9,9 @@
 import { CONFIG_PAGE } from "./configpage.ts";
 import { type SilverBulletApi, type SilverBulletEvent, silverBulletHost, validatePageName } from "./silverbullet.ts";
 import type { Host } from "../../host.ts";
+import { provideOverlays } from "../../ui/stack.ts";
+import { overlaysSideOf } from "./overlays.ts";
+import { surfacesSideOf } from "./surfaces.ts";
 
 // (What a test replaces a member of, or tells: its entry gives them from here, its one file of the binding)
 export type { SilverBulletApi, SilverBulletEvent };
@@ -345,4 +348,12 @@ export function testHost(options: TestHostOptions = {}): TestHost {
     places,
     navigated,
   };
+}
+
+/**
+ * A playground's page laid out as SilverBullet's (CodeMirror's editor in `#sb-main`): the overlays' stack handed the side
+ * the core's binding hands it in SilverBullet (its page's editor, its own elements over the page), no keys told
+ */
+export function silverBulletPage(doc: Document): void {
+  provideOverlays(overlaysSideOf(surfacesSideOf(doc)));
 }

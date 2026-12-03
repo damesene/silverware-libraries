@@ -18,3 +18,11 @@ export { type Notification, type Selection, type TestHost, type TestHostOptions,
  * @since 1.0
  */
 export type { SilverBulletApi, SilverBulletEvent } from "./host/silverbullet/testing.ts";
+
+/**
+ * A playground's page laid out as SilverBullet's (CodeMirror's editor in `#sb-main`): the overlays' stack told which is
+ * its page's editor (an Esc there no field's of ours) and its own elements over the page, as the core's binding tells
+ * them in SilverBullet
+ * @since 1.0
+ */
+export { silverBulletPage } from "./host/silverbullet/testing.ts";

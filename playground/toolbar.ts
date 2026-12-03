@@ -13,7 +13,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { testHost } from "silverware-core/testing";
+import { silverBulletPage, testHost } from "silverware-core/testing";
 import { MODULE_NAMES, PATHS, readShortcut } from "../silverware-toolbar/src/config.ts";
 import { init, openSettings, saveSettings, showActions } from "../silverware-toolbar/src/index.ts";
 import { SETTINGS_STORE } from "./toolbar-store.ts";
@@ -51,6 +51,9 @@ try {
 
 // The editor (made below), for SilverBullet's editor API in the host
 let view: EditorView;
+
+// (Its page laid out as SilverBullet's: the overlays' stack knows its editor, an Esc there the top overlay's at once)
+silverBulletPage(document);
 
 /** The core's host over a SilverBullet in memory, its editor this one, its configuration page kept in the browser */
 const made = testHost({

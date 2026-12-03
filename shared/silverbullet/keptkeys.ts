@@ -17,18 +17,18 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 const EDITING = /^Editor: /;
 // What a browser's own text field does with a key, with any modifier (a word moved over or taken out, a line's end) or
 // with Ctrl or Cmd (all selected, copied, cut, pasted, undone, done again): it works there, so it is never told
-const TEXT_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete"]);
-const TEXT_LETTERS = new Set(["a", "c", "v", "x", "z", "y"]);
+const TEXT_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete"];
+const TEXT_LETTERS: readonly string[] = ["a", "c", "v", "x", "z", "y"];
 // An input that is no text field (a button, a box ticked)
-const NOT_TEXT = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image", "hidden"]);
+const NOT_TEXT: readonly string[] = ["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image", "hidden"];
 
 /** Whether a key is one a browser's own text field (an input of text, a text area) it was typed in does by itself */
 export function textFieldKey(event: KeyboardEvent): boolean {
   const target = event.composedPath?.()[0] ?? event.target;
-  const field = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !NOT_TEXT.has(target.type));
+  const field = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !NOT_TEXT.includes(target.type));
   if (!field) return false;
-  if (TEXT_KEYS.has(event.key)) return true;
-  return (event.ctrlKey || event.metaKey) && !event.altKey && TEXT_LETTERS.has(event.key.toLowerCase());
+  if (TEXT_KEYS.includes(event.key)) return true;
+  return (event.ctrlKey || event.metaKey) && !event.altKey && TEXT_LETTERS.includes(event.key.toLowerCase());
 }
 
 // What marks a key told on its event

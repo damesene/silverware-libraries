@@ -2205,8 +2205,8 @@ Editor 3). The rest of the plan leans on this step.
      left alone by the toolbar; Silverware Table leaves an Esc an overlay took (`defaultPrevented`); the stack's comment
      names no plugin. Unit tests (src/ui/stack.test.ts: a finger's press closing at its click, a scroll nothing, a
      mouse's at once; src/ui/menu.test.tsx: a menu opened from inside a `oneOpen` popup). Scenarios: the toolbar's
-     stacking.spec.ts' Esc in the page's text now hides the bar and goes on (the selection collapsed by the editor's
-     keymap); silverware-toolbar/ui-tests/touch.spec.ts, the popup kept by a finger's scroll beside and closed by a tap
+     stacking.spec.ts' Esc in the page's text now hides the bar and goes on to the editor (an Esc counted
+     reaching its content; SilverBullet's keymap collapses no selection, as first asserted); silverware-toolbar/ui-tests/touch.spec.ts, the popup kept by a finger's scroll beside and closed by a tap
      (failing without the fix, at the scroll). Commits: 244fad54 (core), 7fc42018 (table), 7316bb49 (toolbar; its
      new Esc scenario failed `tsc` on an event's type, fixed by the next commit, a test's alone). Runs (CET,
      2026-12-03): `test:ui` of silverware-toolbar, -table, -database, -layout 304 passed (03:11 to 03:20); `test:ui:sb`
@@ -2225,6 +2225,23 @@ Editor 3). The rest of the plan leans on this step.
      silverware-table/src/host/silverbullet/modules/history.test.ts ("keeps the editor's cursor out of the table when
      a row is added at its end") failed once each, passing alone and unloaded: a race under load older than this unit,
      noted for unit 9.
+     Its re-review's fixes (2026-12-03): a pen's press beside closes as it begins, as a mouse's (it selects by a drag),
+     `"touch"` a finger's alone; the popup or panel closed by a press beside shows the toolbar by the selection as it
+     is then, and a selection told while the popup is open with the focus out of it (a long press's) closes it
+     (decision 24); the claims that SilverBullet's editor collapses a selection by Esc made true (decision 21: its own
+     keymaps, Vim's); silverware-core/CLAUDE.md tells `besideOnRelease: "touch"`; one composition check,
+     shared/keys.ts' `composing`, taken by the core's stack and menu, shared/menu.ts and the toolbar. 7316bb49's `tsc`
+     failure stays (the coordinator's call: no history rewritten). Unit tests (src/ui/stack.test.ts: a pen's press, a
+     finger's up with no click left to the next press); a touch scenario (the popup closed by a selection made with no
+     tap, the toolbar by it; made by the editor's own selection: Chrome's emulation makes no long press's). Runs (CET,
+     2026-12-03): the new touch scenarios `--repeat-each 10` on the playground 20 passed (06:09); `test:ui` of
+     silverware-toolbar, -layout, -database 95 passed (06:11 to 06:14); `test:ui:sb` of silverware-toolbar,
+     cross-plugin, silverware-layout, -database 495 passed, 32 skipped, none failed or flaky (06:11 to 06:46); the new
+     and changed scenarios `--repeat-each 10` (the touch ones, the Esc in the page's text, the table's menu closed by
+     the popup's command): `test:ui:sb` 40 passed (06:46 to 06:48), `test:ui` of the Esc one 10 passed (06:48). The
+     full suites not run again: the core's stack changed by the pen alone. Commits: the core's and shared/ (every
+     bundle taking shared/menu.ts or keys.ts built anew; `verify` of its tree in a worktree 3604 passed), the
+     toolbar's, this.
      **For the user at the end** (library pages, user-visible text, not changed): Silverware Toolbar's page (its
      *Every action* item, after "a second **Esc** hides the toolbar") could add: "In a grid's cell or a database's
      peek, the toolbar shown by a selection takes the first **Esc** alone: a second leaves the cell or closes the
@@ -2459,8 +2476,9 @@ Editor 3). The rest of the plan leans on this step.
      the bar acts on (none holding the field focused: Turn into's list, another plugin's menu or side panel, a dialog),
      and where it hides the bar, pressed in a field it acts on (a grid's cell, a peek's content, a field in a dialog),
      takes it alone (`preventDefault`, stopped at the window); in the page's own editor the Esc goes on as before (its
-     review: SilverBullet's editor has keymaps of its own, Vim's leaving its mode by Esc, and CodeMirror's collapsing
-     the selection is what users know there); (b) the bar itself an overlay of the stack: a bar shown always or while
+     review: SilverBullet's editor has keymaps of its own, Vim's leaving its mode by Esc, which a toolbar's Esc taken
+     there would break; SilverBullet's own keymap leaves the selection as it is, so the bar hides and the selection
+     stays); (b) the bar itself an overlay of the stack: a bar shown always or while
      writing is no overlay, a press beside would close it, and every other overlay's order would meet it; (c) left as
      it was, the entries known. **(a)**: the bar stays a control over the text, Esc closing the top thing alone where a
      field's own Esc would end the field. Its cost: in a field, the first Esc hides the bar and a second leaves the
@@ -2490,12 +2508,22 @@ Editor 3). The rest of the plan leans on this step.
      focus may be back in the text, where Esc closed nothing. Turn into's list gives no focus back either (it never takes
      it; given back to the text, a tap beside on a phone would raise the keyboard, decision 11's concern). A press
      beside (its review: a finger scrolling the text beside the docked popup, the keyboard up, must leave it open):
-     weighed (a) a stack option closing on a finger's press as its tap ends (`besideOnRelease: "touch"`: a touch or a
-     pen followed to its click, a scroll given up closing nothing; a mouse's as it begins, so the bar sees the
-     selection that press makes); (b) `besideOnRelease: true` for every pointer: a mouse's press into the text would
+     weighed (a) a stack option closing on a finger's press as its tap ends (`besideOnRelease: "touch"`: a touch
+     followed to its click, a scroll given up closing nothing; a mouse's and a pen's as they begin, a pen selecting by a
+     drag as a mouse does (its re-review), so the bar sees the selection that press makes); (b) `besideOnRelease: true` for every pointer: a mouse's press into the text would
      make its selection with the popup still open, which the toolbar ignores while it is; (c) the stack ignoring a
      finger's press beside until it moves no further, its own timing: a way of judging a scroll the browser already
-     tells by `pointercancel`. **(a)**, for the popup, the panel and Turn into's list.
+     tells by `pointercancel`. **(a)**, for the popup, the panel and Turn into's list. A selection a press beside made
+     while the popup was open (a finger's, closing it only at its click; a long press selecting a word sends none),
+     which the controller ignores while the popup is open (its re-review): weighed (a) the popup or panel closed by a
+     press beside tells its owner so (`closed(beside)`), which shows the toolbar by the selection as it is then
+     (`again`), and a selection told while the popup is open, not the one the bar is shown by, with the focus out of the
+     popup closes it and shows the toolbar by it; (b) the selection read again however the popup closes: Esc and
+     another menu opened (Turn into's list closing it) would redraw the bar, closing that list; (c) the popup kept open
+     through the long press, the toolbar shown by the new selection under it: a popup acting on a selection other than
+     the one it opened for. **(a)**. Unit tests of the stack (a pen's press closing at once; a finger's press up with no
+     click leaving it to the next press); a touch scenario (silverware-toolbar/ui-tests/touch.spec.ts) makes the long
+     press's selection by the editor's own (Chrome's emulation makes no long press's selection).
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

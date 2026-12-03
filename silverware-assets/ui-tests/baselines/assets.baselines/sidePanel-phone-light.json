@@ -4,7 +4,7 @@
       0,
       0,
       413,
-      783
+      839
     ],
     "seen": "seen",
     "style": {
@@ -12,7 +12,7 @@
       "position": "fixed",
       "visibility": "visible",
       "overflow": "visible",
-      "font-family": "\"Times New Roman\"",
+      "font-family": "Inter, system-ui, sans-serif",
       "font-size": "16px",
       "font-weight": "400",
       "font-style": "normal",
@@ -219,7 +219,7 @@
       1,
       43,
       412,
-      740
+      796
     ],
     "seen": "seen",
     "style": {
@@ -227,7 +227,7 @@
       "position": "static",
       "visibility": "visible",
       "overflow": "auto",
-      "font-family": "\"Times New Roman\"",
+      "font-family": "Inter, system-ui, sans-serif",
       "font-size": "16px",
       "font-weight": "400",
       "font-style": "normal",
@@ -262,7 +262,7 @@
       -4,
       0,
       10,
-      783
+      839
     ],
     "seen": "clipped left by the window",
     "style": {
@@ -270,7 +270,7 @@
       "position": "absolute",
       "visibility": "visible",
       "overflow": "visible",
-      "font-family": "\"Times New Roman\"",
+      "font-family": "Inter, system-ui, sans-serif",
       "font-size": "16px",
       "font-weight": "400",
       "font-style": "normal",
@@ -303,9 +303,9 @@
   "@place": {
     "window": [
       -1,
-      56,
+      0,
       413,
-      783
+      839
     ]
   }
 }

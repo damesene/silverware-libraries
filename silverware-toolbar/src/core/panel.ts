@@ -17,8 +17,8 @@ export type PanelOptions = {
   readonly above: boolean;
   // What a press in does not close it (the toolbar)
   readonly keeps: readonly Node[];
-  // Closed without writing (Esc, a press elsewhere, the action's button again)
-  readonly closed: () => void;
+  // Closed without writing (Esc, a press elsewhere: `beside`, the press may have made a selection meanwhile; the action's button again)
+  readonly closed: (beside: boolean) => void;
 };
 
 export class Panel {
@@ -66,6 +66,7 @@ export class Panel {
       // mouse's as it begins, so the bar sees the selection that press makes)
       besideOnRelease: "touch",
       // (Closed by the stack: Esc, a press beside, another menu opened)
+      beside: () => this.close(false, true),
       closed: () => {
         if (this.overlay === overlay) this.close();
       },
@@ -95,8 +96,8 @@ export class Panel {
     placeByToolbar(this.element, rect, viewTop, above);
   }
 
-  /** Closed; `written`: by what it wrote (the writer goes on), else the owner is told */
-  close(written = false): void {
+  /** Closed; `written`: by what it wrote (the writer goes on), else the owner is told (`beside`: by a press beside it) */
+  close(written = false, beside = false): void {
     const shown = this.shown;
     if (!shown) return;
     this.shown = undefined;
@@ -105,7 +106,7 @@ export class Panel {
     this.overlay = undefined;
     overlay?.close();
     shown.ended?.();
-    if (!written) shown.options.closed();
+    if (!written) shown.options.closed(beside);
   }
 
   remove(): void {

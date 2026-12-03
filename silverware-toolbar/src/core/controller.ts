@@ -17,7 +17,7 @@
 // field (Silverware Editor's editor in a grid's cell or a database's peek,
 // registered with the core), the toolbar reads and writes it in place of the page.
 import type { EditingSurface } from "../../../shared/editor.ts";
-import { keyMatches } from "../../../shared/keys.ts";
+import { composing, keyMatches } from "../../../shared/keys.ts";
 import { type Icons, iconsOf } from "../../../shared/icons.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
 import { readShortcut, type Settings } from "../config.ts";
@@ -240,7 +240,7 @@ export class Controller {
       viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
       run: (action) => void this.run(action),
       tools: this.openSettings ? [SETTINGS_ACTION] : [],
-      closed: () => this.focusEditor(),
+      closed: (beside) => this.closedBeside(beside),
       keeps: [this.bar.element],
       ...(choices ? { choices } : {}),
     });
@@ -495,8 +495,22 @@ export class Controller {
     } else this.bar.show(rows, rectOf(range), pageDom().viewTopOf(range.startContainer), more);
   }
 
+  /**
+   * The popup or a panel closed without running anything: the editor focused; closed by a press beside, the toolbar
+   * shown by the selection as it is now (the press may have made one while it was open, which it did not follow: a
+   * finger's tap closes it only at its click)
+   */
+  private closedBeside(beside: boolean): void {
+    this.focusEditor();
+    if (beside) void this.again();
+  }
+
   /** A selection made in the page's text: the toolbar by it; none: the toolbar goes (unless shown at the caret) */
   private async selected(range: Range | undefined): Promise<void> {
+    // A selection made while the popup is open with the focus out of it (a finger's long press in the text, sending no
+    // click to close it): the popup done, the toolbar by the selection. Not the one it was opened by, told again as the
+    // focus goes back to the text (a command run from the host's palette)
+    if (this.popup.isOpen && range && !sameRange(range, this.range) && !this.popup.owns(this.doc.activeElement ?? this.doc.body)) this.popup.close();
     const show = ++this.shows;
     if (!range) {
       // Shown always while writing: it goes to the caret once it settles (caretMoved)
@@ -577,7 +591,7 @@ export class Controller {
         viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
         above: this.bar.docked && !this.bar.dockedTop,
         keeps: [this.bar.element],
-        closed: () => this.focusEditor(),
+        closed: (beside) => this.closedBeside(beside),
       },
       (element) =>
         action.panel!({
@@ -722,7 +736,7 @@ export class Controller {
     // (Esc an overlay of the stack's took, or one on top over what the toolbar acts on: Turn into's list, another
     // plugin's menu or panel, theirs alone; Esc closes the top one alone)
     // (An Esc ending an input method's composition is the composition's)
-    if (e.key === "Escape" && (e.isComposing || e.keyCode === 229)) return;
+    if (e.key === "Escape" && composing(e)) return;
     if (e.key === "Escape" && (e.defaultPrevented || this.overlayOver())) return;
     // (Shown always: it stays, Esc is the editor's. Else a selection or a caret still to be told is not: hidden, or not
     // shown yet, the toolbar stays so)
@@ -732,8 +746,8 @@ export class Controller {
       if (this.persistent()) return;
       this.hideBar();
       // Pressed in a field it acts on: the toolbar's Esc alone, as an overlay's (a grid's cell still edited, a database's
-      // peek still open: the next Esc theirs). In the page's own editor it goes on as before: its keymap's (CodeMirror's
-      // collapses the selection; Vim's leaves its mode)
+      // peek still open: the next Esc theirs). In the page's own editor it goes on as before, to the keymaps of its own
+      // (Vim's leaving its mode by it; SilverBullet's leaves the selection as it is)
       const from = e.composedPath()[0];
       if (from instanceof Node && this.surfaceAt(from)) {
         e.preventDefault();
@@ -856,6 +870,11 @@ export class Controller {
     if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTop);
     if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTop, false);
   };
+}
+
+/** Whether two ranges hold the same text, boundary by boundary */
+function sameRange(a: Range, b: Range | undefined): boolean {
+  return !!b && a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
 }
 
 /** Where a selection (or a caret) is on screen: the box around its parts that have a width, else its own */

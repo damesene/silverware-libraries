@@ -11,6 +11,7 @@
 // stack, one of the menus open across plugins: its keys kept from the host, its
 // Esc (from anywhere) and a press beside it the stack's; the focus given back
 // by its owner, to what the toolbar acts on.
+import { composing } from "../../../shared/keys.ts";
 import { ICONS } from "../icons.ts";
 import type { Action } from "./action.ts";
 import { type Box, placeByToolbar, roomAbove } from "./place.ts";
@@ -32,8 +33,8 @@ export type PopupOptions = {
   readonly run: (action: Action) => void;
   // Icons beside the search field (the settings): run as an action is, found by the search too where they are among `actions`
   readonly tools?: readonly Action[];
-  // Closed without running (Esc, a press elsewhere)
-  readonly closed: () => void;
+  // Closed without running (Esc, a press elsewhere: `beside`, the press may have made a selection meanwhile)
+  readonly closed: (beside: boolean) => void;
   // What a press in does not close it (the toolbar: its … closes it, its actions run)
   readonly keeps?: readonly Node[];
 };
@@ -135,6 +136,7 @@ export class Popup {
       besideOnRelease: "touch",
       // (Its choices shown: back to the actions)
       escape: () => (this.level ? this.back() : this.close()),
+      beside: () => this.close(false, true),
       // (Closed by the stack: Esc, a press beside, another menu opened)
       closed: () => {
         if (this.overlay === overlay) this.close();
@@ -171,8 +173,8 @@ export class Popup {
     placeByToolbar(this.element, rect, viewTop, above);
   }
 
-  /** Closed; `ran`: an action was run (its handler goes on), else the owner is told */
-  close(ran = false): void {
+  /** Closed; `ran`: an action was run (its handler goes on), else the owner is told (`beside`: by a press beside it) */
+  close(ran = false, beside = false): void {
     const options = this.options;
     if (!options) return;
     this.options = undefined;
@@ -180,7 +182,7 @@ export class Popup {
     const overlay = this.overlay;
     this.overlay = undefined;
     overlay?.close();
-    if (!ran) options.closed();
+    if (!ran) options.closed(beside);
   }
 
   remove(): void {
@@ -321,7 +323,7 @@ export class Popup {
   private onKey(e: KeyboardEvent): void {
     // (Its keys kept from the editor and SilverBullet by the stack, at its element; Esc the stack's, after this)
     // Typing through an input method (Enter ends the composition): the field's
-    if (e.isComposing) return;
+    if (composing(e)) return;
     const by = (step: number) => {
       e.preventDefault();
       this.setCurrent(this.next(this.current, step));

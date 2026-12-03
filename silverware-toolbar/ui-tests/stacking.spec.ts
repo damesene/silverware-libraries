@@ -65,7 +65,7 @@ test("one menu open: the popup of every action shown by its key closes Turn into
   await expect(list).toHaveCount(0);
 });
 
-test("Esc with the bar shown by a selection in the page's text hides it, the Esc going on to the editor (its keymap's: Vim's, CodeMirror's)", async ({ page }) => {
+test("Esc with the bar shown by a selection in the page's text hides it, the Esc going on to the editor (its own keymaps': Vim's)", async ({ page }) => {
   await select(page, "Plain paragraph one.\nPlain paragraph two");
   await expect(bar(page)).toBeVisible();
   // (What reaches the editor's content: its keymap hears it there)

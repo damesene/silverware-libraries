@@ -240,6 +240,19 @@ test.describe("The toolbar on a phone", () => {
     await expect(popup(page)).toHaveCount(0);
   });
 
+  test("the list of every action open, a selection made in the text with no tap (a long press's): the list closed, the toolbar by the selection", async ({ page }) => {
+    await selectByTouch(page, "some text");
+    await barButton(page, "actions.more").tap();
+    await expect(popup(page)).toBeVisible();
+    // (A long press selects a word, the focus going to the text, and sends no click: made here by the editor's own
+    // selection, as Chrome's emulation makes no long press's selection)
+    await select(page, "Plain paragraph one.");
+    await expect(popup(page)).toHaveCount(0);
+    await expect(bar(page)).toBeVisible();
+    await expect(barButton(page, "actions.turnInto")).toBeVisible();
+    expect(await selected(page)).toBe("Plain paragraph one.");
+  });
+
   test("a gesture button docked: a tap runs its first action, a swipe up its second; a swipe sideways runs nothing", async ({ page }) => {
     await addGesture(page, "bold", "italic");
     // (Selected again by touch: the same selection made anew)

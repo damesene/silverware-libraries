@@ -1,6 +1,14 @@
-// A key event matched against a key by CodeMirror's names (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
+// A key event matched against a key by CodeMirror's names, and whether one is an input method's composition's (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
 // the same way, `Ctrl-k`, `Cmd-Shift-8`). Pure: shared/editor.ts (an editor's user's keys) and shared/silverbullet/keptkeys.ts
 // (SilverBullet's shortcuts a surface keeps) take it.
+
+/**
+ * Whether a key event belongs to an input method's composition (Enter or Esc ending it): the composition's, not a key
+ * of ours (Chrome tells some as `keyCode` 229 alone)
+ */
+export function composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
 
 /** Whether the keyboard is a Mac's: `Mod` is Cmd there, and SilverBullet's commands give a Mac's keys apart */
 export function isMac(): boolean {

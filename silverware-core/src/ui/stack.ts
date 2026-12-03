@@ -30,6 +30,7 @@ import { batch, type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { type Layer, LAYERS, layerVariable } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
+import { composing } from "../../../shared/keys.ts";
 import { composedClosest, composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
 
@@ -51,8 +52,9 @@ export type OverlayOptions = {
   /**
    * A press beside it closes it (or does what `beside` asks) as the press ends, not as it begins: an overlay laid in a
    * flow (an option's colors under its row in a dialog), whose going moves what is under the press, so a press on what
-   * lies below it would land elsewhere once it is gone. `"touch"`: a finger's press alone (a pen's too), so a finger
-   * scrolling the page beside it leaves it open (a touch given up), a tap closing it; a mouse's as it begins
+   * lies below it would land elsewhere once it is gone. `"touch"`: a finger's press alone, so a finger scrolling the page
+   * beside it leaves it open (a touch given up), a tap closing it; a mouse's and a pen's as they begin (a pen selects by
+   * a drag, as a mouse does: what it selects is seen with the overlay gone)
    */
   readonly besideOnRelease?: boolean | "touch";
   /** Nodes a press in is not beside it (what opened it) */
@@ -257,8 +259,6 @@ function listen(entry: () => Entry, element: HTMLElement, tab = true): () => voi
   };
 }
 
-// (An Esc ending an input method's composition is the composition's: shared/menu.ts kept it so)
-const composing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
 /**
  * Whether a node is in what keeps itself apart from our overlays: a `dialog` element, the host's own, and (for a press,
@@ -357,7 +357,7 @@ const origin = (event: Event): Node | undefined => {
         const node = origin(event);
         if (!entry || !node || !besideTop(entry, node)) return;
         const { besideOnRelease } = entry.options;
-        if (besideOnRelease === true || (besideOnRelease === "touch" && event.pointerType !== "mouse" && event.pointerType !== "")) pressed = { entry, pointer: event.pointerId };
+        if (besideOnRelease === true || (besideOnRelease === "touch" && event.pointerType === "touch")) pressed = { entry, pointer: event.pointerId };
         else pressBeside(entry, event);
       },
       true,

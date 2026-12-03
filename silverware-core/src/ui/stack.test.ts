@@ -508,7 +508,7 @@ describe("the overlays' stack", () => {
     expect(stack.origin(loose.field)).toBeUndefined();
   });
 
-  it("closes one asking it as a finger's press beside ends at its click, a mouse's as it begins, where it asks for a finger's alone; a finger's scroll beside closes nothing", () => {
+  it("closes one asking it as a finger's press beside ends at its click, a mouse's or a pen's as it begins, where it asks for a finger's alone; a finger's scroll beside closes nothing, nor a long press sending no click until the next press", () => {
     const page = document.body.appendChild(document.createElement("p"));
     const down = (pointerType: string, pointerId: number) => page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, pointerType, pointerId, button: 0 }));
     const one = overlay({ kind: "menu", besideOnRelease: "touch" });
@@ -525,6 +525,20 @@ describe("the overlays' stack", () => {
     const two = overlay({ kind: "menu", besideOnRelease: "touch" });
     down("mouse", 1);
     expect(two.isOpen).toBe(false);
+    // (A pen selects by a drag, as a mouse: closed as it begins)
+    const three = overlay({ kind: "menu", besideOnRelease: "touch" });
+    down("pen", 2);
+    expect(three.isOpen).toBe(false);
+    // A finger's press up with no click (a long press, selecting a word): open until the next press, which decides
+    const four = overlay({ kind: "menu", besideOnRelease: "touch" });
+    down("touch", 9);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9, button: 0 }));
+    expect(four.isOpen).toBe(true);
+    down("touch", 10);
+    expect(four.isOpen).toBe(true);
+    page.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 10, button: 0 }));
+    page.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(four.isOpen).toBe(false);
   });
 
   it("keeps one menu open across plugins: one asking it closes the top one asking it too, before the focus is read; not one under another, nor one it is laid in, nor one not asking", () => {

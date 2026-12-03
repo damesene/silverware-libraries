@@ -8,6 +8,7 @@
 // caller puts it in the page, places and closes it. Bundled into each plugin
 // apart: nothing is shared at run time.
 import { el, pressed, type ElementChild, type ElementProps } from "./elements.ts";
+import { composing } from "./keys.ts";
 
 /** How a plugin's menus look: its classes' base, its icons */
 export type MenuLook = {
@@ -446,7 +447,7 @@ function addNaming(doc: Document, look: MenuLook, menu: HTMLElement, heading: HT
     };
     field.addEventListener("keydown", (ev) => {
       // Keys composing a character (an IME; Safari ends one with an Enter not marked composing) are the composition's
-      if (ev.isComposing || ev.keyCode === 229) return;
+      if (composing(ev)) return;
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();

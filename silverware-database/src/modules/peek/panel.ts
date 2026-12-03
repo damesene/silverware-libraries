@@ -1,10 +1,11 @@
 // The peek's panel: an item over the right of the editor's area, as Notion's
 // side peek (docs/silverware-database.md, *peek*): its name, its properties
 // edited as the views edit them (views/editors.ts), its body as markdown text
-// in a field of ours, *Open* (its page). A floating element of ours in the
-// page's `body`, its keys its own (none goes on to the page under it), Esc and
-// a press beside it closing it. It reads and writes through the module's host
-// (the core), the database's schema read anew with the item.
+// in a field of ours, *Open* (its page). Silverware Core's side panel (its
+// frame, place, width and keys: `overlays.openSidePanel`), what it shows in a
+// box of its own that scrolls; Esc and a press beside it closing it. It reads
+// and writes through the module's host (the core), the database's schema read
+// anew with the item.
 //
 // Nothing lost: a value is written as its field is left (the core writes it
 // only where the item is still as read); the body only where it is still as
@@ -13,10 +14,9 @@
 // takes it away) until it is written or the user agrees to load the body as it
 // is now. A change made elsewhere draws the panel anew once nothing in it is
 // being edited.
+import { overlays, type SidePanel } from "silverware-core";
 import { COMPANION_ATTRIBUTE, type EditorLook, type LinkOpening, type TextEditor } from "../../../../shared/editor.ts";
 import { el, openedHere } from "../../../../shared/elements.ts";
-import { markOverWindow } from "../../../../shared/overwindow.ts";
-import { markSidePanel } from "../../../../shared/sidepanel.ts";
 import { byTouch } from "../../../../shared/pointer.ts";
 import type { Result } from "../../core/core.ts";
 import type { ItemOpening, ModuleHost, OpenedFrom } from "../../core/module.ts";
@@ -32,17 +32,10 @@ import { type LookControls, lookControls } from "./look.ts";
 import { missing, problemOf, valueNodes } from "../../views/values.ts";
 import { takeFiles, uploadInto } from "../../views/takefiles.ts";
 
-// The panel's width where none is set (the module's setting `width`), the narrowest it may be set to, and its share of the
-// editor's area at most (the page beside it still seen)
-const WIDTH = 600;
-const MIN_WIDTH = 320;
-const SHARE = 0.8;
 // How long after a press beside the panel its click is waited for (a press moved away, a drag, has none)
 export const CLICK_WAIT_MS = 400;
 // How far a press beside the panel moves before it is a drag (a card or a row dragged to its place), which leaves it open
 const DRAG_MOVE = 6;
-// An editor's area narrower than this (a phone, a narrow window): the panel takes all of it, as a page of its own
-const NARROW = 720;
 // What a press there is not beside the panel: a dialog over the page (a question asked), a notification, what acts on the
 // field being edited (another plugin's companion of an editor: Silverware Toolbar's bar, popup and panel, shared/editor.ts)
 // (and the host's own laid over the page: its dialog, its notifications, `ModuleHost.overPage`)
@@ -120,6 +113,9 @@ function keepFocus(button: HTMLElement): void {
 
 export class PeekPanel {
   private shown: Shown | undefined;
+  // Silverware Core's side panel, while it is open
+  private panel: SidePanel | undefined;
+  // What it shows, in the panel: the box that scrolls
   private element: HTMLElement | undefined;
   private readonly stops: (() => void)[] = [];
   // The body's write going on (the field left): waited for before the panel closes or shows another item
@@ -143,10 +139,6 @@ export class PeekPanel {
   private bodyWrites = 0;
   // When the user was last told a body kept stops the panel going (a press beside, then the press's own open: told once)
   private toldKept = 0;
-  // The width its edge was dragged to in this session (undefined: the module's setting)
-  private dragged: number | undefined;
-  // Its left edge, kept as the panel is drawn anew
-  private handle: HTMLElement | undefined;
   // The item's icon and color over its name, as last drawn (a picker of theirs closed as the panel is drawn anew)
   private look: LookControls | undefined;
 
@@ -305,34 +297,20 @@ export class PeekPanel {
     const item = this.shown?.latest.key;
     const added = !!this.shown?.added;
     this.shown?.field?.body.destroy();
-    this.element.remove();
+    const panel = this.panel;
+    this.panel = undefined;
     this.element = undefined;
     this.shown = undefined;
+    panel?.close();
     focusOpener(opener, item, added);
   }
 
   private open(): void {
     const doc = this.host.document;
-    const element = el(doc, "aside", { class: "swd-peek", attrs: { role: "dialog", "aria-modal": "false", "aria-labelledby": "swd-peek-name", tabindex: "-1" } });
-    // Over the window as a full screen is (shared/overwindow.ts): the other plugins' controls placed by the pointer
-    // (a table's +, a chart's toolbar under it) stand back from it
-    markOverWindow(element, true);
-    // A panel at the window's right, over the page (shared/sidepanel.ts): Silverware Layout may move the page's text to
-    // the left while one is open
-    markSidePanel(element, true);
-    // Its keys its own: none goes on to the page (SilverBullet would act on them), a shortcut of the host's told that it
-    // does nothing here (as it goes down: what a field took then is known); Esc closes it where no field takes it
-    const keep = (event: KeyboardEvent) => event.stopPropagation();
-    element.addEventListener("keydown", (event) => {
-      keep(event);
-      this.host.keyKept?.(event);
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        void this.close();
-      }
-    });
-    element.addEventListener("keyup", keep);
-    element.addEventListener("keypress", keep);
+    const element = el(doc, "div", { class: "swd-peek-scroll", attrs: { tabindex: "-1" } });
+    // A shortcut of the host's told that it does nothing here (as it goes down: what a field took then is known); the keys
+    // are the panel's own (Silverware Core's: none goes on to the page), Esc closing it where no field takes it
+    element.addEventListener("keydown", (event) => this.host.keyKept?.(event));
     // Nothing edited any more: a change made meanwhile drawn
     element.addEventListener("focusout", () =>
       setTimeout(() => {
@@ -352,16 +330,17 @@ export class PeekPanel {
     // A press beside it closes it (what is typed written first); not one in a question asked meanwhile, nor in a dialog or a
     // notification. Once the press is over, and only where it showed no other item: a press on another item's name shows
     // that one in the panel as it is, never closed and opened anew (the panel blinked); nor a drag (a card or a row dragged
-    // to its place, its item's rank written: the panel stays as it is)
-    const beside = (event: PointerEvent) => {
+    // to its place, its item's rank written: the panel stays as it is). Told by the core's stack, as it begins, where the
+    // panel is on top
+    const beside = (event: Event) => {
       const target = event.target;
-      if (!this.element || this.asking || !(target instanceof Element) || this.element.contains(target) || target.closest(this.host.overPage ? `${NOT_BESIDE}, ${this.host.overPage}` : NOT_BESIDE)) return;
+      if (!this.panel || this.asking || !(target instanceof Element) || this.panel.element.contains(target) || target.closest(this.host.overPage ? `${NOT_BESIDE}, ${this.host.overPage}` : NOT_BESIDE)) return;
       // What is being edited in it written at once, before the press does anything (as closing it would have)
       const active = doc.activeElement;
-      if (active instanceof HTMLElement && this.element.contains(active)) active.blur();
+      if (active instanceof HTMLElement && this.panel.element.contains(active)) active.blur();
       this.pressBeside?.();
       const asked = this.asked;
-      const from = { x: event.clientX, y: event.clientY };
+      const from = { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY };
       let late: ReturnType<typeof setTimeout> | undefined;
       let after: ReturnType<typeof setTimeout> | undefined;
       const listened = ["pointerup", "pointercancel", "click"] as const;
@@ -389,87 +368,34 @@ export class PeekPanel {
       for (const type of listened) doc.addEventListener(type, step, true);
       this.pressBeside = end;
     };
-    doc.addEventListener("pointerdown", beside, true);
-    this.stops.push(() => {
-      doc.removeEventListener("pointerdown", beside, true);
-      this.pressBeside?.();
+    this.stops.push(() => this.pressBeside?.());
+    // Over the right of the editor's area, the whole window on a phone; over the window as a full screen is (the other
+    // plugins' controls placed by the pointer, a table's +, a chart's toolbar under it, stand back from it), a side panel
+    // (Silverware Layout may move the page's text to the left while one is open). Its width is the module's setting, its
+    // left edge dragged saving it for every database. The focus given back by the panel itself as it closes (`focusOpener`)
+    const panel = overlays.openSidePanel(doc, {
+      base: "swd-peek",
+      labelledBy: "swd-peek-name",
+      widthKept: {
+        read: () => {
+          const set = Number(this.host.setting("width"));
+          return Number.isFinite(set) && set > 0 ? Math.round(set) : undefined;
+        },
+        keep: (width) => void this.host.saveSetting("width", width),
+      },
+      content: element,
+      overWindow: true,
+      closesBeside: beside,
+      escape: () => void this.close(),
+      returnFocus: null,
+      closed: () => {
+        if (this.panel === panel) this.remove();
+      },
     });
-    const view = doc.defaultView;
-    const place = () => this.place();
-    view?.addEventListener("resize", place);
-    this.stops.push(() => view?.removeEventListener("resize", place));
-    const watching = this.host.onEditorAreaChanged?.(place);
-    if (watching) this.stops.push(watching);
     // The page's text's look (the panel hangs in the document's body, where none of the editor's rules reach)
-    for (const [name, value] of Object.entries(this.host.editorLook?.() ?? {})) element.style.setProperty(name, value);
-    this.handle = this.resizer();
-    element.append(this.handle);
-    doc.body.append(element);
+    for (const [name, value] of Object.entries(this.host.editorLook?.() ?? {})) panel.element.style.setProperty(name, value);
+    this.panel = panel;
     this.element = element;
-    this.place();
-  }
-
-  /** Over the right of the editor's area (the window where the host says none) */
-  private place(): void {
-    const element = this.element;
-    const view = this.host.document.defaultView;
-    if (!element || !view) return;
-    const area = this.host.editorArea() ?? new DOMRect(0, 0, view.innerWidth, view.innerHeight);
-    const whole = area.width < NARROW;
-    element.classList.toggle("swd-peek-whole", whole);
-    element.style.top = `${Math.max(0, area.top)}px`;
-    element.style.right = `${Math.max(0, view.innerWidth - area.right)}px`;
-    element.style.height = `${Math.max(0, Math.min(area.bottom, view.innerHeight) - Math.max(0, area.top))}px`;
-    element.style.width = `${Math.round(whole ? Math.min(area.width, view.innerWidth) : Math.min(this.width(), area.width * SHARE, view.innerWidth))}px`;
-  }
-
-  /** The width set (the module's setting, its left edge dragged), within what a panel may be */
-  private width(): number {
-    const set = Number(this.dragged ?? this.host.setting("width"));
-    return Number.isFinite(set) && set > 0 ? Math.max(MIN_WIDTH, Math.round(set)) : WIDTH;
-  }
-
-  /**
-   * Its left edge: dragged, the panel as wide as the pointer leaves it, saved
-   * as the module's setting (for every database) as it is let go; a double
-   * click its default again; ← → from the keys, 40px a press
-   */
-  private resizer(): HTMLElement {
-    const doc = this.host.document;
-    const handle = el(doc, "div", { class: "swd-peek-resize", title: "Drag to set the panel's width (a double click: its default)", attrs: { role: "separator", "aria-orientation": "vertical", "aria-label": "The panel's width", tabindex: "0" } });
-    // (The setting's value set first, as it is saved: the panel then placed by it)
-    const save = (width: number | undefined) => {
-      void this.host.saveSetting("width", width);
-      this.dragged = undefined;
-      this.place();
-    };
-    handle.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || !this.element) return;
-      event.preventDefault();
-      const start = { x: event.clientX, width: this.element.getBoundingClientRect().width };
-      handle.setPointerCapture?.(event.pointerId);
-      const move = (moved: PointerEvent) => {
-        this.dragged = Math.max(MIN_WIDTH, Math.round(start.width + start.x - moved.clientX));
-        this.place();
-      };
-      const up = () => {
-        handle.removeEventListener("pointermove", move);
-        handle.removeEventListener("pointerup", up);
-        handle.removeEventListener("pointercancel", up);
-        // (As wide as it shows: a width past what the area allows is not kept)
-        if (this.element) save(Math.round(this.element.getBoundingClientRect().width));
-      };
-      handle.addEventListener("pointermove", move);
-      handle.addEventListener("pointerup", up);
-      handle.addEventListener("pointercancel", up);
-    });
-    handle.addEventListener("dblclick", () => save(undefined));
-    handle.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      save(Math.max(MIN_WIDTH, this.width() + (event.key === "ArrowLeft" ? 40 : -40)));
-    });
-    return handle;
   }
 
   // A property's row being dragged by its grip: the list it is dragged in is the drag's, drawn anew only once it is let go
@@ -726,7 +652,7 @@ export class PeekPanel {
     if (!made && field && field.body.element.isConnected && before && was) {
       before.replaceWith(top);
       was.replaceWith(box);
-    } else element.replaceChildren(...(this.handle ? [this.handle] : []), ...parts, ...(field ? [field.note, field.body.element] : []));
+    } else element.replaceChildren(...parts, ...(field ? [field.note, field.body.element] : []));
     box.scrollTop = scrolled;
     // (What the browser scrolls into view with the keys not put under the top held there)
     element.style.scrollPaddingTop = `${top.offsetHeight + 8}px`;

@@ -1372,6 +1372,17 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
 .swa-side-panel-resize:is(:hover, :focus-visible)::before {
   opacity: 1;
 }
+/* On a phone (a window 600 px wide at most: the core lays it over the whole window there) a page of its own: no edge
+   drawn, its grip, which moves nothing there, gone */
+@media (max-width: 600px) {
+  .swa-side-panel {
+    border-left: 0;
+    box-shadow: none;
+  }
+  .swa-side-panel-resize {
+    display: none;
+  }
+}
 /* </shared-sidepanel> */
 .swa-enlarged {
   position: fixed;

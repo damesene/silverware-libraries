@@ -44,3 +44,14 @@
 .__base__-resize:is(:hover, :focus-visible)::before {
   opacity: 1;
 }
+/* On a phone (a window 600 px wide at most: the core lays it over the whole window there) a page of its own: no edge
+   drawn, its grip, which moves nothing there, gone */
+@media (max-width: 600px) {
+  .__base__ {
+    border-left: 0;
+    box-shadow: none;
+  }
+  .__base__-resize {
+    display: none;
+  }
+}

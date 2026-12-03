@@ -1064,9 +1064,9 @@ test("the peek is 600px wide by default, its left edge dragged setting its width
   const peek = page.locator(".swd-peek");
   await expect(peek).toBeVisible();
   const before = await boxOf(peek);
-  // (600px, or most of the editor's area where it has less room)
+  // (600px, or the editor's area where it has less room)
   const area = await boxOf(page.locator("#sb-editor"));
-  expect(Math.round(before.width)).toBe(Math.round(Math.min(600, area.width * 0.8)));
+  expect(Math.round(before.width)).toBe(Math.round(Math.min(600, area.width)));
   const edge = { x: before.x + 2, y: before.y + 200 };
   await page.mouse.move(edge.x, edge.y);
   await page.mouse.down();
@@ -1468,7 +1468,7 @@ test("the peek's properties scroll in their own box past a height, the content u
   // name still at its top
   await page.setViewportSize({ width: 1200, height: 300 });
   // (Once the panel has followed the window)
-  await expect.poll(() => peek.evaluate((one) => ((one.scrollTop = one.scrollHeight), one.scrollTop))).toBeGreaterThan(0);
+  await expect.poll(() => peek.locator(".swd-peek-scroll").evaluate((one) => ((one.scrollTop = one.scrollHeight), one.scrollTop))).toBeGreaterThan(0);
   for (const part of [".swd-peek-close", ".swd-peek-open", ".swd-peek-name"]) await expect(peek.locator(part)).toBeInViewport({ ratio: 1 });
   await peek.locator(".swd-peek-close").click();
   await expect(peek).toHaveCount(0);

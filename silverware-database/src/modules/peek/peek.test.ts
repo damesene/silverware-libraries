@@ -17,6 +17,7 @@ import { CLICK_WAIT_MS } from "./panel.ts";
 import { editorAreaHost } from "../../host/silverbullet/platform.ts";
 import { providePage } from "../../../../silverware-core/src/page.ts";
 import { editorAreaOf } from "../../../../silverware-core/src/host/silverbullet/editorarea.ts";
+import { stack } from "../../../../silverware-core/src/ui/stack.ts";
 
 const TASKS: Database = {
   id: "tasks",
@@ -129,8 +130,10 @@ describe("the peek's width", () => {
     expect(saved.at(-1)).toEqual({ "silverware.database.modules.peek.width": 700 });
     handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(saved.at(-1)).toEqual({ "silverware.database.modules.peek.width": undefined });
-    expect(q(".swd-peek").style.width).toBe("600px");
+    // (Its style page's width, 600px: Silverware Core's side panel sets none)
+    expect(q(".swd-peek").style.width).toBe("");
     // Its keys: ← wider
+    width(600);
     key(handle, "ArrowLeft");
     expect(q(".swd-peek").style.width).toBe("640px");
     // Drawn anew (the item changed), the edge stays
@@ -147,6 +150,8 @@ describe("the peek's width", () => {
 const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 afterEach(() => {
   vi.useRealTimers();
+  // (A peek left open closed: Silverware Core's side panel, in its stack, follows the editor's area while it is)
+  while (stack.top.peek()) stack.top.peek()!.close();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   Object.defineProperty(window, "innerWidth", { value: 1024, configurable: true });
@@ -579,7 +584,7 @@ describe("the peek", () => {
     expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("5");
     expect(q('.swd-peek-value[data-key="done"] .swd-peek-check').getAttribute("aria-label")).toBe("Yes");
     // (The panel has the focus as it opens, not its name: a phone's keyboard stays down)
-    expect(document.activeElement).toBe(q(".swd-peek"));
+    expect(document.activeElement).toBe(q(".swd-peek-scroll"));
     q('.swd-peek-value[data-key="done"]').click();
     await settle();
     expect((await named("Fix login")).values.done).toBe(false);
@@ -843,7 +848,7 @@ describe("the peek's place", () => {
   }
   const placed = () => {
     const panel = document.querySelector<HTMLElement>(".swd-peek")!;
-    return [panel.style.top, panel.style.right, panel.style.height, panel.style.width, panel.classList.contains("swd-peek-whole")];
+    return [panel.style.top, panel.style.right, panel.style.height, panel.style.width, panel.style.maxWidth];
   };
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -869,11 +874,12 @@ describe("the peek's place", () => {
     const { q, peek } = await setup(true, false, {}, {}, editorAreaHost());
     await peek("Fix login");
     // (Inside the editor's padding: its bottom 40px left out)
-    expect(placed()).toEqual(["50px", "400px", "660px", "600px", false]);
-    // Narrowed and moved down (a sidebar opened, a toolbar docked at its top): told as the root's style changes
-    box.moved(new DOMRect(400, 90, 600, 660));
+    expect(placed()).toEqual(["50px", "400px", "660px", "600px", "1000px"]);
+    // Narrowed and moved down (a sidebar opened, a toolbar docked at its top): told as the root's style changes; no wider
+    // than the area
+    box.moved(new DOMRect(400, 90, 500, 660));
     document.documentElement.style.setProperty("--swd-test", "1");
-    await vi.waitFor(() => expect(placed()).toEqual(["90px", "600px", "620px", "600px", true]), { timeout: 5_000 });
+    await vi.waitFor(() => expect(placed()).toEqual(["90px", "700px", "620px", "600px", "500px"]), { timeout: 5_000 });
     expect(ended).not.toHaveBeenCalled();
     key(q(".swd-peek-name"), "Escape");
     await settle();
@@ -886,11 +892,11 @@ describe("the peek's place", () => {
     editor(new DOMRect(200, 50, 1000, 700));
     const { peek } = await setup(true, false, {}, {}, editorAreaHost());
     await peek("Fix login");
-    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", false]);
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", "1600px"]);
     document.documentElement.style.setProperty("--swd-test", "1");
     await frame();
     await frame();
-    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", false]);
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", "1600px"]);
   });
 });
 

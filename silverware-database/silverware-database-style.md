@@ -4300,57 +4300,97 @@ button.swd-editor-document-folder:hover,
   justify-content: flex-end;
 }
 
-/* The peek: an item beside the page, over the right of the editor's area; a page of its own where the area is narrow.
-   Over the other plugins' floating controls (60 at most: a table's +, a chart's toolbar, placed by their widget under
-   it), under the database's own panels (.swd-floated) and every dialog (100 and over) */
+/* The peek: an item beside the page, over the right of the editor's area; the whole window on a phone. Silverware Core's
+   side panel (its frame: shared/sidepanel.css' block, as Silverware Assets' panel has it), over the other plugins' floating
+   controls (60 at most: a table's +, a chart's toolbar, placed by their widget under it), under the database's own panels
+   (.swd-floated) and every dialog (100 and over) */
+/* <shared-sidepanel> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; its classes by the panel's
+   base): at the right of the editor's area (the core places it), over part of the window (the sheet's layer), in the
+   page's colors and the interface's font; what is in it (its head, its body) the plugin's page's own */
 .swd-peek {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--sw-layer-sheet);
-  /* The editor's font where SilverBullet does not tell its look (the panel sets it from the editor's text as it opens) */
-  font-family: var(--editor-font, inherit);
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  color: var(--root-color);
+  background: var(--root-background-color);
+  border-left: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  box-shadow: -6px 0 24px rgba(0, 0, 0, 0.18);
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+/* Its left edge dragged to set its width: a zone to hit over its height, the cursor saying what it does, nothing drawn
+   but a line in the accent's color while pointed at or focused */
+.swd-peek-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 1;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.swd-peek-resize::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--ui-accent-color, #4a90e2);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swd-peek-resize:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+/* On a phone (a window 600 px wide at most: the core lays it over the whole window there) a page of its own: no edge
+   drawn, its grip, which moves nothing there, gone */
+@media (max-width: 600px) {
+  .swd-peek {
+    border-left: 0;
+    box-shadow: none;
+  }
+  .swd-peek-resize {
+    display: none;
+  }
+}
+/* </shared-sidepanel> */
+/* Its own: the editor's font where SilverBullet does not tell its look (the panel sets it from the editor's text as it
+   opens), 600 px wide where no width is set (its module's setting) */
+.swd-peek {
+  box-sizing: border-box;
+  width: min(600px, 100vw);
+  font-family: var(--editor-font, inherit);
+}
+/* What it shows, in a box that scrolls (its grip, the frame's, held at its left edge) */
+.swd-peek-scroll {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 12px;
+  min-height: 0;
   padding: 10px 20px 20px;
   overflow: auto;
-  background: var(--root-background-color);
-  color: var(--root-color);
-  border-left: 1px solid var(--swd-line);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
+  outline: none;
 }
 /* Its fields in its own font (a browser's fields have their own); of no weight, a field's own size (the name's) kept */
 :where(.swd-peek) :is(input, textarea, select) {
   font: inherit;
 }
-/* Its left edge, dragged to set its width (panel.ts `resizer`): an element of no size held at the panel's top left as it
-   scrolls, its line the panel's height */
-.swd-peek-resize {
-  position: sticky;
-  top: -10px;
-  flex: 0 0 0;
-  height: 0;
-  margin: -10px 0 -12px -20px;
-  align-self: flex-start;
-  outline: none;
-}
-/* A zone to hit, not a line: the cursor says what it does, nothing drawn (the panel clips what is past its edge) */
-.swd-peek-resize::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 10px;
-  height: 100vh;
-  cursor: col-resize;
-}
-.swd-peek-whole .swd-peek-resize {
-  display: none;
-}
-.swd-peek.swd-peek-whole {
-  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
-  border-left: 0;
-  box-shadow: none;
+/* On a phone the whole window, as a page of its own */
+@media (max-width: 600px) {
+  .swd-peek-scroll {
+    padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+  }
 }
 /* The item's icon and color over its name (modules/peek/look.ts): the icon large, a quiet button to add one where none,
    shown while the panel is hovered or a button of its focused; the color its swatch and name */
@@ -4549,16 +4589,20 @@ button.swd-editor-document-folder:hover,
   width: 18px;
   height: 18px;
 }
-/* × beside the page, ← where the peek is the whole page */
-.swd-peek-close-back,
-.swd-peek-whole .swd-peek-close-x {
+/* × beside the page, ← where the peek is the whole window (a phone's) */
+.swd-peek-close-back {
   display: none;
-}
-.swd-peek-whole .swd-peek-close-back {
-  display: inline-flex;
 }
 .swd-peek-close-x {
   display: inline-flex;
+}
+@media (max-width: 600px) {
+  .swd-peek-close-x {
+    display: none;
+  }
+  .swd-peek-close-back {
+    display: inline-flex;
+  }
 }
 /* Its name as a page's title: no field's edge until it is edited */
 .swd-peek-name {
@@ -4679,9 +4723,11 @@ button.swd-peek-label:hover {
     grid-template-columns: 18px 7.5em 1fr;
   }
 }
-/* The peek as the whole page: the grips within its padding */
-.swd-peek-whole .swd-peek-row {
-  margin-left: -12px;
+/* The peek as the whole window (a phone's): the grips within its padding */
+@media (max-width: 600px) {
+  .swd-peek-row {
+    margin-left: -12px;
+  }
 }
 .swd-peek-type {
   display: inline-flex;
@@ -4826,7 +4872,7 @@ button.swd-peek-label:hover {
    thumb quiet in the text's color and its track clear, the same in every plugin (Silverware Table's first). The page's
    own scrollbar is SilverBullet's, left as it is. Of no weight of its own (`:where`): a rule of the plugin's for one of
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
-:where(.swd-peek, .swd-peek-props-box, .swd-place-body, .swd-place.swd-over-window, .swd-table-box, .swd-board, .swd-tl-box, .swd-cal-undated-items, .swd-files-list, .swd-editor-list, .swd-floated, .swd-suggest, .swd-menu, .swd-settings-body, .swd-conflict-body) {
+:where(.swd-peek-scroll, .swd-peek-props-box, .swd-place-body, .swd-place.swd-over-window, .swd-table-box, .swd-board, .swd-tl-box, .swd-cal-undated-items, .swd-files-list, .swd-editor-list, .swd-floated, .swd-suggest, .swd-menu, .swd-settings-body, .swd-conflict-body) {
   scrollbar-width: thin;
   scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
 }

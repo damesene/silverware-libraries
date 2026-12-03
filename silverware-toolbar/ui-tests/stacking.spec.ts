@@ -65,12 +65,18 @@ test("one menu open: the popup of every action shown by its key closes Turn into
   await expect(list).toHaveCount(0);
 });
 
-test("Esc with the bar shown by a selection hides it alone: the selection kept, the next Esc the editor's", async ({ page }) => {
+test("Esc with the bar shown by a selection in the page's text hides it, the Esc going on to the editor (its keymap's: Vim's, CodeMirror's)", async ({ page }) => {
   await select(page, "Plain paragraph one.\nPlain paragraph two");
   await expect(bar(page)).toBeVisible();
+  // (What reaches the editor's content: its keymap hears it there)
+  await page.locator(".cm-content").evaluate((content) => {
+    const w = window as unknown as { swTestEscapes: number };
+    w.swTestEscapes = 0;
+    content.addEventListener("keydown", (event) => void (event.key === "Escape" && w.swTestEscapes++));
+  });
   await page.keyboard.press("Escape");
   await expect(bar(page)).toHaveCount(0);
-  await expect.poll(() => selected(page)).toBe("Plain paragraph one.\nPlain paragraph two");
+  expect(await page.evaluate(() => (window as unknown as { swTestEscapes: number }).swTestEscapes)).toBe(1);
   await expect(page.locator(".cm-content")).toBeFocused();
 });
 

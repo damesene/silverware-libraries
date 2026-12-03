@@ -130,6 +130,9 @@ export class Popup {
       escapeAnywhere: true,
       // (The focus given back by its owner, to what it acts on: run, an action focuses that itself; closed, `closed`)
       returnFocus: null,
+      // (A finger's press beside closes it as its tap ends: a finger scrolling the page beside it leaves it open; a
+      // mouse's as it begins, so the bar sees the selection that press makes)
+      besideOnRelease: "touch",
       // (Its choices shown: back to the actions)
       escape: () => (this.level ? this.back() : this.close()),
       // (Closed by the stack: Esc, a press beside, another menu opened)

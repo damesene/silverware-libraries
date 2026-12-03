@@ -721,6 +721,8 @@ export class Controller {
     if (this.popup.isOpen || this.panel.isOpen) return;
     // (Esc an overlay of the stack's took, or one on top over what the toolbar acts on: Turn into's list, another
     // plugin's menu or panel, theirs alone; Esc closes the top one alone)
+    // (An Esc ending an input method's composition is the composition's)
+    if (e.key === "Escape" && (e.isComposing || e.keyCode === 229)) return;
     if (e.key === "Escape" && (e.defaultPrevented || this.overlayOver())) return;
     // (Shown always: it stays, Esc is the editor's. Else a selection or a caret still to be told is not: hidden, or not
     // shown yet, the toolbar stays so)
@@ -729,10 +731,11 @@ export class Controller {
     if (e.key === "Escape") {
       if (this.persistent()) return;
       this.hideBar();
-      // Pressed in the text it acts on: the toolbar's Esc alone, as an overlay's (the editor's selection kept, a grid's
-      // cell still edited, a database's peek still open: the next Esc theirs)
+      // Pressed in a field it acts on: the toolbar's Esc alone, as an overlay's (a grid's cell still edited, a database's
+      // peek still open: the next Esc theirs). In the page's own editor it goes on as before: its keymap's (CodeMirror's
+      // collapses the selection; Vim's leaves its mode)
       const from = e.composedPath()[0];
-      if (from instanceof Node && this.inText(from)) {
+      if (from instanceof Node && this.surfaceAt(from)) {
         e.preventDefault();
         e.stopPropagation();
       }

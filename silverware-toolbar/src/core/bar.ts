@@ -411,6 +411,11 @@ export class Bar {
       oneOpen: true,
       escapeAnywhere: true,
       keeps: [this.element],
+      // (It never takes the focus: none to give back, a tap beside on a phone not focusing the text, which would raise
+      // the on-screen keyboard)
+      returnFocus: null,
+      // (A finger's press beside as its tap ends: a finger scrolling the page leaves it open)
+      besideOnRelease: "touch",
       closed: () => {
         if (this.menu?.overlay === overlay) this.closeMenu();
       },

@@ -218,6 +218,28 @@ test.describe("The toolbar on a phone", () => {
     expect(Math.abs(found.y + found.height - (list.y + list.height))).toBeLessThan(1);
   });
 
+  test("the list of every action stays open as a finger scrolls the page beside it, and closes as a finger taps there", async ({ page }) => {
+    await selectByTouch(page, "some text");
+    await barButton(page, "actions.more").tap();
+    await expect(popup(page)).toBeVisible();
+    // (Fewer found: room over it, its bottom staying by the toolbar)
+    await page.keyboard.type("bold");
+    const bold = popup(page).locator('[data-swb-action="formats.bold"]');
+    await expect(bold).toBeVisible();
+    const found = (await popup(page).boundingBox())!;
+    const content = (await page.locator(".cm-content").boundingBox())!;
+    const top = Math.max(content.y, 0) + 8;
+    expect(found.y - top).toBeGreaterThan(60);
+    const x = content.x + content.width / 2;
+    // A finger moved over the page beside it, as a scroll
+    await swipe(page, x, found.y - 20, x, top + 10);
+    await expect(popup(page)).toBeVisible();
+    await expect(bold).toBeVisible();
+    // A tap there: closed
+    await page.touchscreen.tap(x, top + 10);
+    await expect(popup(page)).toHaveCount(0);
+  });
+
   test("a gesture button docked: a tap runs its first action, a swipe up its second; a swipe sideways runs nothing", async ({ page }) => {
     await addGesture(page, "bold", "italic");
     // (Selected again by touch: the same selection made anew)

@@ -62,6 +62,9 @@ export class Panel {
       escapeAnywhere: true,
       // (The focus given back by its owner, to what it acts on: written, the writer focuses it; closed, `closed`)
       returnFocus: null,
+      // (A finger's press beside closes it as its tap ends: a finger scrolling the page beside it leaves it open; a
+      // mouse's as it begins, so the bar sees the selection that press makes)
+      besideOnRelease: "touch",
       // (Closed by the stack: Esc, a press beside, another menu opened)
       closed: () => {
         if (this.overlay === overlay) this.close();

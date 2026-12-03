@@ -15,6 +15,7 @@ import { markNarrow, paneWidth, showPaneWidth } from "../silverware-layout/src/h
 import { silverBulletPage } from "../silverware-layout/src/host/silverbullet/dom.ts";
 import { DEFAULT_MIN_PANE_WIDTH, DEFAULT_GUIDES, type Guide } from "../silverware-layout/src/model/settings.ts";
 import { layOutWidgets } from "../silverware-layout/src/widgetlayout.ts";
+import { silverBulletPage as overlaysKnowPage } from "silverware-core/testing";
 import { flash, setUpTheme } from "./common.ts";
 
 setUpTheme();
@@ -75,6 +76,9 @@ const provider: LayoutProvider = {
 const registry = new Registry((message) => flash(message, "error"));
 // The page as SilverBullet's (the playground's editor imitates it)
 const page = silverBulletPage(document);
+// (Its page laid out as SilverBullet's: the overlays' stack knows its editor, an Esc there the top overlay's at once, as
+// the core's binding tells it in SilverBullet)
+overlaysKnowPage(document);
 const enabled = () => paneWidth(page) >= DEFAULT_MIN_PANE_WIDTH;
 // The pane's width and whether it is narrow, as the app gives them to the style page
 const paneShown = () => {

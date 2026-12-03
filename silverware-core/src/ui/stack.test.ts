@@ -155,11 +155,16 @@ describe("the overlays' stack", () => {
     const kept = overlay({ kind: "menu", escapeAnywhere: true, opener: bar.appendChild(document.createElement("button")), keeps: [bar] });
     key(cell, "Escape");
     expect([kept.isOpen, leaves.mock.calls.length]).toEqual([false, 0]);
+    // (One opened from what holds the field, a page's editor a cell is drawn in: the field's first)
+    const holder = overlay({ kind: "menu", escapeAnywhere: true, opener: bar });
+    cell.focus();
+    key(cell, "Escape");
+    expect([holder.isOpen, leaves.mock.calls.length]).toEqual([false, 1]);
     // (One opened from elsewhere: the field's first)
     const other = overlay({ kind: "menu", escapeAnywhere: true, opener: document.body.appendChild(document.createElement("button")) });
     cell.focus();
     key(cell, "Escape");
-    expect([other.isOpen, leaves.mock.calls.length]).toEqual([false, 1]);
+    expect([other.isOpen, leaves.mock.calls.length]).toEqual([false, 2]);
   });
 
   it("tells a key kept in an overlay to the host's side (told once whichever surface tells it: shared/silverbullet/keptkeys.ts)", () => {

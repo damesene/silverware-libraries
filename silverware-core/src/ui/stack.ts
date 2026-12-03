@@ -258,14 +258,16 @@ function fieldOutside(doc: Document): Element | undefined {
 /**
  * Whether an Esc goes first to the field outside the stack the focus is in, before the top overlay asking Esc from
  * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it, or
- * keeping it)
+ * keeping it); one opened from what holds the field (the page's editor a table's cell is drawn in) is not
  */
 function fieldFirst(entry: Entry, doc: Document): boolean {
   const field = fieldOutside(doc);
   if (!field) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, field))) return false;
   const from = firstOpener(entry);
-  return !from || !(composedContains(field, from) || composedContains(from, field));
+  // (Opened from within the field itself: one opened from what holds it, the page's editor around a table's cell, is not
+  // the field's)
+  return !from || !composedContains(field, from);
 }
 
 /** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */

@@ -4,7 +4,7 @@
 // is no puzzle. Which keys are SilverBullet's: its commands' (`system.listCommands()`, as the init page's Lua hands it
 // over, read by ./commands.ts), CodeMirror's editing left out ("Editor: …", what a field does itself). Knows no surface:
 // each calls what `keptKeys` gives with every key it stops.
-import { isMac, keyMatches } from "../keys.ts";
+import { baseKey, isMac, isTextField, keyMatches } from "../keys.ts";
 import { commandsOf, shortcutsOn } from "./commands.ts";
 
 /** A command and its shortcuts on this keyboard, by CodeMirror's names; a sequence of keys with a space between (`Ctrl-q q`) */
@@ -15,20 +15,33 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 
 // CodeMirror's editing, which SilverBullet lists as its commands too (on arrows, Enter, Backspace): a field's own
 const EDITING = /^Editor: /;
-// What a browser's own text field does with a key, with any modifier (a word moved over or taken out, a line's end) or
-// with Ctrl or Cmd (all selected, copied, cut, pasted, undone, done again): it works there, so it is never told
-const TEXT_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete"];
-const TEXT_LETTERS: readonly string[] = ["a", "c", "v", "x", "z", "y"];
-// An input that is no text field (a button, a box ticked)
-const NOT_TEXT: readonly string[] = ["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image", "hidden"];
+// What a browser's own text field does by itself with a key and a modifier, by the platform's keys: on a Mac, Option
+// with an arrow, Backspace or Delete (a word moved over or taken out), Cmd with an arrow or Backspace (a line's end) and
+// with a letter (all selected, copied, cut, pasted, undone); elsewhere Ctrl with an arrow, Home, End, Backspace or
+// Delete and with a letter (Ctrl+Y done again too), Ctrl+Insert and Shift+Insert (copied, pasted). It works there, so it
+// is never told (Alt with an arrow off a Mac is the browser's Back or Forward, no text field's: told where it is a
+// command of SilverBullet's)
+const MAC_OPTION_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Delete"];
+const MAC_CMD_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace"];
+const MAC_LETTERS: readonly string[] = ["a", "c", "v", "x", "z"];
+const CTRL_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Backspace", "Delete", "Insert"];
+const CTRL_LETTERS: readonly string[] = ["a", "c", "v", "x", "z", "y"];
 
-/** Whether a key is one a browser's own text field (an input of text, a text area) it was typed in does by itself */
+/**
+ * Whether a key is one a browser's own text field (an input of text, a text area) it was typed in does by itself, by
+ * the platform's keys; a letter also by its key code, as `keyMatches` takes it (Ctrl+ф is Ctrl+A on a Russian layout)
+ */
 export function textFieldKey(event: KeyboardEvent): boolean {
-  const target = event.composedPath?.()[0] ?? event.target;
-  const field = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !NOT_TEXT.includes(target.type));
-  if (!field) return false;
-  if (TEXT_KEYS.includes(event.key)) return true;
-  return (event.ctrlKey || event.metaKey) && !event.altKey && TEXT_LETTERS.includes(event.key.toLowerCase());
+  if (!isTextField(event.composedPath?.()[0] ?? event.target)) return false;
+  const letter = (letters: readonly string[]) => letters.includes(event.key.toLowerCase()) || letters.includes(baseKey(event.keyCode) ?? "");
+  if (isMac()) {
+    if (event.altKey && !event.metaKey && !event.ctrlKey) return MAC_OPTION_KEYS.includes(event.key);
+    if (event.metaKey && !event.altKey && !event.ctrlKey) return MAC_CMD_KEYS.includes(event.key) || letter(MAC_LETTERS);
+    return false;
+  }
+  if (event.shiftKey && !event.ctrlKey && !event.altKey && event.key === "Insert") return true;
+  if (event.ctrlKey && !event.altKey && !event.metaKey) return CTRL_KEYS.includes(event.key) || letter(CTRL_LETTERS);
+  return false;
 }
 
 // What marks a key told on its event

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SilverBullet's shortcuts a surface keeps from it: which keys are its (its commands', CodeMirror's editing left out),
 // what is told, and when not (taken by the field, typing, the same again at once, nothing known of the commands).
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { keptKeys, messageOf, shortcutsOf } from "./keptkeys.ts";
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", { cancelable: true, ...init });
@@ -63,24 +63,56 @@ describe("a key kept from SilverBullet", () => {
     expect(tell).toHaveBeenCalledWith("Navigate: Page Picker doesn't work here");
   });
 
-  it("is not told where a browser's own text field does it (a word moved over, undone, pasted), but told there where it is no text key", async () => {
+  describe("in a browser's own text field", () => {
     // (Each of them a command of SilverBullet's too: Navigate: Back on Alt-ArrowLeft as in 3.0, and alike)
-    const tell = vi.fn();
-    const listed = { ...LISTED, back: { name: "Navigate: Back", key: "Alt-ArrowLeft" }, word: { name: "Word Right", key: "Ctrl-ArrowRight" }, gone: { name: "Word Gone", key: "Ctrl-Backspace" }, undo: { name: "History: Undo", key: "Ctrl-z" }, all: { name: "Select All", key: "Ctrl-a", mac: "Cmd-a" }, paste: { name: "Paste Plain", key: "Ctrl-v" } };
-    const keep = keptKeys(async () => listed, tell, () => 0)!;
-    const input = document.body.appendChild(document.createElement("input"));
-    const typed = (init: KeyboardEventInit) => {
-      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
-      input.addEventListener("keydown", keep, { once: true });
-      input.dispatchEvent(event);
+    const listed = {
+      ...LISTED,
+      back: { name: "Navigate: Back", key: "Alt-ArrowLeft" },
+      word: { name: "Word Right", key: "Ctrl-ArrowRight" },
+      gone: { name: "Word Gone", key: "Ctrl-Backspace" },
+      undo: { name: "History: Undo", key: "Ctrl-z", mac: "Cmd-z" },
+      all: { name: "Select All", key: "Ctrl-a", mac: "Cmd-a" },
+      copy: { name: "Copy Plain", key: "Ctrl-Insert" },
+      option: { name: "Word Left", key: "Alt-ArrowRight", mac: "Alt-ArrowRight" },
+      mark: { name: "Mark", key: "Ctrl-c", mac: "Ctrl-c" },
     };
-    for (const init of [{ key: "ArrowLeft", altKey: true }, { key: "ArrowRight", ctrlKey: true }, { key: "Backspace", ctrlKey: true }, { key: "z", ctrlKey: true }, { key: "a", metaKey: true }, { key: "v", ctrlKey: true }]) typed(init);
-    await flush();
-    expect(tell).not.toHaveBeenCalled();
-    typed({ key: "k", ctrlKey: true });
-    await flush();
-    expect(tell).toHaveBeenCalledWith("Navigate: Page Picker doesn't work here");
-    input.remove();
+    /** What is told of each key typed in an element (a fresh field each, a fresh telling) */
+    async function toldIn(target: () => HTMLElement, inits: KeyboardEventInit[]): Promise<string[]> {
+      const tell = vi.fn();
+      const keep = keptKeys(async () => listed, tell, () => 0)!;
+      for (const init of inits) {
+        const element = document.body.appendChild(target());
+        element.addEventListener("keydown", keep, { once: true });
+        element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+        element.remove();
+        // (Each its own: the same message would not be told again at once)
+        await flush();
+      }
+      return tell.mock.calls.map(([message]) => String(message));
+    }
+    const input = () => document.createElement("input");
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is not told off a Mac where Ctrl does it (a word, a line's end, undone, all selected, a letter by its key code on another layout; Ctrl+Insert), told where it is no text key", async () => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+      expect(await toldIn(input, [{ key: "ArrowRight", ctrlKey: true }, { key: "Backspace", ctrlKey: true }, { key: "z", ctrlKey: true }, { key: "ф", keyCode: 65, ctrlKey: true }, { key: "Insert", ctrlKey: true }])).toEqual([]);
+      // Alt with an arrow is the browser's Back, no text field's; Ctrl+K no text key
+      expect(await toldIn(input, [{ key: "ArrowLeft", altKey: true }, { key: "k", ctrlKey: true }])).toEqual(["Navigate: Back doesn't work here", "Navigate: Page Picker doesn't work here"]);
+    });
+
+    it("is not told on a Mac where Option or Cmd does it, told where Ctrl does nothing there", async () => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+      expect(await toldIn(input, [{ key: "ArrowRight", altKey: true }, { key: "z", metaKey: true }, { key: "a", metaKey: true }])).toEqual([]);
+      expect(await toldIn(input, [{ key: "c", ctrlKey: true }])).toEqual(["Mark doesn't work here"]);
+    });
+
+    it("is told where the key was typed in no text field: a box ticked, an editor's editable element", async () => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+      const checkbox = () => Object.assign(document.createElement("input"), { type: "checkbox" });
+      const editable = () => Object.assign(document.createElement("div"), { contentEditable: "true" });
+      expect(await toldIn(checkbox, [{ key: "z", ctrlKey: true }])).toEqual(["History: Undo doesn't work here"]);
+      expect(await toldIn(editable, [{ key: "a", ctrlKey: true }])).toEqual(["Select All doesn't work here"]);
+    });
   });
 
   it("is told once whichever surface tells it (a field's, then the overlay of Silverware Core's it lies in)", async () => {

@@ -30,7 +30,7 @@ import { batch, type ReadonlySignal, signal } from "@preact/signals";
 import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
 import { type Layer, LAYERS, layerVariable } from "../../../shared/layers.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
-import { composing } from "../../../shared/keys.ts";
+import { composing, isTextField } from "../../../shared/keys.ts";
 import { composedClosest, composedContains, deepActiveElement } from "../../../shared/shadow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
 
@@ -240,9 +240,6 @@ function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
   }
 }
 
-// What a field is: text typed into it (an input of text, a text area, a list, an editable element: an editor's)
-const NOT_TYPED = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"]);
-
 /**
  * The field outside the stack the focus is in (ours or not): an editable element (an editor's field, in a shadow root
  * too; a table's cell's input) in no overlay and not the host's page's editor; none where it is in none
@@ -250,20 +247,21 @@ const NOT_TYPED = new Set(["button", "checkbox", "radio", "submit", "reset", "ra
 function fieldOutside(doc: Document): Element | undefined {
   const active = deepActiveElement(doc);
   if (!active || active === doc.body || entryAt(active) || side?.isPageEditor?.(active)) return undefined;
+  // (A field: an editable element, an editor's; a browser's own text field; a list, which takes Esc as it is open)
   if (active instanceof HTMLElement && active.isContentEditable) return active;
-  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return active;
-  return active instanceof HTMLInputElement && !NOT_TYPED.has(active.type) ? active : undefined;
+  return isTextField(active) || active instanceof HTMLSelectElement ? active : undefined;
 }
 
 /**
  * Whether an Esc goes first to the field outside the stack the focus is in, before the top overlay asking Esc from
- * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it, or
- * keeping it); one opened from what holds the field (the page's editor a table's cell is drawn in) is not
+ * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it); one
+ * opened from what holds the field (the page's editor a table's cell is drawn in, a menu's anchor around a field) is
+ * not, whatever it keeps. An overlay opened with no opener of its own takes what had the focus as its opener, so one a
+ * script opens while a field merely has the focus counts as that field's
  */
 function fieldFirst(entry: Entry, doc: Document): boolean {
   const field = fieldOutside(doc);
   if (!field) return false;
-  if (entry.options.keeps?.some((kept) => composedContains(kept, field))) return false;
   const from = firstOpener(entry);
   // (Opened from within the field itself: one opened from what holds it, the page's editor around a table's cell, is not
   // the field's)

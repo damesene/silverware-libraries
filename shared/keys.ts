@@ -1,7 +1,8 @@
 // A key event matched against a key by CodeMirror's names (`Mod-Shift-z`, `Escape`; SilverBullet names its shortcuts
 // the same way, `Ctrl-k`, `Cmd-Shift-8`), and whether a key event is an input method's composition's. Pure:
 // shared/editor.ts (an editor's user's keys) and shared/silverbullet/keptkeys.ts (SilverBullet's shortcuts a surface
-// keeps) take the first; Silverware Core's stack and menu, shared/menu.ts and Silverware Toolbar the second.
+// keeps) take the first; Silverware Core's stack and menu, shared/menu.ts and Silverware Toolbar the second. And whether
+// an element is a browser's own text field (`isTextField`).
 
 /**
  * Whether a key event belongs to an input method's composition (Enter or Esc ending it): the composition's, not a key
@@ -40,8 +41,21 @@ export function keyMatches(name: string, event: KeyboardEvent): boolean {
 const SIGNS: Readonly<Record<number, string>> = { 186: ";", 187: "=", 188: ",", 189: "-", 190: ".", 191: "/", 192: "`", 219: "[", 220: "\\", 221: "]", 222: "'" };
 
 /** A key's base name by its key code (a letter, a digit, a sign), none for another key */
-function baseKey(code: number): string | undefined {
+export function baseKey(code: number): string | undefined {
   if (code >= 65 && code <= 90) return String.fromCharCode(code + 32);
   if (code >= 48 && code <= 57) return String.fromCharCode(code);
   return SIGNS[code];
+}
+
+// An input that is no text field (a button, a box ticked, a file's)
+const NOT_TEXT: readonly string[] = ["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image", "hidden"];
+
+/**
+ * Whether an element is a browser's own text field, which edits its text by keys of its own: a text area, an input of
+ * text (Silverware Core's stack, which takes a list and an editable element for fields too, and
+ * shared/silverbullet/keptkeys.ts)
+ */
+export function isTextField(element: unknown): boolean {
+  if (typeof HTMLTextAreaElement !== "undefined" && element instanceof HTMLTextAreaElement) return true;
+  return typeof HTMLInputElement !== "undefined" && element instanceof HTMLInputElement && !NOT_TEXT.includes(element.type);
 }

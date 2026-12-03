@@ -210,6 +210,30 @@ test("Silverware Assets' side panel open, a grid's cell edited beside it: Esc le
   await expect(panel).toHaveCount(0);
 });
 
+test("Silverware Toolbar's Turn into list over a grid's cell edited: Esc closes the list alone, the cell still edited; the next Esc hides the bar, then the cell is left", async ({ page, space }) => {
+  const grid = "<grid>\n<cell>\n\nLeft words here\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n";
+  await space.open({ Page: `# Page\n\n${grid}\nAfter\n` }, "Page");
+  await expect(page.locator("#sb-main .swl-grid-cell").first()).toBeVisible();
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await expect(field.locator(".cm-line", { hasText: "Left words here" })).toBeVisible();
+  await field.locator(".cm-line", { hasText: "Left words here" }).dblclick({ position: { x: 4, y: 6 } });
+  const bar = page.locator(".swb-bar.swb-visible");
+  await expect(bar).toBeVisible();
+  await bar.locator('[data-swb-action="actions.turnInto"]').click();
+  const list = page.locator(".swb-menu.swb-visible");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(field).toHaveCount(1);
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(field).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+});
+
 test("Silverware Icons' picker over a database's Properties dialog: Tab and Shift+Tab wrap at the dialog's edges, the focus never in the page under it", async ({ page, space }) => {
   const { properties, picker } = await iconPickerInProperties(page, space);
   const frame = page.locator('[role="dialog"]').filter({ has: properties });

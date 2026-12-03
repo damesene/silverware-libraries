@@ -244,15 +244,28 @@ function tabWithin(element: HTMLElement, event: KeyboardEvent): void {
 const NOT_TYPED = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"]);
 
 /**
- * Whether the focus is in a field of ours outside the stack: an editable element (an editor's field, in a shadow root
- * too; a table's cell's input) in no overlay and not the host's page's editor
+ * The field outside the stack the focus is in (ours or not): an editable element (an editor's field, in a shadow root
+ * too; a table's cell's input) in no overlay and not the host's page's editor; none where it is in none
  */
-function inOwnField(doc: Document): boolean {
+function fieldOutside(doc: Document): Element | undefined {
   const active = deepActiveElement(doc);
-  if (!active || active === doc.body || entryAt(active) || side?.isPageEditor?.(active)) return false;
-  if (active instanceof HTMLElement && active.isContentEditable) return true;
-  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return true;
-  return active instanceof HTMLInputElement && !NOT_TYPED.has(active.type);
+  if (!active || active === doc.body || entryAt(active) || side?.isPageEditor?.(active)) return undefined;
+  if (active instanceof HTMLElement && active.isContentEditable) return active;
+  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return active;
+  return active instanceof HTMLInputElement && !NOT_TYPED.has(active.type) ? active : undefined;
+}
+
+/**
+ * Whether an Esc goes first to the field outside the stack the focus is in, before the top overlay asking Esc from
+ * anywhere: not where that overlay is the field's (opened, through overlays opened from overlays, from within it, or
+ * keeping it)
+ */
+function fieldFirst(entry: Entry, doc: Document): boolean {
+  const field = fieldOutside(doc);
+  if (!field) return false;
+  if (entry.options.keeps?.some((kept) => composedContains(kept, field))) return false;
+  const from = firstOpener(entry);
+  return !from || !(composedContains(field, from) || composedContains(from, field));
 }
 
 /** Keys typed in an overlay: kept from the host; Esc and Tab the stack's, once what has the focus let them go */
@@ -318,8 +331,8 @@ function focusInFieldInside(entry: Entry, node: Node): boolean {
   return active.getRootNode() !== active.ownerDocument || !!composedClosest(active, `[${COMPANION_ATTRIBUTE}]`);
 }
 
-/** Whether an overlay was opened from a field (an editor's shadow root) or a companion, through overlays opened from overlays */
-function fieldsOwn(entry: Entry): boolean {
+/** What an overlay was opened from at last, outside the stack, through overlays opened from overlays */
+function firstOpener(entry: Entry): Node | undefined {
   let at: Node | undefined = entry.opener;
   // (A chain no longer than the stack: an opener in an overlay opened after it would loop)
   for (let steps = 0; at && steps <= entries.length; steps++) {
@@ -327,6 +340,12 @@ function fieldsOwn(entry: Entry): boolean {
     if (!next) break;
     at = next.opener;
   }
+  return at;
+}
+
+/** Whether an overlay was opened from a field (an editor's shadow root) or a companion, through overlays opened from overlays */
+function fieldsOwn(entry: Entry): boolean {
+  const at = firstOpener(entry);
   const element = at ? elementOf(at) : undefined;
   if (!element) return false;
   return element.getRootNode() !== element.ownerDocument || !!composedClosest(element, `[${COMPANION_ATTRIBUTE}]`);
@@ -422,9 +441,11 @@ const origin = (event: Event): Node | undefined => {
       true,
     );
     // Esc outside every overlay, for a top one that asks for it (within one, its element's listener has it, after what
-    // the focus is in). Not where the focus is in a field of ours outside the stack (a table's cell edited, a grid's
-    // cell's field, a lifted editor): that field has it first, as it ends its editing; one it leaves (its default not
-    // prevented, not stopped) closes the top one as it reaches the window
+    // the focus is in). Not where the focus is in a field outside the stack (ours or not: a table's cell edited, a grid's
+    // cell's field, a lifted editor) that the top one is no overlay of: that field has it first, as it ends its editing;
+    // one it leaves (its default not prevented, not stopped) closes the top one as it reaches the window. An overlay
+    // opened from that field (Silverware Toolbar's Turn into's list over a grid's cell, its popup with the focus back in
+    // the text) is the field's own: Esc closes it first, the field still edited
     const anywhere = (event: KeyboardEvent): Entry | undefined => {
       if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return undefined;
       const entry = top();
@@ -437,7 +458,7 @@ const origin = (event: Event): Node | undefined => {
       "keydown",
       (event) => {
         const entry = anywhere(event);
-        if (!entry || inOwnField(win.document)) return;
+        if (!entry || fieldFirst(entry, win.document)) return;
         event.stopPropagation();
         runEscape(entry, event);
       },
@@ -445,7 +466,7 @@ const origin = (event: Event): Node | undefined => {
     );
     win.addEventListener("keydown", (event) => {
       const entry = anywhere(event);
-      if (entry && inOwnField(win.document)) runEscape(entry, event);
+      if (entry && fieldFirst(entry, win.document)) runEscape(entry, event);
     });
   }
 }

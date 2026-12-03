@@ -140,7 +140,29 @@ describe("the overlays' stack", () => {
     expect(sheet.isOpen).toBe(false);
   });
 
-  it("tells a key kept in an overlay to the host's side, once where a field in it told it already", () => {
+  it("gives an Esc to an overlay opened from the field outside the stack the focus is in (a list over a grid's cell), the field kept edited; or one keeping it", () => {
+    const cell = document.body.appendChild(document.createElement("textarea"));
+    const leaves = vi.fn();
+    cell.addEventListener("keydown", (event) => event.key === "Escape" && leaves());
+    cell.focus();
+    const list = overlay({ kind: "menu", escapeAnywhere: true });
+    key(cell, "Escape");
+    expect([list.isOpen, leaves.mock.calls.length]).toEqual([false, 0]);
+    // (Opened elsewhere, keeping it: its alike)
+    const bar = document.body.appendChild(document.createElement("div"));
+    bar.append(cell);
+    cell.focus();
+    const kept = overlay({ kind: "menu", escapeAnywhere: true, opener: bar.appendChild(document.createElement("button")), keeps: [bar] });
+    key(cell, "Escape");
+    expect([kept.isOpen, leaves.mock.calls.length]).toEqual([false, 0]);
+    // (One opened from elsewhere: the field's first)
+    const other = overlay({ kind: "menu", escapeAnywhere: true, opener: document.body.appendChild(document.createElement("button")) });
+    cell.focus();
+    key(cell, "Escape");
+    expect([other.isOpen, leaves.mock.calls.length]).toEqual([false, 1]);
+  });
+
+  it("tells a key kept in an overlay to the host's side (told once whichever surface tells it: shared/silverbullet/keptkeys.ts)", () => {
     const told: string[] = [];
     provideOverlays({ ownsNode: () => false, keyKept: (event) => void told.push(event.key) });
     const one = overlay({ kind: "dialog" });

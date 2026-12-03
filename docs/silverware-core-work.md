@@ -149,7 +149,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 31); unit 7 next |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -2408,6 +2408,22 @@ Editor 3). The rest of the plan leans on this step.
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
+     Done (2026-12-03): core/placemenu.ts lifted nothing since unit 4 (its menus `overlays.menu`, `takes` the place's
+     values), so what was left were the editors' panels (views/editors.ts' five `floatPanel` calls: the names offered
+     under a field, a choice's, a link's, a document's and the files' panels over their cell). views/float.ts keeps the
+     database's part alone (decision 34): `floatPanel` hands each to `overlays.float` with `look: PLACE_LOOK`, the
+     font, `className: "swd-lifted"` (`LIFTED_CLASS`, which placemenu.ts' `classes` now reads too), `floatedClass:
+     "swd-floated"` and a hidden `.swd-float-home` mark made only out of a `.swd-place` (`FLOAT_HOME_SELECTOR`, the table
+     view's); its own `liftOut`, placing, following and mark handling gone (some 140 lines). Unit tests moved with what
+     they test: views/float.test.ts keeps the database's wiring (in a place: in the body, both classes, the place's
+     values, the mark, gone with the cell drawn anew; in the peek: no mark, not lifted), the placing cases are the core's
+     (src/ui/float.test.tsx, which takes the one it lacked: no room on either side, cut to the larger). The core's
+     float.ts' header, silverware-database/CLAUDE.md and docs/silverware-core.md (*Floating*) made true. No test changed
+     or added but those unit tests; no baseline changed (the DOM and look the same: the core's `liftOut` writes a
+     z-index only over an overlay of the stack, none of the places is in one). Runs (CET, 2026-12-03): `verify` 3616
+     passed; `test:ui:sb` of silverware-database, cross-plugin and silverware-core 277 passed (8 of them known
+     `test.fail`), 30 skipped, none failed or flaky (16:15 to 16:36). The playground runs none of the database's UI
+     tests.
   8. **What is left of the plugins' own ways**: the companions (Silverware Assets' insert and Rename dialogs,
      Silverware Database's peek and files editor, the core's menu's own) go where an overlay opened from the field
      is the field's (rule (d)), `surfaces.markCompanion` where one stays; `NOT_BESIDE` keeps the host's own elements
@@ -2774,6 +2790,20 @@ Editor 3). The rest of the plan leans on this step.
      the readers' own calls would still tell them; (c) the fields preventing what they do: a browser's own editing cannot
      be told. **(a)**: an editor's own field (CodeMirror, contenteditable) keeps telling, its keymaps preventing what they
      take.
+  34. What is left of Silverware Database's views/float.ts once its rules are the core's (unit 7). Weighed: (a) the file
+     kept as the database's part alone, no rule of floating in it: `floatPanel(panel, anchor, at)` handing the editors'
+     panels to `overlays.float` with the database's look (`PLACE_LOOK`, the font), classes (`swd-lifted` as
+     `LIFTED_CLASS`, `swd-floated`) and mark (`.swd-float-home`, made only out of a `.swd-place`: what the peek lays is in
+     the body already), and `FLOAT_HOME_SELECTOR` for the table view; (b) the file gone, `overlays.float` called in
+     views/editors.ts with those options written there, `PLACE_LOOK` and the lifted class moved to another file of
+     views/ (core/ may not be imported by views/ but for its types, so not core/placemenu.ts, its other user) and
+     `FLOAT_HOME_SELECTOR` exported by editors.ts. **(a)**: what the database gives the core's floating is one thing,
+     read in one place by its three users (editors.ts' five panels, the table view's mark, core/placemenu.ts' menus'
+     class and look), a file of some 40 lines with no rule of the core's left in it; (b) would scatter it over two files
+     for no gain. `liftOut` is no longer the database's (it was views/float.ts' own; core/placemenu.ts lifted nothing
+     since unit 4, its menus the core's). What the core's floating does beyond the old (`liftOut` over the stack's
+     overlay it came from) reaches none of the database's panels: they are lifted only out of a place in the page, in no
+     overlay of the stack.
 - **For the user at the end (unit 6)**, user-visible texts not changed:
   - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
     "(on a phone, a window 600 px wide at most, over the whole window)".

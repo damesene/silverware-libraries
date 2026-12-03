@@ -112,13 +112,11 @@ test("Silverware Toolbar over a database's peek: the toolbar and its popup on to
   await expect(peek).toBeVisible();
 });
 
-test("Silverware Toolbar over a database's peek: Esc hides the toolbar alone, then closes the peek (known: one Esc closes both)", async ({ page, space }) => {
+test("Silverware Toolbar over a database's peek: Esc hides the toolbar alone, then closes the peek", async ({ page, space }) => {
   const { peek, bar } = await toolbarInPeek(page, space);
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): the Esc that hides the toolbar closes the peek under it too (the toolbar's key listener does not take it); fixed by the core's one stack of overlays and keys (steps 4 and 6)");
-  await expect(peek.locator(".swd-peek-body .cm-content")).toBeFocused({ timeout: 5_000 });
+  await expect(peek.locator(".swd-peek-body .cm-content")).toBeFocused();
   await expect(peek).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(peek).toHaveCount(0);
@@ -196,7 +194,7 @@ test("Silverware Icons' picker over a database's Properties dialog: Tab and Shif
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
-test("Silverware Toolbar over a grid's cell edited: the toolbar and its popup on top whole; Esc closes the popup, then the toolbar, then leaves the cell (known: one Esc hides the toolbar and leaves the cell)", async ({ page, space }) => {
+test("Silverware Toolbar over a grid's cell edited: the toolbar and its popup on top whole; Esc closes the popup, then the toolbar, then leaves the cell", async ({ page, space }) => {
   await space.open({ Page: GRID }, "Page");
   const cell = page.locator("#sb-main .swl-grid-editor");
   // (Drawn once SilverBullet's custom syntax is active; the editor loaded once the browser is idle)
@@ -220,16 +218,14 @@ test("Silverware Toolbar over a grid's cell edited: the toolbar and its popup on
   await expect(cell.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): the Esc that hides the toolbar leaves the grid's cell too (the toolbar's key listener does not take it); fixed by the core's one stack of overlays and keys (steps 4 and 6)");
-  await expect(cell.locator(".cm-content")).toBeFocused({ timeout: 5_000 });
+  await expect(cell.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(cell).toHaveCount(0);
 });
 
-// One menu open across plugins: a menu of Silverware Core's (a database's) closes as the focus leaves it for what is
-// outside the stack (the toolbar's popup, until it is on the stack) or by a press beside it (the toolbar's bar too, the
-// menu being no field's), the toolbar's popup by a press outside it.
+// One menu open across plugins: a menu of Silverware Core's (a database's, a table's) closes as the toolbar's popup opens
+// over it (both on the core's stack, each one of the menus open across plugins) or by a press beside it (the toolbar's
+// bar too, the menu being no field's), the toolbar's popup by a press outside it.
 test("one menu open across plugins: Silverware Toolbar's popup shown closes a database's menu open", async ({ page, space }) => {
   const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n`;
   await space.open({ Page: BLOCK("table"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");
@@ -238,6 +234,26 @@ test("one menu open across plugins: Silverware Toolbar's popup shown closes a da
   await expect(menu).toHaveCount(1);
   expect(await runSilverBulletCommand(page, "Silverware Toolbar: Show actions")).toBe(true);
   await expect(page.locator(".swb-popup.swb-visible")).toBeVisible();
+  await expect(menu).toHaveCount(0);
+});
+
+test("one menu open across plugins: a table's menu open, Silverware Toolbar's popup shown by its command closes it; Esc then closes the popup, the menu not back", async ({ page, space }) => {
+  await space.open({ Page: "# Page\n\n| Item | Qty |\n|---|---|\n| Pear | 3 |\n\nSome words below\n" }, "Page");
+  await page.locator(".sb-table-widget.swt-table tr[data-swt-row] td").first().hover();
+  const grip = page.locator(".swt-grip-column.swt-visible");
+  await expect(grip).toBeVisible();
+  // (Its first click selects the column, a second opens its menu)
+  await grip.click();
+  await grip.click();
+  const menu = page.locator(".swt-menu");
+  await expect(menu).toHaveCount(1);
+  expect(await runSilverBulletCommand(page, "Silverware Toolbar: Show actions")).toBe(true);
+  const popup = page.locator(".swb-popup.swb-visible");
+  await expect(popup).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  expect(await onTopAt(popup)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
   await expect(menu).toHaveCount(0);
 });
 

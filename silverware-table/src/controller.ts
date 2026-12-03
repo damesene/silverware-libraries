@@ -46,7 +46,7 @@ import {
   UI_CLASS,
 } from "./dom.ts";
 import { pageMarks, widgetSelector } from "./core/page.ts";
-import { page } from "silverware-core";
+import { overlays, page } from "silverware-core";
 import { ICONS } from "./icons.ts";
 import type { MenuEntry, MenuNaming } from "./menu.ts";
 import { type FloatingMenu, floatingMenu, type FloatingMenuOptions } from "./core/menu.ts";
@@ -2449,6 +2449,10 @@ export class Controller implements TableHost {
       this.navigating = true;
       this.markNavigating();
     }
+    // Keys typed in an overlay of Silverware Core's stack are its own, any plugin's (Silverware Toolbar's popup over a
+    // column selected: its Esc closes it, the selection kept), not the selection's under it
+    const from = e.composedPath()[0];
+    if (from instanceof Node && overlays.at(from)) return;
     // A name typed in a menu's title: its keys are the field's (Esc leaves the name, not the menu)
     if (e.target instanceof HTMLInputElement && e.target.closest(".swt-menu")) return;
     // A menu's keys are its own (arrows go along it, Enter runs a button, Esc closes it: Silverware Core's), not the

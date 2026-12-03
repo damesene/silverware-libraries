@@ -2,7 +2,7 @@
 // Turn into's list, the popup of every action, an action's panel, and (step 6's first task) the settings, each on top
 // whole (what the document has at its middle and corners, not visibility alone), Esc closing the top one alone. Over
 // other plugins' surfaces: cross-plugin/ui-tests/stacking.
-import { bar, barButton, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, popup, select, selected, test } from "./helpers.ts";
+import { bar, barButton, expect, ON_TOP, onTopAt, popup, select, selected, test } from "./helpers.ts";
 
 test("its bar and the popup of every action, each on top whole; Esc closes the popup alone, the bar kept", async ({ page }) => {
   await select(page, "Plain paragraph one.\nPlain paragraph two");
@@ -32,7 +32,7 @@ test("an action's panel (the emoji picker) on top whole; Esc closes it alone, th
   await expect(bar(page)).toBeVisible();
 });
 
-test("Turn into's list on top whole; Esc closes it alone, the bar kept (known: the bar hidden too)", async ({ page }) => {
+test("Turn into's list on top whole; Esc closes it alone, the bar and the selection kept", async ({ page }) => {
   await select(page, "Plain paragraph one.\nPlain paragraph two");
   await barButton(page, "actions.turnInto").click();
   const list = page.locator(".swb-menu.swb-visible");
@@ -40,11 +40,38 @@ test("Turn into's list on top whole; Esc closes it alone, the bar kept (known: t
   expect(await onTopAt(list)).toEqual(ON_TOP);
   await page.keyboard.press("Escape");
   await expect(list).toHaveCount(0);
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): Esc in Turn into's list hides the bar too, as the popup's and a panel's Esc do not: the list has no key handler and takes no focus, so the controller's key listener hides the bar (src/core/controller.ts onKey) and the Esc goes on to the editor, whose Escape collapses the selection; fixed by the core's one stack of overlays and keys (steps 4 and 6)");
   // (The state settled, not one read: the selection still held, then the bar by it)
-  await expect.poll(() => selected(page), { timeout: 5_000 }).toBe("Plain paragraph one.\nPlain paragraph two");
-  await expect(bar(page)).toBeVisible({ timeout: 5_000 });
+  await expect.poll(() => selected(page)).toBe("Plain paragraph one.\nPlain paragraph two");
+  await expect(bar(page)).toBeVisible();
+});
+
+test("one menu open: the popup of every action shown by its key closes Turn into's list, the list opened closes the popup; a press beside closes it", async ({ page }) => {
+  await select(page, "Plain paragraph one.\nPlain paragraph two");
+  const list = page.locator(".swb-menu.swb-visible");
+  await barButton(page, "actions.turnInto").click();
+  await expect(list).toBeVisible();
+  // (The focus kept in the text: the key is the editor's command)
+  await page.keyboard.press("Control+Shift+Q");
+  await expect(popup(page)).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await expect(popup(page).locator(".swb-search-field")).toBeFocused();
+  // Turn into pressed while the popup is open: its list alone, the focus back in the text
+  await barButton(page, "actions.turnInto").click();
+  await expect(list).toBeVisible();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(page.locator(".cm-content")).toBeFocused();
+  // A press beside the list, in the page's text: the list gone
+  await page.locator(".cm-line", { hasText: "some text" }).click();
+  await expect(list).toHaveCount(0);
+});
+
+test("Esc with the bar shown by a selection hides it alone: the selection kept, the next Esc the editor's", async ({ page }) => {
+  await select(page, "Plain paragraph one.\nPlain paragraph two");
+  await expect(bar(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar(page)).toHaveCount(0);
+  await expect.poll(() => selected(page)).toBe("Plain paragraph one.\nPlain paragraph two");
+  await expect(page.locator(".cm-content")).toBeFocused();
 });
 
 test("the settings on top whole; Esc closes them, the selection kept", async ({ page }) => {

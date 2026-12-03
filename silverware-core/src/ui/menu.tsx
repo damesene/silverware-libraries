@@ -116,9 +116,9 @@ function byFinger(doc: Document): boolean {
 
 /** A menu at an anchor, over the page, on top of the stack; closing the menu open (any plugin's) first */
 export function showMenu(doc: Document, options: MenuOptions): Menu {
-  // (The one open closed where it is on top: one under what it opened, a dialog, stays with it, the one open again as
-  // this one closes)
-  if (openMenu?.isOpen && stack.top.value?.element === openMenu.element) openMenu.close();
+  // (The one open closed where it is on top, any plugin's, a popup of its own laid as one of them too: one under what it
+  // opened, a dialog, stays with it, the one open again as this one closes)
+  stack.closeOneOpen();
   // (Read after that one closed: it may have given the one under its dialog back)
   const previous = openMenu?.isOpen ? openMenu : undefined;
   const { look } = options;
@@ -218,6 +218,7 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   const rendered = draw(options);
   overlay = stack.open(box, {
     kind: "menu",
+    oneOpen: true,
     escapeAnywhere: true,
     // (From a field: the focus back there however it closes, the field not left under what was chosen)
     focusBackOnPress: fromField,

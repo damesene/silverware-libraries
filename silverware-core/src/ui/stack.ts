@@ -16,6 +16,8 @@
 //     where it is still in what closes or at nothing; a focus the user moved elsewhere stays. Closed by a press beside,
 //     a task after it, where the press left the focus at nothing; or as the press begins, where the overlay asks
 //     (`focusBackOnPress`: a menu from a field).
+//   - One menu open across plugins: one asking it (`oneOpen`: the core's menus, Silverware Toolbar's popup) closes the
+//     top one asking it too as it opens.
 // Its layers: `sheet`, `sheetPanel`, `menu` and `dialog` of shared/layers.ts ordered by the place in the stack (a menu
 // opened from a dialog over it, a dialog opened from a menu over that), each at least its own layer; over a sheet, over
 // the sheet's own panels too. An overlay whose layer is its own gets no inline z-index (its style page's rule holds);
@@ -75,6 +77,11 @@ export type OverlayOptions = {
   readonly focusBackOnPress?: boolean;
   /** Told once it is closed, whichever way */
   readonly closed?: () => void;
+  /**
+   * One of the menus open across plugins (the core's menus, a plugin's own popup of the kind): as it opens, the top one
+   * closes where it is one of them too (not one it is laid in), before what has the focus is read
+   */
+  readonly oneOpen?: boolean;
 };
 
 /** An overlay open in the stack */
@@ -413,6 +420,7 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
   // (Laid once: opened again, the overlay it is)
   const already = entries.find((one) => one.overlay.element === element);
   if (already) return already.overlay;
+  if (options.oneOpen) closeOneOpen(element);
   const doc = element.ownerDocument;
   let entry: Entry;
   const overlay: Overlay = {
@@ -456,6 +464,15 @@ function open(element: HTMLElement, options: OverlayOptions): Overlay {
   if (!element.isConnected) doc.body.append(element);
   order();
   return overlay;
+}
+
+/**
+ * One menu open across plugins: the top one closed where it asks to be the one open (`oneOpen`), unless what opens is
+ * laid in it; the focus given back as it closes, so what opens next reads it as it was before
+ */
+function closeOneOpen(opening?: Node): void {
+  const entry = top();
+  if (entry?.options.oneOpen && !(opening && inEntry(entry, opening))) closeFrom(entry);
 }
 
 const asHTMLElement = (element: Element | null): HTMLElement | null => (element && typeof (element as HTMLElement).focus === "function" ? (element as HTMLElement) : null);
@@ -503,6 +520,8 @@ function closeFrom(from: Entry, byPress = false): void {
 /** The overlays' stack, one per window */
 export const stack = {
   open,
+  /** The top one closed where it is one of the menus open across plugins (`oneOpen`): what opens one, before it reads the focus */
+  closeOneOpen: () => closeOneOpen(),
   /** How many overlays are open (put aside ones too) */
   count: count as ReadonlySignal<number>,
   /** The overlay a node is in, none where it is in none */

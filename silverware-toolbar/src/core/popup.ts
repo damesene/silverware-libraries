@@ -7,12 +7,15 @@
 // actions, PageUp / PageDown by five, Enter runs the current one (or opens its
 // choices, as → does), Esc closes it (in the choices: back, as ← on an empty
 // field and Backspace there do); a click runs one. Actions not offered for the
-// selection show dimmed and are skipped.
+// selection show dimmed and are skipped. Laid in Silverware Core's overlays'
+// stack, one of the menus open across plugins: its keys kept from the host, its
+// Esc (from anywhere) and a press beside it the stack's; the focus given back
+// by its owner, to what the toolbar acts on.
 import { ICONS } from "../icons.ts";
 import type { Action } from "./action.ts";
 import { type Box, placeByToolbar, roomAbove } from "./place.ts";
 import { type Entry, entriesOf, findEntries } from "./search.ts";
-import { surfaces } from "silverware-core";
+import { type Overlay, overlays, surfaces } from "silverware-core";
 
 export type PopupOptions = {
   // The modules' actions, in their order
@@ -31,8 +34,8 @@ export type PopupOptions = {
   readonly tools?: readonly Action[];
   // Closed without running (Esc, a press elsewhere)
   readonly closed: () => void;
-  // Presses that do not close it (on the toolbar: its … closes it, its actions run)
-  readonly keeps?: (node: Node) => boolean;
+  // What a press in does not close it (the toolbar: its … closes it, its actions run)
+  readonly keeps?: readonly Node[];
 };
 
 // How many actions PageUp / PageDown go by
@@ -44,6 +47,8 @@ export class Popup {
   private readonly list: HTMLElement;
   private readonly tools: HTMLElement;
   private options: PopupOptions | undefined;
+  // Its place in the overlays' stack while it is open
+  private overlay: Overlay | undefined;
   // The actions found and shown, in order, and the current one's index among them
   private found: Entry[] = [];
   private current = -1;
@@ -115,11 +120,27 @@ export class Popup {
         return button;
       }),
     );
-    if (!this.element.isConnected) this.doc.body.append(this.element);
+    // (Laid in the body on top of the stack)
+    const overlay = overlays.open(this.element, {
+      kind: "menu",
+      oneOpen: true,
+      keeps: options.keeps ?? [],
+      // (Its Esc from anywhere, as a menu's: the focus may have gone back to the text, a command run from SilverBullet's
+      // palette)
+      escapeAnywhere: true,
+      // (The focus given back by its owner, to what it acts on: run, an action focuses that itself; closed, `closed`)
+      returnFocus: null,
+      // (Its choices shown: back to the actions)
+      escape: () => (this.level ? this.back() : this.close()),
+      // (Closed by the stack: Esc, a press beside, another menu opened)
+      closed: () => {
+        if (this.overlay === overlay) this.close();
+      },
+    });
+    this.overlay = overlay;
     this.element.classList.add("swb-visible");
     this.update();
     this.place(options.rect, options.viewTop, options.above);
-    this.doc.defaultView!.addEventListener("mousedown", this.onPress, true);
     this.input.focus({ preventScroll: true });
   }
 
@@ -152,8 +173,10 @@ export class Popup {
     const options = this.options;
     if (!options) return;
     this.options = undefined;
-    this.doc.defaultView!.removeEventListener("mousedown", this.onPress, true);
     this.element.classList.remove("swb-visible");
+    const overlay = this.overlay;
+    this.overlay = undefined;
+    overlay?.close();
     if (!ran) options.closed();
   }
 
@@ -161,10 +184,6 @@ export class Popup {
     this.close();
     this.element.remove();
   }
-
-  private onPress = (e: MouseEvent): void => {
-    if (!(e.target instanceof Node && (this.owns(e.target) || this.options?.keeps?.(e.target)))) this.close();
-  };
 
   /**
    * The actions found by what is typed, by their groups, the first offered one
@@ -297,8 +316,7 @@ export class Popup {
   }
 
   private onKey(e: KeyboardEvent): void {
-    // Its keys are its own: not the editor's, not SilverBullet's
-    e.stopPropagation();
+    // (Its keys kept from the editor and SilverBullet by the stack, at its element; Esc the stack's, after this)
     // Typing through an input method (Enter ends the composition): the field's
     if (e.isComposing) return;
     const by = (step: number) => {
@@ -326,10 +344,6 @@ export class Popup {
     } else if (this.level && ((e.key === "ArrowLeft" || e.key === "Backspace") && this.input.value === "")) {
       e.preventDefault();
       this.back();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      if (this.level) this.back();
-      else this.close();
     }
   }
 }

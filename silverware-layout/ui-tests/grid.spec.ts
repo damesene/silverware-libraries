@@ -1367,6 +1367,12 @@ test("a selection by a drag carried into the field to the character: the user's 
     await expect.poll(async () => (await fieldState(page)).focused).toBe(true);
     const state = await fieldState(page);
     expect([state.from, state.to], text.slice(from, to)).toEqual([start + from, start + to]);
+    // (Silverware Toolbar, deployed beside, shows its bar by the selection: its Esc hides it alone, the next leaves the
+    // cell)
+    const toolbar = page.locator(".swb-bar.swb-visible");
+    await expect(toolbar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toolbar).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(field).toHaveCount(0);
   }

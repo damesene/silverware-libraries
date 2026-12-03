@@ -1,12 +1,13 @@
 // A panel an action fills with its own UI (the emoji picker), shown where the
 // popup of every action is: under the toolbar, over it where it is docked at
-// the bottom. The core places it, closes it on Esc and on a press elsewhere
-// (the toolbar's own presses kept: the action's button closes it again), and
-// writes what it changes of the page's text (core/action.ts ActionPanel); the
-// action knows nothing of where it is shown.
+// the bottom. The core places it, lays it in Silverware Core's overlays' stack
+// (its Esc and a press elsewhere close it, the stack's; the toolbar's own
+// presses kept: the action's button closes it again), and writes what it
+// changes of the page's text (core/action.ts ActionPanel); the action knows
+// nothing of where it is shown.
 import type { Action } from "./action.ts";
 import { type Box, placeByToolbar, roomAbove } from "./place.ts";
-import { surfaces } from "silverware-core";
+import { type Overlay, overlays, surfaces } from "silverware-core";
 
 export type PanelOptions = {
   // The toolbar's place (undefined: none on screen, the panel at the top of the view)
@@ -14,8 +15,8 @@ export type PanelOptions = {
   readonly viewTop: number;
   // Over the toolbar (docked at the bottom)
   readonly above: boolean;
-  // Presses that do not close it (on the toolbar)
-  readonly keeps: (node: Node) => boolean;
+  // What a press in does not close it (the toolbar)
+  readonly keeps: readonly Node[];
   // Closed without writing (Esc, a press elsewhere, the action's button again)
   readonly closed: () => void;
 };
@@ -23,19 +24,15 @@ export type PanelOptions = {
 export class Panel {
   readonly element: HTMLElement;
   private shown: { readonly action: Action; readonly options: PanelOptions; readonly ended?: () => void } | undefined;
+  // Its place in the overlays' stack while it is open
+  private overlay: Overlay | undefined;
 
-  constructor(private readonly doc: Document) {
+  constructor(doc: Document) {
     this.element = doc.createElement("div");
     this.element.className = "swb-floating swb-panel";
     // (Its fields focused are not the editor it acts on left: shared/editor.ts)
     surfaces.markCompanion(this.element);
     this.element.setAttribute("role", "dialog");
-    this.element.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      this.close();
-    });
   }
 
   get isOpen(): boolean {
@@ -57,10 +54,22 @@ export class Panel {
     this.close(true);
     this.element.replaceChildren();
     this.element.setAttribute("aria-label", action.label);
-    if (!this.element.isConnected) this.doc.body.append(this.element);
+    // (Laid in the body on top: its keys kept from the host, Esc and a press beside it closing it)
+    const overlay = overlays.open(this.element, {
+      kind: "menu",
+      oneOpen: true,
+      keeps: options.keeps,
+      escapeAnywhere: true,
+      // (The focus given back by its owner, to what it acts on: written, the writer focuses it; closed, `closed`)
+      returnFocus: null,
+      // (Closed by the stack: Esc, a press beside, another menu opened)
+      closed: () => {
+        if (this.overlay === overlay) this.close();
+      },
+    });
+    this.overlay = overlay;
     this.element.classList.add("swb-visible");
     this.shown = { action, options };
-    this.doc.defaultView!.addEventListener("mousedown", this.onPress, true);
     let ended: void | (() => void);
     try {
       ended = fill(this.element);
@@ -88,8 +97,10 @@ export class Panel {
     const shown = this.shown;
     if (!shown) return;
     this.shown = undefined;
-    this.doc.defaultView!.removeEventListener("mousedown", this.onPress, true);
     this.element.classList.remove("swb-visible");
+    const overlay = this.overlay;
+    this.overlay = undefined;
+    overlay?.close();
     shown.ended?.();
     if (!written) shown.options.closed();
   }
@@ -98,8 +109,4 @@ export class Panel {
     this.close();
     this.element.remove();
   }
-
-  private onPress = (e: MouseEvent): void => {
-    if (!(e.target instanceof Node && (this.owns(e.target) || this.shown?.options.keeps(e.target)))) this.close();
-  };
 }

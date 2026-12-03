@@ -507,4 +507,32 @@ describe("the overlays' stack", () => {
     const loose = overlay({ kind: "menu", opener: null });
     expect(stack.origin(loose.field)).toBeUndefined();
   });
+
+  it("keeps one menu open across plugins: one asking it closes the top one asking it too, before the focus is read; not one under another, nor one it is laid in, nor one not asking", () => {
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    const first = overlay({ kind: "menu", oneOpen: true });
+    first.field.focus();
+    const second = overlay({ kind: "menu", oneOpen: true });
+    // (The first's focus given back to the field before the second read it: the field is where the second gives it back)
+    expect([first.isOpen, second.isOpen, document.activeElement, second.opener]).toEqual([false, true, field, field]);
+    // (Laid in it: an option's colors in its flow)
+    const inner = second.element.appendChild(document.createElement("div"));
+    const within = stack.open(inner, { kind: "menu", oneOpen: true });
+    made.push(within);
+    expect([second.isOpen, within.isOpen]).toEqual([true, true]);
+    within.close();
+    // (A dialog over it: the menu under the dialog stays as one opens over the dialog)
+    const dialog = overlay({ kind: "dialog" });
+    const over = overlay({ kind: "menu", oneOpen: true });
+    expect([second.isOpen, dialog.isOpen, over.isOpen]).toEqual([true, true, true]);
+    // (One not asking neither closes the one open nor is closed by one asking)
+    const plain = overlay({ kind: "menu" });
+    expect(over.isOpen).toBe(true);
+    const last = overlay({ kind: "menu", oneOpen: true });
+    expect([plain.isOpen, last.isOpen]).toEqual([true, true]);
+    // (Closed by the stack's own call too: what opens a menu of its own)
+    stack.closeOneOpen();
+    expect([last.isOpen, plain.isOpen]).toEqual([false, true]);
+  });
 });

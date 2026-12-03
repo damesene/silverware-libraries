@@ -241,7 +241,7 @@ export class Controller {
       run: (action) => void this.run(action),
       tools: this.openSettings ? [SETTINGS_ACTION] : [],
       closed: () => this.focusEditor(),
-      keeps: (node) => this.bar.owns(node),
+      keeps: [this.bar.element],
       ...(choices ? { choices } : {}),
     });
   }
@@ -576,7 +576,7 @@ export class Controller {
         rect: this.bar.shown ? this.bar.rect() : undefined,
         viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
         above: this.bar.docked && !this.bar.dockedTop,
-        keeps: (node) => this.bar.owns(node),
+        keeps: [this.bar.element],
         closed: () => this.focusEditor(),
       },
       (element) =>
@@ -719,14 +719,36 @@ export class Controller {
     }
     // (A panel's keys its own: its Esc closes it alone)
     if (this.popup.isOpen || this.panel.isOpen) return;
+    // (Esc an overlay of the stack's took, or one on top over what the toolbar acts on: Turn into's list, another
+    // plugin's menu or panel, theirs alone; Esc closes the top one alone)
+    if (e.key === "Escape" && (e.defaultPrevented || this.overlayOver())) return;
     // (Shown always: it stays, Esc is the editor's. Else a selection or a caret still to be told is not: hidden, or not
     // shown yet, the toolbar stays so)
     if (e.key === "Escape" && !this.persistent()) this.watcher.dismiss();
     if (!this.bar.shown) return;
     if (e.key === "Escape") {
-      if (!this.persistent()) this.hideBar();
+      if (this.persistent()) return;
+      this.hideBar();
+      // Pressed in the text it acts on: the toolbar's Esc alone, as an overlay's (the editor's selection kept, a grid's
+      // cell still edited, a database's peek still open: the next Esc theirs)
+      const from = e.composedPath()[0];
+      if (from instanceof Node && this.inText(from)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     } else if (this.atCaret && !this.persistent() && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) this.hideBar();
   };
+
+  /**
+   * Whether an overlay of Silverware Core's stack is on top over what the toolbar acts on: none holds the field focused
+   * (the page's editor is under every overlay; a field in the top one, a database's peek's content, is over it)
+   */
+  private overlayOver(): boolean {
+    const top = overlays.top.peek();
+    if (!top) return false;
+    const field = this.field();
+    return !field || overlays.at(field.element) !== top;
+  }
 
   // Shown at the caret, a press elsewhere hides it (shown always: it stays)
   private onPress = (e: MouseEvent): void => {

@@ -10,7 +10,7 @@
 // ends, out of what scrolls, … at the last line's end always in view; a list
 // of choices opens over it. A label of a fixed width keeps
 // it, cut with an ellipsis where longer, so what follows keeps its place.
-import { page, surfaces } from "silverware-core";
+import { type Overlay, overlays, page, surfaces } from "silverware-core";
 import { ICONS } from "../icons.ts";
 import type { Action } from "./action.ts";
 import type { Pin } from "./favorites.ts";
@@ -48,8 +48,8 @@ export type BarHandlers = {
 
 export class Bar {
   readonly element: HTMLElement;
-  // The list of a button's choices, open under it
-  private menu: { readonly element: HTMLElement; readonly button: HTMLButtonElement; readonly action: string } | undefined;
+  // The list of a button's choices, open under it (laid in Silverware Core's overlays' stack)
+  private menu: { readonly element: HTMLElement; readonly button: HTMLButtonElement; readonly action: string; readonly overlay: Overlay } | undefined;
   private at: { rect: Box; viewTop: number } | undefined;
   // Docked: where (at the bottom, the line it stands on: the keyboard's top, or SilverBullet's bar's)
   private dockPlace: Dock | undefined;
@@ -404,8 +404,18 @@ export class Bar {
       });
       menu.append(item);
     }
-    this.menu = { element: menu, button, action: action.id };
-    this.doc.body.append(menu);
+    // On top of the stack, one of the menus open across plugins: Esc (the focus kept in the text, so from anywhere) and a
+    // press beside it close it alone, the bar kept (its button closes it again)
+    const overlay = overlays.open(menu, {
+      kind: "menu",
+      oneOpen: true,
+      escapeAnywhere: true,
+      keeps: [this.element],
+      closed: () => {
+        if (this.menu?.overlay === overlay) this.closeMenu();
+      },
+    });
+    this.menu = { element: menu, button, action: action.id, overlay };
     button.setAttribute("aria-expanded", "true");
     this.placeMenu();
   }
@@ -423,10 +433,11 @@ export class Bar {
   }
 
   closeMenu(): void {
-    if (!this.menu) return;
-    this.menu.button.removeAttribute("aria-expanded");
-    this.menu.element.remove();
+    const menu = this.menu;
+    if (!menu) return;
     this.menu = undefined;
+    menu.button.removeAttribute("aria-expanded");
+    menu.overlay.close();
   }
 }
 

@@ -2,7 +2,7 @@
 // against SilverBullet alone (the test spaces have every plugin). Its selection read in the editor's shadow root, its
 // actions written there, the popup's search focused not leaving the cell.
 import type { Page } from "@playwright/test";
-import { barButton, expect, onSilverBullet, popup, test, text } from "./helpers.ts";
+import { bar, barButton, expect, onSilverBullet, popup, test, text } from "./helpers.ts";
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
@@ -126,6 +126,9 @@ for (const picked of ["by Enter", "by a press"]) {
     await expect.poll(() => cellText(page)).toBe("**Left text**");
     // Nothing in the page until the cell is left; then the cell's text written there
     expect(await text(page)).toBe(GRID);
+    // (Esc hides the toolbar shown by the selection bold made, alone; the next leaves the cell)
+    await page.keyboard.press("Escape");
+    await expect(bar(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(cellEditor(page)).toHaveCount(0);
     await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text**\n\n</cell>");
@@ -162,6 +165,9 @@ test("over a grid's cell: … pressed on the bar, Open Command Palette pressed i
   await expect.poll(() => cellText(page)).toBe("**Left text**");
   // Nothing in the page until the cell is left; then the cell's text written there
   expect(await text(page)).toBe(GRID);
+  // (Esc hides the toolbar shown by the selection bold made, alone; the next leaves the cell)
+  await page.keyboard.press("Escape");
+  await expect(bar(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(cellEditor(page)).toHaveCount(0);
   await expect.poll(() => text(page)).toContain("<cell>\n\n**Left text**\n\n</cell>");

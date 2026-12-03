@@ -443,7 +443,7 @@ describe("the overlays' stack", () => {
     // (Its end told a moment after the last went: an element drawn anew is not an end)
     expect(ENDED_MS).toBeGreaterThan(0);
     stop();
-    // A plugin's own mark (until step 7) alike, read bare
+    // A plugin's own mark (a table in full screen) alike, read bare
     const own = document.body.appendChild(document.createElement("div"));
     own.setAttribute(OVER_WINDOW_ATTRIBUTE, "");
     await vi.waitFor(() => expect(marks.overWindow.value).toBe(true), { timeout: 5_000 });
@@ -594,6 +594,24 @@ describe("the overlays' stack", () => {
     expect([dialog.opener, menu.opener, stack.origin(menu.field), stack.origin(dialog.field), stack.origin(field)]).toEqual([field, dialog.button, field, field, undefined]);
     const loose = overlay({ kind: "menu", opener: null });
     expect(stack.origin(loose.field)).toBeUndefined();
+  });
+
+  it("tells a node in an overlay opened from within an element, through overlays opened from overlays, the element in an overlay itself or not", () => {
+    // (A plugin's popup in the page, and one laid in a side panel: a dialog opened from each, a menu of that dialog's)
+    const popup = document.body.appendChild(document.createElement("div"));
+    const upload = popup.appendChild(document.createElement("button"));
+    const dialog = overlay({ kind: "dialog", opener: upload });
+    const menu = overlay({ kind: "menu", opener: dialog.button });
+    expect([stack.openedFrom(dialog.field, popup), stack.openedFrom(menu.field, popup), stack.openedFrom(upload, popup)]).toEqual([true, true, false]);
+    const panel = overlay({ kind: "sheet", opener: null }, "panel");
+    const inner = panel.element.appendChild(document.createElement("div"));
+    const button = inner.appendChild(document.createElement("button"));
+    const over = overlay({ kind: "dialog", opener: button });
+    expect([stack.openedFrom(over.field, inner), stack.openedFrom(button, inner), stack.openedFrom(panel.field, inner)]).toEqual([true, false, false]);
+    // (Opened elsewhere, or from nothing: none of it)
+    const elsewhere = overlay({ kind: "menu", opener: document.body.appendChild(document.createElement("button")) });
+    const loose = overlay({ kind: "menu", opener: null });
+    expect([stack.openedFrom(elsewhere.field, popup), stack.openedFrom(loose.field, popup), stack.openedFrom(document.body, popup)]).toEqual([false, false, false]);
   });
 
   it("closes one asking it as a finger's press beside ends at its click, a mouse's or a pen's as it begins, where it asks for a finger's alone; a finger's scroll beside closes nothing, nor a long press sending no click until the next press", () => {

@@ -73,6 +73,19 @@ describe("the core's dialogs", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("take what they are opened from as their opener where given (a field they act on), else what had the focus, its focus back alike", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    const field = document.body.appendChild(document.createElement("div"));
+    outside.focus();
+    const dialogs = new Dialogs(document, LOOK);
+    const given = opened(dialogs, options({ opener: field }));
+    expect([stack.top.value?.opener, stack.origin(given.element)]).toEqual([field, field]);
+    given.close();
+    expect(document.activeElement).toBe(outside);
+    opened(dialogs, options());
+    expect(stack.top.value?.opener).toBe(outside);
+  });
+
   it("take Preact's children as content", () => {
     opened(new Dialogs(document, LOOK), options({ content: <b class="drawn">Drawn</b>, footer: undefined }));
     expect(document.querySelector(".swt-dialog-body > b.drawn")?.textContent).toBe("Drawn");

@@ -691,6 +691,9 @@ Weighed for what they bring; each changes only with the step that needs it.
   What the core keeps is always a surface, the page's editor among them. The rules, in the order they come: within
   the surface's DOM (step 5); in a companion (step 5, until step 7); in SilverBullet's command palette or filter box
   (step 5, the binding knowing them); in an overlay opened from the surface, its opener its logical parent (step 6).
+  Since step 7 (unit 8, 2026-12-03) a companion is only what acts on a field without being opened from it (Silverware
+  Toolbar's bar, popup and panel, Silverware Layout's handle's box, each by `surfaces.markCompanion`): Assets' dialogs
+  and the core's menus opened from a field are its by their opener, rule (d), no mark of their own.
 - 2026-11-30: Silverware Table's `Bridge` goes in step 7 (its dialogs and menus reworked there), not step 5.
 - 2026-12-01 (step 5, unit 5): the editing surfaces' API is `register`, `at`, `focused`, `markCompanion` and `keeps`
   (whether the focus at a node keeps the surface focused, which Silverware Editor's blur and the toolbar's own checks

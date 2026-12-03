@@ -394,12 +394,13 @@ describe("the core's menus", () => {
     expect(document.activeElement?.textContent).toBe("Stars");
   });
 
-  it("are a companion where opened from a field's shadow root", () => {
+  it("are a field's by their anchor in its shadow root, their opener (rule (d)), no companion's mark of their own", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("button"));
     const one = showMenu(document, { look: LOOK, title: "File", entries: [], at: inner });
     shown.push(one);
-    expect(one.element.hasAttribute(COMPANION_ATTRIBUTE)).toBe(true);
+    expect(one.element.hasAttribute(COMPANION_ATTRIBUTE)).toBe(false);
+    expect(stack.origin(one.element)).toBe(inner);
   });
 
   it("open from an element pressed, a second press closing; gone as its signal aborts", () => {
@@ -453,10 +454,10 @@ describe("the core's menus", () => {
     expect([one.isOpen, host.shadowRoot!.activeElement]).toEqual([false, inner]);
   });
 
-  it("lie over a plugin's element shown over the window outside the stack (until step 7)", () => {
-    const peek = document.body.appendChild(document.createElement("div"));
-    peek.setAttribute("data-silverware-over-window", "");
-    const button = peek.appendChild(document.createElement("button"));
+  it("lie over a plugin's element shown over the window outside the stack (a table in full screen)", () => {
+    const full = document.body.appendChild(document.createElement("div"));
+    full.setAttribute("data-silverware-over-window", "");
+    const button = full.appendChild(document.createElement("button"));
     const one = showMenu(document, { look: LOOK, title: "T", entries: [], at: button });
     shown.push(one);
     expect(one.element.style.zIndex).toBe("calc(var(--sw-layer-sheet-panel) + 1)");

@@ -54,6 +54,11 @@ export type DialogOptions = {
   readonly anchor?: "top";
   /** Opened over the caller's dialog open now, which stays under it (and closes with it); else that one is closed first */
   readonly above?: boolean;
+  /**
+   * What it is opened from, its logical parent in the stack (default: what had the focus as it opened): a field it acts
+   * on, so the focus in it keeps that field's editing (rule (d))
+   */
+  readonly opener?: Node;
 };
 
 export type Dialog = {
@@ -207,6 +212,7 @@ export class Dialogs {
       tabWithin: true,
       // (Its backdrop takes every press beside its box: one beside the backdrop is the host's, or none)
       beside: "none",
+      ...(options.opener ? { opener: options.opener } : {}),
       escape: () => (peeking.peek() ? setPeek(false) : void this.dismissShown(shown)),
       closed: () => {
         unfollow();

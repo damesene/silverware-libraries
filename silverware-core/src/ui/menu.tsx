@@ -13,7 +13,7 @@
 import { focusMenu, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
 import { layerVariable } from "../../../shared/layers.ts";
 import { overWindowOf } from "../../../shared/overwindow.ts";
-import { COMPANION_ATTRIBUTE, inCompanion } from "../../../shared/editor.ts";
+import { inCompanion } from "../../../shared/editor.ts";
 import { composing } from "../../../shared/keys.ts";
 import { deepActiveElement } from "../../../shared/shadow.ts";
 import { page } from "../page.ts";
@@ -128,12 +128,11 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   let holder: HTMLElement | null = null;
   const mounted = mount(doc, <div ref={(element) => void (holder = element)} class={`${options.classes ?? `${base}-popup ${base}-menu`}${options.sheet ? ` ${base}-popup-sheet` : ""}`} />);
   const box = holder!;
-  // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus there
-  // keeps the field's surface (marked until rule (d) takes it, by its anchor, the opener)
+  // Opened from a field's shadow root (an editor's), or from an element acting on one (a companion): the focus in it
+  // keeps the field's surface by its anchor, its opener (rule (d): src/surfaces.ts), no mark of its own
   const anchorElement = isElement(at) ? at : undefined;
   const inShadow = !!anchorElement && anchorElement.getRootNode() instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot);
   const fromField = !!anchorElement && (inShadow || inCompanion(anchorElement));
-  if (fromField) box.setAttribute(COMPANION_ATTRIBUTE, "");
   // On a finger, the focus given back to nothing where the page's editor had it: it kept it as the anchor was pressed
   // (an opener holds the press), and its focus would raise the on-screen keyboard after every choice. Anything else
   // that had it gets it back: the anchor (pressed by a key), a field (an editor's shadow root, a companion: a grid's
@@ -148,8 +147,8 @@ export function showMenu(doc: Document, options: MenuOptions): Menu {
   // reaches it (not one kept out of Tab's way, `tabindex="-1"`: a toolbar keeping the focus in the page), a keyboard's
   // way on from there (step 7's decision 19)
   const toAnchor = !!anchorElement && (!active || active === doc.body) && anchorElement.matches('button, input, select, textarea, a[href], [tabindex]') && anchorElement.getAttribute("tabindex") !== "-1";
-  // Opened from what one plugin shows over the window outside the stack (a database's peek, until step 7): over it,
-  // as its own panels are
+  // Opened from what a plugin shows over the window outside the stack (a table or a database in full screen, a table's
+  // sheet): over it, as its own panels are
   const host = anchorElement && inShadow ? (anchorElement.getRootNode() as ShadowRoot).host : anchorElement;
   if (host && overWindowOf(host) && !stack.at(host)) box.style.zIndex = `calc(var(${layerVariable("sheetPanel")}) + 1)`;
   // (The plugin's values where it opened from: a space-style's, set on its place, not on the body the menu lies in)

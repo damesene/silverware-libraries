@@ -613,6 +613,21 @@ export const stack = {
     }
     return undefined;
   },
+  /**
+   * Whether a node is in an overlay opened from within `from`, through overlays opened from overlays (a dialog opened
+   * from a plugin's popup, a menu of that dialog's): what the popup's own going is not, as a field's overlay is the
+   * field's (rule (d)). `from` may lie in an overlay itself (a popup in a side panel); a node in `from` is none of it
+   */
+  openedFrom: (node: Node, from: Node): boolean => {
+    let at: Node | undefined = node;
+    // (A chain no longer than the stack: an opener in an overlay opened after it would loop)
+    for (let steps = 0; at && steps <= entries.length; steps++) {
+      const entry = entryAt(at);
+      if (!entry || composedContains(from, at)) return steps > 0 && composedContains(from, at);
+      at = entry.opener;
+    }
+    return false;
+  },
   /** The top one, none where none is open (a signal: what draws by it follows it) */
   top: topOne as ReadonlySignal<Overlay | undefined>,
 };

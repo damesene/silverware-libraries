@@ -4,8 +4,9 @@
 // one of them, so a tool acting on the text edited (Silverware Toolbar, Silverware Assets) asks it and picks none of its
 // own. The surface focused stays while the focus is, in this order:
 //   (a) within the surface's element (its shadow root too);
-//   (b) in a companion of an editor, any plugin's (`data-silverware-editor-companion`, shared/editor.ts: a toolbar's
-//       bar, a handle, a dialog acting on the field), until step 7's overlays;
+//   (b) in a companion of an editor, any plugin's (`data-silverware-editor-companion`, shared/editor.ts, marked by
+//       `markCompanion`): what acts on a field without being opened from it (Silverware Toolbar's bar, popup and panel,
+//       Silverware Layout's handle's box); what a field opens is its own by (d), no mark;
 //   (c) in the host's own elements that take the focus for a while and give it back (SilverBullet's command palette,
 //       its filter box: the binding knows them), and as the host gives it back to its page's editor from there, the
 //       surface focused again (a press into the page meanwhile is the user's: the page then).

@@ -26,6 +26,8 @@ export const overlays = {
   at: stack.at,
   /** The top one */
   top: stack.top,
+  /** Whether a node is in an overlay opened from within an element, through overlays opened from overlays (rule (d)) */
+  openedFrom: stack.openedFrom,
   /** Whether something is shown over the whole window, whoever marked it (`data-silverware-over-window`) */
   overWindow: marks.overWindow,
   /** Whether a side panel is open, whoever marked it (`data-silverware-side-panel`) */

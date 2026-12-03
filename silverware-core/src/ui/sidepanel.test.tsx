@@ -137,7 +137,8 @@ describe("the core's side panels", () => {
     grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 500 }));
     grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 200 }));
     expect(one.element.style.width).toBe("900px");
-    vi.spyOn(one.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 800));
+    const computed = window.getComputedStyle;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => (element === one.element ? ({ width: "700px" } as CSSStyleDeclaration) : computed(element)));
     grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
     expect(localStorage.getItem(KEY)).toBe("700");
   });

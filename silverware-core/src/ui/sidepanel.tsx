@@ -105,9 +105,10 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
   const kept = options.widthKept ?? (options.widthKey === undefined ? undefined : storedWidth(options.widthKey));
   // (The width shown kept: one past the area's room, which holds the panel narrower, is not)
   const keep = () => {
-    const shown = root ? Math.round(root.getBoundingClientRect().width) : 0;
-    // (Nothing measured, a panel not laid out: the width set)
-    if (width !== undefined && shown > 0) width = shown;
+    // (Its computed width, as the style's is set: its box's own, its edge not counted where the box is the content's;
+    // nothing laid out, the width set)
+    const shown = root && win ? Math.round(parseFloat(win.getComputedStyle(root).width)) : NaN;
+    if (width !== undefined && shown > 0 && shown < width) width = shown;
     kept?.keep(width);
   };
   // (On a phone the panel is the whole window: its grip moves nothing, and keeps no width for a wider one)

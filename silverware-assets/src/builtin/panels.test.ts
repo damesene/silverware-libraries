@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // The asset in a side panel or enlarged: rendered as the core renders it, one of a kind at a time, closed by Esc, ×,
 // or (the enlarged view) a click beside it; over the window, so the other plugins stand back.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ActionContext, assetName } from "../../../shared/assets.ts";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../shared/overwindow.ts";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../shared/sidepanel.ts";
+import { providePage } from "../../../silverware-core/src/page.ts";
 import { sidePanel, enlarged } from "./panels.ts";
 
 // Whether a side panel is marked in the document, now (Silverware Core's signal tells its end a moment later)
@@ -20,6 +21,7 @@ const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Es
 
 afterEach(() => {
   esc();
+  providePage({});
   document.body.replaceChildren();
 });
 
@@ -71,19 +73,30 @@ describe("the asset's panels", () => {
     expect(localStorage.getItem("silverware.assets.peekWidth")).toBeNull();
   });
 
-  it("the side panel: over the area the host gives (its editor's), its × first; placed again as the area changes, no more once closed", async () => {
+  it("the side panel: over the editor's area as Silverware Core gives it, its × first; placed again as the area changes, no more once closed", async () => {
     let area = new DOMRect(200, 50, 800, 600);
     const listeners = new Set<() => void>();
-    sidePanel.run({ ...context(), sheetArea: { rect: () => area, watch: (listener) => (listeners.add(listener), () => listeners.delete(listener)) } });
+    providePage({ editorArea: { rect: () => area, watch: (listener) => (listeners.add(listener), () => listeners.delete(listener)) } });
+    sidePanel.run(context());
     await flush();
     const panel = document.querySelector<HTMLElement>(".swa-side-panel")!;
     expect([panel.style.top, panel.style.right, panel.style.height, panel.style.maxWidth]).toEqual(["50px", `${window.innerWidth - 1000}px`, "600px", "800px"]);
     expect(panel.querySelector(".swa-panel-head")!.firstElementChild!.classList.contains("swa-panel-close")).toBe(true);
     area = new DOMRect(200, 90, 800, 560);
     listeners.forEach((listener) => listener());
-    expect([panel.style.top, panel.style.height]).toEqual(["90px", "560px"]);
+    await vi.waitFor(() => expect([panel.style.top, panel.style.height]).toEqual(["90px", "560px"]), { timeout: 5_000 });
     esc();
     expect(listeners.size).toBe(0);
+  });
+
+  it("the side panel and the enlarged view: one over the other, Esc closes the top one alone", async () => {
+    sidePanel.run(context());
+    enlarged.run(context());
+    await flush();
+    esc();
+    expect([document.querySelectorAll(".swa-side-panel").length, document.querySelectorAll(".swa-enlarged").length]).toEqual([1, 0]);
+    esc();
+    expect(document.querySelector(".swa-side-panel")).toBeNull();
   });
 
   it("the enlarged view: over the dimmed page, closed by a click beside it or ×", async () => {

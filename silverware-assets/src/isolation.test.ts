@@ -1,8 +1,8 @@
 // What Silverware Assets imports (a guard against a slip, as the other plugins' isolation tests are): its layers kept
 // apart. `model/` (the settings) imports nothing outside it; `core/` (the registry, which type, view and action apply,
 // an embed found in the text) the model and shared/'s pure parts; `builtin/` (the types and actions of its own)
-// registers through the contract alone (shared/assets.ts, and the shared contracts of panels and elements: where a panel
-// goes, that it is a side panel or over the window, how an element is made), as anyone's; `ui/` (the card, the menus, the Media tab)
+// registers through the contract alone (shared/assets.ts, how an element is made, and of Silverware Core, every plugin's,
+// its overlays alone: its side panel, its stack), as anyone's; `ui/` (the card, the menus, the Media tab)
 // never the host, the bridge or the page writer, of Silverware Core its overlays alone; `host/silverbullet/` alone knows SilverBullet, used by its own index.ts, its
 // binding. No other plugin's code: Silverware Layout only through its API, handed over by the init page, by the
 // contracts in shared/ (shared/layout.ts, shared/rendered.ts). And no name of SilverBullet's page in the code but
@@ -51,7 +51,7 @@ describe("isolation", () => {
   });
 
   it("registers the built-in types and actions through the contract alone, as anyone's", () => {
-    for (const [file, list] of of("builtin")) expect(list.filter((path) => !path.startsWith("builtin/") && path !== "shared/assets.ts" && path !== "shared/sheetarea.ts" && path !== "shared/sidepanel.ts" && path !== "shared/overwindow.ts" && path !== "shared/elements.ts"), file).toEqual([]);
+    for (const [file, list] of of("builtin")) expect(list.filter((path) => !path.startsWith("builtin/") && path !== "shared/assets.ts" && path !== "shared/elements.ts" && path !== "silverware-core"), file).toEqual([]);
   });
 
   it("keeps SilverBullet to its host and its binding", () => {
@@ -90,15 +90,15 @@ describe("isolation", () => {
   });
 
   // Silverware Core read by the host and the entry (its host, the side panel's area from its page geometry): the model
-  // and the core are pure, the built-in actions take the area from their context; the UI and the decorator draw by its
-  // overlays (a dialog: host-free, one stack per window), nothing else of it, asking the host for the rest
-  it("reads Silverware Core in its host and its entry, the UI and the decorator its overlays alone", () => {
+  // and the core are pure; the built-in actions, the UI and the decorator draw by its overlays (a side panel, a dialog:
+  // host-free, one stack per window), nothing else of it, asking the host for the rest
+  it("reads Silverware Core in its host and its entry, the built-in actions, the UI and the decorator its overlays alone", () => {
     expect(of("host").flatMap(([, list]) => list)).toContain("silverware-core");
     const rootLayers = of(".").filter(([file]) => !file.includes("/") && file !== "index.ts");
     expect(rootLayers.map(([file]) => file)).toContain("decorate.ts");
-    for (const [file, list] of [...of("model"), ...of("core"), ...of("builtin")]) expect(list.filter((path) => path.startsWith("silverware-core")), file).toEqual([]);
+    for (const [file, list] of [...of("model"), ...of("core")]) expect(list.filter((path) => path.startsWith("silverware-core")), file).toEqual([]);
     const overlays = overlayNames();
-    for (const [file, list] of [...of("ui"), ...rootLayers]) {
+    for (const [file, list] of [...of("builtin"), ...of("ui"), ...rootLayers]) {
       expect(list.filter((path) => path.startsWith("silverware-core") && path !== "silverware-core"), file).toEqual([]);
       expect(beyondOverlays(readFileSync(join(SRC, file), "utf8"), overlays), file).toEqual([]);
     }

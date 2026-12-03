@@ -2401,6 +2401,10 @@ Editor 3). The rest of the plan leans on this step.
      31). Runs (CET, 2026-12-03): `verify` 3620 passed; the scenario `--repeat-each 10` 10 passed (15:39 to 15:40);
      `test:ui:sb` of silverware-assets and -layout 225 passed, 2 skipped, none failed or flaky (15:44 to 16:01);
      `test:ui` whole 343 passed (15:44 to 15:52).
+     Its sixth review's fixes (2026-12-03): `editorLoaded` says it is SilverBullet's alone and fails at once on the
+     playground; keptkeys.test.ts holds a Mac's Ctrl+O and Ctrl+V not told and Ctrl+Shift+K told; decision 33 names
+     Ctrl+Shift+V on a Mac left out, unverified; the list of older retry loops completed by grep. Runs (CET,
+     2026-12-03): `verify` 3620 passed; the handle menu's scenario `--repeat-each 10` 10 passed (16:08).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2739,11 +2743,11 @@ Editor 3). The rest of the plan leans on this step.
      anew keeps the host) is the field's too, as `fieldsOwn` reads a companion (any editor's companion, not only the
      focused field's: the stack knows no editing surface, which imports it, and a companion shows for the field edited
      or hovered, what it opens taking the focus as it opens or opened by the field focused; its fifth review weighed
-     tying it to the core's `surfaces.focused`: a circular import for a case no caller meets); the core's menus take the focus as they
-     open and close as it goes into the field, so the handle's menu itself never met it (its scenario pins the outcome,
-     the unit test the rule). An overlay opened with no
-     opener of its own takes what had the focus as its opener, so one a script opens while a field merely has the focus
-     counts as that field's (written in stack.ts).
+     tying it to the core's `surfaces.focused`: a circular import for a case no caller meets); the core's menus take
+     the focus as they open and close as it goes into the field, so the handle's menu itself never met it (its
+     scenario pins the outcome, the unit test the rule). An overlay opened with no opener of its own takes what had the
+     focus as its opener, so one a script opens while a field merely has the focus counts as that field's (written in
+     stack.ts).
   32. SilverBullet's shortcuts pressed in an overlay (its review: Silverware Assets' side panel and enlarged view on the
      stack kept every key silently, the peek told them only in what it shows). Weighed: (a) the stack tells every key
      kept in an overlay through its host's side (`keyKept`: the binding's shared/silverbullet/keptkeys.ts over the host's
@@ -2764,7 +2768,7 @@ Editor 3). The rest of the plan leans on this step.
      an accent's start: `Dead`), Ctrl+O and Ctrl+V on a Mac, and with Shift the Emacs letters moving the caret (a, e, b,
      f, n, p: selecting as they go); Shift+Insert dropped (a key with no Ctrl, Alt or
      Cmd is never looked up). Left as they are: a read-only field's keys and a date's or a time's input (counted as text
-     fields). Which element is a browser's own text field is
+     fields). Left out, unverified: Ctrl+Shift+V on a Mac (a page down selecting, as Cocoa's text fields may bind it). Which element is a browser's own text field is
      one predicate, shared/keys.ts' `isTextField`, the stack's fields and keptkeys.ts alike. Weighed: (a) keptkeys.ts leaves such keys alone where the key was typed in an input of text
      or a text area (every surface telling through it, the stack too); (b) the stack alone skipping them: the peek's and
      the readers' own calls would still tell them; (c) the fields preventing what they do: a browser's own editing cannot
@@ -2783,14 +2787,18 @@ Editor 3). The rest of the plan leans on this step.
     shows a line in the accent's color while pointed at or focused; `tabindex` and `data-item` are on `.swd-peek-scroll`,
     and the peek has no `aria-modal`." Silverware Assets' changelog: "The side panel's text is in the interface's font,
     and on a phone it covers the whole window, without an edge."
-  - Retry loops of their own (a click retried within `expect(async () => …).toPass({ timeout: 20_000 })`, each waiting
-    for Silverware Editor's CodeMirror, which loads when the browser is idle: a field opened before is a plain text
-    area), older than this work, to replace by one wait for what really makes the first click land,
-    `editorLoaded(page)` (scripts/ui-test-helpers.ts, made by unit 6's fifth review: the CodeMirror file's request ended,
-    then the module imported, so evaluated): silverware-assets/ui-tests/assets.spec.ts:475 and :507,
-    silverware-layout/ui-tests/grid.spec.ts:982, :1431, :1457, :1483 and :1549, and alike
-    silverware-database/ui-tests/database.spec.ts:1149, :1183, :1209, :1234, :1265, :1286, :1320,
-    silverware-editor/ui-tests/hosts.spec.ts:34 and :48, cross-plugin/ui-tests/stacking/stacking.spec.ts:92.
+  - Retry loops of their own (a click retried within `expect(async () => …).toPass(…)` while Silverware Editor's
+    CodeMirror loads, which it does when the browser is idle: a field opened before is a plain text area), older than
+    this work, to replace by one wait for what really makes the first click land, `editorLoaded(page)`
+    (scripts/ui-test-helpers.ts, made by unit 6's fifth review: the CodeMirror file's request ended, then the module
+    imported, so evaluated; SilverBullet only). Every `toPass` of the UI tests read (grep, 2026-12-03), these are such:
+    silverware-assets/ui-tests/assets.spec.ts:475 and :507; silverware-layout/ui-tests/grid.spec.ts:982, :1431, :1457,
+    :1483 and :1549; silverware-database/ui-tests/database.spec.ts:1149, :1183, :1209, :1234, :1265, :1286 and :1320,
+    baselines/dialogs.spec.ts:22 and baselines/overlays.spec.ts:33; silverware-editor/ui-tests/hosts.spec.ts:34 and
+    :48, reload.spec.ts:22, look/surfaces.spec.ts:450; silverware-toolbar/ui-tests/surface.spec.ts:31, :66, :105 and
+    :148, touch.spec.ts:548; cross-plugin/ui-tests/stacking/stacking.spec.ts:92 and :270. The others wait for no
+    editor (look/surfaces.spec.ts:363 a look settled, Database's baselines/menus.spec.ts:83 a scroll, Tags' helpers.ts
+    an index, Table's bench.spec.ts).
   - shared/silverbullet/keptkeys.ts changed (a key told once whichever surface tells it; a text field's keys never told)
     reaches Silverware Database, Layout, Assets DOCX and XLSX: an older bundle of one of them with a new core tells a key
     the stack tells too twice, so their releases go with the core's.

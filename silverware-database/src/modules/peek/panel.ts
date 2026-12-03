@@ -304,9 +304,6 @@ export class PeekPanel {
   private open(): void {
     const doc = this.host.document;
     const element = el(doc, "div", { class: "swd-peek-scroll", attrs: { tabindex: "-1" } });
-    // A shortcut of the host's told that it does nothing here (as it goes down: what a field took then is known); the keys
-    // are the panel's own (Silverware Core's: none goes on to the page), Esc closing it where no field takes it
-    element.addEventListener("keydown", (event) => this.host.keyKept?.(event));
     // Nothing edited any more: a change made meanwhile drawn
     element.addEventListener("focusout", () =>
       setTimeout(() => {

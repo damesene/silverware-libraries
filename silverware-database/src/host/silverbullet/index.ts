@@ -7,7 +7,6 @@
 import { host as coreHost, type Host, ownWidget } from "silverware-core";
 import { iconsOf } from "../../../../shared/icons.ts";
 import { editorsOf } from "../../../../shared/editor.ts";
-import { keptKeys } from "../../../../shared/silverbullet/keptkeys.ts";
 import { assetsOf } from "../../../../shared/assets.ts";
 import { withImages } from "../../../../shared/silverbullet/embedimage.ts";
 import { followLink } from "../../../../shared/silverbullet/links.ts";
@@ -249,8 +248,6 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
         const html = await (sampled ??= given.renderMarkdown(LOOK_SAMPLE));
         return fieldLook(document, html);
       },
-      // SilverBullet's shortcuts a panel keeps from it, told in its notification (shared/silverbullet/keptkeys.ts)
-      keyKept: keptKeys(() => given.commands(), (message) => platform.ui.notify(message)),
       onChanged: (listener) => store.onChanged((change) => listener(change.database)),
       onDocumentOpened: (listener) => platform.editor.onOpened?.(listener) ?? (() => {}),
       refreshPlaces: (database) => {

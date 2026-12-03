@@ -9,6 +9,7 @@ import { stack } from "./stack.ts";
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** A box as a browser would lay it out (jsdom lays nothing out), on the element itself */
@@ -80,6 +81,12 @@ describe("floating", () => {
     boxed(tall.panel, { left: 0, top: 0, width: 150, height: 900 });
     float(tall.panel, tall.field, { at: "under" });
     expect([tall.panel.style.top, tall.panel.style.maxHeight]).toEqual(["402px", `${800 - 402 - 8}px`]);
+    // (Room enough on neither side, the larger over it: over it, cut to the room there)
+    const high = place();
+    boxed(high.field, { left: 100, top: 600, width: 120, height: 20 });
+    boxed(high.panel, { left: 0, top: 0, width: 150, height: 900 });
+    float(high.panel, high.field, { at: "under" });
+    expect([high.panel.style.top, high.panel.style.bottom, high.panel.style.maxHeight]).toEqual(["auto", `${800 - 598}px`, `${598 - 8}px`]);
   });
 
   it("leaves a panel in the flow where its page keeps it there", () => {
@@ -89,15 +96,32 @@ describe("floating", () => {
     expect(panel.style.position).toBe("static");
   });
 
-  it("takes a panel out of a place into the body, a mark where it was; back beside it as the place leaves the page, gone with the mark's content", async () => {
+  it("takes a panel out of a place into the body, a mark where it was; back beside it as the place leaves the page, into the body again as it comes back, gone with the mark's content", async () => {
+    // (Laid out again in the page: what the browser's observer of its size tells)
+    const observers: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(told: () => void) {
+          observers.push(told);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
     const { panel, field, cell } = place();
-    float(panel, field, { at: "under", home: (from) => (from.closest(".place") ? home() : undefined), floatedClass: "floated" });
-    expect([panel.parentElement, cell.querySelector(".home")?.nextSibling, panel.classList.contains("floated")]).toEqual([document.body, null, true]);
-    // (The place taken out of the page with the mark: the panel back in it, beside the mark)
+    float(panel, field, { at: "under", home: (from) => (from.closest(".place") ? home() : undefined), floatedClass: "floated", className: "lifted" });
+    expect([panel.parentElement, cell.querySelector(".home")?.nextSibling, panel.classList.contains("floated"), panel.classList.contains("lifted")]).toEqual([document.body, null, true, true]);
+    // (The place taken out of the page with the mark: the panel back in it, beside the mark, not lifted)
     const placeElement = document.querySelector(".place")!;
     placeElement.remove();
     await vi.waitFor(() => expect(panel.parentElement).toBe(cell), { timeout: 5_000 });
-    expect(panel.previousSibling).toBe(cell.querySelector(".home"));
+    expect([panel.previousSibling, panel.classList.contains("lifted")]).toEqual([cell.querySelector(".home"), false]);
+    // (The place back in the page, laid out there: into the body again, lifted)
+    document.body.append(placeElement);
+    for (const told of observers) told();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect([panel.parentElement, panel.classList.contains("lifted")]).toEqual([document.body, true]);
     // (Its content drawn anew while it floats: the mark gone from its parent, the panel with it)
     const again = place();
     float(again.panel, again.field, { at: "under", home: () => home() });
@@ -136,7 +160,7 @@ describe("floating", () => {
     vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
     const { panel, field, cell } = place();
     const stop = float(panel, field, { at: "over", home: () => home() });
-    expect(panel.style.top).toBe("200px");
+    expect([panel.style.top, panel.style.left, panel.style.bottom, panel.style.maxHeight]).toEqual(["200px", "100px", "auto", ""]);
     stop();
     expect([panel.isConnected, cell.querySelector(".home")]).toEqual([false, null]);
     const hidden = place();

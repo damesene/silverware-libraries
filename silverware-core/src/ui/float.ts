@@ -1,9 +1,12 @@
 // What a part lays over the page while it is its own (docs/silverware-core.md, *Services* C, "Floating": an editor's
 // panel, the names offered under a field, a tool's menu), made of Silverware Database's own (its views/float.ts now
-// gives this its look, classes and mark alone). Taken out of where it was into the document's body while it shows, as every plugin's floating control:
-// in the page it was in CodeMirror's scroller (a stacking context under the other plugins' controls) and in its place's
-// own (a cell being edited, under a table's held header); in the body it is in the shared layers, over the overlay of
-// the stack it came from (a dialog's, the peek's), else at its layer. Its keys are kept from the host (SilverBullet takes
+// gives this its look, classes and mark alone). Taken out of where it was into the document's body while it shows, as
+// every plugin's floating control: in the page it was in CodeMirror's scroller (a stacking context under the other
+// plugins' controls) and in its place's own (a cell being edited, under a table's held header); in the body it is in
+// the shared layers, over the overlay of the stack it came from (a dialog's, the peek's), else at its layer. Over an
+// overlay, its inline z-index (the overlay's + 1) takes the place of its class's layer even where that is higher (a
+// panel laid out of a sheet whose class's layer is the sheet's panels'): no caller lifts out of an overlay of the
+// stack today (the database's panels are lifted only out of a place in the page), so it is left so until one does. Its keys are kept from the host (SilverBullet takes
 // keys typed in fields of ours outside its editor). It takes along the look of where it came from (the computed values
 // of variables its caller names, and with `font` the inherited font and colour), and is told as its holder leaves the
 // page (a place drawn anew, or taken out of CodeMirror's view, by the host with no event of ours).

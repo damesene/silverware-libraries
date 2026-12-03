@@ -2424,6 +2424,11 @@ Editor 3). The rest of the plan leans on this step.
      passed; `test:ui:sb` of silverware-database, cross-plugin and silverware-core 277 passed (8 of them known
      `test.fail`), 30 skipped, none failed or flaky (16:15 to 16:36). The playground runs none of the database's UI
      tests.
+     Its review's fixes (2026-12-03): the core's float.test.tsx takes back what the database's test had that it lacked
+     (the panel back in its cell unlifted as the place leaves the page, into the body again lifted as the place comes
+     back and is laid out; the `over` case's left, bottom and max height; the mirror of the cut case, the room over the
+     anchor the larger); the core's float.ts' header says its inline z-index over an overlay takes the place of a
+     higher layer of its class (decision 34). No runtime code changed: `verify` alone.
   8. **What is left of the plugins' own ways**: the companions (Silverware Assets' insert and Rename dialogs,
      Silverware Database's peek and files editor, the core's menu's own) go where an overlay opened from the field
      is the field's (rule (d)), `surfaces.markCompanion` where one stays; `NOT_BESIDE` keeps the host's own elements
@@ -2803,7 +2808,9 @@ Editor 3). The rest of the plan leans on this step.
      for no gain. `liftOut` is no longer the database's (it was views/float.ts' own; core/placemenu.ts lifted nothing
      since unit 4, its menus the core's). What the core's floating does beyond the old (`liftOut` over the stack's
      overlay it came from) reaches none of the database's panels: they are lifted only out of a place in the page, in no
-     overlay of the stack.
+     overlay of the stack. Were a place ever laid in a sheet, the inline z-index (the sheet's + 1) would take the place
+     of `.swd-floated`'s own layer (the sheet's panels', higher): written in the core's float.ts, left until a caller
+     meets it (its review).
 - **For the user at the end (unit 6)**, user-visible texts not changed:
   - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
     "(on a phone, a window 600 px wide at most, over the whole window)".

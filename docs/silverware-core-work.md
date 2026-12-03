@@ -2375,8 +2375,8 @@ Editor 3). The rest of the plan leans on this step.
      three Esc scenarios `--repeat-each 10` 30 passed (12:59 to 13:01), the same folders 605 passed, 32 skipped, none
      failed or flaky (13:01 to 13:40), `test:ui` whole 343 passed (13:40 to 13:44); `verify` 3617 passed.
      Its third review's fixes (2026-12-03), ac7339b6: what an overlay keeps no longer makes it the focused field's
-     (decision 31, its end); a text field's keys by the platform's and a letter by its key code, Ctrl+Insert off a Mac
-     (decision 33; Shift+Insert, also named then, was never looked up, dropped by the fourth review); one predicate of a browser's own text field (shared/keys.ts `isTextField`, the
+     (decision 31, its end); a text field's keys by the platform's and a letter by its key code, Ctrl+Insert and
+     Shift+Insert off a Mac (decision 33); one predicate of a browser's own text field (shared/keys.ts `isTextField`, the
      stack's and keptkeys.ts'); the stack's comment on an overlay opened with no opener of its own; unit tests (a menu's
      shape, its anchor holding the field, opener and kept; the text keys on a Mac and off it, a non-Latin layout, a box
      ticked and an editable element still told). Runs (CET, 2026-12-03): `verify` 3619 passed; the three Esc scenarios
@@ -2388,10 +2388,19 @@ Editor 3). The rest of the plan leans on this step.
      without it; a case pinning that an overlay opened elsewhere keeping what holds the field is not); a scenario
      (silverware-assets/ui-tests/assets.spec.ts: an image's handle menu in a grid's cell edited, Esc closes the menu
      alone, the next leaves the cell; it passes without the fix too, the menu taking the focus as it opens). 0e58a8bf,
-     the text field's keys (decision 33, its fourth review's lines). Runs (CET, 2026-12-03): `verify` 3620 passed; the
+     the text field's keys (decision 33, its fourth review's lines; Shift+Insert, named by the third review's fixes, was
+     never looked up, a key with no Ctrl, Alt or Cmd: dropped). Runs (CET, 2026-12-03): `verify` 3620 passed; the
      scenario `--repeat-each 10` 10 passed (14:48 to 14:49); `test:ui:sb` of silverware-core, cross-plugin, -toolbar,
      -layout, -database, -assets 606 passed, 32 skipped, none failed or flaky (14:49 to 15:32); `test:ui` whole 343
      passed (14:48 to 14:55).
+     Its fifth review's fixes (2026-12-03): 64f770fb, a Mac's dead key, Ctrl+O and Ctrl+V and the Emacs keys selecting
+     with Shift taken as a text field's keys (decision 33; the test's Option key a `Dead` as browsers send it); 0e27167d,
+     the handle menu's scenario waits once for Silverware Editor's CodeMirror (`editorLoaded`, scripts/ui-test-helpers.ts,
+     re-exported by Assets' helpers) where it copied a retry loop of its own, the cell's field focused after the first
+     Esc; the stack's comment and silverware-core/CLAUDE.md say the companion rule is any editor's companion (decision
+     31). Runs (CET, 2026-12-03): `verify` 3620 passed; the scenario `--repeat-each 10` 10 passed (15:39 to 15:40);
+     `test:ui:sb` of silverware-assets and -layout 225 passed, 2 skipped, none failed or flaky (15:44 to 16:01);
+     `test:ui` whole 343 passed (15:44 to 15:52).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2727,7 +2736,10 @@ Editor 3). The rest of the plan leans on this step.
      the popup has the popup's search for its opener, in the stack, and so the field the popup was opened from). Its
      fourth review: an overlay opened at a companion of an editor (Silverware Layout's handle's menu at its box in a
      grid's cell, the box marked a companion of the cell's field) or from the field's editor's host (its content drawn
-     anew keeps the host) is the field's too, as `fieldsOwn` reads a companion; the core's menus take the focus as they
+     anew keeps the host) is the field's too, as `fieldsOwn` reads a companion (any editor's companion, not only the
+     focused field's: the stack knows no editing surface, which imports it, and a companion shows for the field edited
+     or hovered, what it opens taking the focus as it opens or opened by the field focused; its fifth review weighed
+     tying it to the core's `surfaces.focused`: a circular import for a case no caller meets); the core's menus take the focus as they
      open and close as it goes into the field, so the handle's menu itself never met it (its scenario pins the outcome,
      the unit test the rule). An overlay opened with no
      opener of its own takes what had the focus as its opener, so one a script opens while a field merely has the focus
@@ -2748,7 +2760,9 @@ Editor 3). The rest of the plan leans on this step.
      types the letter itself); Alt with an arrow off a Mac is the browser's Back or Forward, so Navigate: Back on
      Alt-ArrowLeft is still told there. Its fourth review: Shift with a letter only where it does something (Z done
      again; V off a Mac, pasted plain), Ctrl/Cmd+Shift+A told; on a Mac Option with a key typing a sign and Ctrl's Emacs
-     letters of a text field (a, e, k, d, h, f, b, n, p, t, y) covered; Shift+Insert dropped (a key with no Ctrl, Alt or
+     letters of a text field (a, e, k, d, h, f, b, n, p, t, y) covered; its fifth review: Option's dead keys (Option+e,
+     an accent's start: `Dead`), Ctrl+O and Ctrl+V on a Mac, and with Shift the Emacs letters moving the caret (a, e, b,
+     f, n, p: selecting as they go); Shift+Insert dropped (a key with no Ctrl, Alt or
      Cmd is never looked up). Left as they are: a read-only field's keys and a date's or a time's input (counted as text
      fields). Which element is a browser's own text field is
      one predicate, shared/keys.ts' `isTextField`, the stack's fields and keptkeys.ts alike. Weighed: (a) keptkeys.ts leaves such keys alone where the key was typed in an input of text
@@ -2769,6 +2783,14 @@ Editor 3). The rest of the plan leans on this step.
     shows a line in the accent's color while pointed at or focused; `tabindex` and `data-item` are on `.swd-peek-scroll`,
     and the peek has no `aria-modal`." Silverware Assets' changelog: "The side panel's text is in the interface's font,
     and on a phone it covers the whole window, without an edge."
+  - Retry loops of their own (a click retried within `expect(async () => …).toPass({ timeout: 20_000 })`, each waiting
+    for Silverware Editor's CodeMirror, which loads when the browser is idle: a field opened before is a plain text
+    area), older than this work, to replace by one wait for what really makes the first click land,
+    `editorLoaded(page)` (scripts/ui-test-helpers.ts, made by unit 6's fifth review: the CodeMirror file's request ended,
+    then the module imported, so evaluated): silverware-assets/ui-tests/assets.spec.ts:475 and :507,
+    silverware-layout/ui-tests/grid.spec.ts:982, :1431, :1457, :1483 and :1549, and alike
+    silverware-database/ui-tests/database.spec.ts:1149, :1183, :1209, :1234, :1265, :1286, :1320,
+    silverware-editor/ui-tests/hosts.spec.ts:34 and :48, cross-plugin/ui-tests/stacking/stacking.spec.ts:92.
   - shared/silverbullet/keptkeys.ts changed (a key told once whichever surface tells it; a text field's keys never told)
     reaches Silverware Database, Layout, Assets DOCX and XLSX: an older bundle of one of them with a new core tells a key
     the stack tells too twice, so their releases go with the core's.

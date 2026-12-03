@@ -2253,6 +2253,12 @@ Editor 3). The rest of the plan leans on this step.
      silverware-toolbar 82 passed (06:58 to 07:00), the touch scenario `--repeat-each 10` 10 passed (07:00);
      `test:ui:sb` of silverware-toolbar and cross-plugin 121 passed, none failed or flaky (06:58 to 07:06); the touch
      scenarios and the table's menu closed by the popup's command `--repeat-each 10` 30 passed (07:06 to 07:08).
+     Its fourth review's nits (2026-12-03): the popup keeps the context it was opened for (set by `showActions`, none
+     kept where the toolbar shows by no selection), so a stale one closes nothing; `selected()` reads the context once;
+     unit tests of a panel (kept as the text is drawn anew, closed by another place), of the popup opened by its command
+     with no toolbar shown, and of the same place selected in another field (closed). Runs (CET, 2026-12-03):
+     `test:ui:sb` of silverware-toolbar and cross-plugin 121 passed (07:16 to 07:23); `test:ui` of silverware-toolbar
+     82 passed (07:23 to 07:24).
      **For the user at the end** (library pages, user-visible text, not changed): Silverware Toolbar's page (its
      *Every action* item, after "a second **Esc** hides the toolbar") could add: "In a grid's cell or a database's
      peek, the toolbar shown by a selection takes the first **Esc** alone: a second leaves the cell or closes the

@@ -218,49 +218,120 @@ describe("The toolbar and the core's editing surfaces", () => {
   });
 });
 
-describe("The toolbar's popup and a selection made while it is open", () => {
+describe("The toolbar's popup and panel and a selection made while one is open", () => {
   const BY_SELECTION: Toolbar = { name: "Float", useFor: ["click", "touch"], placement: "selection", show: "selection", rows: [[{ id: MORE_ACTION.id }]] };
+  // An action of a panel of its own (the emoji picker's kind)
+  const PANEL: Action = { id: "actions.panel", label: "Panel", icon: "", group: "Test", panel: ({ element }) => void element.append(document.createElement("input")) };
   let controller: Controller | undefined;
+  let ends: (() => void)[] = [];
+  // Where the editor's selection is, as the host reads it
+  const selection = { from: 0, to: 3 };
 
   afterEach(() => {
     controller?.stop();
     controller = undefined;
+    for (const end of ends) end();
+    ends = [];
+    provideSurfaces(undefined);
     vi.restoreAllMocks();
     document.getSelection()!.removeAllRanges();
     document.body.innerHTML = "";
   });
 
-  it("closes as another place of the text is selected with the focus out of it, not as the text is drawn anew under the same selection", async () => {
+  function start(): HTMLElement {
     document.body.innerHTML = `<div id="sb-main"><div id="sb-editor"><div class="cm-editor"><div class="cm-content" contenteditable="true">The end of it</div></div></div></div>`;
-    const content = document.querySelector<HTMLElement>(".cm-content")!;
-    const selection = { from: 0, to: 3 };
+    selection.from = 0;
+    selection.to = 3;
     const made = testHost({ pages: { Page: "The end of it" }, open: "Page", overrides: { getSelection: vi.fn(async () => ({ ...selection })) } });
-    controller = new Controller(document, made.host, {}, { ...SETTINGS, toolbars: [BY_SELECTION] }, () => [MORE_ACTION], () => [], async () => {});
+    controller = new Controller(document, made.host, {}, { ...SETTINGS, toolbars: [BY_SELECTION] }, () => [PANEL, MORE_ACTION], () => [], async () => {});
     controller.start();
-    const rangeOf = (node: Node, from: number, to: number) => {
-      const range = document.createRange();
-      range.setStart(node, from);
-      range.setEnd(node, to);
-      // (jsdom lays nothing out)
-      range.getClientRects = () => [new DOMRect(10, 10, 30, 16)] as unknown as DOMRectList;
-      range.getBoundingClientRect = () => new DOMRect(10, 10, 30, 16);
-      return range;
-    };
-    const selected = (range: Range) => (controller as unknown as { selected(range: Range): Promise<void> }).selected(range);
-    const popupShown = () => !!document.querySelector(".swb-popup.swb-visible");
-    document.getSelection()!.addRange(rangeOf(content.firstChild!, 0, 3));
-    await selected(rangeOf(content.firstChild!, 0, 3));
-    await controller.showActions();
+    return document.querySelector<HTMLElement>(".cm-content")!;
+  }
+
+  /** A range of the text (jsdom lays nothing out: its boxes given) */
+  const rangeOf = (node: Node, from: number, to: number) => {
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    range.getClientRects = () => [new DOMRect(10, 10, 30, 16)] as unknown as DOMRectList;
+    range.getBoundingClientRect = () => new DOMRect(10, 10, 30, 16);
+    return range;
+  };
+  const inner = () => controller as unknown as { selected(range: Range | undefined): Promise<void>; run(action: Action): Promise<void> };
+  const popupShown = () => !!document.querySelector(".swb-popup.swb-visible");
+  const panelShown = () => !!document.querySelector(".swb-panel.swb-visible");
+
+  it("closes the popup as another place of the text is selected with the focus out of it, not as the text is drawn anew under the same selection", async () => {
+    const content = start();
+    await inner().selected(rangeOf(content.firstChild!, 0, 3));
+    await controller!.showActions();
     expect(popupShown()).toBe(true);
     // The focus back in the text, the line drawn anew (another node), the same place selected: kept
     content.focus();
     content.replaceChildren(document.createTextNode("The end of it"));
-    await selected(rangeOf(content.firstChild!, 0, 3));
+    await inner().selected(rangeOf(content.firstChild!, 0, 3));
     expect(popupShown()).toBe(true);
     // Another place selected (a long press): closed
-    selection.from = 4;
-    selection.to = 7;
-    await selected(rangeOf(content.firstChild!, 4, 7));
+    Object.assign(selection, { from: 4, to: 7 });
+    await inner().selected(rangeOf(content.firstChild!, 4, 7));
+    expect(popupShown()).toBe(false);
+  });
+
+  it("closes an action's panel alike: kept as the text is drawn anew, closed by another place selected", async () => {
+    const content = start();
+    await inner().selected(rangeOf(content.firstChild!, 0, 3));
+    await inner().run(PANEL);
+    expect(panelShown()).toBe(true);
+    content.focus();
+    content.replaceChildren(document.createTextNode("The end of it"));
+    await inner().selected(rangeOf(content.firstChild!, 0, 3));
+    expect(panelShown()).toBe(true);
+    Object.assign(selection, { from: 4, to: 7 });
+    await inner().selected(rangeOf(content.firstChild!, 4, 7));
+    expect(panelShown()).toBe(false);
+  });
+
+  it("compares with the popup's own context where no toolbar shows (opened by its command), not one a toolbar was shown by before", async () => {
+    const content = start();
+    // A toolbar shown by a selection, then gone with it
+    await inner().selected(rangeOf(content.firstChild!, 0, 3));
+    await inner().selected(undefined);
+    // The popup by its command at another place, no selection of the page's to show a toolbar by
+    Object.assign(selection, { from: 4, to: 7 });
+    document.getSelection()!.removeAllRanges();
+    await controller!.showActions();
+    expect(popupShown()).toBe(true);
+    content.focus();
+    // That same place told: kept
+    await inner().selected(rangeOf(content.firstChild!, 4, 7));
+    expect(popupShown()).toBe(true);
+  });
+
+  it("closes the popup as the same place is selected in another field", async () => {
+    // (The toolbar shown by a field's own selection, a range jsdom lays nothing out for: its boxes given)
+    const proto = Range.prototype as unknown as Record<string, unknown>;
+    proto.getClientRects = () => [new DOMRect(10, 10, 30, 16)];
+    proto.getBoundingClientRect = () => new DOMRect(10, 10, 30, 16);
+    ends.push(() => {
+      delete proto.getClientRects;
+      delete proto.getBoundingClientRect;
+    });
+    start();
+    provideSurfaces(surfacesSideOf(document));
+    const one = textareaEditor(document, { text: "The end of it", selection: { from: 0, to: 3 } });
+    const two = textareaEditor(document, { text: "The end of it", selection: { from: 0, to: 3 } });
+    document.body.append(one.element, two.element);
+    ends.push(surfaces.register(one), surfaces.register(two));
+    one.focus();
+    one.setSelection(0, 3);
+    const range = () => rangeOf(document.querySelector(".cm-content")!.firstChild!, 0, 3);
+    await inner().selected(range());
+    await controller!.showActions();
+    expect(popupShown()).toBe(true);
+    // The same from and to, in the other field
+    two.focus();
+    two.setSelection(0, 3);
+    await inner().selected(range());
     expect(popupShown()).toBe(false);
   });
 });

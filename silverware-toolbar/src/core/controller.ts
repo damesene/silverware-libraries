@@ -234,6 +234,9 @@ export class Controller {
     this.shows++;
     this.atCaret = context.from === context.to;
     this.showBar(context, range);
+    // (The popup opened for this context, the bar shown or not: a selection made while it is open is compared with it)
+    this.context = context;
+    this.contextField = this.field();
     this.popup.open({
       actions: this.listed(),
       state: (action) => this.state(action, context),
@@ -477,6 +480,9 @@ export class Controller {
     if (this.standsBack()) range = undefined;
     this.range = range;
     if (!range) {
+      // (Nothing shown by a context: none kept, a selection made later is not compared with it)
+      this.context = undefined;
+      this.contextField = undefined;
       this.bar.hide();
       this.panel.close(true);
       return;
@@ -527,8 +533,9 @@ export class Controller {
     // sending no click to close it): it is done, the toolbar by the selection. Not the one the toolbar was shown by,
     // told again as the focus goes back to the text (a command run from the host's palette), nor its text drawn anew:
     // compared by where it is in the text
+    let now: Context | undefined;
     if (range && (this.popup.isOpen || this.panel.isOpen) && !this.focusInOwn()) {
-      const now = await this.read();
+      now = await this.read();
       if (!now || show !== this.shows || this.stopped) return;
       if (!this.shownBy(now)) {
         this.popup.close();
@@ -546,7 +553,8 @@ export class Controller {
     }
     this.atCaret = false;
     if (this.popup.isOpen || this.standsBack()) return;
-    const context = await this.read();
+    // (Read just above where a popup or panel was open: the same, not read twice)
+    const context = now ?? (await this.read());
     if (!context || show !== this.shows || this.stopped) return;
     // The editor's selection is a caret (the page's selection is not its own, or was just changed): no toolbar
     // (shown always: it stays as it is)

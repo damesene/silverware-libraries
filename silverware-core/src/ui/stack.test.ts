@@ -364,12 +364,22 @@ describe("the overlays' stack", () => {
     const elsewhere = overlay({ kind: "menu", keeps: [opener], opener });
     press(companion);
     expect(elsewhere.isOpen).toBe(false);
-    // But not where the focus is in a field inside it (a peek's editor: the toolbar acts on it)
-    const peek = overlay({ kind: "sheet", opener });
-    const inside = peek.element.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).appendChild(document.createElement("textarea"));
+    // But not where the focus is in a field inside it (a menu holding an editor: the toolbar acts on it)
+    const holding = overlay({ kind: "menu", opener });
+    const inside = holding.element.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).appendChild(document.createElement("textarea"));
     inside.focus();
     press(companion);
+    expect(holding.isOpen).toBe(true);
+    holding.close();
+    // Nor for a sheet (a side panel beside the page: the bar's chrome over both), the focus anywhere; a press on the page is
+    const peek = overlay({ kind: "sheet", opener });
+    peek.field.focus();
+    press(companion);
+    peek.field.blur();
+    press(companion);
     expect(peek.isOpen).toBe(true);
+    press(document.body.appendChild(document.createElement("p")));
+    expect(peek.isOpen).toBe(false);
   });
 
   it("runs its own press beside where it gives one, and none where it asks for none", () => {
@@ -594,6 +604,23 @@ describe("the overlays' stack", () => {
     expect([dialog.opener, menu.opener, stack.origin(menu.field), stack.origin(dialog.field), stack.origin(field)]).toEqual([field, dialog.button, field, field, undefined]);
     const loose = overlay({ kind: "menu", opener: null });
     expect(stack.origin(loose.field)).toBeUndefined();
+  });
+
+  it("gives no focus back where its owner closes it as the focus leaves for somewhere (Tab on past it), and as the stack says where it leaves for nothing", () => {
+    const before = document.body.appendChild(document.createElement("button"));
+    const after = document.body.appendChild(document.createElement("button"));
+    before.focus();
+    const one = overlay({ kind: "menu" });
+    one.element.addEventListener("focusout", () => one.close());
+    one.field.focus();
+    after.focus();
+    expect([one.isOpen, document.activeElement]).toEqual([false, after]);
+    // (Left for nothing: back where it was as it opened)
+    const two = overlay({ kind: "menu" });
+    two.element.addEventListener("focusout", () => two.close());
+    two.field.focus();
+    two.field.blur();
+    expect([two.isOpen, document.activeElement]).toEqual([false, after]);
   });
 
   it("tells a node in an overlay opened from within an element, through overlays opened from overlays, the element in an overlay itself or not", () => {

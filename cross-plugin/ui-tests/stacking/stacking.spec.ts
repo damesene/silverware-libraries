@@ -122,6 +122,28 @@ test("Silverware Toolbar over a database's peek: Esc hides the toolbar alone, th
   await expect(peek).toHaveCount(0);
 });
 
+test("Silverware Toolbar shown always, docked: it stands back while a database's peek shows (over the window), the focus on the peek's name, so no press on it closes the peek; back once it closes", async ({ page, space }) => {
+  const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n\nFirst words here\n`;
+  await space.open({ Page: BLOCK("list"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");
+  expect(await runSilverBulletCommand(page, "Silverware Toolbar: Settings")).toBe(true);
+  const settings = page.locator(".swb-settings");
+  await settings.locator('[data-swb-tab="toolbars"]').click();
+  await settings.locator(".swb-settings-toolbar-show").selectOption("always");
+  await settings.locator(".swb-settings-toolbar-placement").selectOption("bottom");
+  await settings.locator(".swb-settings-save").click();
+  await expect(settings).toHaveCount(0);
+  const bar = page.locator(".swb-bar.swb-visible.swb-docked");
+  await expect(bar).toBeVisible();
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  const peek = page.locator(".swd-peek");
+  await expect(peek).toBeVisible();
+  await peek.locator(".swd-peek-name").focus();
+  await expect(bar).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(peek).toHaveCount(0);
+  await expect(bar).toBeVisible();
+});
+
 /** The text of a database's peek's content, read from its editor's state (its lines show the markdown as rendered), its blank lines around it left out */
 const peekText = (page: Page): Promise<string> =>
   page.locator(".swd-peek .swd-peek-body").evaluate((root: HTMLElement) => {

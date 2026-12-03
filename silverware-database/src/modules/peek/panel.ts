@@ -322,7 +322,7 @@ export class PeekPanel {
     );
     // A press beside it closes it (what is typed written first); not one in a question asked meanwhile. What is not beside
     // it is the core's stack's to say (in it, an overlay over it, a dialog element, SilverBullet's modal and notifications, a
-    // companion of an editor where the focus is in its field). Once the press is over, and only where it showed no other
+    // companion of an editor, the toolbar's bar). Once the press is over, and only where it showed no other
     // item: a press on another item's name shows that one in the panel as it is, never closed and opened anew (the panel
     // blinked); nor a drag (a card or a row dragged to its place, its item's rank written: the panel stays as it is). Told
     // by the core's stack, as it begins, where the panel is on top

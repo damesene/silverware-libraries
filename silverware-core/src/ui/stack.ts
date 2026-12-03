@@ -13,7 +13,8 @@
 //     companion of an editor (a toolbar's bar acting on a field in it), in a `dialog` element, or in the host's own
 //     elements laid over the page (its modal, its notifications: the binding's `ownsNode`).
 //   - The focus goes back, as one closes, to where it was as it opened (in the one under it, another plugin's too),
-//     where it is still in what closes or at nothing; a focus the user moved elsewhere stays. Closed by a press beside,
+//     where it is still in what closes or at nothing; a focus the user moved elsewhere stays, as does one going
+//     elsewhere as its owner closes it (during a `focusout`: Tab past it). Closed by a press beside,
 //     a task after it, where the press left the focus at nothing; or as the press begins, where the overlay asks
 //     (`focusBackOnPress`: a menu from a field).
 //   - One menu open across plugins: one asking it (`oneOpen`: the core's menus, a plugin's own popup laid as one) closes
@@ -138,6 +139,9 @@ type Entry = {
 
 let side: OverlaysSide | undefined;
 const entries: Entry[] = [];
+// Where the focus is going while a `focusout` is told (its `relatedTarget`, the document's focus at nothing meanwhile):
+// an overlay its owner closes then (the focus gone from it) gives none back, the focus going on there; none between
+let focusGoing: Node | undefined;
 const count = signal(0, { name: "overlays.count" });
 const topOne = signal<Overlay | undefined>(undefined, { name: "overlays.top" });
 
@@ -318,14 +322,15 @@ function apart(node: Node, companions = true): boolean {
 
 /**
  * Whether a press at a node is beside the top one: not in it, nor in what it or the host keeps (one under it is
- * beside it); a press on a companion of an editor (Silverware Toolbar's bar) is none only for an overlay of a field's
+ * beside it); a press on a companion of an editor (Silverware Toolbar's bar) is none for an overlay of a field's
  * (opened, through overlays opened from overlays, from a field or a companion, or with the focus in a field inside it:
- * the field's tools act on it), one opened elsewhere (a database's ⋯) closing as the toolbar is pressed
+ * the field's tools act on it) and for a sheet (a side panel lies beside the page, the bar's chrome over both, docked
+ * and shown always too), one opened elsewhere (a database's ⋯) closing as the toolbar is pressed
  */
 function besideTop(entry: Entry, node: Node): boolean {
   if (inEntry(entry, node)) return false;
   if (entry.options.keeps?.some((kept) => composedContains(kept, node))) return false;
-  return !apart(node, fieldsOwn(entry) || focusInFieldInside(entry, node));
+  return !apart(node, fieldsOwn(entry) || focusInFieldInside(entry, node) || entry.options.kind === "sheet");
 }
 
 /**
@@ -380,6 +385,18 @@ const origin = (event: Event): Node | undefined => {
   const win = doc?.defaultView;
   if (doc && win) {
     applyLayers(doc);
+    // Where the focus is going, while its `focusout` is told (the window's capture: before any owner hears it); ended as
+    // it arrives, or a task later where it went to nothing
+    win.addEventListener(
+      "focusout",
+      (event) => {
+        const to = event.relatedTarget;
+        const going = (focusGoing = to && typeof (to as Partial<Node>).nodeType === "number" ? (to as Node) : undefined);
+        if (going) setTimeout(() => focusGoing === going && (focusGoing = undefined), 0);
+      },
+      true,
+    );
+    win.addEventListener("focusin", () => void (focusGoing = undefined), true);
     // A press beside the top one, as it begins; one that asks it as the press ends, the same press, at the click it
     // sends (its target hit before the overlay goes; a tap's click comes after the finger is up, hit then; a mouse's
     // drag sends one too, to what holds both its ends). A press that sends none closes it as it is up (a button not the
@@ -559,9 +576,10 @@ function closeFrom(from: Entry, byPress = false): void {
     for (const entry of closed) {
       const { element } = entry.overlay;
       const doc = element.ownerDocument;
-      const active = deepActiveElement(doc);
+      // (Closed as the focus leaves for somewhere: that is where it is, not at nothing)
+      const active = focusGoing ?? deepActiveElement(doc);
       const focusInside = !!active && inEntry(entry, active);
-      const atNothing = (now: Element | null) => !now || now === doc.body;
+      const atNothing = (now: Node | null) => !now || now === doc.body;
       entry.unlisten();
       for (const end of entry.adopted.values()) end();
       entry.adopted.clear();

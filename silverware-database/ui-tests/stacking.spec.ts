@@ -54,6 +54,26 @@ test("a value's files' popup over a table and a file's menu over it, each on top
   await expect(page.locator(".swd-table")).toBeVisible();
 });
 
+test("a file's menu left by Tab past its last item: closed, the focus on what follows it, not back on its ⋯", async ({ page, space }) => {
+  const files = "---\ntags: [db-root]\n_database:\n  id: files\n  name: Files\n  version: 1\n  properties:\n    photos: { type: files, label: Photos }\n---\n";
+  const holiday = `---\ntags: [db]\nphotos:\n  - "[[${space.folder}/files/a.png]]"\n_database:\n  rank: a0\n---\n`;
+  await space.open({ Page: "# Page\n\n```silverware-database\nid: files\nview: table\n```\n", "Page/db-files": files, "Page/db-files/Holiday": holiday }, "Page", { "files/a.png": PNG });
+  const cell = page.locator(".swd-table tbody tr", { hasText: "Holiday" }).locator('td[data-key="photos"]');
+  await expect(cell.locator(".swd-media-button")).toHaveCount(1);
+  const box = await boxOf(cell);
+  await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+  const popup = page.locator(".swd-editor-files");
+  await expect(popup.locator(".swd-files-row")).toHaveCount(1);
+  await popup.getByRole("button", { name: "a.png: its menu" }).click();
+  const menu = popup.locator(".swd-files-menu:visible");
+  await expect(menu).toHaveCount(1);
+  await menu.getByRole("button", { name: "Take a.png out" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(popup.getByRole("button", { name: "+ Add files…" })).toBeFocused();
+  await expect(popup.locator(".swd-files-row")).toHaveCount(1);
+});
+
 test("a file's menu in the peek's files' popup: over the peek, Esc closes it alone, its ⋯ focused, then the popup, then the peek; a press beside it closes it alone", async ({ page, space }) => {
   const files = "---\ntags: [db-root]\n_database:\n  id: files\n  name: Files\n  version: 1\n  properties:\n    photos: { type: files, label: Photos }\n---\n";
   const holiday = `---\ntags: [db]\nphotos:\n  - "[[${space.folder}/files/a.png]]"\n_database:\n  rank: a0\n---\n`;

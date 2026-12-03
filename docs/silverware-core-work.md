@@ -2025,7 +2025,7 @@ Editor 3). The rest of the plan leans on this step.
      (a large image in the files' popup, its box not found in 15 s; unit 1's run), silverware-table/ui-tests/autofill.spec.ts:16
      (SilverBullet's own "Plug index not found while attempting to invoke mq.getQueueStats" at its start; unit 4's run) and
      silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
-     4's run), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
+     4's run), database.spec.ts:261 (the network changed under the run; unit 6's re-review run, 12:14), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
      silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292, :288 and the new :221 (alike, a first tap's caret; unit 5's runs) and the unit test history.test.ts' row added at a table's end under a concurrent `test:ui:sb` (unit 5).
      **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
      mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
@@ -2355,8 +2355,8 @@ Editor 3). The rest of the plan leans on this step.
      Database and Assets on SilverBullet 13 passed (11:53 to 11:54).
      Its re-review's fixes (2026-12-03): the Esc left to a field outside the stack took Esc from Turn into's list over a
      grid's cell (the list takes no focus: the cell's field kept it, and its keymap left the cell): an overlay the
-     focused field opened (its first opener, through overlays opened from overlays, in that field or holding it) or keeps
-     takes Esc first (decision 31, its end), the field still edited; a key a browser's own text field does itself (a word
+     focused field opened (its first opener, through overlays opened from overlays, within that field; since its third
+     review by that alone) takes Esc first (decision 31, its end), the field still edited; a key a browser's own text field does itself (a word
      moved over, undone, pasted) never told as a shortcut kept from SilverBullet (decision 33); Silverware Layout's
      playground tells the stack its page's editor too; the stack's words "a field of ours" made "a field outside the
      stack (ours or not)" (decision 31). Unit tests (src/ui/stack.test.ts: a list opened from the focused field, one
@@ -2374,6 +2374,15 @@ Editor 3). The rest of the plan leans on this step.
      00eab287), 1 flaky (database.spec.ts:261, the network changed under the run) (12:14 to 12:57); after 00eab287 the
      three Esc scenarios `--repeat-each 10` 30 passed (12:59 to 13:01), the same folders 605 passed, 32 skipped, none
      failed or flaky (13:01 to 13:40), `test:ui` whole 343 passed (13:40 to 13:44); `verify` 3617 passed.
+     Its third review's fixes (2026-12-03), ac7339b6: what an overlay keeps no longer makes it the focused field's
+     (decision 31, its end); a text field's keys by the platform's and a letter by its key code, Shift+Insert and
+     Ctrl+Insert off a Mac (decision 33); one predicate of a browser's own text field (shared/keys.ts `isTextField`, the
+     stack's and keptkeys.ts'); the stack's comment on an overlay opened with no opener of its own; unit tests (a menu's
+     shape, its anchor holding the field, opener and kept; the text keys on a Mac and off it, a non-Latin layout, a box
+     ticked and an editable element still told). Runs (CET, 2026-12-03): `verify` 3619 passed; the three Esc scenarios
+     `--repeat-each 10` 30 passed (13:51 to 13:55); `test:ui:sb` of silverware-core, cross-plugin, -toolbar, -layout,
+     -database, -assets 605 passed, 32 skipped, none failed or flaky (13:55 to 14:36); `test:ui` whole 343 passed (13:51
+     to 13:59).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2693,17 +2702,21 @@ Editor 3). The rest of the plan leans on this step.
      now also from the page's editor or nothing (database.spec.ts:1091: after the color palette the focus was at
      nothing). Kept: the peek focuses itself as it opens, and the stack leaves the host's prompt and `dialog` elements
      their own Esc. Updated by its review: Esc from anywhere is left first to a field outside the stack (ours or not:
-     SilverBullet's mini editors and its hidden keeper field too, which leave it to the window, so the top one closes as
-     before) where the focus is (decision 31's limit before: a table's cell edited beside Silverware Assets' side panel never ended by Esc,
+     SilverBullet's mini editors and its hidden keeper field too: that they leave Esc to the window, the top one closing
+     as before, is not verified) where the focus is (decision 31's limit before: a table's cell edited beside Silverware Assets' side panel never ended by Esc,
      the stack taking it at the window's capture). Weighed: (a) the stack leaves it to an editable element in no overlay
      and not the host's page's editor (the binding tells which is the page's by its surfaces' side), closing the top one
      only where that field leaves it unprevented to the window; (b) the stack asking the editing surfaces (src/surfaces.ts)
      which field is focused: a table's cell's input is no surface, and the surfaces import the stack. **(a)**. Narrowed
-     by its re-review: not where the top one is the field's (its first opener, through overlays opened from overlays, in
-     the field or the field in it, or one of its `keeps` holding the field: Silverware Toolbar's Turn into's list over a
-     grid's cell, which takes no focus), which takes the Esc first as an overlay in the stack would; weighed against (b)
-     the toolbar's overlays asking it by an option of their own: one rule for any field's overlay (a table's cell with a
-     menu over it alike).
+     by its re-review: not where the top one is the field's (its first opener, through overlays opened from overlays,
+     within the field: Silverware Toolbar's Turn into's list over a grid's cell, which takes no focus), which takes the
+     Esc first as an overlay in the stack would; weighed against (b) the toolbar's overlays asking it by an option of
+     their own: one rule for any field's overlay (a table's cell with a menu over it alike). Its third review: what it
+     `keeps` no longer counts (the core's menus keep their anchor, which may hold a field, so one opened from around a
+     field took Esc from it, where its opener alone left it to the field; no overlay needs it: Turn into's list, the
+     toolbar's popup and panel are opened with the field focused, their opener the field). An overlay opened with no
+     opener of its own takes what had the focus as its opener, so one a script opens while a field merely has the focus
+     counts as that field's (written in stack.ts).
   32. SilverBullet's shortcuts pressed in an overlay (its review: Silverware Assets' side panel and enlarged view on the
      stack kept every key silently, the peek told them only in what it shows). Weighed: (a) the stack tells every key
      kept in an overlay through its host's side (`keyKept`: the binding's shared/silverbullet/keptkeys.ts over the host's
@@ -2712,9 +2725,14 @@ Editor 3). The rest of the plan leans on this step.
      and menus left silent. **(a)**: one place for every overlay (every dialog and menu now says so too); the peek's
      own call stays (63b552c4 reverts alone, its bundle rebuilt), told once.
   33. A key kept in an overlay that a browser's own text field does itself (its re-review: in a dialog's or a menu's
-     input, Alt or Option with an arrow, Ctrl or Cmd with an arrow, Backspace or Delete, select all, copy, cut, paste,
-     undo, redo prevent nothing, so one that is also a command of SilverBullet's, Navigate: Back on Alt-ArrowLeft, was
-     told though it worked). Weighed: (a) keptkeys.ts leaves such keys alone where the key was typed in an input of text
+     input, a word moved over or taken out, a line's end, select all, copy, cut, paste, undo, redo prevent nothing, so
+     one that is also a command of SilverBullet's was told though it worked). By the platform's keys (its third review):
+     on a Mac Option with an arrow, Backspace or Delete, Cmd with an arrow or Backspace and with a, c, v, x, z; elsewhere
+     Ctrl with an arrow, Home, End, Backspace, Delete or Insert and with a, c, v, x, z, y, and Shift+Insert; a letter by
+     its key code too, as `keyMatches` takes it (Ctrl+ф on a Russian layout); Alt with an arrow off a Mac is the
+     browser's Back or Forward, so Navigate: Back on Alt-ArrowLeft is still told there. Left as they are: a read-only
+     field's keys and a date's or a time's input (counted as text fields). Which element is a browser's own text field is
+     one predicate, shared/keys.ts' `isTextField`, the stack's fields and keptkeys.ts alike. Weighed: (a) keptkeys.ts leaves such keys alone where the key was typed in an input of text
      or a text area (every surface telling through it, the stack too); (b) the stack alone skipping them: the peek's and
      the readers' own calls would still tell them; (c) the fields preventing what they do: a browser's own editing cannot
      be told. **(a)**: an editor's own field (CodeMirror, contenteditable) keeps telling, its keymaps preventing what they

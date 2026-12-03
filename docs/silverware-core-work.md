@@ -2895,6 +2895,8 @@ Editor 3). The rest of the plan leans on this step.
      (the peek is over the window, `overWindow`), so the bar is not there to press with the focus outside a field of the
      peek; the scenario pins that instead (cross-plugin stacking.spec.ts: the docked bar gone while the peek shows, the
      focus on its name, back once it closes), and (a) guards a sheet not over the window and a bar shown by other means.
+     A known, accepted consequence: Silverware Layout's handle's box is a companion too, so a press on a grid cell
+     widget's handle in the page no longer closes an open peek (rare: a cell edited while the peek is open).
   39. What was left so the frames' merge (63b552c4) reverts alone (unit 6): `ModuleHost.editorArea`, `onEditorAreaChanged`,
      `editorAreaHost`, `markSidePanel`, and the peek's own `keyKept` on `.swd-peek-scroll` (`ModuleHost.keyKept`, told
      once beside the stack's). Weighed: (a) removed now, each part in a commit of its own (d0977d2c, 4a4526dc, 5169a008),
@@ -2918,7 +2920,8 @@ Editor 3). The rest of the plan leans on this step.
      `relatedTarget` itself. **(a)**: generic, the core's menus alike (5fa15c1a). A scenario
      (silverware-database/ui-tests/stacking.spec.ts: Tab past Remove, the menu gone, + Add files… focused) failed before
      the fix; the unit test in src/ui/stack.test.ts passes without it too (jsdom ends the focus where it was asked), so
-     the scenario is the proof.
+     the scenario is the proof. Known and kept as before: the focus leaving for nothing (the window blurred) still gives
+     the focus back to what had it as the overlay opened (a file's menu: its ⋯).
 - **For the user at the end (unit 6)**, user-visible texts not changed:
   - silverware-database/silverware-database.md:125, "(on a phone or a narrow window, over the whole page)" could read
     "(on a phone, a window 600 px wide at most, over the whole window)".
@@ -2936,8 +2939,8 @@ Editor 3). The rest of the plan leans on this step.
     unit 6; they are Silverware Assets' API to another plugin's action, so removing them is the user's call (decision 39).
   - (unit 8) A revert of the frames' merge (63b552c4), if wanted, now takes d0977d2c, 4a4526dc and 5169a008 back first
     (decision 39).
-  - (unit 8) The peek now closes on a press on Silverware Toolbar's bar where the focus is not in a field inside it
-    (decision 38): met only with the bar shown always.
+  - (unit 8) A press on Silverware Toolbar's bar never closes the peek (decision 38 revised); the bar shown always,
+    docked, stands back while the peek shows.
   - (unit 8's review) Silverware Assets' `insertFiles` (shared/assets.ts) could take an optional opener, the element the
     dialog is opened from: today it takes whatever has the focus (silverware-assets/src/host/silverbullet/index.ts
     `uploadFiles`), which a caller cannot choose, so Silverware Database's files' popup stays open only because its

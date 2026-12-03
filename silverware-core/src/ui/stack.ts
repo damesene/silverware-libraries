@@ -386,7 +386,7 @@ const origin = (event: Event): Node | undefined => {
   if (doc && win) {
     applyLayers(doc);
     // Where the focus is going, while its `focusout` is told (the window's capture: before any owner hears it); ended as
-    // it arrives, or a task later where it went to nothing
+    // it arrives, or a task later where it never arrives
     win.addEventListener(
       "focusout",
       (event) => {

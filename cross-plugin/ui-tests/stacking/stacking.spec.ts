@@ -122,7 +122,7 @@ test("Silverware Toolbar over a database's peek: Esc hides the toolbar alone, th
   await expect(peek).toHaveCount(0);
 });
 
-test("Silverware Toolbar shown always, docked: it stands back while a database's peek shows (over the window), the focus on the peek's name, so no press on it closes the peek; back once it closes", async ({ page, space }) => {
+test("Silverware Toolbar shown always, docked: it stands back while a database's peek shows (over the window), the focus on the peek's name; back once it closes", async ({ page, space }) => {
   const item = `---\ntags: [db]\nstatus: Todo\n_database:\n  rank: a0\n---\n\nFirst words here\n`;
   await space.open({ Page: BLOCK("list"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");
   expect(await runSilverBulletCommand(page, "Silverware Toolbar: Settings")).toBe(true);

@@ -140,6 +140,14 @@ describe("the overlays' stack", () => {
     expect(sheet.isOpen).toBe(false);
   });
 
+  it("tells a key kept in an overlay to the host's side, once where a field in it told it already", () => {
+    const told: string[] = [];
+    provideOverlays({ ownsNode: () => false, keyKept: (event) => void told.push(event.key) });
+    const one = overlay({ kind: "dialog" });
+    key(one.field, "k", { ctrlKey: true });
+    expect(told).toEqual(["k"]);
+  });
+
   it("keeps every key typed in an overlay from the host (no listener of the document hears it)", () => {
     const one = overlay({ kind: "dialog" });
     const heard = vi.fn();

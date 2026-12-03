@@ -113,11 +113,13 @@ export type Overlay = {
 
 /**
  * What the host's binding hands the stack: its own elements laid over the page, which a press in is not beside ours; its
- * page's editor (an Esc there is no field's of ours)
+ * page's editor (an Esc there is no field's of ours); what a key kept from it tells (a shortcut of its own that does
+ * nothing in an overlay, said once)
  */
 export type OverlaysSide = {
   ownsNode(node: Node): boolean;
   isPageEditor?(node: Node): boolean;
+  keyKept?(event: KeyboardEvent): void;
 };
 
 type Entry = {
@@ -258,6 +260,8 @@ function listen(entry: () => Entry, element: HTMLElement, tab = true): () => voi
   const keep = (event: Event) => event.stopPropagation();
   const keydown = (event: KeyboardEvent) => {
     event.stopPropagation();
+    // (A shortcut of the host's kept from it said so, once for every overlay: what a field in it told is not told again)
+    side?.keyKept?.(event);
     if (event.defaultPrevented || composing(event)) return;
     const own = entry();
     if (event.key === "Escape") {

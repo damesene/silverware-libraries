@@ -63,6 +63,16 @@ describe("a key kept from SilverBullet", () => {
     expect(tell).toHaveBeenCalledWith("Navigate: Page Picker doesn't work here");
   });
 
+  it("is told once whichever surface tells it (a field's, then the overlay of Silverware Core's it lies in)", async () => {
+    const field = kept();
+    const overlay = kept();
+    const event = key({ key: "k", ctrlKey: true });
+    field.keep(event);
+    overlay.keep(event);
+    await flush();
+    expect([field.tell.mock.calls.length, overlay.tell.mock.calls.length]).toEqual([1, 0]);
+  });
+
   it("is not told where the field took it, where it is typing or what AltGr types, as it goes up, or where it is no shortcut", async () => {
     const { tell, listCommands, keep } = kept();
     const taken = key({ key: "k", ctrlKey: true });

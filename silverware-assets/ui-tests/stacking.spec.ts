@@ -38,6 +38,23 @@ test("a file's menu, the side panel and the file enlarged from it, each on top w
   await expect(preview).toBeVisible();
 });
 
+test("a shortcut of SilverBullet's pressed in the side panel and in the file enlarged: it does nothing there, said so", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\nAfter\n` }, "Page", { "a.png": PNG });
+  const preview = page.locator("#sb-main [data-swa-type='image'][data-swa-view='preview']");
+  const notifications = page.locator(".sb-notifications");
+  for (const [label, frame] of [["Open in side panel", ".swa-side-panel"], ["Open enlarged", ".swa-enlarged"]] as const) {
+    await preview.hover();
+    await preview.locator(".swa-more").click();
+    await page.locator(".swa-popup .swa-menu-item", { hasText: label }).click();
+    await page.locator(`${frame} .swa-panel-close`).focus();
+    await page.keyboard.press("Control+k");
+    await expect(notifications).toContainText("Navigate: Page Picker doesn't work here");
+    await expect(page.locator(".sb-modal-box")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(frame)).toHaveCount(0);
+  }
+});
+
 test("Rename… from a file's menu on top whole; Esc closes it alone, nothing written", async ({ page, space }) => {
   const text = `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\nAfter\n`;
   await space.open({ Page: text }, "Page", { "a.png": PNG });

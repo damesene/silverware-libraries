@@ -15,6 +15,8 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 
 // CodeMirror's editing, which SilverBullet lists as its commands too (on arrows, Enter, Backspace): a field's own
 const EDITING = /^Editor: /;
+// What marks a key told on its event
+const TOLD = "silverwareKeyKeptTold";
 // The same message not told again within (ms), a key held or pressed again
 const REPEAT_MS = 2000;
 // The commands read again after (ms): Space Lua loaded again adds or changes them
@@ -78,6 +80,11 @@ export function keptKeys(listCommands: (() => unknown) | undefined, tell: ((mess
     // (Typing and plain keys are never SilverBullet's but its editing's: not looked up; nor what AltGr types)
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d+$/.test(event.key)) return;
     if (event.getModifierState?.("AltGraph")) return;
+    // (Told once whichever surface tells it: a field's in an overlay of Silverware Core's, which tells keys kept too;
+    // marked on the event, each plugin's bundle having its own copy of this module)
+    const marked = event as KeyboardEvent & { [TOLD]?: boolean };
+    if (marked[TOLD]) return;
+    marked[TOLD] = true;
     void shortcuts().then((known) => {
       const message = messageOf(known, event);
       if (!message || (told?.message === message && now() - told.at < REPEAT_MS)) return;

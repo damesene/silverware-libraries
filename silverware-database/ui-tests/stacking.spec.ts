@@ -54,6 +54,18 @@ test("a value's files' popup over a table and a file's menu over it, each on top
   await expect(page.locator(".swd-table")).toBeVisible();
 });
 
+test("a shortcut of SilverBullet's pressed on the peek's edge (its grip, outside what it shows): it does nothing there, said so", async ({ page, space }) => {
+  await space.open({ Page: BLOCK("list"), ...TASKS }, "Page");
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  const peek = page.locator(".swd-peek");
+  await expect(peek).toBeVisible();
+  await peek.locator(".swd-peek-resize").focus();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".sb-notifications")).toContainText("Navigate: Page Picker doesn't work here");
+  await expect(page.locator(".sb-modal-box")).toHaveCount(0);
+  await expect(peek).toBeVisible();
+});
+
 test("the peek's color picker on top whole; Esc closes it alone, the peek kept", async ({ page, space }) => {
   await space.open({ Page: BLOCK("list"), ...TASKS }, "Page");
   await page.locator(".swd-list-name", { hasText: "Fix login" }).click();

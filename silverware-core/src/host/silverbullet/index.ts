@@ -22,7 +22,7 @@ if (typeof document !== "undefined") {
   providePage({ panels: navPanelsOf(document), editorArea: editorAreaOf(document) });
   const surfaces = surfacesSideOf(document);
   provideSurfaces(surfaces);
-  provideOverlays(overlaysSideOf(surfaces));
+  provideOverlays(overlaysSideOf(surfaces, () => made.host.commands(), (message) => made.host.platform.ui.notify(message)));
 }
 
 /** SilverBullet's API, handed over by the core's API page each load */

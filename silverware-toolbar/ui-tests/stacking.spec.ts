@@ -72,7 +72,7 @@ test("Esc with the bar shown by a selection in the page's text hides it, the Esc
   await page.locator(".cm-content").evaluate((content) => {
     const w = window as unknown as { swTestEscapes: number };
     w.swTestEscapes = 0;
-    content.addEventListener("keydown", (event) => void (event.key === "Escape" && w.swTestEscapes++));
+    content.addEventListener("keydown", (event) => void ((event as KeyboardEvent).key === "Escape" && w.swTestEscapes++));
   });
   await page.keyboard.press("Escape");
   await expect(bar(page)).toHaveCount(0);

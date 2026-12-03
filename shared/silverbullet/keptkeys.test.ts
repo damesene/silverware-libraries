@@ -63,6 +63,26 @@ describe("a key kept from SilverBullet", () => {
     expect(tell).toHaveBeenCalledWith("Navigate: Page Picker doesn't work here");
   });
 
+  it("is not told where a browser's own text field does it (a word moved over, undone, pasted), but told there where it is no text key", async () => {
+    // (Each of them a command of SilverBullet's too: Navigate: Back on Alt-ArrowLeft as in 3.0, and alike)
+    const tell = vi.fn();
+    const listed = { ...LISTED, back: { name: "Navigate: Back", key: "Alt-ArrowLeft" }, word: { name: "Word Right", key: "Ctrl-ArrowRight" }, gone: { name: "Word Gone", key: "Ctrl-Backspace" }, undo: { name: "History: Undo", key: "Ctrl-z" }, all: { name: "Select All", key: "Ctrl-a", mac: "Cmd-a" }, paste: { name: "Paste Plain", key: "Ctrl-v" } };
+    const keep = keptKeys(async () => listed, tell, () => 0)!;
+    const input = document.body.appendChild(document.createElement("input"));
+    const typed = (init: KeyboardEventInit) => {
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      input.addEventListener("keydown", keep, { once: true });
+      input.dispatchEvent(event);
+    };
+    for (const init of [{ key: "ArrowLeft", altKey: true }, { key: "ArrowRight", ctrlKey: true }, { key: "Backspace", ctrlKey: true }, { key: "z", ctrlKey: true }, { key: "a", metaKey: true }, { key: "v", ctrlKey: true }]) typed(init);
+    await flush();
+    expect(tell).not.toHaveBeenCalled();
+    typed({ key: "k", ctrlKey: true });
+    await flush();
+    expect(tell).toHaveBeenCalledWith("Navigate: Page Picker doesn't work here");
+    input.remove();
+  });
+
   it("is told once whichever surface tells it (a field's, then the overlay of Silverware Core's it lies in)", async () => {
     const field = kept();
     const overlay = kept();

@@ -15,6 +15,22 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 
 // CodeMirror's editing, which SilverBullet lists as its commands too (on arrows, Enter, Backspace): a field's own
 const EDITING = /^Editor: /;
+// What a browser's own text field does with a key, with any modifier (a word moved over or taken out, a line's end) or
+// with Ctrl or Cmd (all selected, copied, cut, pasted, undone, done again): it works there, so it is never told
+const TEXT_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete"]);
+const TEXT_LETTERS = new Set(["a", "c", "v", "x", "z", "y"]);
+// An input that is no text field (a button, a box ticked)
+const NOT_TEXT = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image", "hidden"]);
+
+/** Whether a key is one a browser's own text field (an input of text, a text area) it was typed in does by itself */
+export function textFieldKey(event: KeyboardEvent): boolean {
+  const target = event.composedPath?.()[0] ?? event.target;
+  const field = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !NOT_TEXT.has(target.type));
+  if (!field) return false;
+  if (TEXT_KEYS.has(event.key)) return true;
+  return (event.ctrlKey || event.metaKey) && !event.altKey && TEXT_LETTERS.has(event.key.toLowerCase());
+}
+
 // What marks a key told on its event
 const TOLD = "silverwareKeyKeptTold";
 // The same message not told again within (ms), a key held or pressed again
@@ -80,6 +96,8 @@ export function keptKeys(listCommands: (() => unknown) | undefined, tell: ((mess
     // (Typing and plain keys are never SilverBullet's but its editing's: not looked up; nor what AltGr types)
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d+$/.test(event.key)) return;
     if (event.getModifierState?.("AltGraph")) return;
+    // (A browser's own text field's key: it worked there, whatever command of SilverBullet's it is too)
+    if (textFieldKey(event)) return;
     // (Told once whichever surface tells it: a field's in an overlay of Silverware Core's, which tells keys kept too;
     // marked on the event, each plugin's bundle having its own copy of this module)
     const marked = event as KeyboardEvent & { [TOLD]?: boolean };

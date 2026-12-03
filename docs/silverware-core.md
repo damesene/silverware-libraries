@@ -424,10 +424,9 @@ One stack of what is laid over the page and closed again, across plugins:
   shared/sheetarea.ts), the whole view on a phone, its width dragged or keyed and
   kept by its kind, Esc (and a press beside, where the panel asks: the peek's). **A second panel goes on top of
   the first** (decided 2026-11-25), Esc or its back takes it off, the first as
-  it was. The two panels' frames differ today (classes, structure): one frame
-  for both is a change of their look, the user's decision with their
-  rendering baselines (docs/silverware-core-work.md, step 7), its CSS a
-  template as the dialog's (shared/sidepanel.css).
+  it was. One frame for both since step 7, unit 6 (the user's decision, a
+  change of their look and their rendering baselines: docs/silverware-core-work.md,
+  step 7), its CSS a template as the dialog's (shared/sidepanel.css).
 - **Floating** (`useFloating`): what a part lays over the page while it is its
   own (an editor's panel, the names offered under a field): `liftOut` and
   `floatPanel` (views/float.ts) with all they do (a mark where it came from,

@@ -127,6 +127,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | silverware-database/src/views/fileseditor.ts (a file's menu in a value's files) | a menu of its own (`.swd-files-menu`, its buttons, placing, Esc and press within the files' popup), not shared/menu.ts' (found by step 7, unit 4: decision 17) | `overlays.menu` (or the popup's own overlay, rule (d)) | step 7, unit 8, with the files editor |
 | shared/silverbullet/keptkeys.ts:77, silverware-assets/src/ui/renamedialog.ts:149 and insertdialog.ts:591, silverware-icons/src/picker.ts:229, silverware-table/src/features/excel.ts:293 and selection.ts:368, silverware-table/src/core/editor.ts:268 (found by step 7, unit 5's review) | a composition's key told by `isComposing` alone, where Safari ends one with an Enter not marked composing (`keyCode` 229) | shared/keys.ts' `composing` | 11, or as each is touched |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
+| silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | step 7, unit 8 (or 11): removed, `ActionContext.sheetArea` weighed as the API's |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
@@ -148,7 +149,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 next |
+| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 31); unit 7 next |
 | B | Checkpoint B | |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
@@ -2266,6 +2267,60 @@ Editor 3). The rest of the plan leans on this step.
      so it can be reverted** (the user, 2026-12-02): **the side panels' frames merged**, the database's peek onto
      `openSidePanel` (`closesBeside`, its width's own key, over the window), its frame the core's (a look change: its
      baselines rewritten in a commit of their own after it, each change explained).
+     Done (2026-12-03): Silverware Assets' side panel by `overlays.openSidePanel` (builtin/panels.ts: `swa-side-panel`,
+     `widthKey` `silverware.assets.peekWidth`, `overWindow`, its head and body the content; its own grip, placing,
+     width, Esc and marks gone), the enlarged view laid in the stack too (`overlays.open`, a `dialog`, Esc anywhere,
+     its backdrop's click its own: decision 26); `builtin/` may take the core's overlays alone (decision 25, its
+     isolation test). A document's reader (shared/docreader.ts, Assets DOCX's and XLSX's) lets Esc go on, so the side
+     panel or the enlarged view it lies in closes (decision 27; it stopped every key, which the stack's element never
+     heard: docx.spec.ts:92 and xlsx.spec.ts:128 failed). Assets' style page takes shared/sidepanel.css in place of its
+     frame's rules (scripts/sharedstyles.mjs), the template giving the frame the interface's font: the *Known* entry
+     of the body's serif font passed, its `test.fail` and entry taken off. Then the core's side panel given what the
+     peek needs, generic (decision 28): `labelledBy`, `widthKept` (a `KeptWidth`, in place of `widthKey`), `escape`,
+     `closesBeside` as a function, `returnFocus`; unit tests (src/ui/sidepanel.test.tsx). Then **the frames merged**,
+     one commit (63b552c4, nothing else in it): the peek (modules/peek/panel.ts) on `overlays.openSidePanel`
+     (`swd-peek`, its content in `.swd-peek-scroll`, decision 29; its width the module's setting by `widthKept`; its
+     own Esc, press beside and focus back by `escape`, `closesBeside` and `returnFocus: null`; its own placing, grip,
+     keys' stop, Esc and marks gone), its style page taking shared/sidepanel.css (registered for `swd-peek`; the
+     scrollbar's `__scrolls__` now `.swd-peek-scroll`), the template's phone rule (no edge, no grip; decision 30),
+     `.swd-peek-whole`'s rules now the phone's media query; marked `!` (a theme's `.swd-peek-whole` and `.swd-peek`'s
+     scrolling gone). Tests changed by it: peek.test.ts (the width after a double click its style page's, ← from the
+     panel's width, the place's max width, the focus on `.swd-peek-scroll`, the stack's peeks closed after each
+     test), database.spec.ts (the default width `min(600, area)`, no longer 80% of it; the low window's scroll on
+     `.swd-peek-scroll`), files.spec.ts (the thin scrollbar on `.swd-peek-scroll`). **Baselines** (each rewritten in
+     a commit of its own after its code's): (1) 84d6bf68, Assets' side panel: on a desktop and a phone the frame's
+     font the interface's (Inter, was Times New Roman: the *Known* entry) for the panel, its grip and its body
+     (`sidePanel-desktop-dark/-light`, `sidePanel-phone-dark/-light`); on a phone the panel over the whole window (top
+     0, 839 px high, was from SilverBullet's bar at 56, 783 high; its body 796, was 740) and its inline `width` the
+     window's (`sidePanel-phone-dom`): step 6's decision 17. (2) 2f01e946, the merge: Assets' panel on a phone no
+     edge (`border-left` 0, was 1 px), no shadow, its grip hidden (`sidePanel-phone-dark/-light`, so 412 px of
+     content, was 413); the peek's DOM (`peek-desktop-dom`, `peek-phone-dom`): no `aria-modal`, no `data-item`
+     nor `tabindex` on the frame (now on `.swd-peek-scroll`, which holds what the frame held), the core's inline
+     `bottom`, `height`, `max-width`, `right`, `top`, `width`, no `swd-peek-whole` on a phone; its look on a desktop
+     (`peek-desktop-dark/-light`): the frame no longer scrolls or pads (its `overflow`, `padding`, `gap` now
+     `.swd-peek-scroll`'s), the template's shadow (-6 px, was -8), what it shows 10 px lower (147 to 157 for the
+     properties: the grip in the flow had pulled it up by its negative margins, the panel's 10 px top padding now
+     shows; the content's field 476 px high, was 486); on a phone (`peek-phone-dark/-light`) the peek over the whole
+     window (top 0, 839 px, was 56 and 783: decision 30), so the pointer left where the item was pressed lies over
+     + Add a property, not the name (their hover's colors swapped), and the icon's and color's popovers opened from it
+     56 px higher (`iconPopover-phone-*`, `colorPopover-phone-*`, 145 to 89). Checked: database.spec.ts:1091 (Esc
+     after the color palette closing the peek, in *Open for unit 9*) passed 10 of 10 (08:58 to 09:00 CET): the peek's
+     Esc is the stack's now, from anywhere (where the focus lies after the palette, at nothing, the peek's element never
+     heard it), so it may be off that list; the toolbar over the peek (cross-plugin stacking.spec.ts:115, Esc hides
+     the bar, the next closes the peek; :132, a press on the toolbar with the focus in the peek's content leaves it
+     open: the stack's companion rule keeps it from the peek's `closesBeside`, its own `NOT_BESIDE` still kept for
+     unit 8) 10 of 10 each; Assets' and Database's touch scenarios in the runs below. Runs (CET, 2026-12-03):
+     `test:ui:sb` of silverware-assets (with -pdf, -docx, -xlsx) and cross-plugin after the panel's code: 126 passed,
+     4 failed (the phone's two baselines, decision 17; docx.spec.ts:92 and xlsx.spec.ts:128, Esc stopped by the reader:
+     fixed) (07:36 to 07:43); after its style: 126 passed, 4 failed (its baselines, the font) (07:48 to 07:55); its
+     baselines rewritten 21 passed (07:58 to 07:59); after the merge, of silverware-database, cross-plugin,
+     silverware-toolbar, silverware-editor, silverware-assets: 458 passed, 30 skipped, 11 failed (10 baselines, as
+     above; database.spec.ts:1404 scrolling the frame, fixed in the merge's commit, then 3 of 3), 1 flaky (touch.spec.ts:40,
+     the network changed under the run) (08:07 to 08:42); the baselines of Database and Assets rewritten 152 passed,
+     1 flaky (08:45 to 08:58); the repeats above. The suites whole: `test:ui` 343 passed, none failed or flaky (09:00 to
+     09:09); `test:ui:sb` 1017 passed, 34 skipped, none failed, 3 flaky, each the network changing under the run
+     (Database's baselines/dialogs.spec.ts:198 the view menu in the dark theme on a desktop, Table's widths.spec.ts:37,
+     Toolbar's toolbar.spec.ts:219) (09:00 to 10:10). Not reviewed yet by a fresh agent (the coordinator's).
   7. **What floats onto the core's**: Silverware Database's views/float.ts (`liftOut`, `floatPanel`) and
      core/placemenu.ts' lifting by `overlays.liftOut` and `overlays.float` (its `LOOK` and `swd-lifted` given, decision
      18); views/float.ts goes where nothing is left of it.
@@ -2542,6 +2597,49 @@ Editor 3). The rest of the plan leans on this step.
      opened: a selection made by the keys with the focus back in the text (a tablet's keyboard) would be missed, and
      the playground makes no long press to test it. Untested: a real long press leaving the focus in the popup's search
      (iOS Safari may): the selection is followed then at the next press, which closes the popup.
+  25. Silverware Assets' `builtin/` (its side panel's and enlarged view's actions, registered "as anyone's") importing
+     Silverware Core (unit 6). Weighed: (a) its overlays alone, as `ui/` and `decorate.ts` (decision 6), the isolation
+     test reading each name: any plugin's action may import the core, every plugin's; (b) `ActionContext` given an
+     `openSidePanel` (shared/assets.ts): a member of the API's contract for one caller, the core's options mirrored
+     there; (c) the panel made by the host and handed down: threaded as decision 6 refused. **(a)**. `ActionContext.sheetArea`
+     stays in the contract (another plugin's action may place by it), no longer read by Assets' own (*Own ways found*).
+  26. Silverware Assets' enlarged view (unit 6, not named by the unit). Its own Esc (the document's capture) and the
+     side panel's on the stack: the stack hears Esc at the window's capture first, so with a file enlarged over the
+     side panel the panel under it closed and the enlarged view stayed. Weighed: (a) the enlarged view laid in the
+     stack (`overlays.open`, `kind: "dialog"`, `escapeAnywhere`, `beside: "none"`: its backdrop is its own, a click
+     on it closing it), so Esc closes the top one alone; (b) left for unit 8: the order wrong meanwhile. **(a)**: a
+     few lines; a unit test (panels.test.ts: one over the other, Esc twice).
+  27. A document's reader stopping every key (shared/docreader.ts: SilverBullet's editor around it moves no cursor).
+     In the core's side panel the stack's element never heard Esc (Silverware Assets had taken it at the document).
+     Weighed: (a) the reader lets Esc go on (in the page SilverBullet's editor gets it, as from a widget's button);
+     (b) the stack hearing Esc in the capture phase at its overlays: before a field inside (an editor's own Esc, a
+     select's), against the stack's rule "after what has the focus there". **(a)**.
+  28. What of the peek the core's side panel takes (unit 6). The unit names "`closesBeside`, its width's own key".
+     Weighed, for the width: (a) the caller's store (`widthKept`: read as it opens, kept as set), the peek's module
+     setting `silverware.database.modules.peek.width` as before; (b) a key of the device (`widthKey`
+     `silverware.database.peekWidth`): a setting users have (its dialog, Library/Config) dropped, which this work may
+     not change. **(a)**. For Esc, a press beside and the focus back: (a) the caller's where it asks (`escape`,
+     `closesBeside` a function, `returnFocus`), the peek keeping its rules (a body not written keeps it open; a press
+     beside closes it once over, where no item was shown meanwhile and it was no drag; the focus back to its opener
+     drawn anew, none on a phone); (b) the stack's (`besideOnRelease`, closed at the click): a drag's click and an item
+     shown by the press would close it, a body not written lost. **(a)**: generic options; the peek's `NOT_BESIDE` stays
+     inside its handler until unit 8 (the stack decides first what is beside it). `labelledBy` for its name's field
+     (its label changes with the item shown).
+  29. Where the peek scrolls in the core's frame (unit 6). Its frame scrolled itself, its grip a sticky element of no
+     size in its flow. Weighed: (a) what it shows in a box of its own (`.swd-peek-scroll`), the frame the template's
+     (the grip absolute at its edge, as Assets'); (b) the frame scrolling still, the template's grip overridden by the
+     peek's sticky rules: one frame in name only. **(a)**: a theme's rules on `.swd-peek`'s scrolling and padding
+     move to `.swd-peek-scroll` (the merge marked `!`).
+  30. The peek on a phone and in a narrow window (unit 6). It was the whole editor's area (under SilverBullet's bar)
+     where the area was under 720 px, else at most 80% of it. Weighed: (a) the core's rule, the whole window where it
+     is 600 px wide at most (over SilverBullet's bar), else its width at most the area's; the template's phone rule
+     (no edge, no shadow, no grip) for both panels, the peek's ← in place of × and its padding by the same media query;
+     (b) the core given the peek's 720 px and 80% as options: two rules for one frame. **(a)**: the frames merged by the
+     user's decision; a window 600 to 720 px wide now shows the peek beside a strip of the page.
+  31. The peek's Esc from anywhere (the core's side panels', step 6's decision 17). It closed only by an Esc in it;
+     now also from the page's editor or nothing (database.spec.ts:1091: after the color palette the focus was at
+     nothing). Kept: the peek focuses itself as it opens, and the stack leaves the host's prompt and `dialog` elements
+     their own Esc.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

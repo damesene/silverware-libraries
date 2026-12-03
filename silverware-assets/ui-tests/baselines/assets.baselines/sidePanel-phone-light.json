@@ -27,10 +27,10 @@
       "background-image": "none",
       "border-top": "0px none rgb(31, 35, 48)",
       "border-bottom": "0px none rgb(31, 35, 48)",
-      "border-left": "1px solid rgb(228, 230, 238)",
+      "border-left": "0px none rgb(31, 35, 48)",
       "border-right": "0px none rgb(31, 35, 48)",
       "border-radius": "0px",
-      "box-shadow": "rgba(0, 0, 0, 0.18) -6px 0px 24px 0px",
+      "box-shadow": "none",
       "padding": "0px",
       "margin": "0px",
       "gap": "normal",
@@ -259,14 +259,14 @@
   },
   "resize": {
     "box": [
-      -4,
       0,
-      10,
-      839
+      0,
+      0,
+      0
     ],
-    "seen": "clipped left by the window",
+    "seen": "hidden (display: none)",
     "style": {
-      "display": "block",
+      "display": "none",
       "position": "absolute",
       "visibility": "visible",
       "overflow": "visible",

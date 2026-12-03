@@ -4,14 +4,14 @@
       0,
       0,
       412,
-      783
+      839
     ],
     "seen": "seen",
     "style": {
       "display": "flex",
       "position": "fixed",
       "visibility": "visible",
-      "overflow": "auto",
+      "overflow": "visible",
       "font-family": "Lora, Georgia, serif",
       "font-size": "18px",
       "font-weight": "400",
@@ -31,9 +31,9 @@
       "border-right": "0px none rgb(31, 35, 48)",
       "border-radius": "0px",
       "box-shadow": "none",
-      "padding": "8px 16px 16px",
+      "padding": "0px",
       "margin": "0px",
-      "gap": "12px",
+      "gap": "normal",
       "align-items": "normal",
       "justify-content": "normal",
       "flex-wrap": "nowrap",
@@ -49,7 +49,7 @@
       380,
       145
     ],
-    "seen": "clipped top by aside.swd-peek.swd-peek-whole",
+    "seen": "clipped top by the window; clipped top by div.swd-peek-scroll",
     "style": {
       "display": "flex",
       "position": "sticky",
@@ -152,7 +152,7 @@
       "text-overflow": "clip",
       "text-decoration": "none",
       "color": "rgb(31, 35, 48)",
-      "background-color": "color(srgb 0.121569 0.137255 0.188235 / 0.07)",
+      "background-color": "rgba(0, 0, 0, 0)",
       "background-image": "none",
       "border-top": "0px none rgb(31, 35, 48)",
       "border-bottom": "0px none rgb(31, 35, 48)",
@@ -217,7 +217,7 @@
   "closeX": {
     "box": [
       0,
-      -56,
+      0,
       0,
       0
     ],
@@ -307,7 +307,7 @@
       398,
       67
     ],
-    "seen": "clipped left by the window; clipped left by aside.swd-peek.swd-peek-whole",
+    "seen": "clipped left by the window; clipped left by div.swd-peek-scroll",
     "style": {
       "display": "flex",
       "position": "static",
@@ -409,13 +409,13 @@
       "white-space": "normal",
       "text-overflow": "clip",
       "text-decoration": "none",
-      "color": "color(srgb 0.121569 0.137255 0.188235 / 0.68)",
-      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(31, 35, 48)",
+      "background-color": "color(srgb 0.121569 0.137255 0.188235 / 0.07)",
       "background-image": "none",
-      "border-top": "0px none color(srgb 0.121569 0.137255 0.188235 / 0.68)",
-      "border-bottom": "0px none color(srgb 0.121569 0.137255 0.188235 / 0.68)",
-      "border-left": "0px none color(srgb 0.121569 0.137255 0.188235 / 0.68)",
-      "border-right": "0px none color(srgb 0.121569 0.137255 0.188235 / 0.68)",
+      "border-top": "0px none rgb(31, 35, 48)",
+      "border-bottom": "0px none rgb(31, 35, 48)",
+      "border-left": "0px none rgb(31, 35, 48)",
+      "border-right": "0px none rgb(31, 35, 48)",
       "border-radius": "6px",
       "box-shadow": "none",
       "padding": "4px 8px",
@@ -434,7 +434,7 @@
       16,
       246,
       380,
-      521
+      577
     ],
     "seen": "seen",
     "style": {

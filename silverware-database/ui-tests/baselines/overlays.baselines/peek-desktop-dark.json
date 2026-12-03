@@ -11,7 +11,7 @@
       "display": "flex",
       "position": "fixed",
       "visibility": "visible",
-      "overflow": "auto",
+      "overflow": "visible",
       "font-family": "Lora, Georgia, serif",
       "font-size": "18px",
       "font-weight": "400",
@@ -30,10 +30,10 @@
       "border-left": "1px solid rgb(42, 46, 58)",
       "border-right": "0px none rgb(227, 229, 236)",
       "border-radius": "0px",
-      "box-shadow": "rgba(0, 0, 0, 0.18) -8px 0px 24px 0px",
-      "padding": "10px 20px 20px",
+      "box-shadow": "rgba(0, 0, 0, 0.18) -6px 0px 24px 0px",
+      "padding": "0px",
       "margin": "0px",
-      "gap": "12px",
+      "gap": "normal",
       "align-items": "normal",
       "justify-content": "normal",
       "flex-wrap": "nowrap",
@@ -303,7 +303,7 @@
   "props": {
     "box": [
       3,
-      147,
+      157,
       577,
       67
     ],
@@ -346,7 +346,7 @@
   "value": {
     "box": [
       204,
-      147,
+      157,
       376,
       32
     ],
@@ -389,7 +389,7 @@
   "add": {
     "box": [
       21,
-      181,
+      191,
       -1,
       33
     ],
@@ -432,9 +432,9 @@
   "body": {
     "box": [
       21,
-      238,
+      248,
       559,
-      486
+      476
     ],
     "seen": "seen",
     "style": {

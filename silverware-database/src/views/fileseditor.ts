@@ -4,10 +4,11 @@
 // are searched: domain/folders.ts) or an address of the web typed, and Upload (the host's dialog: Silverware Assets').
 // The list is written as it is (its files as they were written, the new ones as links: no text read by the type, a name
 // may hold a comma) once the popup is left or Enter pressed where no control takes it; Esc puts it aside. The upload
-// dialog is the popup's companion: going to it does not leave the popup. Files an upload gives once the popup has been
-// left are added to the value as it was written then.
+// dialog is opened from the popup (Silverware Core's `overlays.openedFrom`, rule (d)): going to it does not leave the
+// popup. Files an upload gives once the popup has been left are added to the value as it was written then. A file's
+// menu is an overlay of Silverware Core's stack, drawn here (its Esc, a press beside it and its focus back the stack's).
+import { overlays, type Overlay } from "silverware-core";
 import { reorder } from "../../../shared/drag.ts";
-import { inCompanion } from "../../../shared/editor.ts";
 import { el } from "../../../shared/elements.ts";
 import type { Media } from "../core/media.ts";
 import { folderSearch, foundBy } from "../domain/folders.ts";
@@ -51,14 +52,31 @@ export function filesEditor(cell: HTMLElement, editing: FilesEditing, float: (pa
   // A file being dragged by its grip: the row moves in the document as it goes, which takes the focus from its grip (not
   // the popup left)
   let dragging = false;
-  // The one file's menu open (one at a time): closed, the focus back on its ⋯
-  let menuOpen: { readonly items: HTMLElement; readonly more: HTMLElement } | undefined;
-  const closeMenu = (focus: boolean) => {
-    const open = menuOpen;
-    if (!open) return;
-    menuOpen = undefined;
-    open.items.hidden = true;
-    if (focus && open.more.isConnected) open.more.focus({ preventScroll: true });
+  // The one file's menu open (one at a time), laid in Silverware Core's stack where it is drawn (under its ⋯): closed
+  // by Esc, a press beside it (not on its ⋯), an item chosen, the focus gone from it or its ⋯ pressed again, the focus
+  // back on its ⋯ by the stack's rule; hidden and put back where it was drawn as it closes (the stack takes it out)
+  let menuOpen: { readonly items: HTMLElement; readonly more: HTMLElement; readonly overlay: Overlay } | undefined;
+  const closeMenu = () => menuOpen?.overlay.close();
+  const openMenu = (items: HTMLElement, more: HTMLElement) => {
+    const holder = items.parentElement;
+    items.hidden = false;
+    placeMenu(items, more);
+    const overlay = overlays.open(items, {
+      kind: "menu",
+      oneOpen: true,
+      keeps: [more],
+      opener: more,
+      returnFocus: more,
+      // (Its ⋯ focused at once, a press beside closing it: a press in the popup keeps the popup, its buttons taking no focus)
+      focusBackOnPress: true,
+      closed: () => {
+        if (menuOpen?.items === items) menuOpen = undefined;
+        items.hidden = true;
+        holder?.append(items);
+      },
+    });
+    menuOpen = { items, more, overlay };
+    items.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
   };
   const list = el(doc, "div", { class: "swd-files-list", attrs: { role: "list", "aria-label": label } });
   const search = el(doc, "input", { class: "swd-editor-search", attrs: { type: "text", placeholder: media ? "Find a file, or type an address…" : "Type an address (https://…)", "aria-label": `Add to ${label}` } });
@@ -74,6 +92,7 @@ export function filesEditor(cell: HTMLElement, editing: FilesEditing, float: (pa
     if (finished) return;
     finished = written();
     doc.removeEventListener("pointerdown", pressed, true);
+    closeMenu();
     editing.done(finished);
   };
   const say = (text: string) => {
@@ -101,6 +120,8 @@ export function filesEditor(cell: HTMLElement, editing: FilesEditing, float: (pa
     list.querySelectorAll<HTMLElement>(".swd-files-grip")[to]?.focus({ preventScroll: true });
   };
   const drawList = () => {
+    // (Its rows drawn anew: a file's menu open goes with its row)
+    closeMenu();
     list.replaceChildren(
       ...files.map((file, at) => {
         const name = fileLabel(file);
@@ -121,18 +142,20 @@ export function filesEditor(cell: HTMLElement, editing: FilesEditing, float: (pa
           remove,
         );
         const more = el(doc, "button", { class: "swd-files-more", text: "⋯", title: `${name}: its menu`, attrs: { type: "button", "aria-label": `${name}: its menu`, "aria-haspopup": "menu" } });
-        // (Pressed again: closed, the focus kept on it, not lost with the menu hidden, which left the popup)
+        // (Pressed again: closed, the focus back on it, not lost with the menu hidden, which left the popup)
         more.addEventListener("click", () => {
           const was = menuOpen?.items === items;
-          closeMenu(was);
-          if (was) return;
-          items.hidden = false;
-          placeMenu(items, more);
-          menuOpen = { items, more };
-          items.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+          closeMenu();
+          if (was) more.focus({ preventScroll: true });
+          else openMenu(items, more);
         });
-        // (An item chosen: the menu closed)
-        items.addEventListener("click", () => closeMenu(false));
+        // (An item chosen: the menu closed; the focus gone from it (Tab past its edges, to its ⋯ too): closed, so the
+        // focus is in it while it is open and its Esc the stack's)
+        items.addEventListener("click", () => closeMenu());
+        items.addEventListener("focusout", (event) => {
+          const to = event.relatedTarget;
+          if (menuOpen?.items === items && !(to instanceof Node && items.contains(to))) closeMenu();
+        });
         // (Its ⋯ beside the file, its menu opening under it)
         const row = el(doc, "div", { class: "swd-files-row", attrs: { role: "listitem", title: name } }, grip, media ? media.draw(file.target, ROW_BOX) : el(doc, "span", { class: "swd-files-name", text: name }), el(doc, "span", "swd-files-menu-box", more, items));
         remove.addEventListener("click", () => {
@@ -268,36 +291,29 @@ export function filesEditor(cell: HTMLElement, editing: FilesEditing, float: (pa
   panel.addEventListener("mousedown", (event) => {
     if ((event.target as Element).closest("button")) event.preventDefault();
   });
-  // Left: saved, unless the focus went to its companion (the upload dialog). Looked at once the focus has settled, a task
+  // What is the popup's own: in it, or in an overlay opened from it (the upload dialog, a menu of that dialog's: Silverware
+  // Core's rule (d)); a file's menu is in it
+  const own = (node: EventTarget | null | undefined) => node instanceof Node && (panel.contains(node) || overlays.openedFrom(node, panel));
+  // Left: saved, unless the focus went to what it opened (the upload dialog). Looked at once the focus has settled, a task
   // later (a microtask runs between the focus leaving and coming to what was pressed): a control drawn anew (×, a grip, a
   // file found) loses the focus as it goes, then the list gives it to another of its controls
   panel.addEventListener("focusout", () => {
     setTimeout(() => {
-      const now = doc.activeElement;
-      if (!finished && !dragging && !panel.contains(now) && !inCompanion(now)) finish();
+      if (!finished && !dragging && !own(doc.activeElement)) finish();
     });
   });
   // A press beside it where the focus is not in it (gone with the upload dialog): saved too
   const pressed = (event: PointerEvent) => {
     if (finished || !panel.isConnected) return doc.removeEventListener("pointerdown", pressed, true);
-    if (!panel.contains(event.target as Node) && !inCompanion(event.target) && !panel.contains(doc.activeElement)) finish();
+    if (!own(event.target) && !panel.contains(doc.activeElement)) finish();
   };
   doc.addEventListener("pointerdown", pressed, true);
   // (The list scrolled: its file's menu kept by its ⋯)
   list.addEventListener("scroll", () => menuOpen && placeMenu(menuOpen.items, menuOpen.more), { passive: true });
-  // A file's menu closed by a press elsewhere in the popup, and by Esc alone (the popup kept)
-  panel.addEventListener("pointerdown", (event) => {
-    if (menuOpen && !(event.target as Element).closest(".swd-files-menu-box")) closeMenu(false);
-  });
   panel.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menuOpen) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      closeMenu(true);
-      return;
-    }
-    // (Put aside: an upload that comes after adds to the value as it was, not to what was put aside)
-    if (event.key === "Escape") {
+    // (Put aside: an upload that comes after adds to the value as it was, not to what was put aside. A file's menu open:
+    // its Esc the stack's, closing it alone, the popup kept)
+    if (event.key === "Escape" && !menuOpen) {
       finished ??= editing.files.map((one) => one.written);
       doc.removeEventListener("pointerdown", pressed, true);
     }

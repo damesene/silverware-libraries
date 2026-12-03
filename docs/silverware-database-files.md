@@ -125,7 +125,8 @@ from what was first planned, the built one is written here.
   calls before `putIn`) and `index.ts` (`writeWithProgress`) split so a caller gets what was written without its being put in a page. Not ruled by
   `insert.enabled` (that setting is about SilverBullet's own pasting into pages). The dialog opened as an editor's
   companion always (the dialog's option `companion`, today set for a field of another plugin's alone), so Database's
-  popup, which ends on its `focusout`, stays open under it.
+  popup, which ends on its `focusout`, stays open under it. (Since Silverware Core's step 7, unit 8: no mark; the dialog
+  is opened from what has the focus, the popup's button, and the popup asks `overlays.openedFrom`: rule (d).)
 - `deleteFiles?(paths): Promise<readonly string[]>`: files deleted from the space as *Delete file…* deletes one
   (`deleteFile` of `host/silverbullet/assets.ts`), the previews kept of them with them (`core/stored.ts`); no question
   asked (the caller asked it, naming them all); the paths not deleted given back, nothing said of them (the caller says). Without it a
@@ -166,8 +167,8 @@ from what was first planned, the built one is written here.
   value itself (no joined text through `parse`: an address or a name may hold a comma); + Add searches `media.files()`
   (the search list of the documents editor factored out into a small file of its own, shared by both, no new document
   offered); Upload by `media.upload`.
-  Assets' dialog is the editor's companion (`COMPANION_ATTRIBUTE`, opened with `companion: true`), so the popup does not
-  finish on the focus going to it; what comes back is added to the item as it is then (read again by its key), not as
+  Assets' dialog is opened from the popup (its button had the focus: Silverware Core's `overlays.openedFrom`, rule (d);
+  until step 7, unit 8, a companion, `COMPANION_ATTRIBUTE`), so the popup does not finish on the focus going to it; what comes back is added to the item as it is then (read again by its key), not as
   it was as the popup opened.
 - **views/builtin/board.ts**: a card is not focusable: files dropped on it, no paste.
 - **A paste on a cell**: a table's cell is focused by Tab (a `td` with a tabindex; a click opens its editor at once, the
@@ -213,7 +214,9 @@ new tab, *Download*, *Remove* from the value; `Media.url`).
   the row or over it where there is no room (over the content, over the item's name), its height the window's, its list
   alone scrolling.
 - **A file's menu within the window**: opened under its ⋯ from its left edge, from its right edge where it would cut
-  off, over it where there is no room under it.
+  off, over it where there is no room under it. An overlay of Silverware Core's stack where it is drawn (since step 7,
+  unit 8): its Esc, a press beside it and its focus back (its ⋯) the stack's, one menu open across plugins; closed as
+  the focus leaves it or its row is drawn anew.
 - **Sources in Assets' insert dialog** (for a page too): one bar always shown, *Files…*, *Camera…* (touch), *Link*
   (a field under the bar: an address added as a row), *Space* (a search of the space's files, a few found under it);
   rows of two lines with a small picture (about 48 px): a file of the device its name, a web

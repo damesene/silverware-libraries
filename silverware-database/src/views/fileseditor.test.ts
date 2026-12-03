@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { overlays } from "silverware-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Media } from "../core/media.ts";
 import type { ViewHost } from "../core/view.ts";
@@ -115,7 +116,7 @@ describe("a value of files edited", () => {
     await vi.waitFor(() => expect(one.writes).toEqual([[["[[a.png]]"], "photos", undefined]]));
   });
 
-  it("uploads into the item's database, the dialog its companion: the files added once written; those written after it was left added to the value as written then", async () => {
+  it("uploads into the item's database, the dialog opened from the popup keeping it (rule (d)): the files added once written; those written after it was left added to the value as written then", async () => {
     let answer!: (targets: readonly { target: string; title?: string }[] | undefined) => void;
     const { writes, uploads, edit, panel, names, leave } = setup({ upload: () => new Promise((resolve) => (answer = resolve)) });
     edit(["[[a.png]]"]);
@@ -123,15 +124,17 @@ describe("a value of files edited", () => {
     expect(upload.disabled).toBe(false);
     upload.click();
     expect(uploads).toEqual(["trips"]);
-    // (The focus going to a companion of the editor, the dialog: not left)
-    const dialog = Object.assign(document.createElement("button"), { textContent: "Insert" });
-    dialog.setAttribute("data-silverware-editor-companion", "");
-    document.body.append(dialog);
-    dialog.focus();
+    // (The focus going to the dialog opened from it, the focus on + Add files… as it opened, and a press there with the
+    // focus in it: not left, so what it gives is added to the list)
+    const dialog = overlays.open(Object.assign(document.createElement("div"), { innerHTML: "<button>Insert</button>" }), { kind: "dialog" });
+    expect(dialog.opener).toBe(upload);
+    dialog.element.querySelector("button")!.focus();
+    dialog.element.querySelector("button")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(panel()).not.toBeNull();
     answer([{ target: "Databases/db-trips/files/b.png" }]);
     await vi.waitFor(() => expect(names()).toEqual(["a.png", "b.png"]));
     expect(document.activeElement).toBe(upload);
+    dialog.close();
     // Again, the popup left before the files are written: added to what it wrote
     upload.click();
     leave();
@@ -152,6 +155,25 @@ describe("a value of files edited", () => {
     // (The focus kept in the popup, which it leaves only with the focus: nothing written, still open)
     expect(document.activeElement).toBe(panel().querySelector(".swd-files-upload"));
     expect(writes).toEqual([]);
+  });
+
+  it("a file's menu is an overlay of Silverware Core's stack where it is drawn: Esc closes it alone, its ⋯ focused; a press beside it in the popup closes it, the popup kept; drawn anew with the list, closed", () => {
+    const { writes, edit, panel, key } = setup({ upload: async () => undefined });
+    edit(["[[a.png]]", "[[b.png]]"]);
+    const more = () => panel().querySelector<HTMLButtonElement>(".swd-files-more")!;
+    const menu = () => panel().querySelector<HTMLElement>(".swd-files-menu")!;
+    more().click();
+    expect([overlays.top.value?.element, menu().hidden, overlays.top.value?.opener]).toEqual([menu(), false, more()]);
+    key(document.activeElement!, "Escape");
+    expect([overlays.top.value, menu().hidden, menu().parentElement?.className, document.activeElement]).toEqual([undefined, true, "swd-files-menu-box", more()]);
+    // (A press in the popup beside it: closed, the popup kept)
+    more().click();
+    panel().querySelector(".swd-files-upload")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect([overlays.top.value, menu().hidden, writes]).toEqual([undefined, true, []]);
+    // (Its row drawn anew, a file taken out: the menu open goes with it)
+    more().click();
+    panel().querySelectorAll<HTMLButtonElement>(".swd-files-remove")[1]!.click();
+    expect([overlays.top.value, panel().querySelectorAll(".swd-files-row").length]).toEqual([undefined, 1]);
   });
 
   it("a link pasted on it, with no file: the host's dialog opened with that link", async () => {

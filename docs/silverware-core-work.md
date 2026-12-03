@@ -125,6 +125,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | shared/silverbullet/navpanels.ts (and its test), shared/silverbullet/editorarea.ts, shared/room.ts `setRoom`, shared/contentscale.ts `contentScaleOf` and `showContentScale` | copies of what the core now has: the plugins (Table, Layout, Toolbar, Database, Assets, PDF, Layout's zoom) still import them, and shared/ may not re-export a file of the core (scripts/coreneeds.test.ts) | the core's `page` (src/page.ts) and its binding's navpanels.ts and editorarea.ts | step 5, unit 4: each plugin onto `page`, the last removing these files and functions (the variables' names, `scaledPx`, `scaledNumber`, `SheetArea`, `sheetRect` stay). Table done (2026-11-30): it imports none of them. Layout done (2026-11-30): it imports none of them (`scaledPx` alone, which stays); `showContentScale` is used by none now. Toolbar done (2026-11-30): it imports none of them (`page.panels`, `page.setRoom`); shared/silverbullet/navpanels.ts and shared/room.ts' `setRoom` are used by none now, their own tests alone. Database and Assets done (2026-11-30): they import none of them (`page.editor.sheetArea()`); shared/silverbullet/editorarea.ts is used by none now. Done (2026-11-30): PDF reads `page.contentScale`, and the files and functions are removed (`CONTENT_SCALE`, `scaledPx`, `scaledNumber`, `roomVariable`, `SheetArea`, `sheetRect` kept) |
 | shared/popupmenu.ts (gone, 2026-12-02: step 7, unit 3; its marking now the core's menu's own, src/ui/menu.tsx), silverware-assets/src/ui/insertdialog.ts and renamedialog.ts, silverware-database/src/modules/peek/panel.ts (`NOT_BESIDE`) and views/fileseditor.ts | companions of an editor marked and read by the attribute itself (`COMPANION_ATTRIBUTE`, `inCompanion`) | the core's `surfaces.markCompanion` and `surfaces.keeps` | 7, with the overlays (companions go then) |
 | silverware-database/src/views/fileseditor.ts (a file's menu in a value's files) | a menu of its own (`.swd-files-menu`, its buttons, placing, Esc and press within the files' popup), not shared/menu.ts' (found by step 7, unit 4: decision 17) | `overlays.menu` (or the popup's own overlay, rule (d)) | step 7, unit 8, with the files editor |
+| shared/silverbullet/keptkeys.ts:77, silverware-assets/src/ui/renamedialog.ts:149 and insertdialog.ts:591, silverware-icons/src/picker.ts:229, silverware-table/src/features/excel.ts:293 and selection.ts:368, silverware-table/src/core/editor.ts:268 (found by step 7, unit 5's review) | a composition's key told by `isComposing` alone, where Safari ends one with an Enter not marked composing (`keyCode` 229) | shared/keys.ts' `composing` | 11, or as each is touched |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 
@@ -2229,8 +2230,10 @@ Editor 3). The rest of the plan leans on this step.
      `"touch"` a finger's alone; the popup or panel closed by a press beside shows the toolbar by the selection as it
      is then, and a selection told while the popup is open with the focus out of it (a long press's) closes it
      (decision 24); the claims that SilverBullet's editor collapses a selection by Esc made true (decision 21: its own
-     keymaps, Vim's); silverware-core/CLAUDE.md tells `besideOnRelease: "touch"`; one composition check,
-     shared/keys.ts' `composing`, taken by the core's stack and menu, shared/menu.ts and the toolbar. 7316bb49's `tsc`
+     keymaps, Vim's); silverware-core/CLAUDE.md tells `besideOnRelease: "touch"`; the composition checks that tested
+     `keyCode` 229 too (the core's stack and menu, shared/menu.ts, the toolbar's) made one, shared/keys.ts'
+     `composing` (2d124116's "one composition check" means these alone; the older checks of `isComposing` alone are
+     logged in *Own ways found*). 7316bb49's `tsc`
      failure stays (the coordinator's call: no history rewritten). Unit tests (src/ui/stack.test.ts: a pen's press, a
      finger's up with no click left to the next press); a touch scenario (the popup closed by a selection made with no
      tap, the toolbar by it; made by the editor's own selection: Chrome's emulation makes no long press's). Runs (CET,
@@ -2242,6 +2245,14 @@ Editor 3). The rest of the plan leans on this step.
      full suites not run again: the core's stack changed by the pen alone. Commits: the core's and shared/ (every
      bundle taking shared/menu.ts or keys.ts built anew; `verify` of its tree in a worktree 3604 passed), the
      toolbar's, this.
+     Its third review's fixes (2026-12-03): the selection made while the popup or a panel is open compared by where it
+     is in the text, the panel closed alike (decision 24); the older composition checks logged in *Own ways found*;
+     shared/keys.ts' header; a blank line doubled in stack.ts. A unit test (src/core/controller.test.ts: the text
+     drawn anew under the same selection keeps the popup, another place selected closes it; with the DOM's range it
+     closed on the redraw); the touch scenario takes the emoji panel too. Runs (CET, 2026-12-03): `test:ui` of
+     silverware-toolbar 82 passed (06:58 to 07:00), the touch scenario `--repeat-each 10` 10 passed (07:00);
+     `test:ui:sb` of silverware-toolbar and cross-plugin 121 passed, none failed or flaky (06:58 to 07:06); the touch
+     scenarios and the table's menu closed by the popup's command `--repeat-each 10` 30 passed (07:06 to 07:08).
      **For the user at the end** (library pages, user-visible text, not changed): Silverware Toolbar's page (its
      *Every action* item, after "a second **Esc** hides the toolbar") could add: "In a grid's cell or a database's
      peek, the toolbar shown by a selection takes the first **Esc** alone: a second leaves the cell or closes the
@@ -2523,7 +2534,13 @@ Editor 3). The rest of the plan leans on this step.
      through the long press, the toolbar shown by the new selection under it: a popup acting on a selection other than
      the one it opened for. **(a)**. Unit tests of the stack (a pen's press closing at once; a finger's press up with no
      click leaving it to the next press); a touch scenario (silverware-toolbar/ui-tests/touch.spec.ts) makes the long
-     press's selection by the editor's own (Chrome's emulation makes no long press's selection).
+     press's selection by the editor's own (Chrome's emulation makes no long press's selection). Its third review: the
+     selection compared by where it is in the text (the context's from and to and the field the toolbar was shown by,
+     read anew), not by the DOM's range, which a line drawn anew moves; the panel closed alike (else left over the
+     toolbar drawn anew by the new selection). Weighed against closing only where a press began since the popup
+     opened: a selection made by the keys with the focus back in the text (a tablet's keyboard) would be missed, and
+     the playground makes no long press to test it. Untested: a real long press leaving the focus in the popup's search
+     (iOS Safari may): the selection is followed then at the next press, which closes the popup.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

@@ -1,6 +1,6 @@
-/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; __base__ the panel's base,
-   swa-side-panel): at the right of the editor's area (the core places it), over part of the window (the sheet's layer),
-   in the page's colors; what is in it (its head, its body) the plugin's page's own */
+/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; its classes by the panel's
+   base): at the right of the editor's area (the core places it), over part of the window (the sheet's layer), in the
+   page's colors and the interface's font; what is in it (its head, its body) the plugin's page's own */
 .__base__ {
   position: fixed;
   top: 0;

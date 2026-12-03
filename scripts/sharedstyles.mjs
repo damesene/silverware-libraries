@@ -68,10 +68,10 @@ export const SHARED_STYLES = [
     ],
   },
   {
-    // A side panel's frame (Silverware Core's side panels): no page takes it before step 7 moves Silverware Assets' panel
+    // A side panel's frame (Silverware Core's side panels): Silverware Assets' file panel
     template: "shared/sidepanel.css",
     mark: "shared-sidepanel",
-    pages: [],
+    pages: [{ page: "silverware-assets/silverware-assets-style.md", base: "swa-side-panel" }],
   },
   {
     // A formula's field (shared/formulafield.ts)

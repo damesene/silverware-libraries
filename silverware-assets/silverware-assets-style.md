@@ -1322,9 +1322,13 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
   content: "·";
   margin-right: 6px;
 }
-/* An asset shown by an action: in a panel at the window's right (the side panel, over part of the window: the sheet's layer), or
-   enlarged over the dimmed page (the enlarged view, a dialog's layer); its head its name, Open in a new tab and ×, its body the
-   asset as large as the panel lets it be */
+/* An asset shown by an action: in a panel at the window's right (the side panel, Silverware Core's: its frame the block of
+   shared/sidepanel.css), or enlarged over the dimmed page (the enlarged view, a dialog's layer); its head its name, Open in a
+   new tab and ×, its body the asset as large as the panel lets it be */
+/* <shared-sidepanel> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; its classes by the panel's
+   base): at the right of the editor's area (the core places it), over part of the window (the sheet's layer), in the
+   page's colors and the interface's font; what is in it (its head, its body) the plugin's page's own */
 .swa-side-panel {
   position: fixed;
   top: 0;
@@ -1339,6 +1343,7 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
   background: var(--root-background-color);
   border-left: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
   box-shadow: -6px 0 24px rgba(0, 0, 0, 0.18);
+  font-family: var(--ui-font, system-ui, sans-serif);
 }
 /* Its left edge dragged to set its width: a zone to hit over its height, the cursor saying what it does, nothing drawn
    but a line in the accent's color while pointed at or focused */
@@ -1367,6 +1372,7 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
 .swa-side-panel-resize:is(:hover, :focus-visible)::before {
   opacity: 1;
 }
+/* </shared-sidepanel> */
 .swa-enlarged {
   position: fixed;
   inset: 0;

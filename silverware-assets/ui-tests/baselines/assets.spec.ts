@@ -109,11 +109,10 @@ const PARTS: Readonly<Record<string, Part<Args>>> = {
 // opaque)
 recordParts(test, (title, body) => test(title, ({ page, space }) => body({ page, space })), PARTS, { opaque: ["aria-describedby"], replace: ({ space }) => ({ [space.folder]: "<folder>" }) });
 
-test("the side panel's body in the interface's font, as its head (known: the browser's)", async ({ page, space }) => {
+test("the side panel's body in the interface's font, as its head", async ({ page, space }) => {
   const panel = await PARTS.sidePanel!.open({ page, space });
   const fonts = await panel.evaluate((element) => ({ head: getComputedStyle(element.querySelector(".swa-panel-head")!).fontFamily, body: getComputedStyle(element.querySelector(".swa-panel-body")!).fontFamily }));
   test.info().annotations.push({ type: "fonts", description: JSON.stringify(fonts) });
   expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-12-02): the side panel's body is drawn in the browser's default font (.swa-side-panel sets none, .swa-panel-head alone does), so a text in it (a file that failed to load) is serif; expected fixed in step K or with the side panels' one frame (step 7)");
   expect(fonts.body).toBe(fonts.head);
 });

@@ -1409,11 +1409,6 @@ Editor 3). The rest of the plan leans on this step.
     the same at 46c1ba8c and 05d40af6, before step 5) (2026-12-01; silverware-layout/ui-tests/grid.spec.ts, "a cell's
     text set bold and then plain, … (known: drawn empty)"). The user's other report, the next cell taking no press
     after some edit of the first, not reproduced. Expected fixed in step K.
-  - Silverware Assets' side panel draws its body in the browser's default font (Times New Roman), its head alone in the
-    interface's: `.swa-side-panel` sets no font, `.swa-panel-head` does, so a text in the body (a file that failed to
-    load) is serif (2026-12-02, found by the review of step 6's unit 4; silverware-assets/ui-tests/baselines/assets.spec.ts,
-    "the side panel's body in the interface's font, as its head (known: the browser's)"). Expected fixed in step K (or
-    with the side panels' one frame, step 7); the side panel's baseline changes with it.
 
 ### 1. The core's skeleton (1 week)
 

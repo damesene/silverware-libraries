@@ -12,7 +12,7 @@ export type { Overlay, OverlayKind, OverlayOptions } from "./ui/stack.ts";
 export type { Dialog, DialogLook, DialogOptions } from "./ui/dialog.tsx";
 export type { Content } from "./ui/mount.tsx";
 export type { Menu, MenuAnchor, MenuBox, MenuContent, MenuOptions, MenuPlacement } from "./ui/menu.tsx";
-export type { SidePanel, SidePanelOptions } from "./ui/sidepanel.tsx";
+export type { KeptWidth, SidePanel, SidePanelOptions } from "./ui/sidepanel.tsx";
 export type { FloatOptions, LiftOptions } from "./ui/float.ts";
 export { useFloating, useKeptFocus } from "./ui/float.ts";
 

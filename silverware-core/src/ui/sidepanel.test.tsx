@@ -106,6 +106,36 @@ describe("the core's side panels", () => {
     expect([phone.element.style.width, localStorage.getItem(KEY)]).toEqual(["390px", "660"]);
   });
 
+  it("keep their width where the caller keeps it, in place of a key (a setting of its own)", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(600, 0, 600, 800));
+    const kept: (number | undefined)[] = [];
+    const one = panel({ widthKey: undefined, widthKept: { read: () => 600, keep: (width) => void kept.push(width) } });
+    expect(one.element.style.width).toBe("600px");
+    const grip = one.element.querySelector<HTMLElement>(".swa-side-panel-resize")!;
+    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    grip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect([kept, one.element.style.width, localStorage.length]).toEqual([[640, undefined], "", 0]);
+    // (A width it may not have, none or too narrow: its style page's)
+    expect(panel({ widthKey: undefined, widthKept: { read: () => 100, keep: () => {} } }).element.style.width).toBe("");
+  });
+
+  it("are named by what is in them where asked (`labelledBy`), and do what the caller asks at Esc and a press beside, the focus given back by it", () => {
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const escaped = vi.fn();
+    const pressed = vi.fn();
+    const one = panel({ label: undefined, labelledBy: "swk-name", escape: escaped, closesBeside: pressed, returnFocus: null });
+    expect([one.element.getAttribute("aria-labelledby"), one.element.hasAttribute("aria-label")]).toEqual(["swk-name", false]);
+    const page = document.body.appendChild(document.createElement("input"));
+    page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const down = new PointerEvent("pointerdown", { bubbles: true });
+    page.dispatchEvent(down);
+    expect([escaped.mock.calls.length, pressed.mock.calls, one.isOpen]).toEqual([1, [[down]], true]);
+    page.focus();
+    one.close();
+    expect(document.activeElement).toBe(page);
+  });
+
   it("are told closed once, and follow the window no more after", () => {
     const closed = vi.fn();
     const one = panel({ closed });

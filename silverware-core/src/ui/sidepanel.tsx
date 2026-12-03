@@ -3,9 +3,11 @@
 // (`page.editor.rect()`, followed by `page.editor.changed`; the window's where the host gives none), the whole window
 // seen on a phone (a window `PHONE_WIDTH` wide at most, its grip doing nothing there), its width dragged by its
 // left edge, keyed (← →) or taken back to its style page's (a double click), and kept by its kind on this device
-// (`widthKey`: the browser's storage, where it keeps anything). Esc (wherever the focus is, the page's editor too)
-// closes the top one alone, and a press beside it where it asks (`closesBeside`: a database's peek; Silverware Assets'
-// panel leaves the page beside it to be used): a second panel lies on top of the first, which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the
+// (`widthKey`: the browser's storage, where it keeps anything; or where the caller keeps it, `widthKept`: a setting). Esc
+// (wherever the focus is, the page's editor too) closes the top one alone, or does what it asks (`escape`: a database's
+// peek asks first whether what is typed in it could be written), and a press beside it where it asks (`closesBeside`, or
+// what it does then: a database's peek; Silverware Assets' panel leaves the page beside it to be used): a second panel lies
+// on top of the first, which stays as it was. Its frame: `<aside class="<base>" role="dialog">`, its grip `<base>-resize` first, then the
 // caller's content (its head with its own ×, its body); marked a side panel (`data-silverware-side-panel`), and shown
 // over the window where it asks (`overWindow`). Its CSS the template shared/sidepanel.css.
 import { effect } from "@preact/signals";
@@ -19,19 +21,36 @@ const KEY_STEP = 40;
 // A window this wide at most is a phone's: the panel is the whole window seen
 export const PHONE_WIDTH = 600;
 
+/** Where a panel's width set is kept by its caller (a setting of its own): read as it opens, kept as it is set (none: its style page's) */
+export type KeptWidth = {
+  read(): number | undefined;
+  keep(width: number | undefined): void;
+};
+
 export type SidePanelOptions = {
   /** The classes' base (`swa-side-panel`) */
   readonly base: string;
-  /** What it shows, for assistive technology (a file's name) */
-  readonly label: string;
-  /** The key its width is kept by on this device, one for each kind of panel (`silverware.assets.peekWidth`) */
-  readonly widthKey: string;
+  /** What it shows, for assistive technology (a file's name); or `labelledBy` */
+  readonly label?: string;
+  /** The id of what names it, in its content (a database's peek: its item's name), in place of `label` */
+  readonly labelledBy?: string;
+  /** The key its width is kept by on this device, one for each kind of panel (`silverware.assets.peekWidth`); or `widthKept` */
+  readonly widthKey?: string;
+  /** Where its width is kept by the caller (a database's peek: its module's setting), in place of `widthKey` */
+  readonly widthKept?: KeptWidth;
   /** What is in it after its grip: a DOM node (a fragment's nodes each) or Preact's children */
   readonly content: Content;
   /** Marked as shown over the whole window too (a database's peek, Silverware Assets' panel) */
   readonly overWindow?: boolean;
-  /** Closed by a press beside it too (a database's peek); else the page beside it is the user's */
-  readonly closesBeside?: boolean;
+  /**
+   * Closed by a press beside it too, or what such a press does (a database's peek: closed once the press is over, where
+   * it showed no other item), given its pointerdown; else the page beside it is the user's
+   */
+  readonly closesBeside?: boolean | ((event: Event) => void);
+  /** Esc while it is on top, wherever the focus is (default: closed; a database's peek: closed where what is typed is written) */
+  readonly escape?: () => void;
+  /** Where the focus goes back as it closes (default: what had it as it opened; `null`: nowhere, the caller gives it back) */
+  readonly returnFocus?: HTMLElement | null;
   /** The element focused as it opens (else none: the focus stays where it is) */
   readonly focus?: HTMLElement;
   /** Told once it is closed, whichever way */
@@ -44,22 +63,31 @@ export type SidePanel = {
   close(): void;
 };
 
-function keptWidth(key: string): number | undefined {
-  try {
-    const width = Number(localStorage.getItem(key));
-    return Number.isFinite(width) && width >= MIN_WIDTH ? width : undefined;
-  } catch {
-    return undefined;
-  }
+/** A width kept on this device by a key (the browser's storage, where it keeps anything) */
+function storedWidth(key: string): KeptWidth {
+  return {
+    read: () => {
+      try {
+        return Number(localStorage.getItem(key));
+      } catch {
+        return undefined;
+      }
+    },
+    keep: (width) => {
+      try {
+        if (width === undefined) localStorage.removeItem(key);
+        else localStorage.setItem(key, String(width));
+      } catch {
+        // (Not kept: the width holds for this panel alone)
+      }
+    },
+  };
 }
 
-function keepWidth(key: string, width: number | undefined): void {
-  try {
-    if (width === undefined) localStorage.removeItem(key);
-    else localStorage.setItem(key, String(width));
-  } catch {
-    // (Not kept: the width holds for this panel alone)
-  }
+/** The width kept, where it is one a panel may have */
+function keptWidth(kept: KeptWidth | undefined): number | undefined {
+  const width = kept?.read();
+  return width !== undefined && Number.isFinite(width) && width >= MIN_WIDTH ? width : undefined;
 }
 
 /** A side panel open on top of the stack */
@@ -74,7 +102,8 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     width = wanted === undefined ? undefined : Math.round(Math.min(Math.max(MIN_WIDTH, wanted), Math.max(MIN_WIDTH, widest())));
     place();
   };
-  const keep = () => keepWidth(options.widthKey, width);
+  const kept = options.widthKept ?? (options.widthKey === undefined ? undefined : storedWidth(options.widthKey));
+  const keep = () => kept?.keep(width);
   // (On a phone the panel is the whole window: its grip moves nothing, and keeps no width for a wider one)
   const onPhone = () => !!win && win.innerWidth <= PHONE_WIDTH;
   const grip = {
@@ -110,7 +139,7 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
   const mounted = mount(
     doc,
     // (`role` as Silverware Assets' panel has it: JSX's types allow an aside fewer roles than the browser does)
-    <aside ref={(element) => void (root = element)} class={base} {...({ role: "dialog" } as object)} aria-label={options.label}>
+    <aside ref={(element) => void (root = element)} class={base} {...({ role: "dialog" } as object)} aria-label={options.label} aria-labelledby={options.labelledBy}>
       <div
         class={`${base}-resize`}
         title="Drag to set the panel's width (a double click: its default)"
@@ -153,7 +182,7 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
   }
 
   // (Held within the window as it opens)
-  setWidth(keptWidth(options.widthKey));
+  setWidth(keptWidth(kept));
   // (Placed again as the editor's area may have moved, or the window changed)
   const stopArea = effect(() => {
     page.editor.changed.value;
@@ -168,7 +197,9 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
     sidePanel: true,
     overWindow: !!options.overWindow,
     escapeAnywhere: true,
-    beside: options.closesBeside ? undefined : "none",
+    ...(options.escape ? { escape: options.escape } : {}),
+    beside: typeof options.closesBeside === "function" ? options.closesBeside : options.closesBeside ? undefined : "none",
+    ...(options.returnFocus !== undefined ? { returnFocus: options.returnFocus } : {}),
     closed: () => {
       stopArea();
       win?.removeEventListener("resize", place);

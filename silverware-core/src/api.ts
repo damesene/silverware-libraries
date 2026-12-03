@@ -113,11 +113,11 @@ export type { Menu, MenuAnchor, MenuBox, MenuContent, MenuOptions, MenuPlacement
 
 /**
  * The side panels the core draws (src/ui/sidepanel.tsx), through `overlays.openSidePanel`: at the right of the editor's
- * area, its width dragged, keyed and kept by its kind, a second on top of the first (its frame's CSS the template
- * shared/sidepanel.css)
+ * area, its width dragged, keyed and kept by its kind (or where its caller keeps it, `KeptWidth`), a second on top of
+ * the first (its frame's CSS the template shared/sidepanel.css)
  * @since 1.0
  */
-export type { SidePanel, SidePanelOptions } from "./overlays.ts";
+export type { KeptWidth, SidePanel, SidePanelOptions } from "./overlays.ts";
 
 /**
  * What a part lays over the page while it is its own (src/ui/float.ts), through `overlays.float` and `overlays.liftOut`,

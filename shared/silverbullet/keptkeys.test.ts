@@ -81,6 +81,9 @@ describe("a key kept from SilverBullet", () => {
       accent: { name: "Accent", mac: "Alt-e" },
       end: { name: "Line End", mac: "Ctrl-e" },
       endSelected: { name: "Line End Selected", mac: "Ctrl-Shift-e" },
+      opened: { name: "Line Opened", mac: "Ctrl-o" },
+      pageDown: { name: "Page Down", mac: "Ctrl-v" },
+      kShifted: { name: "Kill Shifted", mac: "Ctrl-Shift-k" },
     };
     /** What is told of each key typed in an element (a fresh field each, a fresh telling) */
     async function toldIn(target: () => HTMLElement, inits: KeyboardEventInit[]): Promise<string[]> {
@@ -112,8 +115,8 @@ describe("a key kept from SilverBullet", () => {
     it("is not told on a Mac where Option or Cmd does it, told where Ctrl does nothing there", async () => {
       vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
       // (Option starting an accent, a dead key; Ctrl's Emacs keys, with Shift selecting; Cmd+Shift+Z done again)
-      expect(await toldIn(input, [{ key: "ArrowRight", altKey: true }, { key: "z", metaKey: true }, { key: "a", metaKey: true }, { key: "Dead", keyCode: 69, altKey: true }, { key: "e", ctrlKey: true }, { key: "E", ctrlKey: true, shiftKey: true }, { key: "Z", metaKey: true, shiftKey: true }])).toEqual([]);
-      expect(await toldIn(input, [{ key: "c", ctrlKey: true }, { key: "A", metaKey: true, shiftKey: true }])).toEqual(["Mark doesn't work here", "All Shifted doesn't work here"]);
+      expect(await toldIn(input, [{ key: "ArrowRight", altKey: true }, { key: "z", metaKey: true }, { key: "a", metaKey: true }, { key: "Dead", keyCode: 69, altKey: true }, { key: "e", ctrlKey: true }, { key: "E", ctrlKey: true, shiftKey: true }, { key: "o", ctrlKey: true }, { key: "v", ctrlKey: true }, { key: "Z", metaKey: true, shiftKey: true }])).toEqual([]);
+      expect(await toldIn(input, [{ key: "c", ctrlKey: true }, { key: "A", metaKey: true, shiftKey: true }, { key: "K", ctrlKey: true, shiftKey: true }])).toEqual(["Mark doesn't work here", "All Shifted doesn't work here", "Kill Shifted doesn't work here"]);
     });
 
     it("is told where the key was typed in no text field: a box ticked, an editor's editable element", async () => {

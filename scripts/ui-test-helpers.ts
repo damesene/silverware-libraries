@@ -47,9 +47,10 @@ export async function commandDefined(page: Page, name: string): Promise<void> {
  * Silverware Editor's CodeMirror loaded and evaluated (it loads when the browser is idle after SilverBullet starts: a
  * field opened before is the stand-in's, a plain text area), so a field opened next is CodeMirror's: its file's request
  * seen ended, then the module imported here too, which resolves once it is evaluated (its own import's handler, there
- * first, has kept it by then)
+ * first, has kept it by then). SilverBullet only: the playground loads no Silverware Editor, so it fails there at once
  */
 export async function editorLoaded(page: Page): Promise<void> {
+  if (!(await page.evaluate(() => "client" in window))) throw new Error("editorLoaded: SilverBullet only (the playground loads no Silverware Editor)");
   const file = await page.waitForFunction(() => performance.getEntriesByType("resource").find((entry) => entry.name.includes("silverware-editor-codemirror.js") && (entry as PerformanceResourceTiming).responseEnd > 0)?.name);
   const url = (await file.jsonValue()) as string;
   await page.evaluate(async (from) => void (await import(from)), url);

@@ -2453,6 +2453,8 @@ export class Controller implements TableHost {
     // column selected: its Esc closes it, the selection kept), not the selection's under it
     const from = e.composedPath()[0];
     if (from instanceof Node && overlays.at(from)) return;
+    // (An Esc an overlay asking it from anywhere took, Silverware Core's stack's: not the selection's too)
+    if (e.key === "Escape" && e.defaultPrevented) return;
     // A name typed in a menu's title: its keys are the field's (Esc leaves the name, not the menu)
     if (e.target instanceof HTMLInputElement && e.target.closest(".swt-menu")) return;
     // A menu's keys are its own (arrows go along it, Enter runs a button, Esc closes it: Silverware Core's), not the

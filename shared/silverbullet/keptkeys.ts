@@ -16,31 +16,40 @@ export type KeptKeys = (event: KeyboardEvent) => void;
 // CodeMirror's editing, which SilverBullet lists as its commands too (on arrows, Enter, Backspace): a field's own
 const EDITING = /^Editor: /;
 // What a browser's own text field does by itself with a key and a modifier, by the platform's keys: on a Mac, Option
-// with an arrow, Backspace or Delete (a word moved over or taken out), Cmd with an arrow or Backspace (a line's end) and
-// with a letter (all selected, copied, cut, pasted, undone); elsewhere Ctrl with an arrow, Home, End, Backspace or
-// Delete and with a letter (Ctrl+Y done again too), Ctrl+Insert and Shift+Insert (copied, pasted). It works there, so it
-// is never told (Alt with an arrow off a Mac is the browser's Back or Forward, no text field's: told where it is a
-// command of SilverBullet's)
+// with an arrow, Backspace or Delete (a word moved over or taken out) or with a key typing a sign (Option+e, Option+2),
+// Cmd with an arrow or Backspace (a line's end) and with a letter (all selected, copied, cut, pasted, undone), Ctrl with
+// the Emacs letters of its text fields (a line's start and end, a line taken out, a character moved over); elsewhere Ctrl
+// with an arrow, Home, End, Backspace, Delete or Insert (copied) and with a letter (Ctrl+Y done again too). Shift held
+// with a letter only for what it does then: Z done again, and V off a Mac pasted plain. It works there, so it is never
+// told (Alt with an arrow off a Mac is the browser's Back or Forward, no text field's: told where it is a command of
+// SilverBullet's)
 const MAC_OPTION_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Delete"];
 const MAC_CMD_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace"];
 const MAC_LETTERS: readonly string[] = ["a", "c", "v", "x", "z"];
+const MAC_SHIFT_LETTERS: readonly string[] = ["z"];
+const MAC_CTRL_LETTERS: readonly string[] = ["a", "e", "k", "d", "h", "f", "b", "n", "p", "t", "y"];
 const CTRL_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Backspace", "Delete", "Insert"];
 const CTRL_LETTERS: readonly string[] = ["a", "c", "v", "x", "z", "y"];
+const CTRL_SHIFT_LETTERS: readonly string[] = ["z", "v"];
 
 /**
  * Whether a key is one a browser's own text field (an input of text, a text area) it was typed in does by itself, by
- * the platform's keys; a letter also by its key code, as `keyMatches` takes it (Ctrl+ф is Ctrl+A on a Russian layout)
+ * the platform's keys; a letter by its key code where the key typed is no Latin letter, as `keyMatches` takes it
+ * (Ctrl+ф is Ctrl+A on a Russian layout; on Dvorak with Cmd as QWERTY the key typed is the letter)
  */
 export function textFieldKey(event: KeyboardEvent): boolean {
   if (!isTextField(event.composedPath?.()[0] ?? event.target)) return false;
-  const letter = (letters: readonly string[]) => letters.includes(event.key.toLowerCase()) || letters.includes(baseKey(event.keyCode) ?? "");
+  const typed = event.key.toLowerCase();
+  const name = /^[a-z]$/.test(typed) ? typed : (baseKey(event.keyCode) ?? "");
+  const letter = (plain: readonly string[], shifted: readonly string[]) => (event.shiftKey ? shifted : plain).includes(name);
+  const only = (ctrl: boolean, alt: boolean, meta: boolean) => event.ctrlKey === ctrl && event.altKey === alt && event.metaKey === meta;
   if (isMac()) {
-    if (event.altKey && !event.metaKey && !event.ctrlKey) return MAC_OPTION_KEYS.includes(event.key);
-    if (event.metaKey && !event.altKey && !event.ctrlKey) return MAC_CMD_KEYS.includes(event.key) || letter(MAC_LETTERS);
+    if (only(false, true, false)) return MAC_OPTION_KEYS.includes(event.key) || [...event.key].length === 1;
+    if (only(false, false, true)) return MAC_CMD_KEYS.includes(event.key) || letter(MAC_LETTERS, MAC_SHIFT_LETTERS);
+    if (only(true, false, false)) return letter(MAC_CTRL_LETTERS, []);
     return false;
   }
-  if (event.shiftKey && !event.ctrlKey && !event.altKey && event.key === "Insert") return true;
-  if (event.ctrlKey && !event.altKey && !event.metaKey) return CTRL_KEYS.includes(event.key) || letter(CTRL_LETTERS);
+  if (only(true, false, false)) return CTRL_KEYS.includes(event.key) || letter(CTRL_LETTERS, CTRL_SHIFT_LETTERS);
   return false;
 }
 

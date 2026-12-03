@@ -75,6 +75,11 @@ describe("a key kept from SilverBullet", () => {
       copy: { name: "Copy Plain", key: "Ctrl-Insert" },
       option: { name: "Word Left", key: "Alt-ArrowRight", mac: "Alt-ArrowRight" },
       mark: { name: "Mark", key: "Ctrl-c", mac: "Ctrl-c" },
+      shifted: { name: "All Shifted", key: "Ctrl-Shift-a", mac: "Cmd-Shift-a" },
+      redo: { name: "History: Redo", key: "Ctrl-Shift-z", mac: "Cmd-Shift-z" },
+      plain: { name: "Paste Plain Text", key: "Ctrl-Shift-v" },
+      accent: { name: "Accent", mac: "Alt-e" },
+      end: { name: "Line End", mac: "Ctrl-e" },
     };
     /** What is told of each key typed in an element (a fresh field each, a fresh telling) */
     async function toldIn(target: () => HTMLElement, inits: KeyboardEventInit[]): Promise<string[]> {
@@ -98,12 +103,16 @@ describe("a key kept from SilverBullet", () => {
       expect(await toldIn(input, [{ key: "ArrowRight", ctrlKey: true }, { key: "Backspace", ctrlKey: true }, { key: "z", ctrlKey: true }, { key: "ф", keyCode: 65, ctrlKey: true }, { key: "Insert", ctrlKey: true }])).toEqual([]);
       // Alt with an arrow is the browser's Back, no text field's; Ctrl+K no text key
       expect(await toldIn(input, [{ key: "ArrowLeft", altKey: true }, { key: "k", ctrlKey: true }])).toEqual(["Navigate: Back doesn't work here", "Navigate: Page Picker doesn't work here"]);
+      // Shift with a letter only where it does something there: redo, paste plain; Ctrl+Shift+A does nothing, told
+      expect(await toldIn(input, [{ key: "Z", ctrlKey: true, shiftKey: true }, { key: "V", ctrlKey: true, shiftKey: true }])).toEqual([]);
+      expect(await toldIn(input, [{ key: "A", ctrlKey: true, shiftKey: true }])).toEqual(["All Shifted doesn't work here"]);
     });
 
     it("is not told on a Mac where Option or Cmd does it, told where Ctrl does nothing there", async () => {
       vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-      expect(await toldIn(input, [{ key: "ArrowRight", altKey: true }, { key: "z", metaKey: true }, { key: "a", metaKey: true }])).toEqual([]);
-      expect(await toldIn(input, [{ key: "c", ctrlKey: true }])).toEqual(["Mark doesn't work here"]);
+      // (Option typing a sign; Ctrl's Emacs keys; Cmd+Shift+Z done again)
+      expect(await toldIn(input, [{ key: "ArrowRight", altKey: true }, { key: "z", metaKey: true }, { key: "a", metaKey: true }, { key: "´", keyCode: 69, altKey: true }, { key: "e", ctrlKey: true }, { key: "Z", metaKey: true, shiftKey: true }])).toEqual([]);
+      expect(await toldIn(input, [{ key: "c", ctrlKey: true }, { key: "A", metaKey: true, shiftKey: true }])).toEqual(["Mark doesn't work here", "All Shifted doesn't work here"]);
     });
 
     it("is told where the key was typed in no text field: a box ticked, an editor's editable element", async () => {

@@ -54,6 +54,41 @@ test("a value's files' popup over a table and a file's menu over it, each on top
   await expect(page.locator(".swd-table")).toBeVisible();
 });
 
+test("a file's menu in the peek's files' popup: over the peek, Esc closes it alone, its ⋯ focused, then the popup, then the peek; a press beside it closes it alone", async ({ page, space }) => {
+  const files = "---\ntags: [db-root]\n_database:\n  id: files\n  name: Files\n  version: 1\n  properties:\n    photos: { type: files, label: Photos }\n---\n";
+  const holiday = `---\ntags: [db]\nphotos:\n  - "[[${space.folder}/files/a.png]]"\n_database:\n  rank: a0\n---\n`;
+  await space.open({ Page: "# Page\n\n```silverware-database\nid: files\nview: table\n```\n", "Page/db-files": files, "Page/db-files/Holiday": holiday }, "Page", { "files/a.png": PNG });
+  await page.locator(".swd-table tbody tr", { hasText: "Holiday" }).locator(".swd-open").click();
+  const peek = page.locator(".swd-peek");
+  const row = peek.locator('.swd-peek-value[data-key="photos"]');
+  await row.locator(".swd-peek-edit").click();
+  const popup = page.locator(".swd-editor-files");
+  await expect(popup.locator(".swd-files-row")).toHaveCount(1);
+  const more = popup.getByRole("button", { name: "a.png: its menu" });
+  const menu = popup.locator(".swd-files-menu:visible");
+  await more.click();
+  await expect(menu).toHaveCount(1);
+  expect(await onTopAt(menu)).toEqual(ON_TOP);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await expect(popup).toHaveCount(1);
+  // A press in the popup beside it: it closes, the popup and the peek kept
+  await more.click();
+  await expect(menu).toHaveCount(1);
+  await popup.click({ position: { x: 2, y: 2 } });
+  await expect(menu).toHaveCount(0);
+  await expect(popup).toHaveCount(1);
+  await expect(peek).toBeVisible();
+  // Esc then: the popup put aside, the peek kept; the next closes the peek
+  await more.focus();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(peek).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(peek).toHaveCount(0);
+});
+
 test("a shortcut of SilverBullet's pressed on the peek's edge (its grip, outside what it shows): it does nothing there, said so", async ({ page, space }) => {
   await space.open({ Page: BLOCK("list"), ...TASKS }, "Page");
   await page.locator(".swd-list-name", { hasText: "Fix login" }).click();

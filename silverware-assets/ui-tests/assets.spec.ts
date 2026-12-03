@@ -780,6 +780,29 @@ test("Rename… of an embedded file: its title written, its file renamed from it
   expect([space.hasFile("Holiday 2026.png"), space.hasFile("photo.png")]).toEqual([true, false]);
 });
 
+test("Rename… of an image in a grid's cell being edited: the dialog the cell's (opened from it), the cell kept open while it shows, its title written into the cell", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\n${grid(`Text\n\n![[${space.folder}/photo.png|Photo|100]]`, "Right")}` }, "Page", { "photo.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  // (Its field CodeMirror's once Silverware Editor has loaded it)
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator(".swe-embed [data-swa-type='image']");
+  await image.hover();
+  const dialog = await openRename(page, image.locator(".swa-more"));
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused();
+  // (Its focus in the dialog is not the cell left: the cell still edited under it)
+  await expect(field).toHaveCount(1);
+  await dialog.getByLabel("Title", { exact: true }).fill("Holiday");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(field.locator(".cm-content")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect.poll(() => space.saved("Page")).toContain(`![[${space.folder}/photo.png|Holiday|100]]`);
+});
+
 test("Rename… takes an embed's title off by its ×, the file left as it is; a link's text set the same way", async ({ page, space }) => {
   await space.open({ Page: `# Page\n\n![[${space.folder}/photo.png|Photo|60]]\n\nSee [[${space.folder}/doc.pdf|the doc]] here.\n` }, "Page", { "photo.png": PIXEL_PNG, "doc.pdf": "%PDF-1.4\n" });
   const image = page.locator("#sb-main [data-swa-type='image']");

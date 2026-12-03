@@ -2029,7 +2029,7 @@ Editor 3). The rest of the plan leans on this step.
      (SilverBullet's own "Plug index not found while attempting to invoke mq.getQueueStats" at its start; unit 4's run) and
      silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
      4's run), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
-     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292 (alike, its first tap; unit 5's runs, twice).
+     silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292, :288 and the new :221 (alike, a first tap's caret; unit 5's runs), database.spec.ts:1091 (a peek's Esc after its color palette not closing it; unit 5's review runs, twice) and the unit test history.test.ts' row added at a table's end under a concurrent `test:ui:sb` (unit 5).
      **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
      mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
      user's call).
@@ -2194,7 +2194,43 @@ Editor 3). The rest of the plan leans on this step.
      "Plug index not found … mq.getQueueStats", silverware-toolbar/ui-tests/touch.spec.ts:292 a tap's caret not seen in
      time, as unit 4's touch.spec.ts:309: noted for unit 9); then grid.spec.ts:1333 and touch.spec.ts:292
      `--repeat-each 10`: 19 passed, touch.spec.ts:292 flaky once more (its first tap's caret, before any toolbar's
-     overlay opens) (02:54 to 02:56).
+     overlay opens) (02:54 to 02:56). The commit 1f79966b also carries the core's `oneOpen` (decision 22) and
+     Silverware Table's controller leaving keys in an overlay of the stack to it, beyond its subject's toolbar scope.
+     Its review's fixes (2026-12-03): the bar's Esc taken alone only in a field (a grid's cell, a peek's content, a
+     field in a dialog), the page's own editor getting it as before (decision 21 updated); Turn into's list gives no
+     focus back (`returnFocus: null`: a tap beside on a phone no longer focuses the text, raising the keyboard); a
+     finger's scroll beside the popup, panel or list leaves them open, a tap closing them, a mouse's press as it begins
+     (the stack's `besideOnRelease: "touch"`, decision 24 updated); a core menu opened from inside a `oneOpen` overlay
+     leaves it open (`stack.closeOneOpen(anchor)`, an opener in it kept by `open` too); an Esc ending a composition
+     left alone by the toolbar; Silverware Table leaves an Esc an overlay took (`defaultPrevented`); the stack's comment
+     names no plugin. Unit tests (src/ui/stack.test.ts: a finger's press closing at its click, a scroll nothing, a
+     mouse's at once; src/ui/menu.test.tsx: a menu opened from inside a `oneOpen` popup). Scenarios: the toolbar's
+     stacking.spec.ts' Esc in the page's text now hides the bar and goes on (the selection collapsed by the editor's
+     keymap); silverware-toolbar/ui-tests/touch.spec.ts, the popup kept by a finger's scroll beside and closed by a tap
+     (failing without the fix, at the scroll). Commits: 244fad54 (core), 7fc42018 (table), 7316bb49 (toolbar; its
+     new Esc scenario failed `tsc` on an event's type, fixed by the next commit, a test's alone). Runs (CET,
+     2026-12-03): `test:ui` of silverware-toolbar, -table, -database, -layout 304 passed (03:11 to 03:20); `test:ui:sb`
+     of silverware-toolbar, cross-plugin, silverware-layout, -database, -table 790 passed, 34 skipped, 1 failed (the
+     Esc scenario's collapsed selection: SilverBullet's keymap collapses none, so it now counts the Esc reaching the
+     editor), 5 flaky (03:11 to 04:27: SilverBullet's "mq.getQueueStats" and "flashNotification" errors, a peek's
+     Esc not closing it in database.spec.ts:1091, touch.spec.ts:288 a tap's caret); the new and changed scenarios
+     `--repeat-each 10`: the new touch one first on the playground 10 passed (03:07 to 03:08; without the fix it
+     failed at the scroll), `test:ui` 40 passed (04:30 to 04:32), `test:ui:sb` with database.spec.ts:1091 46 passed,
+     4 flaky (04:27 to 04:34: SilverBullet's "mq.getQueueStats" twice, touch.spec.ts:221's first tap's caret,
+     database.spec.ts:1091 once: its peek, color palette and Esc reach none of this unit's changes, no overlay of the
+     stack and no toolbar bar being open: noted for unit 9). The suites whole: `test:ui:sb` 1018 passed, 34 skipped,
+     1 flaky (04:35 to 05:53: Silverware Chart's baselines/chart.spec.ts:59, SilverBullet's "Cannot read properties of
+     undefined (reading 'flashNotification')"); `test:ui` 342 passed (05:57 to 06:01). `npm run verify` of each
+     commit's tree in a worktree: core's and table's 3604 passed; under the load of a run of `test:ui:sb` beside it,
+     silverware-table/src/host/silverbullet/modules/history.test.ts ("keeps the editor's cursor out of the table when
+     a row is added at its end") failed once each, passing alone and unloaded: a race under load older than this unit,
+     noted for unit 9.
+     **For the user at the end** (library pages, user-visible text, not changed): Silverware Toolbar's page (its
+     *Every action* item, after "a second **Esc** hides the toolbar") could add: "In a grid's cell or a database's
+     peek, the toolbar shown by a selection takes the first **Esc** alone: a second leaves the cell or closes the
+     peek." Silverware Layout's page (its *Edit a cell where it is* item, after "or press Esc (or Ctrl+Enter), and it is
+     saved") could add: "(with text selected and Silverware Toolbar's bar shown by it, the first Esc hides the bar, a
+     second leaves the cell)".
   6. **Side panels onto the core's**: Silverware Assets' file panel by `overlays.openSidePanel` (`overWindow: true`,
      `widthKey` its `silverware.assets.peekWidth`, the frame the core's: its own, so its baselines hold; its body's font
      with shared/sidepanel.css, *Known*), its style page taking shared/sidepanel.css. Then, **one commit of its own,
@@ -2421,21 +2457,26 @@ Editor 3). The rest of the plan leans on this step.
   21. Silverware Toolbar's Esc while a selection shows the bar (unit 5, against the *Known* entries of the peek, a grid's
      cell and Turn into's list). Weighed: (a) the controller yields Esc to an overlay of the stack on top over the text
      the bar acts on (none holding the field focused: Turn into's list, another plugin's menu or side panel, a dialog),
-     and where it hides the bar, pressed in that text (the page's or a field's), takes it alone (`preventDefault`,
-     stopped at the window); (b) the bar itself an overlay of the stack: a bar shown always or while writing is no
-     overlay, a press beside would close it, and every other overlay's order would meet it; (c) left as it was, the
-     entries known. **(a)**: the bar stays a control over the text, Esc closing the top thing alone. Its cost: that Esc
-     no longer reaches the editor (CodeMirror's Escape collapsing a selection), so the selection stays; an overlay
-     asking Esc from anywhere (Silverware Assets' side panel) takes it before the bar, which then stays; an Esc pressed
-     elsewhere (SilverBullet's palette) still hides the bar and goes on as before.
+     and where it hides the bar, pressed in a field it acts on (a grid's cell, a peek's content, a field in a dialog),
+     takes it alone (`preventDefault`, stopped at the window); in the page's own editor the Esc goes on as before (its
+     review: SilverBullet's editor has keymaps of its own, Vim's leaving its mode by Esc, and CodeMirror's collapsing
+     the selection is what users know there); (b) the bar itself an overlay of the stack: a bar shown always or while
+     writing is no overlay, a press beside would close it, and every other overlay's order would meet it; (c) left as
+     it was, the entries known. **(a)**: the bar stays a control over the text, Esc closing the top thing alone where a
+     field's own Esc would end the field. Its cost: in a field, the first Esc hides the bar and a second leaves the
+     cell or closes the peek (the library pages' text for the user, unit 5's *Done*); an overlay asking Esc from
+     anywhere (Silverware Assets' side panel) takes it before the bar, which then stays; an Esc pressed elsewhere
+     (SilverBullet's palette) still hides the bar and goes on as before; an Esc ending an input method's composition is
+     the composition's.
   22. One menu open across plugins with the toolbar's popup on the stack (unit 5: until then the popup took the focus
      out of the stack, closing a core menu by its focus rule; in the stack it no longer does). Weighed: (a) an option of
      the stack's, `oneOpen`: one asking it closes the top one asking it too as it opens, before the focus is read; the
      core's menus, the popup, the panel and Turn into's list ask it; (b) every `kind: "menu"` overlay so: the stack's
      own unit tests lay menus over menus, and Database's option palette is one, a rule for all where only menus of
      entries and popups mean it; (c) the toolbar closing the top overlay itself: a way of its own. **(a)**. The core's
-     menu now closes the one open by `stack.closeOneOpen()` (any asking it, a popup too), where it closed only a core
-     menu on top.
+     menu now closes the one open by `stack.closeOneOpen(anchor)` (any asking it, a popup too), where it closed only a
+     core menu on top; not one its anchor is in, nor does `open` close one its `opener` is in (its review: a menu
+     opened from inside a popup).
   23. Silverware Toolbar's panel of an action (the emoji picker), not named in unit 5's text. Weighed: (a) onto the
      stack with the popup (it is shown where the popup is, closed alike); (b) left for unit 8: its own Esc and press
      beside kept a while, one toolbar overlay on the stack and one not. **(a)**: the same few lines as the popup's.
@@ -2446,9 +2487,15 @@ Editor 3). The rest of the plan leans on this step.
      it acts (`focusEditor`: the field focused, or the page's editor), as before; (b) the stack's rule, the scenario
      changed: a selection lost after the settings; (c) the settings opened a task later: no cause. **(a)**. And Esc from
      anywhere (`escapeAnywhere`, as a core menu): the popup shown by a command run from SilverBullet's palette, the
-     focus may be back in the text, where Esc closed nothing. A press beside closes them as it begins, as a core menu's
-     (weighed against `besideOnRelease`: the popup open through a press in the text, whose selection the bar would
-     miss); its cost on a phone: a finger's scroll beside closes it, where only a tap's `mousedown` did.
+     focus may be back in the text, where Esc closed nothing. Turn into's list gives no focus back either (it never takes
+     it; given back to the text, a tap beside on a phone would raise the keyboard, decision 11's concern). A press
+     beside (its review: a finger scrolling the text beside the docked popup, the keyboard up, must leave it open):
+     weighed (a) a stack option closing on a finger's press as its tap ends (`besideOnRelease: "touch"`: a touch or a
+     pen followed to its click, a scroll given up closing nothing; a mouse's as it begins, so the bar sees the
+     selection that press makes); (b) `besideOnRelease: true` for every pointer: a mouse's press into the text would
+     make its selection with the popup still open, which the toolbar ignores while it is; (c) the stack ignoring a
+     finger's press beside until it moves no further, its own timing: a way of judging a scroll the browser already
+     tells by `pointercancel`. **(a)**, for the popup, the panel and Turn into's list.
 - **Checkpoint B**: one stack across plugins. Stop for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)

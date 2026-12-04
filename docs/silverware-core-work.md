@@ -1099,7 +1099,8 @@ Read this first; the dated entries below are the record of what each item did an
     URL-encoded) is replaced. The focus ring (`outline`) is not part of a look.
   - CodeMirror draws the lines in view only: a widget under a long text is drawn once scrolled to.
   - Silverware Editor's editor loads when the browser is idle: a cell or peek opened before keeps a plain field;
-    tests open it again until its `.cm-content` is there (`toPass`, a few seconds a try).
+    tests wait for it first, `editorLoaded(page)` (scripts/ui-test-helpers.ts), then open the field once (the retried
+    opening of before replaced, 2026-12-04: *Before step 8*).
   - A database's module start (the peek, Properties) follows its init page: after System: Reload, wait for what it
     draws (the place menu's Properties) before using one.
   - `test.fail` with no reason, or before the setup, takes any failure for the known one: the rule in *Rules of this
@@ -2525,6 +2526,7 @@ Editor 3). The rest of the plan leans on this step.
      waits of their own met on the way and not touched (out of this unit): `selectByTouch`'s `waitForTimeout(250)`
      (silverware-toolbar/ui-tests/touch.spec.ts) and the grids' retried loads with `waitForTimeout(700)`
      (silverware-assets, -editor and -layout ui-tests/helpers.ts), beside the `toPass` loops already listed below.
+     Done (2026-12-04, *Before step 8: the retry loops replaced*), and the "mq.getQueueStats" error added to the noise.
 - **Decided by Claude, to confirm (2026-12-02)**, as the units were done:
   1. Where `applyLayers` goes (unit 1). Weighed: (a) kept in shared/layers.ts, no plugin calling it; (b) moved into
      the core's stack, its one caller, shared/layers.ts keeping the scale and the variables' names. **(b)**: shared/ is
@@ -3020,6 +3022,7 @@ Editor 3). The rest of the plan leans on this step.
     :148, touch.spec.ts:548; cross-plugin/ui-tests/stacking/stacking.spec.ts:92 and :270. The others wait for no
     editor (look/surfaces.spec.ts:363 a look settled, Database's baselines/menus.spec.ts:83 a scroll, Tags' helpers.ts
     an index, Table's bench.spec.ts).
+    Done (2026-12-04, *Before step 8: the retry loops replaced*): every one of these replaced by `editorLoaded(page)`.
   - shared/silverbullet/keptkeys.ts changed (a key told once whichever surface tells it; a text field's keys never told)
     reaches Silverware Database, Layout, Assets DOCX and XLSX: an older bundle of one of them with a new core tells a key
     the stack tells too twice, so their releases go with the core's.
@@ -3043,6 +3046,45 @@ Editor 3). The rest of the plan leans on this step.
     in the helpers and Silverware Toolbar's `selectByTouch`) replaced before step 8.
   - The stack's rules written as one decision table and the code made to follow it: in step 11.
   - The phone check by hand (sb-local, `Test/Step 7`) by the user.
+- **Before step 8: the retry loops replaced (2026-12-04)**, as the user decided at checkpoint B:
+  - The `toPass` loops retrying a click while Silverware Editor's CodeMirror loads (the 27 listed in step 7's *Left
+    for later*): each now waits once for `editorLoaded(page)` (the CodeMirror file's request ended, then the module
+    imported, so evaluated: a field made after it is CodeMirror's), then presses once and expects the field. The
+    helpers of Database, Toolbar and the plugins together re-export it. Two of Layout's (grid.spec.ts' grip's Move
+    right and a cell written with the image kept) waited for any field, not CodeMirror's: replaced alike; if one turns
+    flaky, look for the grid drawn anew under the press (the review's note), not for the editor.
+  - The grids' `waitForTimeout(700)` and reloads (Assets', Editor's and Layout's `gridsDrawn`, three copies): measured
+    first (a probe in the helpers, not committed, 2026-12-04, 10:12 to 10:23, 204 passed): in 112 calls the grid was
+    there at the first look every time, never drawn anew nor counted otherwise in the 700 ms, Space Lua loaded and the
+    first index complete each time. The page loaded (`loaded`) already reaches that state (SilverBullet 3.0.0 makes its
+    widgets ready after its scripts, and builds the editor's state anew after its first index). Now one `gridsDrawn` in
+    scripts/ui-test-helpers.ts, re-exported: the grids' count waited for, no reload, no pause; SilverBullet only.
+  - Silverware Toolbar's `selectByTouch` `waitForTimeout(250)`: it stood for the selection settling (the toolbar's
+    `SETTLE_MS`, 200 ms after the selection), after which the bar is drawn anew (`Bar.dock` replacing its lines), which
+    would end a gesture begun before. Now the bar's drawing itself is waited for: a `MutationObserver` on the bar's
+    children, set in the same task that makes the selection (a drawing for the tap's caret still to come reads the
+    selection and draws nothing). Not a machine-timing threshold, so no lock candidate.
+  - SilverBullet's "Plug index not found while attempting to invoke mq.getQueueStats" in scripts/silverbullet-noise.ts:
+    its index plug's progress timer asking for the queue's stats while its plugs are loaded again (3.0.0's
+    plugs/index/queue.ts, client/plugos/system.ts). The review: the same timer calls `editor.showProgress` and
+    `hideProgress`, which could fail alike; not added until seen.
+  - Met on the way: Toolbar's surface.spec.ts "Upload file puts the file into the cell" uploaded `photo.png` beside its
+    page and left it, so a second run in a worker's space got `photo-N.png` (7 of 10 failed under `--repeat-each`; a
+    whole run runs it once per space, so never seen). The file is now taken away after the test, once its page is
+    closed (`removeAfterTest`, the fixture's teardown).
+  - Still open, not of this change: Toolbar's touch.spec.ts first tap's caret not seen (*Open for unit 9*: :224 and :285
+    each flaky once in 260 runs, 10:26 to 11:22): in the trace the tap came some 370 ms after SilverBullet logged
+    "Initial index complete, reloading editor state", the caret left at the page's start.
+  - Runs (CET): touched tests `--repeat-each 10` on `test:ui:sb` (10:26 to 11:22) 771 passed, 2 flaky (above), 7 failed
+    (the upload, above); after its fix surface.spec.ts whole 50 passed (11:24 to 11:27); Database's dialogs baselines
+    of the peek (iconPopover, colorPopover) 80 passed (11:27 to 11:33); Toolbar's touch.spec.ts `--repeat-each 10` on
+    `test:ui` 200 passed, 20 skipped (10:26 to 10:30). Whole `test:ui:sb` 1030 passed, 34 skipped, none failed or
+    flaky (11:53 to 12:55); whole `test:ui` 343 passed (12:55 to 12:59). After the review's fixes: surface.spec.ts:54 `--repeat-each 10` 10 passed (13:00 to 13:01); Layout's, Editor's and Assets'
+    grid suites (every `gridsDrawn` caller) 204 passed, 2 skipped (13:00 to 13:12).
+  - Reviewed by a fresh agent (the diff alone): the waits found right; fixed: the upload removed while SilverBullet had
+    the space open (now after the page is closed), `gridsDrawn`'s wait for `scriptsLoaded` (already true after
+    `loaded`, and never false again: taken out, the playground refused at once), a stale line in
+    docs/silverware-assets-split.md. No lock candidate.
 
 ### 8. The registry of the plugins' APIs (1 week)
 

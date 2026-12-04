@@ -55,6 +55,28 @@ test.describe("Touch", () => {
     expect(await page.evaluate(() => (window as unknown as { lost: number }).lost)).toBe(0);
   });
 
+  test("Enter in the field keeping the keyboard up between two cells' fields: a done key, nothing done, the focus let go of, not moved on to SilverBullet's page title", async ({ page }) => {
+    const first = cell(page, 1, 1);
+    await tap(page, first);
+    await tap(page, first);
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await page.keyboard.type("7");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    // The keeper (put in the page as the first cell's field went): focused, as it is while no cell's field has come
+    const keeper = page.locator("body > input[aria-hidden='true']");
+    await expect(keeper).toHaveAttribute("enterkeyhint", "done");
+    await keeper.evaluate((field: HTMLInputElement) => {
+      field.focus();
+      document.addEventListener("keydown", (event) => void ((window as unknown as { enter: boolean }).enter = event.defaultPrevented));
+    });
+    await page.keyboard.press("Enter");
+    expect(await page.evaluate(() => (window as unknown as { enter: boolean }).enter)).toBe(true);
+    await expect(keeper).not.toBeFocused();
+    // (On a phone Android's next moved the focus into the page's title: confirmed on a real phone by hand)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+
   test("the selection's handles show after a touch, the fill handle does not", async ({ page }) => {
     await tap(page, cell(page, 2, 1));
     await expect(page.locator(".swt-select-handle").first()).toBeVisible();

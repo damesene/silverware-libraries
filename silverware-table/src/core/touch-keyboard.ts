@@ -109,14 +109,26 @@ export class TouchKeyboard {
       keeper.setAttribute("aria-hidden", "true");
       // In view (a field out of it may not keep the keyboard), unseen, untouched; 16px: iOS zooms to a smaller one
       keeper.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none;";
+      // Its keyboard's Enter a "done", not a "next": Android's moves the focus to the next field otherwise, SilverBullet's
+      // page title. A key typed in it (no cell's field took the focus) does nothing: the keeping ends, the keyboard goes
+      keeper.setAttribute("enterkeyhint", "done");
+      keeper.addEventListener("keydown", (event) => {
+        event.preventDefault();
+        this.letGoOfKeeper();
+      });
       doc.body.append(keeper);
       this.keeper = keeper;
     }
     this.keeper.focus({ preventScroll: true });
     clearTimeout(this.keeperTimer);
-    this.keeperTimer = setTimeout(() => {
-      if (doc.activeElement === this.keeper) this.keeper!.blur();
-    }, KEEP_MS);
+    this.keeperTimer = setTimeout(() => this.letGoOfKeeper(), KEEP_MS);
+  }
+
+  /** The keeping ended: its field lets the focus go where it has it (the keyboard goes) */
+  private letGoOfKeeper(): void {
+    clearTimeout(this.keeperTimer);
+    this.keeperTimer = undefined;
+    if (this.keeper && this.host.doc.activeElement === this.keeper) this.keeper.blur();
   }
 
   /** A cell's editor opened: its field's focus makes SilverBullet scroll to its cursor */

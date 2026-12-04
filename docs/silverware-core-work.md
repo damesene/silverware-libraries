@@ -33,6 +33,8 @@ where the work is, what to do next and what done means. **What** is built and
   `!` for a breaking change, no body, no co-author trailer.
 - **The branch stays green** after each step: it could be merged at any
   checkpoint.
+- **The suites run**: `test:ui:sb` and `test:ui`. `test:ui:sb:edge` is not run: the user's decision (2026-12-04): the edge suite left to CI, not run in this work (CI's
+  edge-tests.yml keeps running it); a step's text or an older entry naming it is read so.
 - **The UI tests are the oracle.** A commit that converts or moves code adds
   UI tests but changes none: a test that must change for it shows a change of
   behaviour, which is the user's decision. A part's unit tests written for
@@ -1192,7 +1194,7 @@ Estimates are rough; checkpoints correct them. About 6 to 8 months in all.
 
 Tests written against today's code, so they record today's behaviour and the
 rewrite is checked against it. The UI tests (about 660 scenarios, run against
-SilverBullet's release and edge) check behaviour as a user acts; what they
+SilverBullet's release and edge; the user's decision (2026-12-04): the edge suite left to CI, not run in this work) check behaviour as a user acts; what they
 miss is where this work reaches most (counted 2026-11-25): the plugins
 together (Silverware Table 0 of 22 spec files touch another plugin, Database
 2 of 5, Toolbar 2 of 8, Assets 3 of 7, Layout 5 of 15), Space Lua loaded
@@ -2475,7 +2477,8 @@ Editor 3). The rest of the plan leans on this step.
      passed; the new and changed scenarios `--repeat-each 10`: the docked toolbar's 10 passed (18:39 to 18:40), the
      file's menu's two 20 passed (18:41 to 18:43); `test:ui:sb` of silverware-core, cross-plugin, -database, -assets,
      -toolbar 500 passed, 30 skipped, none failed or flaky (18:46 to 19:23); `test:ui` whole 343 passed (18:46 to 18:53).
-  9. **The suites whole**: `test:ui:sb` and `test:ui:sb:edge` (3 workers), `test:ui` (6 workers); the rendering
+  9. **The suites whole**: `test:ui:sb` (3 workers), `test:ui` (6 workers) (`test:ui:sb:edge` no more: the user's
+     decision (2026-12-04): the edge suite left to CI, not run in this work); the rendering
      baselines hold or changed by a recorded decision; *Known* entries that passed taken off. Then checkpoint B.
 - **Decided by Claude, to confirm (2026-12-02)**, as the units were done:
   1. Where `applyLayers` goes (unit 1). Weighed: (a) kept in shared/layers.ts, no plugin calling it; (b) moved into
@@ -3066,7 +3069,7 @@ Editor 3). The rest of the plan leans on this step.
   nothing imports a removed module; no deprecated alias left without its
   removal decided; every CLAUDE.md read against the code (each section's
   files exist, nothing it names is gone); verify, the UI tests on the
-  release and edge, and the safety net (step S) green, no known bug marked
+  release (edge: the user's decision (2026-12-04): the edge suite left to CI, not run in this work), and the safety net (step S) green, no known bug marked
   (step K).
 
 ## Apart from this branch

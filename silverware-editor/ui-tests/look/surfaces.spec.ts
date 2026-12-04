@@ -6,7 +6,7 @@
 // Measurements fail; pixels are attached to the report (each block cropped on each surface, its share of pixels
 // differing from the page's), not compared yet.
 import type { Locator, Page } from "@playwright/test";
-import { cellField, expect, fieldReady, gridsDrawn, item, peekField, root, type Space, test } from "../helpers.ts";
+import { cellField, editorLoaded, expect, fieldReady, gridsDrawn, item, peekField, root, type Space, test } from "../helpers.ts";
 
 // The markdown: a paragraph whose text's start is each surface's origin, its blocks, a last line for the caret
 // Text drawn alike wherever it lies: glyphs on whole pixels (a surface's text at 271.3 px and the page's at 271 px drawn
@@ -440,14 +440,12 @@ async function compareSurfaces(page: Page, space: Space, other: SurfaceName): Pr
       await take({ name: "grid edited", target: cellField(page), shadow: true });
     }
   } else {
-    // A database's peek (Silverware Editor is loaded when the browser is idle: a peek opened before has a plain field,
-    // closed and opened again until its editor shows), or it edited, its caret on the last line
+    // A database's peek (Silverware Editor's CodeMirror, loaded when the browser is idle, waited for: a peek opened
+    // before has a plain field), or it edited, its caret on the last line
     await space.goTo("Db");
-    await expect(async () => {
-      if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-      await page.locator(".swd-list-name", { hasText: "Sample" }).click();
-      await expect(peekField(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 20_000 });
+    await editorLoaded(page);
+    await page.locator(".swd-list-name", { hasText: "Sample" }).click();
+    await expect(peekField(page).locator(".cm-content")).toBeVisible();
     await expect.poll(() => fieldReady(peekField(page))).toBe(true);
     if (other === "peek") {
       await take({ name: "peek", target: peekField(page), shadow: true });

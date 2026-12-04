@@ -30,8 +30,10 @@ describe("the field keeping the on-screen keyboard between two cells' fields", (
     expect(kept().getAttribute("enterkeyhint")).toBe("done");
   });
 
-  it("does nothing with a key typed in it and lets the focus go, the keeping ended", () => {
+  it("does nothing with Enter typed in it and lets the focus go, the keeping ended; another key keeps it", () => {
     const keeper = kept();
+    keeper.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(keeper);
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     keeper.dispatchEvent(enter);
     expect(enter.defaultPrevented).toBe(true);

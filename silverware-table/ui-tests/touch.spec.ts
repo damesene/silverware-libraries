@@ -55,7 +55,7 @@ test.describe("Touch", () => {
     expect(await page.evaluate(() => (window as unknown as { lost: number }).lost)).toBe(0);
   });
 
-  test("Enter in the field keeping the keyboard up between two cells' fields: a done key, nothing done, the focus let go of, not moved on to SilverBullet's page title", async ({ page }) => {
+  test("Enter in the field keeping the keyboard up between two cells' fields: a done key (Android's next went to SilverBullet's page title), nothing done, the focus let go of", async ({ page }) => {
     const first = cell(page, 1, 1);
     await tap(page, first);
     await tap(page, first);

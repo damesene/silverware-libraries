@@ -28,6 +28,7 @@
 // focus (its editor saved, the next cell's to open once the table is rendered
 // anew) hands the focus to a field of its own out of sight, which keeps the
 // keyboard up until the next one takes it, or KEEP_MS at most.
+import { composing } from "../../../shared/keys.ts";
 import { EDITOR_SELECTOR } from "../dom.ts";
 
 // How long after a cell's editor opens or the view resizes the cell is brought
@@ -110,9 +111,11 @@ export class TouchKeyboard {
       // In view (a field out of it may not keep the keyboard), unseen, untouched; 16px: iOS zooms to a smaller one
       keeper.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none;";
       // Its keyboard's Enter a "done", not a "next": Android's moves the focus to the next field otherwise, SilverBullet's
-      // page title. A key typed in it (no cell's field took the focus) does nothing: the keeping ends, the keyboard goes
+      // page title. Enter in it (no cell's field took the focus) does nothing: the keeping ends, the keyboard goes. Not
+      // any key: an Android keyboard tells nearly every letter as a key (229), which would drop the keyboard it keeps
       keeper.setAttribute("enterkeyhint", "done");
       keeper.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || composing(event)) return;
         event.preventDefault();
         this.letGoOfKeeper();
       });

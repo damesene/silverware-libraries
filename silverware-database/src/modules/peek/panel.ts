@@ -17,6 +17,7 @@
 import { overlays, type SidePanel } from "silverware-core";
 import { type EditorLook, type LinkOpening, type TextEditor } from "../../../../shared/editor.ts";
 import { el, openedHere } from "../../../../shared/elements.ts";
+import { composing } from "../../../../shared/keys.ts";
 import { byTouch } from "../../../../shared/pointer.ts";
 import type { Result } from "../../core/core.ts";
 import type { ItemOpening, ModuleHost, OpenedFrom } from "../../core/module.ts";
@@ -503,9 +504,22 @@ export class PeekPanel {
     this.look?.close();
     this.look = lookControls(this.host, element, item, (look, refocus) => void this.writeLook(shown, look, refocus));
     const name = el(doc, "input", { class: "swd-peek-name", attrs: { id: "swd-peek-name", "aria-label": "Name", value: item.name } });
-    name.addEventListener("change", () => void this.rename(shown, name));
+    // The name as last written or drawn: what Esc sets a name typed and not yet written back to, as a value's editor
+    // gives its Esc (views/editors.ts); unchanged, Esc closes the peek as before (the user's decision, 2026-12-04)
+    let settled = item.name;
+    const settle = (value: string) => void (settled = name.value = value);
+    name.addEventListener("change", () => {
+      settled = name.value;
+      void this.rename(shown, name, settle);
+    });
     name.addEventListener("keydown", (event) => {
       if (event.key === "Enter") name.blur();
+      else if (event.key === "Escape" && !event.defaultPrevented && !composing(event) && name.value !== settled) {
+        // (Its default prevented, the stack leaves it: the peek kept. Set by script, the value fires no change as the
+        // field is left, so nothing is renamed)
+        event.preventDefault();
+        name.value = settled;
+      }
     });
     // Its page in the editor, the panel closed first (the body is not edited in two places); a link where the page has an
     // address, so a middle click, Ctrl or Shift opens it in a tab of the browser's, the panel left as it is
@@ -780,18 +794,18 @@ export class PeekPanel {
     return row;
   }
 
-  private async rename(shown: Shown, field: HTMLInputElement): Promise<void> {
+  private async rename(shown: Shown, field: HTMLInputElement, settle: (name: string) => void): Promise<void> {
     const name = field.value.trim();
     // (Empty: the name as shown again. Any other written, the core telling the same name as it is now: one typed back while
     // a rename is written is never dropped)
     if (!name) {
-      field.value = shown.item.name;
+      settle(shown.item.name);
       return;
     }
     // (Against the item as drawn: the core writes the name on the item as it is now where its name is still as drawn)
     const result = await this.own(shown, (one) => ({ ...one, name }), (base) => this.host.core.rename(shown.database, base, name));
     // Refused (said to the user): the name as it is
-    if (isRefused(result) && this.shown === shown && field.isConnected) field.value = shown.latest.name;
+    if (isRefused(result) && this.shown === shown && field.isConnected) settle(shown.latest.name);
   }
 
   /**

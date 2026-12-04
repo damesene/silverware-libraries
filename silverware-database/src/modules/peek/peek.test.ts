@@ -335,6 +335,41 @@ describe("the peek", () => {
     expect((await named("Fix the login")).values.estimate).toBe(8);
   });
 
+  it("sets a name typed and not written back on Esc, the panel kept open, nothing renamed; the next Esc closes it", async () => {
+    const { q, peek, named } = await setup();
+    await peek("Fix login");
+    const name = q<HTMLInputElement>(".swd-peek-name");
+    name.focus();
+    name.value = "Fix the login";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(key(name, "Escape")).toBe(false);
+    await settle();
+    expect(document.querySelector(".swd-peek")).not.toBeNull();
+    expect(name.value).toBe("Fix login");
+    // (Left: nothing to write, the name as it was)
+    name.blur();
+    await settle();
+    expect(await named("Fix login")).toBeDefined();
+    expect(await named("Fix the login")).toBeUndefined();
+    key(q(".swd-peek-name"), "Escape");
+    await vi.waitFor(() => expect(document.querySelector(".swd-peek")).toBeNull(), { timeout: 5_000 });
+  });
+
+  it("sets a name back on Esc to the one last written, not the one it was drawn with", async () => {
+    const { q, peek, named } = await setup();
+    await peek("Fix login");
+    const name = q<HTMLInputElement>(".swd-peek-name");
+    name.focus();
+    name.value = "Fix the login";
+    name.dispatchEvent(new Event("change"));
+    await vi.waitFor(async () => expect(await named("Fix the login")).toBeDefined(), { timeout: 5_000 });
+    const field = q<HTMLInputElement>(".swd-peek-name");
+    field.value = "Fix it";
+    key(field, "Escape");
+    expect(field.value).toBe("Fix the login");
+    expect(document.querySelector(".swd-peek")).not.toBeNull();
+  });
+
   it("writes a value picked as the name is still written, the panel not drawn anew meanwhile (its editor open)", async () => {
     const { q, peek, named, told } = await setup();
     await peek("Fix login");

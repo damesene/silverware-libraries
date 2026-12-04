@@ -1197,6 +1197,28 @@ test("a shortcut of SilverBullet's pressed in the peek does nothing there and sa
   await expect(page.locator(".swd-peek")).toBeVisible();
 });
 
+test("Esc in the peek's name changed sets it back, the peek kept, nothing renamed; the next Esc closes the peek", async ({ page, space }) => {
+  await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS }, "Page");
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  const peek = page.locator(".swd-peek");
+  await expect(peek).toBeVisible();
+  const name = peek.locator(".swd-peek-name");
+  await name.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" now");
+  await expect(name).toHaveValue("Fix login now");
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveValue("Fix login");
+  await expect(peek).toBeVisible();
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(peek).toHaveCount(0);
+  // (Left with the name as it was: no rename written, the item's page where it was)
+  expect(await space.saved("Page/db-tasks/Fix login now")).toBeUndefined();
+  expect(await space.saved("Page/db-tasks/Fix login")).toBeDefined();
+  await expect(page.locator(".swd-list-name", { hasText: "Fix login" })).toHaveCount(1);
+});
+
 test("with Silverware Editor installed, an item's content is edited in its editor in the peek: a list continued on Enter, Esc closing the peek, written", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");

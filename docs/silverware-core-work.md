@@ -3025,6 +3025,24 @@ Editor 3). The rest of the plan leans on this step.
     the stack tells too twice, so their releases go with the core's.
 - **Checkpoint B**: one stack across plugins. Stop for the user. Reached (2026-12-04, unit 9): `test:ui:sb` and
   `test:ui` whole green; stopped for the user.
+- **The user's answers at checkpoint B (2026-12-04)**:
+  - Every decision "decided by Claude, to confirm (2026-12-02)" is confirmed: step 6's 1 to 19 and step 7's 1 to 42,
+    among them Tab closing every menu (14), the side panels over the whole window on a phone (30), a theme's rules
+    moved to `.swd-peek-scroll` (29, a breaking line in the database's changelog), the kept keys told in every overlay
+    (32, 33), a press on a companion closing no side panel (38), a grid cell's grip's menu left open (40, weighed
+    again in step 11) and the *Known* entries moved to steps 9, 10 and K (42).
+  - The texts drafted for the user (the library pages' sentences, the changelogs' lines) are accepted, written with
+    the release.
+  - **Releases**: once every step is done, every plugin is released at once, all of them, not one by one. The
+    commits are squashed before that release, at the user's word, not before; until then the history stays as it
+    is (commits failing `tsc` or `verify` alone and inexact subjects included).
+  - Assets' `ActionContext.sheetArea` and `AssetHost.sheetArea` kept until step 11 weighs the API; an opener for
+    Assets' `insertFiles` weighed in step 11.
+  - SilverBullet's "mq.getQueueStats" error goes into scripts/silverbullet-noise.ts.
+  - The retry loops of the UI tests (`toPass` while Silverware Editor's CodeMirror loads, the `waitForTimeout` pauses
+    in the helpers and Silverware Toolbar's `selectByTouch`) replaced before step 8.
+  - The stack's rules written as one decision table and the code made to follow it: in step 11.
+  - The phone check by hand (sb-local, `Test/Step 7`) by the user.
 
 ### 8. The registry of the plugins' APIs (1 week)
 

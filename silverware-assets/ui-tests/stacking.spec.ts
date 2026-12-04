@@ -2,7 +2,7 @@
 // side panel and a file enlarged opened from it, and (step 6's first task) Rename…, the insert dialog, the upload's
 // progress and the settings, each on top whole (what the document has at its middle and corners, not visibility
 // alone), Esc closing the top one alone.
-import { ASSETS_SETTINGS, cursorAfter, expect, insertDialog, ON_TOP, onTopAt, runCommand, test } from "./helpers.ts";
+import { ASSETS_SETTINGS, cursorAfter, editorLoaded, expect, gridsDrawn, insertDialog, ON_TOP, onTopAt, runCommand, test } from "./helpers.ts";
 
 // A pixel of PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -87,6 +87,37 @@ test("Rename… from a file's menu on top whole; Esc closes it alone, nothing wr
   await expect(dialog).toHaveCount(0);
   await expect(preview).toBeVisible();
   expect(await space.saved("Page")).toBe(text);
+});
+
+test("an image's … in a grid's cell edited, Silverware Layout's grip inside the image at its right edge: none of the … under the grip, a click on it opens the file's menu", async ({ page, space }) => {
+  // (Of the size a picture is drawn at by default, 240x160: the grip, centred on it, reached up over the "…")
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|A|240x160]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator(".swe-embed [data-swa-type='image']");
+  // (At its size before the pointer comes: the grip is placed as the pointer moves, not as the image settles)
+  await expect.poll(async () => {
+    const box = await image.boundingBox();
+    return box && [Math.round(box.width), Math.round(box.height)];
+  }).toEqual([240, 160]);
+  await image.hover();
+  await expect(page.locator(".swl-handle")).toBeVisible();
+  const more = image.locator(".swa-more");
+  await expect(more).toBeVisible();
+  // What the document has over the "…", at a grid of its points: never the grip
+  const hits = await more.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const points: [number, number][] = [];
+    for (const fy of [0.1, 0.5, 0.9]) for (const fx of [0.1, 0.5, 0.9]) points.push([rect.left + rect.width * fx, rect.top + rect.height * fy]);
+    return points.filter(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".swl-handle")).length;
+  });
+  expect(hits).toBe(0);
+  await more.click();
+  await expect(page.locator(".swa-popup")).toBeVisible();
+  await expect(page.locator(".swl-popup")).toHaveCount(0);
 });
 
 test("the insert dialog of a file pasted, then the upload's progress, each on top whole; the dialog's Esc closes it alone, nothing written", async ({ page, space }) => {

@@ -15,6 +15,7 @@ import { ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT } from "../../../shared/glyphs.ts
 import type { LayoutAlign, LayoutMenuEntry } from "../../../shared/layout.ts";
 import { type MenuEntry, menuItem, menuSections, menuSegmented } from "../../../shared/menu.ts";
 import { composedTarget, deepElementFromPoint, inShadow } from "../../../shared/shadow.ts";
+import { longestFree, widgetControlBoxes } from "../../../shared/widgetcontrols.ts";
 import { ALIGN_NAMES, ALIGNS, type Guide } from "../model/settings.ts";
 import { draggedAtLeft, offsetAtLeft, draggedRoomWidth, draggedWidth, type LayoutAnchor, MIN_ROOM_WIDTH, MIN_WIDGET_WIDTH, PANE_GUTTER, roomTargets, type SnapTarget, snapped, snapTargets, type WidgetWidth, widestAtLeft, widestWidth, widthName } from "../core/widgetwidth.ts";
 import { edgesFrom, type GuideEdges, GuideLines } from "./guidelines.ts";
@@ -26,6 +27,13 @@ const RESIZING = "data-swl-resizing";
 // The bar's height at most and at least (px): centred on the part of the widget in view, so a tall table's is in view
 const BAR_MAX = 120;
 const BAR_MIN = 24;
+// How far a finger's target reaches past the bar on a touch screen (px): the style page's `.swl-handle-bar::before`,
+// `inset: -6px -12px` under `(any-pointer: coarse)`: what a widget's own controls are kept clear of there
+const FINGER = { x: 12, y: 6 } as const;
+// And how far above and below them the bar stays anywhere (px)
+const CONTROL_GAP = 2;
+// The least part of a widget its own controls leave for the bar to be placed in it alone (px)
+const BAR_FREE_MIN = 16;
 // How long the pointer may be off the widget and the handle before the handle goes (ms): the way from one to the other
 const LEAVE_MS = 400;
 // How far right of a widget's edge the pointer shows its handle (px): where the bar is. A widget showing a document of
@@ -268,10 +276,7 @@ export class WidthHandle<W> {
     const seen = this.host.seen(this.widget!) ?? rect;
     const top = Math.max(seen.top, view.top);
     const bottom = Math.max(top, Math.min(seen.bottom, view.bottom));
-    const height = Math.min(BAR_MAX, Math.max(BAR_MIN, bottom - top));
     this.middle = { x: rect.left + rect.width / 2, y: top + Math.min((bottom - top) / 2, 20) };
-    // (Held in the view: a sliver of a widget in view gets the least bar, not out over the top bar)
-    const at = Math.min(Math.max(top + (bottom - top - height) / 2, view.top), view.bottom - height);
     // (Beside its right edge; a widget at the end grows to the left: beside its left edge, the bar's width before it. In
     // a room, a grid's cell, within the widget at that edge: beside it, it stood on the grip between the grid's columns,
     // alike, neither told from the other: docs/silverware-layout-room-handles.md)
@@ -279,6 +284,25 @@ export class WidthHandle<W> {
     const inside = this.roomOf() !== undefined;
     const end = this.anchorOf() === "end";
     const left = inside ? (end ? rect.left + 4 : rect.right - 4 - bar) : end ? rect.left - 6 - bar : rect.right + 6;
+    // Clear of the widget's own controls laid over it in the bar's column (a file's "…" at its top right, the bar inside
+    // it in a cell), on a touch screen with a finger's room round each as the bar's target has: the longest part of the
+    // span they leave, the bar no taller than it; where too little is left (a short widget), the span as before
+    const finger = this.doc.defaultView?.matchMedia?.("(any-pointer: coarse)").matches ? FINGER : { x: 0, y: 0 };
+    const free = longestFree(
+      top,
+      bottom,
+      widgetControlBoxes(element, (control) => {
+        const owner = this.widgetAt(control);
+        return !!owner && this.host.element(owner) === element;
+      })
+        .filter((box) => box.right > left - finger.x && box.left < left + bar + finger.x)
+        .map((box) => ({ from: box.top - finger.y - CONTROL_GAP, to: box.bottom + finger.y + CONTROL_GAP })),
+      BAR_FREE_MIN,
+    );
+    const cleared = free.from !== top || free.to !== bottom;
+    const height = Math.min(BAR_MAX, cleared ? free.to - free.from : Math.max(BAR_MIN, bottom - top));
+    // (Held in the view: a sliver of a widget in view gets the least bar, not out over the top bar)
+    const at = Math.min(Math.max(free.from + (free.to - free.from - height) / 2, view.top), view.bottom - height);
     // Not over a panel of the host's lying over the page (its space tree): hidden while it would be, its widget kept, so
     // it comes back as the panel goes (not while it is dragged: it ends as it is let go); its menu closed with it
     if (!this.drag && ((view.left !== undefined && left < view.left) || (view.right !== undefined && left + bar > view.right))) {

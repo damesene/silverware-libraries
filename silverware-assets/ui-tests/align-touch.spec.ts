@@ -1,6 +1,6 @@
 // A file aligned on a phone (the "touch" project, against SilverBullet): the pane too narrow for Silverware Layout to
 // lay widths out, the bar beside a file is for its menu alone.
-import { expect, PIXEL_PNG, test } from "./helpers.ts";
+import { editorLoaded, expect, gridsDrawn, PIXEL_PNG, test } from "./helpers.ts";
 
 test("on a phone a tap on a file shows its bar for its menu alone: aligned right from it, no width to drag or take off", async ({ page, space }) => {
   await space.open({ Page: `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n` }, "Page", { "a.png": PIXEL_PNG });
@@ -56,4 +56,32 @@ test("on a phone a file's bar's menu closed by Esc writes nothing and leaves the
   // (Nothing written, so no widget drawn anew to take the focus: the menu itself left it at nothing)
   await expect(content).not.toBeFocused();
   expect(await space.saved("Page")).toBe(text);
+});
+
+test("on a phone an image's … in a grid's cell edited opens the file's menu at a tap, the bar for the menu beside it kept clear of it and still opening its own", async ({ page, space }) => {
+  // (Of the size a picture is drawn at by default, 240x160: the bar, centred on it inside its right edge, met the "…")
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|Photo|240x160]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").tap();
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator(".swe-embed [data-swa-type='image']");
+  await expect(image).toBeVisible();
+  // (A finger on it shows its bar, as on a file in the page)
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  const bar = page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar");
+  await expect(bar).toBeVisible();
+  // A tap at the "…"'s middle: the file's menu, not the bar's
+  const more = (await image.locator(".swa-more").boundingBox())!;
+  await page.touchscreen.tap(more.x + more.width / 2, more.y + more.height / 2);
+  await expect(page.locator(".swa-popup")).toBeVisible();
+  await expect(page.locator(".swl-popup")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".swa-popup")).toHaveCount(0);
+  // The bar still a finger's: a tap on it opens its own menu
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  await bar.tap();
+  await expect(page.locator(".swl-popup")).toBeVisible();
+  await expect(page.locator(".swa-popup")).toHaveCount(0);
 });

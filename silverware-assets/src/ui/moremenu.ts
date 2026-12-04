@@ -6,6 +6,7 @@
 import { el } from "../../../shared/elements.ts";
 import { TRASH } from "../../../shared/glyphs.ts";
 import { type MenuEntry, menuItem, menuSections, menuSegmented } from "../../../shared/menu.ts";
+import { markWidgetControl } from "../../../shared/widgetcontrols.ts";
 import { type MenuOptions, overlays } from "silverware-core";
 
 // The menu's classes: Silverware Assets'
@@ -57,6 +58,8 @@ export const opensMoreMenu = (doc: Document, trigger: HTMLElement, menu: () => M
 /** The "…" button on an asset's frame, its menu made as it is pressed; gone as `signal` aborts */
 export function addMoreButton(doc: Document, frame: HTMLElement, menu: () => MoreMenu, signal: AbortSignal): HTMLButtonElement {
   const button = el(doc, "button", { class: "swa-more", title: "Show as…", text: "…" });
+  // (A control laid over the file: what another plugin lays over it, Silverware Layout's handle, keeps clear of it)
+  markWidgetControl(button, true);
   opensMoreMenu(doc, button, menu, signal);
   signal.addEventListener("abort", () => button.remove());
   frame.append(button);

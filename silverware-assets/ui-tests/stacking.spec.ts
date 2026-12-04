@@ -55,6 +55,24 @@ test("a shortcut of SilverBullet's pressed in the side panel and in the file enl
   }
 });
 
+for (const [label, frame] of [["Open in side panel", ".swa-side-panel"], ["Open enlarged", ".swa-enlarged"]] as const) {
+  test(`a shortcut of SilverBullet's pressed after a press on the file (${label}): the focus kept there, the shortcut does nothing, said once`, async ({ page, space }) => {
+    await space.open({ Page: `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\nAfter\n` }, "Page", { "a.png": PNG });
+    const preview = page.locator("#sb-main [data-swa-type='image'][data-swa-view='preview']");
+    await preview.hover();
+    await preview.locator(".swa-more").click();
+    await page.locator(".swa-popup .swa-menu-item", { hasText: label }).click();
+    // A press on the file itself, which takes no focus: the focus stays in what shows it, not on the page's body
+    await page.locator(`${frame} .swa-panel-body img`).click();
+    await expect.poll(() => page.evaluate((selector) => !!document.activeElement?.closest(selector), frame)).toBe(true);
+    await page.keyboard.press("Control+k");
+    await expect(page.locator(".sb-notifications").getByText("Navigate: Page Picker doesn't work here")).toHaveCount(1);
+    await expect(page.locator(".sb-modal-box")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(frame)).toHaveCount(0);
+  });
+}
+
 test("Rename… from a file's menu on top whole; Esc closes it alone, nothing written", async ({ page, space }) => {
   const text = `# Page\n\n![[${space.folder}/a.png|A||{ view: preview }]]\n\nAfter\n`;
   await space.open({ Page: text }, "Page", { "a.png": PNG });

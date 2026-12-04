@@ -71,7 +71,9 @@ export const enlarged: AssetAction = {
   fits: shows,
   run: (context) =>
     show("enlarged", context, (body, close, closed) => {
-      const box = el(document, "div", { class: "swa-enlarged-box", attrs: { role: "dialog", "aria-modal": "true", "aria-label": assetName(context.asset) } }, head(context, close), body);
+      // (Focusable as a dialog's box of Silverware Core's: a press on the file, which takes no focus, leaves the focus in
+      // it, not on the page's body, where the stack keeps its keys from SilverBullet)
+      const box = el(document, "div", { class: "swa-enlarged-box", attrs: { role: "dialog", "aria-modal": "true", "aria-label": assetName(context.asset), tabindex: "-1" } }, head(context, close), body);
       const root = el(document, "div", { class: "swa-enlarged" }, box);
       // A click beside the box (on the dimmed page) closes it: the backdrop is its own, no press beside the stack sees
       root.addEventListener("click", (event) => {

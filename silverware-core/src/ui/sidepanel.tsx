@@ -145,8 +145,10 @@ export function openSidePanel(doc: Document, options: SidePanelOptions): SidePan
   };
   const mounted = mount(
     doc,
-    // (`role` as Silverware Assets' panel has it: JSX's types allow an aside fewer roles than the browser does)
-    <aside ref={(element) => void (root = element)} class={base} {...({ role: "dialog" } as object)} aria-label={options.label} aria-labelledby={options.labelledBy}>
+    // (`role` as Silverware Assets' panel has it: JSX's types allow an aside fewer roles than the browser does. Focusable
+    // as a dialog's box is: a press on what in it takes no focus (a picture, its text) leaves the focus in it, not on the
+    // page's body, where the stack keeps its keys from the host)
+    <aside ref={(element) => void (root = element)} class={base} {...({ role: "dialog" } as object)} aria-label={options.label} aria-labelledby={options.labelledBy} tabIndex={-1}>
       <div
         class={`${base}-resize`}
         title="Drag to set the panel's width (a double click: its default)"

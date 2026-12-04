@@ -1344,6 +1344,8 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
   border-left: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
   box-shadow: -6px 0 24px rgba(0, 0, 0, 0.18);
   font-family: var(--ui-font, system-ui, sans-serif);
+  /* (Focused by a press in it on what takes no focus, as a dialog's box: no ring) */
+  outline: none;
 }
 /* Its left edge dragged to set its width: a zone to hit over its height, the cursor saying what it does, nothing drawn
    but a line in the accent's color while pointed at or focused */
@@ -1404,6 +1406,8 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
   border-radius: 8px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  /* (Focused by a press on the file, as a dialog's box: no ring) */
+  outline: none;
 }
 .swa-panel-head {
   display: flex;

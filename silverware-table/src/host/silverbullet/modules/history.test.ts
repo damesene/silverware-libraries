@@ -27,19 +27,22 @@ describe("History markers", () => {
 
   // The edit then inserts right after the table, where the cursor would be
   it.each([
-    ["text above it: the cursor goes before the table", "Intro\n\n"],
-    ["at the page's start: the cursor goes after the row added", ""],
-  ])("keeps the editor's cursor out of the table when a row is added at its end (the last row empty), %s", async (_, above) => {
+    ["text above it: the cursor goes before the table", "Intro\n\n", "\n| A |"],
+    ["at the page's start: the cursor goes after the row added", "", "\nEnd"],
+  ])("keeps the editor's cursor out of the table when a row is added at its end (the last row empty), %s", async (_, above, place) => {
     await setup(`${above}| A |\n|---|\n| 1 |\n| |\n\nEnd.\n`, {}, editor);
+    // (At the page's start, as the case before may have left it elsewhere)
+    cursor = 0;
     following();
     cell(2, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
     pointInsert({ key: tableKey(), axis: "row", at: 3, beside: { after: 2 } });
     document.querySelector<HTMLElement>(".swt-insert")!.click();
     await flush();
     await controller.scan();
-    // (The cursor moved past the row once the write is done, which a loaded run finishes after the text is written)
+    // (The cursor at its place once the write is done, which a loaded run finishes after the text is written)
     await vi.waitFor(() => {
       expect(text).toBe(`${above}| A |\n|---|\n| 1 |\n| |\n| |\n\nEnd.\n`);
+      expect(cursor).toBe(text.indexOf(place));
       expect(outsideTables()).toBe(true);
     }, { timeout: 5_000 });
   });

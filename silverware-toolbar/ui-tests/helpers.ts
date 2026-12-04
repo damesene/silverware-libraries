@@ -24,9 +24,9 @@ import { OWN_MARKER } from "../src/config.ts";
 import type { Favorites } from "../src/core/favorites.ts";
 import { SETTINGS_VERSION } from "../src/migrations/index.ts";
 
-import { boxOf, expectNoPageErrorsYet, ON_TOP, onTopAt, pageErrors, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onTopAt, pageErrors, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua };
 
 export { expect };
 
@@ -120,6 +120,15 @@ export const test = base.extend<{ favorites: Favorites | null }>({
     }
   },
 });
+
+/**
+ * A file a test put into its worker's space (an upload, by its path in the space) taken away again: the space is the
+ * worker's for the whole run, and a file left there is found by the next test uploading one of that name (another name
+ * given then, `photo-1.png`)
+ */
+export async function removeFromSpace(path: string): Promise<void> {
+  await rm(join(server().space, path), { force: true });
+}
 
 /** Waits for the page's editor: in SilverBullet its client and widgets too */
 export async function ready(page: Page): Promise<void> {

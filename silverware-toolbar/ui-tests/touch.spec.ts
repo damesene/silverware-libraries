@@ -1,7 +1,7 @@
 // The toolbar on a phone (the "touch" project: a Pixel 7): text selected by touch docks it at the bottom, over the keyboard
 import type { Page } from "@playwright/test";
 import { runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
-import { addGesture, bar, barButton, caret, expect, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
+import { addGesture, bar, barButton, caret, editorLoaded, expect, gestureButton, lineBox, onSilverBullet, popup, ready, select, selected, test, text } from "./helpers.ts";
 
 /**
  * A finger moved from one point to another, held there and lifted, as Chrome gets it (Playwright's touchscreen only
@@ -51,10 +51,29 @@ async function selectByTouch(page: Page, needle: string): Promise<void> {
   // as that changes, a moment after the tap; selected before, the selection was lost to that caret. (No test comes
   // here with a caret in that line already, which would pass this at once.)
   await expect.poll(() => page.evaluate(caretAt, at)).toBe(true);
-  await select(page, needle);
-  // Told once settled (SETTLE_MS after the keys): the docked toolbar, shown already while writing, is drawn anew
-  // then, which would end a gesture begun on it before
-  await page.waitForTimeout(250);
+  // The toolbar is told the selection once it settles (SETTLE_MS after it is made) and draws its bar anew then (the
+  // docked bar, shown already while writing, its lines replaced), which would end a gesture begun on it before: that
+  // drawing waited for. Watched from the selection on, in the task that makes it (a drawing for the tap's caret, still
+  // to come, reads the selection then and draws nothing; one before it is not counted)
+  await ready(page);
+  await page.evaluate((needle) => {
+    type View = { state: { doc: { toString(): string } }; focus(): void; dispatch(spec: unknown): void };
+    const w = window as unknown as { playgroundView?: View; client?: { editorView: View }; swbTestDrawn?: boolean };
+    const view = w.playgroundView ?? w.client!.editorView;
+    const from = view.state.doc.toString().indexOf(needle);
+    if (from < 0) throw new Error(`not in the page: ${needle}`);
+    w.swbTestDrawn = false;
+    const drawn = new MutationObserver((records) => {
+      const bar = (node: Node) => node instanceof Element && node.classList.contains("swb-bar");
+      if (!records.some((record) => bar(record.target) || [...record.addedNodes].some(bar))) return;
+      w.swbTestDrawn = true;
+      drawn.disconnect();
+    });
+    drawn.observe(document.body, { childList: true, subtree: true });
+    view.focus();
+    view.dispatch({ selection: { anchor: from, head: from + needle.length } });
+  }, needle);
+  await page.waitForFunction(() => (window as unknown as { swbTestDrawn?: boolean }).swbTestDrawn === true);
 }
 
 test.describe("The toolbar's defaults on a phone", () => {
@@ -541,11 +560,9 @@ test.describe("A grid's cell by finger", () => {
       const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
     }, GRID);
-    await expect(async () => {
-      if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-      await page.locator("#sb-main .swl-grid-cell").first().tap({ timeout: 1000 });
-      await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
+    await editorLoaded(page);
+    await page.locator("#sb-main .swl-grid-cell").first().tap();
+    await expect(cellEditor(page).locator(".cm-content")).toBeVisible();
     await page.keyboard.press("Control+Home");
     await page.keyboard.press("Shift+End");
     await barButton(page, "actions.more").tap();

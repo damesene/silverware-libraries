@@ -2,7 +2,7 @@
 // against SilverBullet alone (the test spaces have every plugin). Its selection read in the editor's shadow root, its
 // actions written there, the popup's search focused not leaving the cell.
 import type { Page } from "@playwright/test";
-import { bar, barButton, expect, onSilverBullet, popup, test, text } from "./helpers.ts";
+import { bar, barButton, editorLoaded, expect, onSilverBullet, popup, removeFromSpace, test, text } from "./helpers.ts";
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
@@ -23,12 +23,10 @@ test("over a grid's cell edited in Silverware Editor's editor: a selection there
     const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
   }, GRID);
-  // (Drawn once SilverBullet's custom syntax is active; the editor loaded once the browser is idle)
-  await expect(async () => {
-    if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-    await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the cell's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(cellEditor(page).locator(".cm-content")).toBeVisible();
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("Shift+End");
   await barButton(page, "formats.bold").click();
@@ -59,11 +57,9 @@ test("other plugins' actions in a grid's cell: Upload file puts the file into th
     const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
   }, GRID);
-  await expect(async () => {
-    if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-    await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(cellEditor(page).locator(".cm-content")).toBeVisible();
   await page.keyboard.press("Control+End");
   // The grid's actions off in a cell (a cell holds no grid)
   await page.keyboard.press("Control+Shift+Q");
@@ -80,15 +76,20 @@ test("other plugins' actions in a grid's cell: Upload file puts the file into th
   await dialog.getByRole("button", { name: "Browse…" }).click();
   await (await chooser).setFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
   const path = await dialog.locator(".swa-insert-path").inputValue();
-  await dialog.getByRole("button", { name: "Insert" }).click();
-  await expect.poll(() => cellText(page)).toContain(`![[${path}`);
-  // (Written into the cell once it is left, not elsewhere in the page)
-  await page.keyboard.press("Escape");
-  await expect.poll(async () => {
-    const written = await text(page);
-    const cell = written.slice(written.indexOf("<cell>"), written.indexOf("</cell>"));
-    return cell.includes("Left text") && cell.includes(`![[${path}`);
-  }).toBe(true);
+  try {
+    await dialog.getByRole("button", { name: "Insert" }).click();
+    await expect.poll(() => cellText(page)).toContain(`![[${path}`);
+    // (Written into the cell once it is left, not elsewhere in the page)
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => {
+      const written = await text(page);
+      const cell = written.slice(written.indexOf("<cell>"), written.indexOf("</cell>"));
+      return cell.includes("Left text") && cell.includes(`![[${path}`);
+    }).toBe(true);
+  } finally {
+    // (The file uploaded taken away: the next test uploading photo.png in this worker's space finds none)
+    await removeFromSpace(path);
+  }
 });
 
 for (const picked of ["by Enter", "by a press"]) {
@@ -98,11 +99,9 @@ for (const picked of ["by Enter", "by a press"]) {
       const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
     }, GRID);
-    await expect(async () => {
-      if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-      await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-      await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
+    await editorLoaded(page);
+    await page.locator("#sb-main .swl-grid-cell").first().click();
+    await expect(cellEditor(page).locator(".cm-content")).toBeVisible();
     await page.keyboard.press("Control+Home");
     await page.keyboard.press("Shift+End");
     // The palette opened from the cell by the keyboard alone (its own key is kept from a cell: the toolbar's command of
@@ -141,11 +140,9 @@ test("over a grid's cell: … pressed on the bar, Open Command Palette pressed i
     const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: grid } });
   }, GRID);
-  await expect(async () => {
-    if (await cellEditor(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-    await expect(cellEditor(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(cellEditor(page).locator(".cm-content")).toBeVisible();
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("Shift+End");
   // Every step by a press, as a person does it: the bar's …, the popup's Open Command Palette, the palette's command

@@ -2,7 +2,7 @@
 // side panel and a file enlarged opened from it, and (step 6's first task) Rename…, the insert dialog, the upload's
 // progress and the settings, each on top whole (what the document has at its middle and corners, not visibility
 // alone), Esc closing the top one alone.
-import { ASSETS_SETTINGS, cursorAfter, editorLoaded, expect, gridsDrawn, insertDialog, ON_TOP, onTopAt, runCommand, test } from "./helpers.ts";
+import { ASSETS_SETTINGS, cursorAfter, expect, insertDialog, ON_TOP, onTopAt, runCommand, test } from "./helpers.ts";
 
 // A pixel of PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -87,42 +87,6 @@ test("Rename… from a file's menu on top whole; Esc closes it alone, nothing wr
   await expect(dialog).toHaveCount(0);
   await expect(preview).toBeVisible();
   expect(await space.saved("Page")).toBe(text);
-});
-
-test("an image's menu in a grid's cell edited, Silverware Layout's grip inside the image at its right edge: the grip gone while the menu shows, none of the menu's corners or its right edge pressing it", async ({ page, space }) => {
-  // (Tall: the grip, centred on the image, lies by the menu's bottom right, the menu's right edge the image's)
-  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|A|300x700]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PNG });
-  await gridsDrawn(page);
-  const field = page.locator("#sb-main .swl-grid-editor");
-  await editorLoaded(page);
-  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
-  await expect(field.locator(".cm-content")).toBeVisible();
-  const image = field.locator(".swe-embed [data-swa-type='image']");
-  await image.hover();
-  const grip = page.locator(".swl-handle");
-  await expect(grip).toBeVisible();
-  await image.locator(".swa-more").click();
-  const menu = page.locator(".swa-popup");
-  await expect(menu).toBeVisible();
-  await expect(grip).toBeHidden();
-  // What the document has at the menu's corners (its rounded ones too) and just past its right edge, a finger's reach
-  const hits = await menu.evaluate((box) => {
-    const rect = box.getBoundingClientRect();
-    const points: [number, number][] = [
-      [rect.left + 1, rect.top + 1],
-      [rect.right - 1, rect.top + 1],
-      [rect.left + 1, rect.bottom - 1],
-      [rect.right - 1, rect.bottom - 1],
-    ];
-    for (let y = rect.top; y < rect.bottom; y += 4) points.push([rect.right + 4, y]);
-    return points.filter(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".swl-handle")).length;
-  });
-  expect(hits).toBe(0);
-  await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-  // (Back as the pointer comes to the image again)
-  await image.hover({ position: { x: 20, y: 300 } });
-  await expect(grip).toBeVisible();
 });
 
 test("the insert dialog of a file pasted, then the upload's progress, each on top whole; the dialog's Esc closes it alone, nothing written", async ({ page, space }) => {

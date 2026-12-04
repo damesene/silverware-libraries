@@ -141,6 +141,12 @@ export class WidthHandle<W> {
       if (e.timeStamp - this.tappedTwice > DOUBLE_TAP_MS * 2 && this.resizable()) this.takeOff();
     });
     this.bar.addEventListener("keydown", (e) => this.key(e));
+    // An overlay opened from within the widget (a file's menu from its "…") lies over it: the handle stands back while it
+    // shows. Laid at the widget's edge, inside it in a grid's cell, it met the menu's edge there: the menu over it, but
+    // its rounded corner and a finger's room beside the bar pressed the bar (step 8's check by hand, item A)
+    overlays.top.subscribe(() => {
+      if (this.widget && !this.box.hidden && this.overlaidFrom(this.widget)) this.hide();
+    });
     doc.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.drag) {
         e.preventDefault();
@@ -179,11 +185,18 @@ export class WidthHandle<W> {
    * alone) one the bar fits beside within the window
    */
   private shown(widget: W | undefined): W | undefined {
-    if (!widget || this.host.enabled()) return widget;
+    if (!widget || this.overlaidFrom(widget)) return undefined;
+    if (this.host.enabled()) return widget;
     const rect = this.host.element(widget).getBoundingClientRect();
     const room = (this.box.offsetWidth || 12) + 6;
     const width = this.doc.documentElement.clientWidth;
     return (this.anchorOf(widget) === "end" ? rect.left - room >= 0 : rect.right + room <= width) ? widget : undefined;
+  }
+
+  /** Whether the top overlay was opened from within the widget, through overlays opened from overlays: one over it */
+  private overlaidFrom(widget: W): boolean {
+    const top = overlays.top.peek();
+    return !!top && !this.box.contains(top.element) && overlays.openedFrom(top.element, this.host.element(widget));
   }
 
   /** The widget a node is in whose handle shows: the innermost (a preview in a grid: its own, its menu's grip) */

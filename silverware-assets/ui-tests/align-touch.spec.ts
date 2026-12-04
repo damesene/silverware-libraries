@@ -1,6 +1,6 @@
 // A file aligned on a phone (the "touch" project, against SilverBullet): the pane too narrow for Silverware Layout to
 // lay widths out, the bar beside a file is for its menu alone.
-import { expect, PIXEL_PNG, test } from "./helpers.ts";
+import { editorLoaded, expect, gridsDrawn, PIXEL_PNG, test } from "./helpers.ts";
 
 test("on a phone a tap on a file shows its bar for its menu alone: aligned right from it, no width to drag or take off", async ({ page, space }) => {
   await space.open({ Page: `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n` }, "Page", { "a.png": PIXEL_PNG });
@@ -56,4 +56,23 @@ test("on a phone a file's bar's menu closed by Esc writes nothing and leaves the
   // (Nothing written, so no widget drawn anew to take the focus: the menu itself left it at nothing)
   await expect(content).not.toBeFocused();
   expect(await space.saved("Page")).toBe(text);
+});
+
+test("on a phone a file's menu opened from its … in a grid's cell edited: the bar for the file's menu, inside it at its right edge, gone while it shows", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|Photo|200x700]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").tap();
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator(".swe-embed [data-swa-type='image']");
+  await expect(image).toBeVisible();
+  // (A finger on it shows its bar, as on a file in the page)
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  const bar = page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar");
+  await expect(bar).toBeVisible();
+  await image.locator(".swa-more").tap();
+  await expect(page.locator(".swa-popup")).toBeVisible();
+  // (Gone, so no tap at the menu's edge lands on it, nor the room beside it a finger's target takes)
+  await expect(bar).toBeHidden();
 });

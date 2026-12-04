@@ -10,10 +10,10 @@ import { dirname, join } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
-import { boxOf, commandDefined, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, commandDefined, editorLoaded, gridsDrawn, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, expect, reloadSpaceLua };
+export { boxOf, editorLoaded, expect, gridsDrawn, reloadSpaceLua };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -94,27 +94,6 @@ export const test = base.extend<{ space: Space }>({
     else await writeFile(configPath, configBefore);
   },
 });
-
-/**
- * A grid drawn: SilverBullet's custom syntax becomes active a moment after the page loads, a grid drawn before it gone
- * again; the page loaded again until the grid stays (as Silverware Layout's tests do)
- */
-export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  const grids = page.locator("#sb-main .swl-grid:not(.swl-grid-shown)");
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await expect(grids).toHaveCount(count, { timeout: 5000 });
-      // (Still there a moment later: SilverBullet may draw the page anew once more as it loads its scripts)
-      await page.waitForTimeout(700);
-      await expect(grids).toHaveCount(count, { timeout: 1000 });
-      return;
-    } catch {
-      await page.reload();
-      await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-    }
-  }
-  await expect(grids).toHaveCount(count);
-}
 
 /** A grid's cell's field as it is edited (Silverware Editor's editor, its element marked by the grid) */
 export const cellField = (page: Page): Locator => page.locator("#sb-main .swl-grid-editor");

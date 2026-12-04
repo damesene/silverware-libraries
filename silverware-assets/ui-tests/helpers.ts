@@ -8,12 +8,12 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { appendToPage, editorLoaded, expect, ON_TOP, onTopAt, reloadSpaceLua };
+export { appendToPage, editorLoaded, expect, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -123,27 +123,6 @@ export async function runCommand(page: Page, name: string): Promise<void> {
 
 /** A PNG of one pixel: an image of the space, drawn as large as its embed says */
 export const PIXEL_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-
-/**
- * Waits until the page shows a grid drawn (`count` of them): SilverBullet's custom syntax is active once the page is
- * loaded again after it is first defined, so a page shown before that has its grid as text: loaded again then
- */
-export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 5000 });
-      // (Still there a moment later: SilverBullet may draw the page anew once more as it loads its scripts, a grid
-      // drawn before its custom syntax is active gone again)
-      await page.waitForTimeout(700);
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 1000 });
-      return;
-    } catch {
-      await page.reload();
-      await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-    }
-  }
-  await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count);
-}
 
 /**
  * Where Silverware Assets keeps a file's preview of a kind (`name`: the file's name and the kind's extension,

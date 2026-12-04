@@ -10,10 +10,10 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 
-import { boxOf, commandDefined, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, commandDefined, editorLoaded, expectNoPageErrorsYet, gatherPageErrors, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua, runSilverBulletCommand };
 
 /**
  * A widget's width as SilverBullet draws it at the text's width, checked against the text's line: SilverBullet's
@@ -140,27 +140,6 @@ export async function waitForIndexedLayout(page: Page, name: string): Promise<vo
 
 /** A PNG of one pixel: an image of the space, drawn as large as its embed says */
 export const PIXEL_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-
-/**
- * Waits until the page shows a grid drawn (`count` of them): SilverBullet's custom syntax is active once the page is
- * loaded again after it is first defined, so a page shown before that has its grid as text: loaded again then
- */
-export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 5000 });
-      // (Still there a moment later: SilverBullet may draw the page anew once more as it loads its scripts, a grid
-      // drawn before its custom syntax is active gone again)
-      await page.waitForTimeout(700);
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 1000 });
-      return;
-    } catch {
-      await page.reload();
-      await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-    }
-  }
-  await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count);
-}
 
 /** Where SilverBullet's cursor is (an offset of the page's text) */
 export function cursorAt(page: Page): Promise<number> {

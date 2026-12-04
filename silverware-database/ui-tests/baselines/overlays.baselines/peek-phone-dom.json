@@ -1,5 +1,5 @@
 [
-  "aside.swd-peek [aria-labelledby=\"swd-peek-name\" data-silverware-over-window=\"\" data-silverware-side-panel=\"\" role=\"dialog\" style=\"--editor-column,bottom,color:rgb(31, 35, 48),font-family,font-size,height,line-height,max-width,right,top,width\"]",
+  "aside.swd-peek [aria-labelledby=\"swd-peek-name\" data-silverware-over-window=\"\" data-silverware-side-panel=\"\" role=\"dialog\" style=\"--editor-column,bottom,color:rgb(31, 35, 48),font-family,font-size,height,line-height,max-width,right,top,width\" tabindex=\"-1\"]",
   "  div.swd-peek-resize [aria-label=\"The panel's width\" aria-orientation=\"vertical\" role=\"separator\" tabindex=\"0\" title=\"Drag to set the panel's width (a double click: its default)\"]",
   "  div.swd-peek-scroll [data-item=\"#1\" style=\"scroll-padding-top\" tabindex=\"-1\"]",
   "    div.swd-peek-top",

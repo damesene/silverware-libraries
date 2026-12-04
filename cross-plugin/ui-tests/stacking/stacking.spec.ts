@@ -2,7 +2,7 @@
 // the document has at its middle and corners, not visibility alone), Esc closing the top one alone, the focus back in
 // the one under it. What each does for itself is tested in its plugin's ui-tests; here only how they stack.
 import type { Locator, Page } from "@playwright/test";
-import { chooseIn, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, root, runSilverBulletCommand, type Space, test } from "../helpers.ts";
+import { chooseIn, editorLoaded, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, root, runSilverBulletCommand, type Space, test } from "../helpers.ts";
 
 // A pixel of PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -84,12 +84,10 @@ async function toolbarInPeek(page: Page, space: Space) {
   await space.open({ Page: BLOCK("list"), ...TASKS("    status: { type: select, label: Status, options: [Todo, Done] }", item) }, "Page");
   const peek = page.locator(".swd-peek");
   const body = peek.locator(".swd-peek-body");
-  // (The editor is loaded once SilverBullet has started, when the browser is idle: a peek opened before has a plain field)
-  await expect(async () => {
-    if (await peek.count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click({ timeout: 1000 });
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the peek's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await body.locator(".cm-line", { hasText: "First words here" }).dblclick({ position: { x: 4, y: 6 } });
   const bar = page.locator(".swb-bar.swb-visible");
   await expect(bar).toBeVisible();
@@ -284,12 +282,10 @@ const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\
 test("Silverware Toolbar over a grid's cell edited: the toolbar and its popup on top whole; Esc closes the popup, then the toolbar, then leaves the cell", async ({ page, space }) => {
   await space.open({ Page: GRID }, "Page");
   const cell = page.locator("#sb-main .swl-grid-editor");
-  // (Drawn once SilverBullet's custom syntax is active; the editor loaded once the browser is idle)
-  await expect(async () => {
-    if (await cell.count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click({ timeout: 1000 });
-    await expect(cell.locator(".cm-content")).toBeFocused({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the cell's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(cell.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("Shift+End");
   const bar = page.locator(".swb-bar.swb-visible");

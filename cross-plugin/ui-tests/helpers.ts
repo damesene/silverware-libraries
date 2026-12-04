@@ -7,9 +7,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
-import { boxOf, expectNoPageErrorsYet, ON_TOP, onTopAt, pageErrors, runSilverBulletCommand, type Space, withSpace } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onTopAt, pageErrors, runSilverBulletCommand, type Space, withSpace } from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, runSilverBulletCommand, type Space };
+export { boxOf, editorLoaded, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, runSilverBulletCommand, type Space };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 

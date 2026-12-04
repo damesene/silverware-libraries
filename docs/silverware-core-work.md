@@ -3097,7 +3097,8 @@ Editor 3). The rest of the plan leans on this step.
       body, the core's `<aside>` not focusable): decisions 32 and 33 met there too.
     - (A) Silverware Assets' image menu in an edited grid's cell under Silverware Layout's grip (a press in the
       menu's corner hits the grip), its cause not found in the code (the menu's layer 60 over the control's 50):
-      reproduced by a scenario first.
+      reproduced by a scenario first. Its first fix (the handle hidden while such a menu shows) withdrawn by the user
+      (2026-12-04), replaced by A2: the grip kept clear of the widget's own controls (the "…" pressed at all on a phone).
     - (F) The peek's name: Esc with the name changed sets it back and keeps the peek open, the next Esc closes it;
       unchanged, Esc closes it (the user's decision: Esc cancels, as the value editors' Esc).
     - (H1) Silverware Table's cell revealed after a write counts the docked bar's room (`page.room`).
@@ -3127,7 +3128,9 @@ Editor 3). The rest of the plan leans on this step.
     (silverware-assets/ui-tests/stacking.spec.ts, one per view): the file pressed, the focus in the frame, Ctrl+K runs
     nothing and is told once; both failed before the fix (the focus on the body). Baselines, a commit of their own: the
     side panel's and the peek's DOM (desktop, phone) gain `tabindex="-1"` on the `aside`, nothing else.
-  - (A) Silverware Assets' image menu in an edited grid's cell and Silverware Layout's grip: measured (1200x800 and
+  - (A) **Withdrawn by the user (2026-12-04), its decision with it; replaced by A2 below** (reverted by `git revert`
+    of 5becd8eb and e46e8d88 in one commit, its two scenarios with it: neither pins what A2 holds).
+    Silverware Assets' image menu in an edited grid's cell and Silverware Layout's grip: measured (1200x800 and
     900x600, images 200 to 400 px wide and 300x700; a phone, Pixel 7), the menu (`.swa-popup`, in the body, z-index 60)
     is over the grip (`.swl-handle`, in the body, 50) everywhere they meet: no stacking context, no inline z-index. The
     real cause: the grip stays shown while the file's menu is open, inside the image at its right edge, which is the
@@ -3145,6 +3148,43 @@ Editor 3). The rest of the plan leans on this step.
     gone while it shows); both failed before the fix (the grip visible). Its review: not for a side panel (a sheet:
     Assets' file panel, a database's peek, opened from a widget too), which lies beside the page left to be used, the
     widget's handle (and a grid's grip) shown there as before.
+  - (A2) The user, on a phone (Pixel 7 emulated, sb-local): an image of its default size (240x160) in an edited grid's
+    cell, a tap on its "…" opened Silverware Layout's handle menu, never the file's: the file's menu not reachable on a
+    phone. Measured: the "…" at [230,180,26,22], the handle's box at [244,196,12,120]; `elementFromPoint` at the "…"'s
+    middle and bottom rows gave `.swl-handle-bar`. **The cause** (older than steps 6 and 7: the bar inside the widget in
+    a room since f6df0833, 2026-11-16; the finger's target since 96dc36cc, 2026-11-12): in a room the bar lies inside
+    the widget, 4 px from its right edge, centred on its height (120 px of an image 160 tall: from 20 px under its
+    top), and on a coarse pointer its `::before` reaches 12 px past each side and 6 px above; the "…" (4 px from the
+    top right, 22 px tall) lies in that column, so the bar's box covered its bottom 6 px, its finger target two thirds of
+    it, and as the handle is in the body over the field (the control layer, the "…" in the field's shadow root) a tap
+    there pressed the bar. On a desktop the bar's box covered the "…"'s bottom rows alike (any image under about 150 px
+    tall more of it); a click at its middle missed it. Fixed generically: a widget marks the controls it lays over
+    itself `data-silverware-widget-control` (`shared/widgetcontrols.ts`, `markWidgetControl`; Silverware Assets' "…"),
+    and Layout's handle places its bar in the longest part of its span that the marked controls of its widget (not of a
+    widget inside it) in the bar's column leave, 2 px round each and on a touch screen a finger's room as well (the
+    bar's `::before`: 12 px across, 6 px above and below; `longestFree`, `widgetControlBoxes`), the bar no taller than
+    that part; where less than 16 px is left (a widget a little taller than the "…"), the span as before. Layout knows
+    no asset; a bar beside a widget with a mouse is not moved (its column clear of the "…"). **Decided by Claude, to confirm (2026-12-04)**: weighed (a) the
+    grip's hit box cut to the bar plus a smaller margin and the bar kept out of a fixed top corner of every widget:
+    Layout's own, no mark, but the corner's size would be a guess of Assets' button (its place, its size, a label above
+    moving it down) and every widget's bar shortened for a control only files have; the bar's own box still over a
+    short image's "…"; (b) a mark of the widget's controls in shared/, the bar kept clear of what is marked: exact for
+    any widget's control wherever it lies (top, middle, bottom: the longest part left), nothing changed for a widget
+    without one, one attribute named in shared/ as the over-window and takes-files marks are; (c) the bar left where it
+    is and a press on it handed to a marked control under it: two targets at one point, a finger never sure which.
+    **(b)**. The "…" has a box while unseen (opacity 0 until pointed at on a desktop), so the bar's place does not jump
+    as it shows. Scenarios: align-touch.spec.ts (a phone: the "…" tapped at its middle opens the file's menu, not the
+    bar's; then the bar tapped opens its own) and stacking.spec.ts (a desktop: none of nine points of the "…" under the
+    grip, a click opens the file's menu); both failed without the fix (the phone's file menu never shown; the desktop's
+    one point of the nine on the grip), 22:56 CET. No baseline changed. Reviewed twice by a fresh agent (the diff
+    alone): fixed: a short widget's bar hanging below it over the "…" (the span as before under 16 px left), the bar
+    beside a widget moved with a mouse (the finger's room on a touch screen alone), controls of a widget inside it
+    counted (its own alone), the desktop scenario reading the grip before the image settled (its 240x160 box waited
+    for). Left: one attribute query per placement (cheap). Runs (CET): the two scenarios `--repeat-each 10` on
+    `test:ui:sb` (3 workers) 20 passed (22:56 to 22:58), again after the review's fixes 20 passed (23:02 to 23:03);
+    the layout, assets and cross-plugin folders on `test:ui:sb` 251 passed (two of them known `test.fail`), 2
+    skipped, none failed or flaky (23:26 to 23:39); whole `test:ui` (6 workers) 344 passed, 749 skipped (the
+    SilverBullet-only ones), none failed (23:39 to 23:43).
   - (F) The peek's name: Esc with the name changed from the one last written or drawn sets it back and prevents its
     default (the stack leaves it, the peek kept); unchanged, the peek closes as before (modules/peek/panel.ts). The value
     set by script fires no `change` as the field is left, so nothing is renamed (the scenario reads the pages). What it

@@ -3046,6 +3046,10 @@ Editor 3). The rest of the plan leans on this step.
   - The retry loops of the UI tests (`toPass` while Silverware Editor's CodeMirror loads, the `waitForTimeout` pauses
     in the helpers and Silverware Toolbar's `selectByTouch`) replaced before step 8.
   - The stack's rules written as one decision table and the code made to follow it: in step 11.
+  - (After the check by hand's fix D, 2026-12-04) In step 11 too: the stack makes every overlay's element focusable
+    (`tabindex="-1"` where it has none) as it opens, so a press inside on what takes no focus keeps the focus and the
+    keys in it for any overlay, a plugin's own drawn one too, not only the side panel's frame and Assets' enlarged
+    view as now; the DOM baselines of the overlays without one rewritten for it.
   - The phone check by hand (sb-local, `Test/Step 7`) by the user.
 - **Before step 8: the retry loops replaced (2026-12-04)**, as the user decided at checkpoint B:
   - The `toPass` loops retrying a click while Silverware Editor's CodeMirror loads (the 27 listed in step 7's *Left

@@ -510,7 +510,11 @@ export class PeekPanel {
     const settle = (value: string) => void (settled = name.value = value);
     name.addEventListener("change", () => {
       settled = name.value;
-      void this.rename(shown, name, settle);
+      // (Not written, by an error rather than a refusal: the name as it is, the error still told as before)
+      void this.rename(shown, name, settle).catch((error: unknown) => {
+        settle(shown.latest.name);
+        throw error;
+      });
     });
     name.addEventListener("keydown", (event) => {
       if (event.key === "Enter") name.blur();
@@ -799,7 +803,7 @@ export class PeekPanel {
     // (Empty: the name as shown again. Any other written, the core telling the same name as it is now: one typed back while
     // a rename is written is never dropped)
     if (!name) {
-      settle(shown.item.name);
+      settle(shown.latest.name);
       return;
     }
     // (Against the item as drawn: the core writes the name on the item as it is now where its name is still as drawn)

@@ -193,10 +193,13 @@ export class WidthHandle<W> {
     return (this.anchorOf(widget) === "end" ? rect.left - room >= 0 : rect.right + room <= width) ? widget : undefined;
   }
 
-  /** Whether the top overlay was opened from within the widget, through overlays opened from overlays: one over it */
+  /**
+   * Whether the top overlay was opened from within the widget, through overlays opened from overlays: one over it. Not
+   * a side panel (a sheet: Silverware Assets' file panel, a database's peek), which lies beside the page, left to be used
+   */
   private overlaidFrom(widget: W): boolean {
     const top = overlays.top.peek();
-    return !!top && !this.box.contains(top.element) && overlays.openedFrom(top.element, this.host.element(widget));
+    return !!top && top.kind !== "sheet" && top.kind !== "sheetPanel" && !this.box.contains(top.element) && overlays.openedFrom(top.element, this.host.element(widget));
   }
 
   /** The widget a node is in whose handle shows: the innermost (a preview in a grid: its own, its menu's grip) */

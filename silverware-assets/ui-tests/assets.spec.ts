@@ -468,11 +468,9 @@ test("files in a grid's cell being edited drawn as in the page: an image's previ
   await space.open({ Page: `# Page\n\n${grid(text, "Right")}` }, "Page", { "a.png": PIXEL_PNG, "doc.pdf": "%PDF-1.4\n" });
   await gridsDrawn(page);
   const field = page.locator("#sb-main .swl-grid-editor");
-  await expect(async () => {
-    if (await field.count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
-    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
   const preview = field.locator(".swe-embed [data-swa-type='image'][data-swa-view='preview']");
   await expect(preview).toBeVisible();
   await expect(field.locator(`.swe-embed [data-swa-type='pdf'] ${PDF_SHOWN}`).first()).toBeVisible();
@@ -500,11 +498,9 @@ test("an image in a grid's cell being edited: its handle inside it, dragged to a
   await space.open({ Page: `# Page\n\n${grid(`Text\n\n![[${space.folder}/photo.png|Photo|100]]`, "Right")}` }, "Page", { "photo.png": PIXEL_PNG });
   await gridsDrawn(page);
   const field = page.locator("#sb-main .swl-grid-editor");
-  await expect(async () => {
-    if (await field.count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
-    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Text").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
   const frame = field.locator(".swe-embed [data-swa-type='image']");
   await expect(frame).toHaveAttribute("data-swl-width", "100");
   await expect(frame).toHaveAttribute("data-swl-in-room", "");

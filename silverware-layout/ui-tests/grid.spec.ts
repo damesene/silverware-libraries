@@ -1,6 +1,6 @@
 // Columns (docs/silverware-layout-grid.md) as a user works with them in SilverBullet: /grid, a cell edited in place,
 // Alt+click to the raw text, columns set by the grid's line, a grid in an embedded page, its hashtags indexed.
-import { boxOf, cellField, cursorAt, editorText, expect, expectNoPageErrorsYet, fieldState, fillField, gridsDrawn, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { boxOf, cellField, cursorAt, editorLoaded, editorText, expect, expectNoPageErrorsYet, fieldState, fillField, gridsDrawn, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
 
 const GRID = "<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n";
 // Lines enough between two blocks alike that the first is out of the page (CodeMirror keeps what is far from view out)
@@ -975,11 +975,9 @@ test("a cell edited, its grip's menu: the cell left and written, Move right then
   await space.open({ Page: `# Page\n\n${GRID}\nAfter\n` }, "Page");
   await gridsDrawn(page);
   const first = page.locator("#sb-main .swl-grid-cell").first();
-  await expect(async () => {
-    if (await cellField(page).count()) await page.keyboard.press("Escape");
-    await first.getByText("Left text").click();
-    await expect(cellField(page)).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await first.getByText("Left text").click();
+  await expect(cellField(page)).toBeVisible();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(" typed");
   // (The edited cell's own grip: kept while it is edited)
@@ -1423,12 +1421,10 @@ test("with Silverware Editor installed, a cell is edited in its editor: a list c
   const text = `# Page\n\n<grid>\n<cell>\n\n- one\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n`;
   await space.open({ Page: text }, "Page");
   await gridsDrawn(page);
-  // (The editor is loaded once SilverBullet has started, when the browser is idle: a cell opened before is a plain field)
-  await expect(async () => {
-    if (await cellField(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click();
-    await expect(page.locator("#sb-main .swl-grid-editor .cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the cell's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(page.locator("#sb-main .swl-grid-editor .cm-content")).toBeVisible();
   await expect.poll(async () => (await fieldState(page)).focused).toBe(true);
   const value = async () => (await fieldState(page)).text;
   await page.keyboard.press("Control+End");
@@ -1450,11 +1446,9 @@ test("with Silverware Editor installed, a cell's markdown is shown as SilverBull
   await space.open({ Page: text }, "Page");
   await gridsDrawn(page);
   const field = page.locator("#sb-main .swl-grid-editor");
-  await expect(async () => {
-    if (await cellField(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().click();
-    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().click();
+  await expect(field.locator(".cm-content")).toBeVisible();
   await expect.poll(async () => (await fieldState(page)).focused).toBe(true);
   // (The caret at the end, on the task's line: the first line's marks hidden)
   await page.keyboard.press("Control+End");
@@ -1476,11 +1470,9 @@ test("with Silverware Editor installed, a table in a cell is drawn as one while 
   await space.open({ Page: text }, "Page");
   await gridsDrawn(page);
   const field = page.locator("#sb-main .swl-grid-editor");
-  await expect(async () => {
-    if (await cellField(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").first().getByText("Above").click();
-    await expect(field.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").first().getByText("Above").click();
+  await expect(field.locator(".cm-content")).toBeVisible();
   const table = field.locator(".swe-table");
   await expect(table.locator("th")).toHaveText(["Name", "Count"]);
   await expect(table.locator("td strong")).toHaveText("one");
@@ -1542,11 +1534,9 @@ test("a cell written, the grid drawn anew: the other cells' rendering kept as it
   const after = page.locator("#sb-main .cm-line", { hasText: "After" });
   const afterTop = (await boxOf(after)).y;
   // The second cell edited, then left by a click in the page's text: written, the grid drawn anew
-  await expect(async () => {
-    if (await cellField(page).count()) await page.keyboard.press("Escape");
-    await page.locator("#sb-main .swl-grid-cell").nth(1).getByText("Right text").click();
-    await expect(cellField(page)).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator("#sb-main .swl-grid-cell").nth(1).getByText("Right text").click();
+  await expect(cellField(page)).toBeVisible();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(" typed");
   await after.click();

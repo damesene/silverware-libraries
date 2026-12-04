@@ -6,7 +6,7 @@
 // caret and the page's scroll kept through SilverBullet drawing the block anew.
 import type { Locator, Page } from "@playwright/test";
 import { keptThrough, type Part, recordParts, setTheme } from "../../../scripts/ui-test-baselines.ts";
-import { expect, expectNoPageErrorsYet, type Space, fieldReady, item, test } from "../helpers.ts";
+import { editorLoaded, expect, expectNoPageErrorsYet, type Space, fieldReady, item, test } from "../helpers.ts";
 import { type Args, BLOCK, DOM, TASKS } from "./parts.ts";
 
 // The day the dated views are drawn on: a Monday, mid-month, its morning (local time: the machine's, Node's and the
@@ -21,16 +21,13 @@ const DATED_PAGES = {
   "Page/db-tasks/Trip": DATED("2026-11-20", "2026-11-23", "a2"),
 };
 
-/** The peek on Fix login, its field the editor (one opened before the editor loaded keeps a plain field: opened again) */
+/** The peek on Fix login, its field the editor (one opened before the editor loaded keeps a plain field: the editor's load waited for first) */
 async function openPeek(page: Page, space: Space): Promise<Locator> {
   await space.open({ Page: BLOCK("list"), ...TASKS, "Page/db-tasks/Fix login": `${item("Todo", "a0")}Steps to fix\n` }, "Page");
   const peek = page.locator(".swd-peek");
-  await expect(async () => {
-    if (await peek.count()) await page.keyboard.press("Escape");
-    await expect(peek).toHaveCount(0, { timeout: 3000 });
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click({ timeout: 3000 });
-    await expect(peek.locator(".swd-peek-body .cm-content")).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 30_000 });
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(peek.locator(".swd-peek-body .cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(peek.locator(".swd-peek-body"))).toBe(true);
   return peek;
 }

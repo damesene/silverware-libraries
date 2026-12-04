@@ -7,19 +7,16 @@
 // told of a change made elsewhere (known); the Visible properties menu through an eye pressed (known: drawn anew).
 import type { Locator, Page } from "@playwright/test";
 import { keptThrough, type Part, recordParts } from "../../../scripts/ui-test-baselines.ts";
-import { expect, expectNoPageErrorsYet, fieldReady, press, runCommand, type Space, test } from "../helpers.ts";
+import { editorLoaded, expect, expectNoPageErrorsYet, fieldReady, press, runCommand, type Space, test } from "../helpers.ts";
 import { type Args, BLOCK, choose, DOM, FONT, FRAME, ICON_POP, iconFound, MENU, moreMenu, openMenu, propertiesOpen, TASKS, TWO } from "./parts.ts";
 
-/** The peek on Fix login (one opened before the editor loaded keeps a plain field: opened again) */
+/** The peek on Fix login (one opened before the editor loaded keeps a plain field: the editor's load waited for first) */
 async function openPeek(page: Page, space: Space): Promise<Locator> {
   await space.open({ Page: BLOCK("list"), ...TASKS }, "Page");
   const peek = page.locator(".swd-peek");
-  await expect(async () => {
-    if (await peek.count()) await page.keyboard.press("Escape");
-    await expect(peek).toHaveCount(0, { timeout: 3000 });
-    await press(page, page.locator(".swd-list-name", { hasText: "Fix login" }));
-    await expect(peek.locator(".swd-peek-body .cm-content")).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 30_000 });
+  await editorLoaded(page);
+  await press(page, page.locator(".swd-list-name", { hasText: "Fix login" }));
+  await expect(peek.locator(".swd-peek-body .cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(peek.locator(".swd-peek-body"))).toBe(true);
   return peek;
 }

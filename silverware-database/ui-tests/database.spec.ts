@@ -1,5 +1,5 @@
 import { embedOf, expectWidgetMenuKept } from "../../scripts/silverbullet-widgetmenu.ts";
-import { boxOf, caretAtEnd, editorText, expect, fieldReady, fieldText, item, root, runCommand, test, waitForIndex } from "./helpers.ts";
+import { boxOf, caretAtEnd, editorLoaded, editorText, expect, fieldReady, fieldText, item, root, runCommand, test, waitForIndex } from "./helpers.ts";
 
 // (The test's own view named: the built-in ones come first in the switcher)
 const BLOCK = "```silverware-database\nid: tasks\nview: names\n```\n";
@@ -1144,12 +1144,10 @@ test("in the peek's editor a file's link has its icon and menu as in the page, a
   const content = `${item("Todo", "a0")}\nSee [[${space.folder}/photo.png]] about \\[estimate: 5]\n\nThen [[${space.folder}/Page/db-tasks/Write docs|the docs]]\n`;
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": content }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  // (The editor is loaded once SilverBullet has started, when the browser is idle: a peek opened before has a plain field)
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the peek's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   // The file's link: Silverware Assets' icon before it, its menu by the arrow after it as in the page; the escape's
   // backslash hidden
@@ -1179,11 +1177,9 @@ test("in the peek's editor a URL of its own is drawn as a link, a press opening 
   const content = `${item("Todo", "a0")}\nSee https://example.com/x here\n`;
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": content }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   const tab = page.waitForEvent("popup");
   await body.locator(".swe-link", { hasText: "https://example.com/x" }).click();
@@ -1204,12 +1200,10 @@ test("a shortcut of SilverBullet's pressed in the peek does nothing there and sa
 test("with Silverware Editor installed, an item's content is edited in its editor in the peek: a list continued on Enter, Esc closing the peek, written", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  // (The editor is loaded once SilverBullet has started, when the browser is idle: a peek opened before has a plain field)
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the peek's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   await body.locator(".cm-content").click();
   await page.keyboard.press("Control+End");
@@ -1229,12 +1223,10 @@ test("in the peek's editor an item's images are drawn as the page draws them, an
   const content = `${item("Todo", "a0")}\nFirst words here\n\n![](${url})\n\nLast line\n`;
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": content }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  // (The editor is loaded once SilverBullet has started, when the browser is idle: a peek opened before has a plain field)
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // (Silverware Editor loads its CodeMirror when the browser is idle: waited for, so the peek's field is CodeMirror's)
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   // The image drawn in the field, by Silverware Assets (its frame), not its markdown
   const frame = body.locator(".swa-frame", { has: page.locator(`img[src="${url}"]`) });
@@ -1261,11 +1253,9 @@ test("in the peek's editor a file's view picked in its menu, the editor never fo
   await page.route(url, (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#888"/></svg>' }));
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": `${item("Todo", "a0")}\nWords\n\n![](${url})\n` }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   const frame = body.locator(".swa-frame", { has: page.locator(`img[src="${url}"]`) });
   await frame.hover();
@@ -1282,11 +1272,9 @@ test("in the peek's editor a fenced code block is a card highlighted in its lang
   const content = "Start\n\n---\n\n```csharp\nreturn \"text\";\n```\n\nEnd\n";
   await space.open({ Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": `${item("Todo", "a0")}\n${content}` }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   const lines = body.locator(".cm-line");
   // (The rule's line drawn as a line, its `---` hidden)
@@ -1316,11 +1304,9 @@ test("in the peek's editor a fenced code block is a card highlighted in its lang
 test("in the peek's editor a task's box looks as the page's, though the peek hangs outside the page", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\n- [ ] in the page\n\n```silverware-database\nid: tasks\nview: list\n```\n", ...TASKS, "Page/db-tasks/Fix login": `${item("Todo", "a0")}\n- [ ] in the item\n` }, "Page");
   const body = page.locator(".swd-peek .swd-peek-body");
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
-    await expect(body.locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await editorLoaded(page);
+  await page.locator(".swd-list-name", { hasText: "Fix login" }).click();
+  await expect(body.locator(".cm-content")).toBeVisible();
   await expect.poll(() => fieldReady(body)).toBe(true);
   // (None where the box found was gone as it was measured: the editor draws its line anew)
   const look = (box: import("@playwright/test").Locator) =>

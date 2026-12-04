@@ -151,8 +151,8 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 4 | SilverBullet bridge and events (B), every plugin's binding, settings and page writes | done (2026-11-30; two of its *Done when* carried, as the user decided: the bridges' entries to the bridge's removal, the `posAtDOM` leaks to step 5): units 1 and 2 done (2026-11-30: every plugin's SilverBullet API from the core's host, its bindings moved; the leaks left are CodeMirror's `posAtDOM` alone); unit 3 (page writes) done (2026-11-30: the `DocumentWriter`, Chart's writes, markdown rendered and tags read by the core's host, Layout's `/grid`, Database's blocks; Table's inserts were the page writer's already, their methods renamed; the bridges' entries wait for the bridge's removal); unit 4 done (2026-11-30: `test:ui:sb:edge` 945 passed, `test:ui:sb` 945, the playground 323, every failure a known `test.fail`; a drag's scroll fixed, it was a race shown by the load); step 5 next |
 | 5 | Geometry and editing surfaces (D, E) | done (2026-12-01; checked by the user by hand on a phone and a PC, 2026-12-02, after the palette's fix on a phone): units 1 to 7 done; the suites whole: `test:ui:sb` 955 passed, `test:ui:sb:edge` 955, the playground 324, none failed or flaky; step 6 next, after the user's checkpoint |
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
-| 7 | The plugins onto the overlays | in progress (2026-12-02): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 40); unit 9 next |
-| B | Checkpoint B | |
+| 7 | The plugins onto the overlays | done (2026-12-04): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 41); unit 9 done (the suites whole green: `test:ui:sb` 1030 passed, the playground 343, no baseline changed, no *Known* entry passed, five of them expected of steps 9, 10 and K, decision 42; two races of Database's tests and one unit test's fixed; the edge suite left to CI by the user, 2026-12-04); the decisions to confirm in step 7's section (1 to 42) |
+| B | Checkpoint B | reached (2026-12-04): one stack across plugins; stopped for the user (step 7's decisions to confirm, its *For the user at the end*, the phone check of `composing`) |
 | 8 | The registry of the plugins' APIs (F), P3 | not started |
 | 9 | The settled index and the page's look (H, I) | not started |
 | 10 | Preact conversions | not started |
@@ -2034,6 +2034,7 @@ Editor 3). The rest of the plan leans on this step.
      silverware-database/ui-tests/database.spec.ts:419 (the network changed under the run, a module not fetched; unit
      4's run), database.spec.ts:261 (the network changed under the run; unit 6's re-review run, 12:14), silverware-layout/ui-tests/grid.spec.ts:350 (a grid's handle's drag 60 px off; unit 4's review run) and
      silverware-toolbar/ui-tests/touch.spec.ts:309 (the caret on a tap not seen in time; unit 4's review run) and touch.spec.ts:292, :288 and the new :221 (alike, a first tap's caret; unit 5's runs) and the unit test history.test.ts' row added at a table's end under a concurrent `test:ui:sb` (unit 5). A phone check, not a code change (unit 8's review): shared/keys.ts' `composing` (keyCode 229 too) now also skips Silverware Table's cell editor's Enter, Tab and Esc, its selection's typing and the Excel name's Enter, and Assets' dialogs' Enter, on an Android keyboard sending 229 for every key: check on a phone that those keys still work there.
+     Taken up by unit 9 (2026-12-04): each run again, two fixed (unit 9's Done); the phone check left for the user.
      **For the user at the end**: SilverBullet's "Plug index not found while attempting to invoke
      mq.getQueueStats" may belong in scripts/silverbullet-noise.ts (not added: whether it is SilverBullet's noise is the
      user's call).
@@ -2480,6 +2481,50 @@ Editor 3). The rest of the plan leans on this step.
   9. **The suites whole**: `test:ui:sb` (3 workers), `test:ui` (6 workers) (`test:ui:sb:edge` no more: the user's
      decision (2026-12-04): the edge suite left to CI, not run in this work); the rendering
      baselines hold or changed by a recorded decision; *Known* entries that passed taken off. Then checkpoint B.
+     Done (2026-12-04): the suites whole green, no baseline changed, no *Known* entry passed; the races of *Open for
+     unit 9* run again and two fixed, one unit test's race fixed; checkpoint B reached.
+     The whole runs (CET): `test:ui:sb` 1030 passed, 34 skipped, none failed or flaky (2026-12-03, 19:30 to 20:38) and,
+     after the fixes below, 1030 passed, 34 skipped, none failed or flaky (2026-12-04, 07:39 to 08:40); `test:ui` 343
+     passed, none flaky (2026-12-03, 19:30 to 19:38; again 2026-12-04, 06:56 to 07:04); `verify` 3620 passed on each
+     commit's tree. `test:ui:sb:edge`: begun after the fixes (2026-12-04, 06:56), 394 of 1064 passed, none failed, then
+     stopped at 07:39 by the user's decision (the edge suite left to CI); the run of 2026-12-03 evening was cut by an
+     outage. Every rendering baseline held. Every `test.fail` still failed as marked (none "unexpectedly passed"), so no
+     mark was taken off; five of them were expected of steps 6 and 7 and are now expected of steps 9, 10 and K
+     (decision 42, e6ccf3a1, the entries in step S's *Known* with their marks).
+     *Open for unit 9*, each `--repeat-each 10` on `test:ui:sb` (2026-12-03, CET): Table's touch.spec.ts:173, its
+     autofill.spec.ts:16 and sheet/sheet-move.spec.ts:159, Database's database.spec.ts:419, Layout's grid.spec.ts:350
+     all passed (20:38 to 20:45), with database.spec.ts:261 and files.spec.ts:286 each flaky once (below); Database's
+     baselines/dialogs.spec.ts deleteDatabase (its four parts) 40 passed (21:02 to 21:05); Toolbar's touch.spec.ts whole
+     (its :221, :288, :292, :309 among it) 210 passed (21:05 to 21:17); Chart's baselines/chart.spec.ts 100 passed
+     (21:19 to 21:25). Those passing 10 of 10 showed nothing to fix: the network changing under a run (the machine's,
+     scripts/silverbullet.mjs) and SilverBullet's own "mq.getQueueStats" error stay what they were.
+     - silverware-database/ui-tests/files.spec.ts:286 (95ced52e): its trace showed the place saying `No database
+       "files"` through the test's wait: Database's helper loaded the page again while SilverBullet's first index (165
+       files) still ran, and SilverBullet requeued the messages left unanswered some 11 s later, its index busy
+       meanwhile, so the database's root was not read in time. The helper now waits for the first index complete
+       (`loaded`) before it loads the page again. Every test of Database's goes through it (the whole run above).
+     - silverware-database/ui-tests/database.spec.ts:261, "the closing fence" (95ced52e): measured in the page (a probe
+       of the press's target and the lines' boxes, not committed), SilverBullet 3.0 draws the hidden closing fence with
+       no height at the widget's line's bottom (widget's line 125 to 262 px, fence 262 to 262, the next line from 262):
+       the press at the fence's middle is the edge of two lines, which the browser's hit test gave the next one in about
+       1 of 15 runs, its caret by the block, the markdown shown. Pressed now on the widget's line's last row where the
+       fence has no height (as tall, its middle as before). The step thus presses the widget's own line, near the
+       widget's margin's step: a fence of no height cannot be pressed.
+     After both: 40 passed (`--repeat-each 20`, 20:58 to 21:02).
+     - silverware-table/src/host/silverbullet/modules/history.test.ts (599444eb, f7caeccd after its review): six runs of
+       the file at once failed 1 in 18 (the text written, the cursor still in the table): the store moves the cursor as
+       the page writer's `apply` resolves, after the text is written. The two cases now wait (`vi.waitFor`) for the
+       text and the cursor's exact place, the cursor put at the page's start before each case (the review: the first
+       case's place held before the move, and a case could see the one before's cursor). 36 runs six at once and
+       `verify` passed after.
+     Reviewed by a fresh agent (the three test commits): its one finding, the first case's wait, fixed in f7caeccd.
+     No lock candidate: none of these rests on a machine's timing threshold. For the user (not code): the phone check of
+     `composing` (*Open for unit 9*: on an Android keyboard sending keyCode 229 for every key, Table's cell editor's Enter,
+     Tab and Esc, its selection's typing, the Excel name's Enter and Assets' dialogs' Enter still working), which needs
+     a real phone; SilverBullet's "mq.getQueueStats" error for scripts/silverbullet-noise.ts (as unit 4 left it); older
+     waits of their own met on the way and not touched (out of this unit): `selectByTouch`'s `waitForTimeout(250)`
+     (silverware-toolbar/ui-tests/touch.spec.ts) and the grids' retried loads with `waitForTimeout(700)`
+     (silverware-assets, -editor and -layout ui-tests/helpers.ts), beside the `toPass` loops already listed below.
 - **Decided by Claude, to confirm (2026-12-02)**, as the units were done:
   1. Where `applyLayers` goes (unit 1). Weighed: (a) kept in shared/layers.ts, no plugin calling it; (b) moved into
      the core's stack, its one caller, shared/layers.ts keeping the scale and the variables' names. **(b)**: shared/ is
@@ -2978,7 +3023,8 @@ Editor 3). The rest of the plan leans on this step.
   - shared/silverbullet/keptkeys.ts changed (a key told once whichever surface tells it; a text field's keys never told)
     reaches Silverware Database, Layout, Assets DOCX and XLSX: an older bundle of one of them with a new core tells a key
     the stack tells too twice, so their releases go with the core's.
-- **Checkpoint B**: one stack across plugins. Stop for the user.
+- **Checkpoint B**: one stack across plugins. Stop for the user. Reached (2026-12-04, unit 9): `test:ui:sb` and
+  `test:ui` whole green; stopped for the user.
 
 ### 8. The registry of the plugins' APIs (1 week)
 

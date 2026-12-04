@@ -131,6 +131,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | done (2026-12-03, step 7, unit 8): `ModuleHost.editorArea`, `onEditorAreaChanged`, `editorAreaHost`, `markSidePanel` and the peek's own `keyKept` (`ModuleHost.keyKept`) removed; `ActionContext.sheetArea` and `AssetHost.sheetArea` kept, Silverware Assets' API to other plugins' actions (decision 39, for the user) |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
+| SilverBullet's binding in the core (step 11; the user's check by hand after step 7, 2026-12-04: B, H3, H4) | SilverBullet scrolls to its editor's cursor as a field of ours takes the focus or the on-screen keyboard shows (B, H3: a grid's cell, a database's field), Silverware Table's `TouchKeyboard` (silverware-table/src/core/touch-keyboard.ts) countering it for tables alone; and a touch in a table blurs only SilverBullet's editor, another plugin's field keeping the focus (H4) | the core's SilverBullet binding countering it for every field of `surfaces` (an editing surface focused: SilverBullet's scroll to its cursor undone, its editor blurred under a touch), Table's workaround then gone | 11 |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
 1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above). Done (2026-11-30).
@@ -3106,6 +3107,81 @@ Editor 3). The rest of the plan leans on this step.
     (H5, the user's decision; a sentence for Silverware Table's library page drafted for the user); a full image
     not pressable, a preview is (C, by design, the user may raise it later); the peek closed by a press beside
     (E, as before); a select's and a date's pickers closed by a scroll (G, the browser's own).
+- **Before step 8: the check by hand's fixes (2026-12-04)**, the five of *Fixed before step 8*, each cause measured first
+  (probes on `test:ui:sb`, not committed, 14:25 to 14:38):
+  - (D) Silverware Assets' side panel and enlarged view: a press on the file (a picture takes no focus) left the focus on
+    the page's body, outside the overlay's element where the stack keeps its keys, so SilverBullet ran its shortcuts.
+    The core's side panel frame (`aside`, src/ui/sidepanel.tsx) is focusable (`tabindex="-1"`, as a dialog's box of the
+    core's is; no ring: shared/sidepanel.css), and so is the enlarged view's box (silverware-assets/src/builtin/panels.ts,
+    its `role="dialog"` box, as the core's dialog's). Decided by Claude, to confirm: weighed (a) the stack making every
+    dialog's or sheet's element focusable as it is opened: the core's dialogs' backdrops too, every dialog's DOM baseline
+    changed for nothing (their box is focusable already); (b) the stack following a press in an overlay and keeping the
+    keys typed while the focus is at nothing after it: a state of its own beside the focus, every key at the body
+    read; (c) the frame focusable where the stack's caller draws it: the core's side panel for every side panel, Assets'
+    enlarged view, laid by `overlays.open`, its own box as the core's dialog box. **(c)**: the platform's own rule (a
+    press focuses the nearest focusable), no state, the fewest baselines changed. Scenarios
+    (silverware-assets/ui-tests/stacking.spec.ts, one per view): the file pressed, the focus in the frame, Ctrl+K runs
+    nothing and is told once; both failed before the fix (the focus on the body). Baselines, a commit of their own: the
+    side panel's and the peek's DOM (desktop, phone) gain `tabindex="-1"` on the `aside`, nothing else.
+  - (A) Silverware Assets' image menu in an edited grid's cell and Silverware Layout's grip: measured (1200x800 and
+    900x600, images 200 to 400 px wide and 300x700; a phone, Pixel 7), the menu (`.swa-popup`, in the body, z-index 60)
+    is over the grip (`.swl-handle`, in the body, 50) everywhere they meet: no stacking context, no inline z-index. The
+    real cause: the grip stays shown while the file's menu is open, inside the image at its right edge, which is the
+    menu's right edge too (the menu placed by its anchor's right edge, the "…" at the image's top right), so it lies
+    under the menu's right edge; a tall image puts it by the menu's bottom right (300x700: the grip's visible end just
+    under the menu's corner; the menu's rounded corner pixel hit the grip, `elementFromPoint`), and on a phone the
+    grip's target for a finger (`::before`, 12 px past each side of the bar) reaches past the menu's edge, where a
+    tap's touch adjustment may pick it. Fixed in Silverware Layout (layout's handle, src/ui/handle.ts): the handle stands
+    back while the top overlay was opened from within its widget (`overlays.openedFrom` through overlays opened from
+    overlays, Silverware Core's `overlays.top` followed), shown again as the pointer comes back once it closed. Decided
+    by Claude, to confirm: weighed (a) that; (b) Assets' menu placed clear of the grip: Assets would know Layout's
+    grip; (c) the grip's finger target cut: the rounded corner left. **(a)**: generic (a table's menu from within a
+    table alike), Layout's own. Scenarios: stacking.spec.ts (desktop: the grip hidden while the menu shows, nothing of
+    it at the menu's corners nor 4 px past its right edge) and align-touch.spec.ts (a phone: the bar for the file's menu
+    gone while it shows); both failed before the fix (the grip visible). Its review: not for a side panel (a sheet:
+    Assets' file panel, a database's peek, opened from a widget too), which lies beside the page left to be used, the
+    widget's handle (and a grid's grip) shown there as before.
+  - (F) The peek's name: Esc with the name changed from the one last written or drawn sets it back and prevents its
+    default (the stack leaves it, the peek kept); unchanged, the peek closes as before (modules/peek/panel.ts). The value
+    set by script fires no `change` as the field is left, so nothing is renamed (the scenario reads the pages). What it
+    is set back to follows the renames (`settle`: a written name; an empty one, a refused one and one whose write failed
+    set back to the item's latest name, its review). Unit tests
+    (peek.test.ts: set back, kept open, nothing renamed, the next Esc closing; set back to the name last written) and a
+    scenario (database.spec.ts), which failed before the fix (the peek closed).
+  - (H2) Silverware Table's keyboard keeper: `enterkeyhint="done"`, and Enter typed in it is prevented, the keeper let
+    go of (blurred) and the keeping ended (core/touch-keyboard.ts). Decided by Claude, to confirm (its review): weighed
+    (a) any key letting it go, as the item was first written: an Android keyboard tells nearly every letter as a key
+    (229), so a letter typed between two cells' fields would drop the keyboard the keeper keeps up; (b) Enter alone
+    (not while composing), a letter going into the hidden field as before. **(b)**. A unit test
+    (touch-keyboard.test.ts: done; a letter keeps it, Enter lets it go) and a scenario (touch.spec.ts: the keeper
+    focused, Enter prevented, the focus at nothing), which fails without the fix by its `enterkeyhint` alone (a
+    desktop's Chromium never moves the focus on Enter). Android's Next moving the focus into SilverBullet's page title is
+    not emulated: **to be confirmed on a real phone by the user**.
+  - (H1) **Not fixed: not reproduced** (the triage's cause not found). Measured on a Pixel 7 (`test:ui:sb`, touch,
+    14:35 to 14:38), the toolbar docked at the bottom (the touch default, shown always): CodeMirror's scroller ends at
+    the bar's top (794 of 839 px; 749 with SilverBullet's keyboard bar under it), because Silverware Toolbar pads
+    `#sb-editor` by the same room (`--swb-docked-bottom`), so both reveal paths (`scrollIntoView` in the scroller,
+    `viewBounds` of the scroller) already keep a cell clear of the bar; after Enter the next cell was edited at 200 px
+    (SilverBullet's scroll to its cursor, B/H3), never under the bar, frame by frame for 1.5 s. With SilverBullet's
+    view pinned shorter (`--sb-viewport-height`, as the keyboard does), the same. Counting `page.room` in
+    `viewBounds` would change nothing measured, so no scenario fails without it; nothing written. **For the user**: the
+    geometry on the real phone as it happens (the scroller's, the bar's and the cell's boxes, `--sw-room-bottom`, the
+    visual viewport), to find what differs from the emulation.
+  - Runs (CET): each new scenario `--repeat-each 10` on `test:ui:sb` (3 workers): D 20 passed (14:47 to 14:48), A 20
+    passed (14:56 to 14:57), F 10 passed (15:01 to 15:02), H2 10 passed (15:05 to 15:06); H2 on `test:ui` (6 workers)
+    10 passed (15:05). Assets' and Database's overlay baselines (14:43 to 14:46): the four DOM baselines above, written
+    anew (14:51), and one of the timeline failing by SilverBullet's `ERR_NETWORK_CHANGED` fetching the Journal's pages
+    (not ours, once). Assets' folder whole 99 passed (15:09 to 15:14). After the review's fixes the four scenarios
+    `--repeat-each 10` on `test:ui:sb` 40 passed (15:15 to 15:18), H2's on `test:ui` 10 passed (15:18). Whole
+    `test:ui:sb` 1036 passed, 34 skipped, none failed or flaky (15:20 to 16:22); whole `test:ui` 344 passed (16:22 to
+    16:26).
+  - Reviewed by a fresh agent (the diff alone): fixed: the keeper let go on any key (now Enter alone, above), the
+    handle hidden while a side panel opened from its widget shows (side panels left out), the peek's emptied name set
+    back to the name it was drawn with (now its latest) and a rename failing by an error leaving what was typed as
+    settled (set back, the error still thrown). Found fine: Esc's order in the peek (the field's listener before the
+    stack's, which leaves a prevented Esc), the frames' `tabindex="-1"` adding no Tab stop, the handle's own menu not
+    hiding it. The three review fixes are commits of their own, `verify` run once on the three together (each plugin's
+    files apart).
 
 ### 8. The registry of the plugins' APIs (1 week)
 

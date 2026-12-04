@@ -3085,6 +3085,27 @@ Editor 3). The rest of the plan leans on this step.
     the space open (now after the page is closed), `gridsDrawn`'s wait for `scriptsLoaded` (already true after
     `loaded`, and never false again: taken out, the playground refused at once), a stale line in
     docs/silverware-assets-split.md. No lock candidate.
+- **The user's check by hand after step 7 (2026-12-04)**, on a phone and a PC in sb-local (`Test/Scénáře kroku 7`);
+  read against the code and its history (none a regression of steps 6 and 7), the user's answers:
+  - **Fixed before step 8** (*Before step 8: the check by hand's fixes*), each with a scenario:
+    - (D) Silverware Assets' side panel and enlarged view keep no key once pressed inside (the focus goes to the
+      body, the core's `<aside>` not focusable): decisions 32 and 33 met there too.
+    - (A) Silverware Assets' image menu in an edited grid's cell under Silverware Layout's grip (a press in the
+      menu's corner hits the grip), its cause not found in the code (the menu's layer 60 over the control's 50):
+      reproduced by a scenario first.
+    - (F) The peek's name: Esc with the name changed sets it back and keeps the peek open, the next Esc closes it;
+      unchanged, Esc closes it (the user's decision: Esc cancels, as the value editors' Esc).
+    - (H1) Silverware Table's cell revealed after a write counts the docked bar's room (`page.room`).
+    - (H2) Silverware Table's keyboard keeper (touch-keyboard.ts): Enter in it no longer moves the focus into
+      SilverBullet's page title (to be confirmed on a real phone).
+  - **Step 11** (an *Own ways found* row): SilverBullet scrolls to its editor's cursor as a field of ours takes the
+    focus or the keyboard shows (B, H3: a grid's cell, a database's field), Silverware Table's `TouchKeyboard`
+    countering it for tables alone; and a touch in a table blurs only SilverBullet's editor, another plugin's
+    field keeping the focus (H4). Into the core's SilverBullet binding, for every field of `surfaces`.
+  - **Kept as they are**: a selected cell on a phone starts no editing by typing, a tap selects, a second edits
+    (H5, the user's decision; a sentence for Silverware Table's library page drafted for the user); a full image
+    not pressable, a preview is (C, by design, the user may raise it later); the peek closed by a press beside
+    (E, as before); a select's and a date's pickers closed by a scroll (G, the browser's own).
 
 ### 8. The registry of the plugins' APIs (1 week)
 

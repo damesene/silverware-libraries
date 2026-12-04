@@ -2,7 +2,7 @@
 // against SilverBullet alone (the test spaces have every plugin). Its selection read in the editor's shadow root, its
 // actions written there, the popup's search focused not leaving the cell.
 import type { Page } from "@playwright/test";
-import { bar, barButton, editorLoaded, expect, onSilverBullet, popup, removeFromSpace, test, text } from "./helpers.ts";
+import { bar, barButton, editorLoaded, expect, onSilverBullet, popup, removeAfterTest, test, text } from "./helpers.ts";
 
 const GRID = "# Grid\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n";
 
@@ -76,20 +76,17 @@ test("other plugins' actions in a grid's cell: Upload file puts the file into th
   await dialog.getByRole("button", { name: "Browse…" }).click();
   await (await chooser).setFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
   const path = await dialog.locator(".swa-insert-path").inputValue();
-  try {
-    await dialog.getByRole("button", { name: "Insert" }).click();
-    await expect.poll(() => cellText(page)).toContain(`![[${path}`);
-    // (Written into the cell once it is left, not elsewhere in the page)
-    await page.keyboard.press("Escape");
-    await expect.poll(async () => {
-      const written = await text(page);
-      const cell = written.slice(written.indexOf("<cell>"), written.indexOf("</cell>"));
-      return cell.includes("Left text") && cell.includes(`![[${path}`);
-    }).toBe(true);
-  } finally {
-    // (The file uploaded taken away: the next test uploading photo.png in this worker's space finds none)
-    await removeFromSpace(path);
-  }
+  // (The file uploaded taken away after the test: the next one uploading photo.png in this worker's space finds none)
+  removeAfterTest(path);
+  await dialog.getByRole("button", { name: "Insert" }).click();
+  await expect.poll(() => cellText(page)).toContain(`![[${path}`);
+  // (Written into the cell once it is left, not elsewhere in the page)
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => {
+    const written = await text(page);
+    const cell = written.slice(written.indexOf("<cell>"), written.indexOf("</cell>"));
+    return cell.includes("Left text") && cell.includes(`![[${path}`);
+  }).toBe(true);
 });
 
 for (const picked of ["by Enter", "by a press"]) {

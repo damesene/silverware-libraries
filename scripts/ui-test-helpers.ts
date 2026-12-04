@@ -59,13 +59,14 @@ export async function editorLoaded(page: Page): Promise<void> {
 /**
  * The page's grids drawn (Silverware Layout's `<grid>`, `count` of them; one shown from an embedded page not counted).
  * SilverBullet draws them by its custom syntax, a definition of Space Lua's: once its scripts are loaded, which the
- * page loaded (`loaded`, scripts/silverbullet-loaded.ts) has waited for, its editor's state built anew after them and
- * after its first index. Measured (2026-12-04, 112 calls over Layout's, Editor's and Assets' suites): the grids were
- * there at once each time and stayed (none drawn anew a moment later), so neither the page loaded again nor a pause
- * is needed. SilverBullet only
+ * page loaded (`loaded`, scripts/silverbullet-loaded.ts: its widgets ready follow its scripts) has waited for, its
+ * editor's state built anew after them and after its first index; the count alone is waited for here. Measured
+ * (2026-12-04, 112 calls over Layout's, Editor's and Assets' suites): the grids were there at once each time and
+ * stayed (none drawn anew a moment later), so neither the page loaded again nor a pause is needed. SilverBullet only:
+ * the playground draws no grid of SilverBullet's, so it fails there at once
  */
 export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  await page.waitForFunction(() => (window as unknown as { client?: { clientSystem?: { scriptsLoaded?: boolean } } }).client?.clientSystem?.scriptsLoaded === true);
+  if (!(await page.evaluate(() => "client" in window))) throw new Error("gridsDrawn: SilverBullet only (the playground draws no grid of SilverBullet's)");
   await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count);
 }
 

@@ -115,19 +115,23 @@ export const test = base.extend<{ favorites: Favorites | null }>({
         // Closed first, so the page saves nothing after it is gone; the settings a test saved go with it
         await page.close();
         await rm(join(server().space, `${name}.md`), { force: true });
+        for (const path of putIntoSpace.splice(0)) await rm(join(server().space, path), { force: true });
         await writeFile(config, "");
       }
     }
   },
 });
 
+// Files a test put into its worker's space (an upload, by their paths in the space), taken away after it
+const putIntoSpace: string[] = [];
+
 /**
- * A file a test put into its worker's space (an upload, by its path in the space) taken away again: the space is the
- * worker's for the whole run, and a file left there is found by the next test uploading one of that name (another name
- * given then, `photo-1.png`)
+ * A file a test puts into its worker's space (an upload, by its path in the space) taken away after the test, once its
+ * page is closed (never while SilverBullet has the space open): the space is the worker's for the whole run, and a file
+ * left there is found by the next test uploading one of that name (another name given then, `photo-1.png`)
  */
-export async function removeFromSpace(path: string): Promise<void> {
-  await rm(join(server().space, path), { force: true });
+export function removeAfterTest(path: string): void {
+  putIntoSpace.push(path);
 }
 
 /** Waits for the page's editor: in SilverBullet its client and widgets too */

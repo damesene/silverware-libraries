@@ -154,7 +154,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
 | 7 | The plugins onto the overlays | done (2026-12-04): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 41); unit 9 done (the suites whole green: `test:ui:sb` 1030 passed, the playground 343, no baseline changed, no *Known* entry passed, five of them expected of steps 9, 10 and K, decision 42; two races of Database's tests and one unit test's fixed; the edge suite left to CI by the user, 2026-12-04); the decisions to confirm in step 7's section (1 to 42) |
 | B | Checkpoint B | reached (2026-12-04): one stack across plugins; stopped for the user (step 7's decisions to confirm, its *For the user at the end*, the phone check of `composing`) |
-| 8 | The registry of the plugins' APIs (F), P3 | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 8's section): the services in the core, every handover gone, P1's aliases gone; the suites whole in step 8's *Runs* |
+| 8 | The registry of the plugins' APIs (F), P3 | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 8's section): the services in the core, every handover gone, P1's aliases gone; two fresh reviews, their findings fixed; `test:ui:sb` 1051 passed (2 flaky: one a race older than step 8, the other not brought out again), `test:ui` 344 passed |
 | 9 | The settled index and the page's look (H, I) | not started |
 | 10 | Preact conversions | not started |
 | C | Checkpoint C (inside step 10, after the board) | |
@@ -3385,7 +3385,18 @@ toolbar actions goes to the console, not to the user (a bug of ours, not the use
 **Runs (CET)**
 - services.spec and the icons specs `--repeat-each 10` against SilverBullet: 50 passed (02:39 to 02:42).
 - The affected folders against SilverBullet (3 workers): 92 passed (02:45 to 02:52).
-- verify: 3650 unit tests passed.
+- verify: 3650 unit tests passed (3651 after the second review's fixes).
+- The icons specs `--repeat-each 10` against SilverBullet: 30 passed (03:02 to 03:04); the table specs P1 touched
+  (reload, sources, choices): 20 passed (03:04 to 03:06).
+- The whole suites at 688dd4e6 (two runs before were cut off by the machine's outages, not by a test): `test:ui:sb`
+  (3 workers) 1051 passed, 2 flaky, 34 skipped (09:48 to 10:50); `test:ui` (6 workers) 344 passed, 766 skipped
+  (10:57 to 11:01).
+- The two flaky, each run again: silverware-chart/ui-tests/chart.spec.ts:337 (a pie's Series picked in the settings:
+  the chart drawn with Cost, the page's text keeping `revenue`) failed 2 of 10 at 688dd4e6; then 1 of 20 at 75b2682d
+  (before unit 3, a worktree) and 1 of 20 at 688dd4e6: a race older than step 8, at the same rate, not fixed here. Its
+  trace: one save of the page (the type's write), then SilverBullet's "Initial index complete, reloading editor state",
+  no save of the settings' write; to look at with step K or the user. silverware-database/ui-tests/database.spec.ts:19
+  (a database whose root page the index has later) passed 10 of 10 run again (10:50 to 10:52): not brought out.
 
 **For the user**: the drafts (changelogs, the API pages' prose, `requires:`) below; the extension authors' guide,
 docs/silverware-core-extensions.md.

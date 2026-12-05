@@ -16,8 +16,8 @@
 // `file:deleted`, after `page:deleted`): final, it is left out of every answer
 // from then on and told whole at once, until it is indexed again. What
 // SilverBullet does is the core's binding's to know: one settled index per
-// window, every plugin
-// reading it through the platform, none waiting for the index on its own.
+// window, every plugin reading it through the platform, none waiting for the
+// index on its own.
 import type { IndexChange, IndexedObject } from "../../../../shared/platform.ts";
 
 export type SettledIndex = {
@@ -74,7 +74,8 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
       if (!pending.size) return;
       const changes = [...pending.values()];
       pending.clear();
-      for (const tag of [...lastSettled.keys()]) await read(tag);
+      // (Every tag read so far, at once: each reading is a query of its own)
+      await Promise.all([...lastSettled.keys()].map(read));
       for (const change of changes) tell({ document: change.document, deleted: false });
     },
   };

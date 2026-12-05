@@ -16,10 +16,9 @@ silverware.formulas = silverware.formulas or {}
 if js and js.window then
   local silverwareCoreJs = js.importFromSpace("Library/damesene/silverware-core.js")
   silverware.core.version = silverwareCoreJs.VERSION
-  -- The plugins' services to each other, one registry per window (docs/silverware-core.md, *Services* F): what an
-  -- extension offers and takes, from its JS (its init page hands this over) or from Space Lua; each load takes anew
+  -- The plugins' services to each other, one registry per window (docs/silverware-core.md, *Services* F), internal
+  -- between the plugins (their JS imports it): each load takes anew
   silverwareCoreJs.silverBulletLoading()
-  silverware.core.services = silverwareCoreJs.services
   -- SilverBullet's API handed to the plugins once (docs/silverware-core.md, *Services* B), first, so nothing after it here
   -- keeps it from them: each plugin's binding takes it from the core, its own init page handing only what is its own
   local configPage = "Library/Config"
@@ -212,7 +211,6 @@ if js and js.window then
 else
   -- Space Lua without a window (no plugin starts): nothing to define
   silverware.core.version = nil
-  silverware.core.services = nil
   function silverware.formulas.defineFunctions() end
   function silverware.formulas.defineSource() end
 end
@@ -220,8 +218,8 @@ end
 
 ```space-lua
 -- priority: -1000
--- Space Lua has loaded (after every block of ours and, unless they say otherwise, the scripts'): a service a plugin or an
--- extension takes that is of a version that does not fit, or that it needs and nobody offered, told once each load
+-- Space Lua has loaded (after every block of ours and, unless they say otherwise, the scripts'): a service a plugin
+-- takes that is of a version that does not fit, or that it needs and nobody offered, told once each load
 if js and js.window then
   js.importFromSpace("Library/damesene/silverware-core.js").silverBulletLoaded()
 end

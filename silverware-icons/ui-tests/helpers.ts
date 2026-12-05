@@ -82,13 +82,13 @@ export async function inLibrary(files: Readonly<Record<string, string>>): Promis
 }
 
 /**
- * An extension of the space taking Silverware Icons' API as any plugin does (Silverware Core's services, handed to its JS
- * by its Lua), keeping it on the window for a test to call (`icons`): its files written under the space's Library/
+ * A script of the space taking Silverware Icons' API as a plugin of ours does (Silverware Core's services, internal, handed
+ * to its JS by its Lua from the core's module), keeping it on the window for a test to call (`icons`): its files written under the space's Library/
  */
 export async function takeIcons(): Promise<void> {
   await inLibrary({
     "take-icons.js": 'export function start(services) {\n  services.whenOffered({ name: "icons", version: "1.0", title: "Silverware Icons" }, { by: "UI test" }, (icons) => {\n    window.uiIcons = icons;\n  });\n}\n',
-    "TakeIcons.md": '```space-lua\nif js and js.window and silverware.core.services then\n  js.importFromSpace("Library/UiIcons/take-icons.js").start(silverware.core.services)\nend\n```\n',
+    "TakeIcons.md": '```space-lua\nif js and js.window then\n  js.importFromSpace("Library/UiIcons/take-icons.js").start(js.importFromSpace("Library/damesene/silverware-core.js").services)\nend\n```\n',
   });
 }
 

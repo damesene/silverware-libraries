@@ -1,7 +1,8 @@
-// Silverware Core's services (docs/silverware-core.md, *Services* F; silverware-core/src/services.ts): the one way a plugin,
-// or anyone's extension, offers its API to the others and takes theirs, from Space Lua (`silverware.core.services`) or
-// from its JS (handed the same object). A service taken before it is offered is given as it comes; an offer as Space Lua
-// loads again replaces the first; one needed and missing, or of a version that does not fit, is told to the user.
+// Silverware Core's services (docs/silverware-core.md, *Services* F; silverware-core/src/services.ts): the one way a plugin
+// offers its API to the others and takes theirs, internal between the plugins (no Space Lua API: a script here takes the
+// registry from the core's module, `js.importFromSpace`, as a plugin's JS imports it). A service taken before it is
+// offered is given as it comes; an offer as Space Lua loads again replaces the first; one needed and missing, or of a
+// version that does not fit, is told to the user.
 import type { Page } from "@playwright/test";
 import { reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { expect, notifications, recordNotifications, test } from "./helpers.ts";
@@ -11,8 +12,8 @@ import { expect, notifications, recordNotifications, test } from "./helpers.ts";
 const GREETER = [
   "```space-lua",
   "-- priority: 20",
-  "if js and js.window and silverware.core.services then",
-  '  silverware.core.services.whenOffered({ name = "uitest-greeter", version = "1.0", title = "UI test greeter" }, { by = "UI test" }, function(api)',
+  "if js and js.window then",
+  '  js.importFromSpace("Library/damesene/silverware-core.js").services.whenOffered({ name = "uitest-greeter", version = "1.0", title = "UI test greeter" }, { by = "UI test" }, function(api)',
   "    js.window.uiTakings = (js.window.uiTakings or 0) + 1",
   '    js.window.uiGreeting = api.greet("you")',
   "  end)",
@@ -21,10 +22,10 @@ const GREETER = [
   "",
   "```space-lua",
   "-- priority: 10",
-  "if js and js.window and silverware.core.services then",
+  "if js and js.window then",
   "  js.window.uiLoads = (js.window.uiLoads or 0) + 1",
   "  local load = js.window.uiLoads",
-  '  silverware.core.services.offer({ name = "uitest-greeter", version = "1.0", title = "UI test greeter" }, {',
+  '  js.importFromSpace("Library/damesene/silverware-core.js").services.offer({ name = "uitest-greeter", version = "1.0", title = "UI test greeter" }, {',
   '    greet = function(who) return "hello " .. who .. " from load " .. load end,',
   "  })",
   "end",
@@ -41,10 +42,10 @@ const EXTENSION = [
   "}",
   "",
 ].join("\n");
-const EXTENSION_PAGE = '```space-lua\nif js and js.window and silverware.core.services then\n  js.importFromSpace("Library/damesene/uitest-extension.js").start(silverware.core.services)\nend\n```\n';
+const EXTENSION_PAGE = '```space-lua\nif js and js.window then\n  js.importFromSpace("Library/damesene/uitest-extension.js").start(js.importFromSpace("Library/damesene/silverware-core.js").services)\nend\n```\n';
 
 // A script needing a service nobody offers
-const NEEDING = '```space-lua\nif js and js.window and silverware.core.services then\n  silverware.core.services.whenOffered({ name = "uitest-missing", version = "1.0", title = "UI test service" }, { by = "UI test", required = true }, function() end)\nend\n```\n';
+const NEEDING = '```space-lua\nif js and js.window then\n  js.importFromSpace("Library/damesene/silverware-core.js").services.whenOffered({ name = "uitest-missing", version = "1.0", title = "UI test service" }, { by = "UI test", required = true }, function() end)\nend\n```\n';
 
 /** A value the page's scripts kept on the window, awaited where it is a promise (a Lua function's result called from JS) */
 const kept = (page: Page, name: string) => page.evaluate(async (name) => String(await (window as unknown as Record<string, unknown>)[name]), name);

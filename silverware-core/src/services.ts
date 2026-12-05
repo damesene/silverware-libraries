@@ -1,10 +1,10 @@
 // The plugins' services to each other (docs/silverware-core.md, *Services* F), one registry per window: a plugin offers
 // its API by its key (shared/services.ts `ServiceKey`: a name, a version, who offers it), another takes it now or as it
-// comes, an extension of anyone's alike, from its JS or from Space Lua (`silverware.core.services`, the core's API
-// page). An offer stays (a module is never unloaded; one by a name offered before replaces it: a script's API made anew
-// as Space Lua loads again). A taking lasts one load of Space Lua (`servicesLoading`: every plugin and script takes
-// again as it starts again, so none of a load before is told of an offer), and a taker taking again within it replaces
-// its own. A version that does not fit, or a service a taker needs that nobody offered, is told once Space Lua has
+// comes: internal between the plugins, each importing it in its JS (docs/silverware-core-extensions.md: anyone's
+// extension goes through each plugin's `define…` functions of Space Lua instead). An offer stays (a module is never
+// unloaded; one by a name offered before replaces it). A taking lasts one load of Space Lua (`servicesLoading`: every
+// plugin takes again as it starts again, so none of a load before is told of an offer), and a taker taking again within
+// it replaces its own. A version that does not fit, or a service a taker needs that nobody offered, is told once Space Lua has
 // loaded (`servicesLoaded`), as the gate tells a core that does not fit. Host-free: what tells the user is handed in.
 import type { Need, ServiceKey, Services } from "../../shared/services.ts";
 

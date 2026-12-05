@@ -110,7 +110,7 @@ describe("another plugin's API", () => {
   });
 
   it("leaves its own, the core's, and a comment or a text naming another's", () => {
-    expect(own("function silverware.assets.define() end\nlocal s = silverware.core.services\nsilverware.formulas.defineFunctions(x)")).toBeUndefined();
+    expect(own("function silverware.assets.define() end\nlocal v = silverware.core.version\nsilverware.formulas.defineFunctions(x)")).toBeUndefined();
     expect(own("-- Its actions go to silverware.toolbar.defineActions where it is there\nlocal s = \"silverware.toolbar.defineActions\"")).toBeUndefined();
     expect(own("silverware.toolbar.defineActions(x)", "toolbar")).toBeUndefined();
   });

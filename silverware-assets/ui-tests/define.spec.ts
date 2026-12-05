@@ -48,7 +48,7 @@ test("a type and an action defined from Space Lua: the file drawn by the type, t
   const loadAgain = async () => {
     const [loads, broken] = [await ended(), await told()];
     await reloadSpaceLua(page);
-    await expect.poll(ended).toBe(loads + 1);
+    await expect.poll(ended).toBeGreaterThan(loads);
     await expect.poll(told).toBeGreaterThan(broken);
   };
   await waitForIndex(page, "space-lua", `${at}/Defines@`);

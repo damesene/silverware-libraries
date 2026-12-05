@@ -191,7 +191,6 @@ export async function runCommand(page: Page, name: string): Promise<void> {
   await page.evaluate((command) => void (window as unknown as { client: Client }).client.runCommandByName(command), name);
 }
 
-
 /**
  * A markdown field's text, whoever draws it: the stand-in's `<textarea>`, or Silverware Editor's editor where it is
  * installed (the tests' spaces have every plugin: its state in its shadow root)

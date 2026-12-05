@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
@@ -134,6 +134,39 @@ async function keptPath(dir: string, name: string): Promise<string | undefined> 
   const files = await readdir(dir).catch(() => [] as string[]);
   const found = files.find((file) => file.startsWith(`${base}.`) && file.endsWith(`.${extension}`) && /^\d+-\d+$/.test(file.slice(base.length + 1, -extension.length - 1)));
   return found && join(dir, found);
+}
+
+/** How far a file's "…" lies under its medium's top edge and left of its right edge (px, to a tenth): 4 and 4 drawn right */
+export function moreInset(frame: Locator): Promise<[number, number]> {
+  return frame.evaluate((element) => {
+    const more = element.querySelector(".swa-more")!.getBoundingClientRect();
+    const medium = element.querySelector(".swa-medium")!.getBoundingClientRect();
+    const tenth = (n: number) => Math.round(n * 10) / 10;
+    return [tenth(more.top - medium.top), tenth(medium.right - more.right)];
+  });
+}
+
+/**
+ * A preview with its label above in the page and in a grid's first cell, and a full file in the page: each "…" at its
+ * picture's top right, 4 px in; then the cell edited (a click, or a tap with `touch`), its preview's alike
+ */
+export async function previewMoresAtCorner(page: Page, space: Space, touch: boolean): Promise<void> {
+  const preview = `![[${space.folder}/a.png|Photo|240x160|{ view: preview }]]`;
+  await space.open({ Page: `# Page\n\n${preview}\n\n![[${space.folder}/a.png|Full|240x160]]\n\n<grid>\n<cell>\n\nText\n\n${preview}\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  await editorLoaded(page);
+  // (The page's own files, not the grid's, which lies in the editor's content too)
+  const inPage = page.locator("#sb-main .cm-content [data-swa-type='image'][data-swa-view='preview']:not(.swl-grid *)");
+  const full = page.locator("#sb-main .cm-content [data-swa-type='image'][data-swa-view='full']:not(.swl-grid *)");
+  const inCell = page.locator("#sb-main .swl-grid-cell [data-swa-type='image']");
+  for (const frame of [full, inPage, inCell]) await expect.poll(() => moreInset(frame)).toEqual([4, 4]);
+  await expect(inPage.locator(".swa-label-above")).toHaveText("Photo");
+  await expect(inCell.locator(".swa-label-above")).toHaveText("Photo");
+  const text = page.locator("#sb-main .swl-grid-cell").first().getByText("Text");
+  await (touch ? text.tap() : text.click());
+  const edited = page.locator("#sb-main .swl-grid-editor .swe-embed [data-swa-type='image']");
+  await expect(edited.locator(".swa-label-above")).toHaveText("Photo");
+  await expect.poll(() => moreInset(edited)).toEqual([4, 4]);
 }
 
 /** The insert dialog (a paste, a drop, File: Upload) and its rows, a file each */

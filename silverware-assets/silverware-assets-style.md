@@ -1547,7 +1547,9 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
 /* A preview's label (docs/silverware-assets-label.md): a line above it and one under it, as wide as the preview (they
    give the frame no width of their own but a least one), cut with "…"; the name and the alt text in the text's colour, the size and
    the date quieter; a click on them the preview's. Its line above moves the "…" (and the mark of a render that failed)
-   down to the preview's corner: the line is 0.85em × 1.5 high, 2px apart from the preview */
+   down to the preview's corner: the line is 0.85em × 1.5 high, 2px apart from the preview. That height is read where
+   the label is, as a length: the "…" has a font of its own (a control's 14px), so an em of its own would measure the
+   label at that size and not the text's (1.1 px over the preview's top edge at 18px, 2026-12-05) */
 .swa-label-line {
   display: block;
   contain: inline-size;
@@ -1591,9 +1593,17 @@ The look of [Silverware Assets](silverware-assets.md): a file's frame, card, men
 .swa-label-modified {
   color: color-mix(in srgb, var(--root-color) 60%, transparent);
 }
+@property --swa-label-above-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+[data-swa-label-above] {
+  --swa-label-above-height: calc(0.85em * 1.5 + 2px);
+}
 [data-swa-label-above] > .swa-more,
 [data-swa-label-above] > .swa-failed {
-  top: calc(1.275em + 2px + 4px);
+  top: calc(var(--swa-label-above-height) + 4px);
 }
 /* A layer over a preview showing a document (a PDF's viewer, which takes every click on it): the preview's click the
    action the settings give, as an image's preview's (the "…" over it) */

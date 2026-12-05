@@ -1,6 +1,6 @@
 // A file aligned on a phone (the "touch" project, against SilverBullet): the pane too narrow for Silverware Layout to
 // lay widths out, the bar beside a file is for its menu alone.
-import { editorLoaded, expect, gridsDrawn, PIXEL_PNG, test } from "./helpers.ts";
+import { editorLoaded, expect, gridsDrawn, previewMoresAtCorner, PIXEL_PNG, test } from "./helpers.ts";
 
 test("on a phone a tap on a file shows its bar for its menu alone: aligned right from it, no width to drag or take off", async ({ page, space }) => {
   await space.open({ Page: `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n` }, "Page", { "a.png": PIXEL_PNG });
@@ -84,4 +84,9 @@ test("on a phone an image's … in a grid's cell edited opens the file's menu at
   await bar.tap();
   await expect(page.locator(".swl-popup")).toBeVisible();
   await expect(page.locator(".swa-popup")).toHaveCount(0);
+});
+
+test("on a phone a preview's menu button at its picture's top right below its label, in the page, in a grid's cell and in the cell edited, as a full file's", async ({ page, space }) => {
+  // (Its label's line is the text's size, the "…" a control's own 14px: the "…" stood over the picture's top edge)
+  await previewMoresAtCorner(page, space, true);
 });

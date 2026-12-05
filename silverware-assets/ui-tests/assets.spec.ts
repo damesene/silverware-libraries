@@ -3,7 +3,7 @@
 // view into the embed it is on (the same file in a grid and outside it apart), a file SilverBullet cannot draw as a card,
 // a width dragged (in the page, and within a grid's cell), a PDF and a zip in a cell, a link's icon, the settings'
 // card fields and a click shown in the side panel.
-import { ASSETS_SETTINGS, editorLoaded, expect, gridsDrawn, MOVED_PREVIEWS, LAYOUT_SETTINGS, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { ASSETS_SETTINGS, editorLoaded, expect, gridsDrawn, MOVED_PREVIEWS, LAYOUT_SETTINGS, previewMoresAtCorner, PIXEL_PNG, runCommand, test } from "./helpers.ts";
 
 const cell = (text: string) => `<cell>\n\n${text}\n\n</cell>`;
 // What shows a PDF in its frame, whoever draws it: the browser's viewer (Silverware Assets' own type), or Silverware
@@ -1159,4 +1159,9 @@ test("a file's menu opened from the page's text with a mouse: an entry chosen gi
   await expect.poll(() => space.saved("Page")).toContain(`![[${space.folder}/archive.zip|||{ view: card }]]`);
   await expect(page.locator(".swa-popup")).toHaveCount(0);
   await expect(content).toBeFocused();
+});
+
+test("a preview's menu button at its picture's top right below its label, in the page, in a grid's cell and in the cell edited, as a full file's", async ({ page, space }) => {
+  // (Its label's line is the text's size, the "…" a control's own 14px: the "…" stood over the picture's top edge)
+  await previewMoresAtCorner(page, space, false);
 });

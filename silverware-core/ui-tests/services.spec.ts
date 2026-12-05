@@ -79,12 +79,12 @@ test("a service needed that nobody offers is told once as Space Lua has loaded, 
   await expect.poll(() => notifications(page).then((all) => all.filter((one) => one.includes(told)).length)).toBe(2);
 });
 
-/** The plugins taking Silverware Assets' API (shared/assets.ts `ASSETS`), as each says who it is */
-const ASSETS_TAKERS = ["Silverware Assets PDF", "Silverware Assets DOCX", "Silverware Assets XLSX", "Silverware Database"];
-/** Those that do nothing without it, and say so where it is not there */
+/** The plugins taking Silverware Assets' API (shared/assets.ts `ASSETS`), as each says who it is (its viewers define their types through its Space Lua API instead) */
+const ASSETS_TAKERS = ["Silverware Database"];
+/** Those that do nothing without it, and say so where it is not there: its viewers, from their init pages */
 const ASSETS_NEEDED_BY = ["Silverware Assets PDF", "Silverware Assets DOCX", "Silverware Assets XLSX"];
 
-test("Silverware Assets offering an older API than its viewers and the database were built for: each told why, once", async ({ page, space, libraryFiles }) => {
+test("Silverware Assets offering an older API than the database was built for: told why, once", async ({ page, space, libraryFiles }) => {
   await libraryFiles("silverware-assets.js", (text) => {
     const older = text!.replace('{name:"assets",version:"1.0",', '{name:"assets",version:"0.9",');
     expect(older, "Silverware Assets' key as its bundle has it").not.toBe(text);
@@ -111,4 +111,14 @@ test("Silverware Assets refused by its gate: the viewers needing it say so, the 
     await expect.poll(() => notifications(page).then((all) => all.filter((one) => one.includes(told)).length), by).toBe(1);
   }
   expect((await notifications(page)).filter((one) => one.startsWith("Silverware Database needs Silverware Assets"))).toEqual([]);
+});
+
+test("Silverware Assets not installed: the viewers needing it say so, from their init pages", async ({ page, space, libraryFiles }) => {
+  for (const name of ["silverware-assets-api.md", "silverware-assets-init.md"]) await libraryFiles(name, () => undefined);
+  await recordNotifications(page);
+  await space.open({ Page: "# Services\n" }, "Page");
+  for (const by of ASSETS_NEEDED_BY) {
+    const told = `${by} needs Silverware Assets (not installed, or not started): install it with Library: Install, then reload the page`;
+    await expect.poll(() => notifications(page).then((all) => all.filter((one) => one.includes(told)).length), by).toBe(1);
+  }
 });

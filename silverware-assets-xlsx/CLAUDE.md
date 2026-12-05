@@ -1,6 +1,6 @@
 # Silverware Assets XLSX
 
-Excel workbooks (.xlsx) read by ExcelJS and drawn as spreadsheets (prefix `swa-xlsx-`, settings and API under `silverware.assets_xlsx`: none yet), a type of file registered with Silverware Assets through its API alone (taken from Silverware Core's services by `ASSETS`, `shared/assets.ts`, needed: the user told where it is missing or does not fit). The plan and decisions, shared with Silverware Assets PDF and DOCX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-xlsx.md`; `-init.md` (`start`, taking Assets' API), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
+Excel workbooks (.xlsx) read by ExcelJS and drawn as spreadsheets (prefix `swa-xlsx-`, settings and API under `silverware.assets_xlsx`: none yet), a type of file defined through Silverware Assets' public Space Lua API alone, as anyone's extension would (`silverware.assets.defineTypes`, its init page handing it `types()`, typed by `shared/assets.ts`; needed: the init page tells the user where it is missing or refused; the user's decision, 2026-12-05: our viewers are the living example of an outside extension, docs/silverware-core-extensions.md). The plan and decisions, shared with Silverware Assets PDF and DOCX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-xlsx.md`; `-init.md` (`types()` handed to `silverware.assets.defineTypes`), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
 
 ## Mental model
 

@@ -37,10 +37,13 @@ end
 ```
 
 ```space-lua
--- Silverware Assets PDF draws PDFs through Silverware Assets' API (taken from Silverware Core's services):
--- without it, nothing is drawn, and you are told it is needed
+-- Silverware Assets PDF draws PDFs through Silverware Assets' public Space Lua API (silverware.assets.defineTypes, as
+-- anyone's script would): without it, nothing is drawn, and you are told it is needed
 if js and js.window and not silverware_internal.assets_pdf.refused then
-  local silverwareAssetsPdfJs = js.importFromSpace("Library/damesene/silverware-assets-pdf.js")
-  silverwareAssetsPdfJs.start()
+  local types = js.importFromSpace("Library/damesene/silverware-assets-pdf.js").types()
+  -- (Silverware Assets refused by its gate: its functions refuse, having said why)
+  if not (silverware.assets and silverware.assets.defineTypes) or not pcall(silverware.assets.defineTypes, types) then
+    editor.flashNotification("Silverware Assets PDF needs Silverware Assets (not installed, or not started): install it with Library: Install, then reload the page", "error")
+  end
 end
 ```

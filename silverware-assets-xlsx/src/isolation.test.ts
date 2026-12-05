@@ -1,5 +1,5 @@
-// What Silverware Assets XLSX imports: Silverware Assets only through the contract (shared/assets.ts), taken from Silverware
-// Core's services; shared/'s reader shell and elements; no other plugin's code. ExcelJS only in vendor.ts, which nothing imports
+// What Silverware Assets XLSX imports: Silverware Assets only through the contract (shared/assets.ts), its types
+// handed to Silverware Assets' Space Lua API by its init page; shared/'s reader shell and elements; no other plugin's code. ExcelJS only in vendor.ts, which nothing imports
 // (it is a file of its own, loaded when a workbook is drawn).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";

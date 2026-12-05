@@ -1,6 +1,6 @@
 # Silverware Assets PDF
 
-PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.assets_pdf`: none yet), a type of file registered with Silverware Assets through its API alone (taken from Silverware Core's services by `ASSETS`, `shared/assets.ts`, needed: the user told where it is missing or does not fit). The plan and decisions, shared with Silverware Assets DOCX and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md); its own decisions, limits and findings: [docs/silverware-assets-pdf.md](../docs/silverware-assets-pdf.md). User docs: `silverware-assets-pdf.md`; `-init.md` (`start`, taking Assets' API), `-style.md`.
+PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.assets_pdf`: none yet), a type of file defined through Silverware Assets' public Space Lua API alone, as anyone's extension would (`silverware.assets.defineTypes`, its init page handing it `types()`, typed by `shared/assets.ts`; needed: the init page tells the user where it is missing or refused; the user's decision, 2026-12-05: our viewers are the living example of an outside extension, docs/silverware-core-extensions.md). The plan and decisions, shared with Silverware Assets DOCX and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md); its own decisions, limits and findings: [docs/silverware-assets-pdf.md](../docs/silverware-assets-pdf.md). User docs: `silverware-assets-pdf.md`; `-init.md` (`types()` handed to `silverware.assets.defineTypes`), `-style.md`.
 
 ## Mental model
 
@@ -12,7 +12,7 @@ PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.asse
 
 - **A relative URL is resolved by the document's base** before pdf.js gets it (`openPdf`): pdf.js resolves it by the window's address, which on a page in a folder (`Folder/Page`) fetched SilverBullet's app page in place of the file (found by the UI test, 2026-11-14).
 - Previews: at most two PDFs read at once (a turn handed on as a read ends), a read no preview waits for skipped, images kept by file, its version (`fileVersion`: a HEAD request's ETag or date, so a file replaced under the same name is drawn again) and drawn pixels (40), each preview its own object URL let go once shown. **Kept in the space** where Assets hands `stored` over (`storesPreview`): the page drawn once, its longer side 600 px, WebP (PNG where the browser makes none), read back after (`storedPage`), in memory by file and version too; `anew` draws it again.
-- The type is registered once while the same Assets API is handed over (`init`): Space Lua loaded again would otherwise take it off and register it again, and Assets draws every file of the page anew on a change of its types.
+- The type is made once a window (`types()`), so each load of Space Lua hands Assets the same object, which it keeps as it is: a new one would replace it, and Assets draws every file of the page anew on a change of its types.
 
 ## Tests
 

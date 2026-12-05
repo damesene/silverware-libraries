@@ -3,9 +3,9 @@
 // into the model, a sheet drawn; the preview and the reader where ExcelJS is not loaded (as in a test: it is a file
 // beside the built bundle, not beside src/). The workbook drawn in SilverBullet is tested in ui-tests/.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSET_WIDE_ATTRIBUTE, type AssetType } from "../../shared/assets.ts";
+import { ASSET_WIDE_ATTRIBUTE } from "../../shared/assets.ts";
 import { excelDate, formatNumber, isDateFormat, showValue } from "./format.ts";
-import { init } from "./index.ts";
+import { types } from "./index.ts";
 import { columnName, columnPixels, MOST } from "./model.ts";
 import { xlsxPreview } from "./preview.ts";
 import { cutNote, xlsxReader } from "./reader.ts";
@@ -179,17 +179,10 @@ describe("where ExcelJS cannot be loaded", () => {
 });
 
 describe("Silverware Assets XLSX", () => {
-  it("registers its type with Silverware Assets' API once while the same API is given, again with another", () => {
-    const registered: AssetType[] = [];
-    const off = vi.fn();
-    const api = () => ({ types: { register: (type: AssetType) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
-    const assets = api();
-    init({ assets });
-    init({ assets });
-    expect(registered.map((type) => type.name)).toEqual(["xlsx"]);
-    expect(registered[0]!.match.ext).toEqual(["xlsx"]);
-    init({ assets: api() });
-    expect(registered).toHaveLength(2);
-    expect(off).toHaveBeenCalledTimes(1);
+  it("gives Silverware Assets' defineTypes its type, the same object at each load of Space Lua (kept as it is, no file drawn anew)", () => {
+    const given = types();
+    expect(given.map((type) => type.name)).toEqual(["xlsx"]);
+    expect(given[0]!.match.ext).toEqual(["xlsx"]);
+    expect(types()).toBe(given);
   });
 });

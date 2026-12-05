@@ -3795,6 +3795,85 @@ paragraph still naming `silverware.assets.api` (user-visible prose, drafted), th
 Silverware Assets ("install it", kept as before: the behaviour unchanged), a script under priority -900 defining a
 type drawn anew at each load (in the library page draft: define at a priority above -900).
 
+### After step 9: its benchmark (2026-12-05)
+
+Step 9 (3125ba5f to 5e07bbcc) moved the settled index and the page's look into the core's host, reaching Silverware
+Database and Table; its agent ran no benchmark. Run afterwards in one session, step S item 6's way: the commit before
+step 9 (a44b85c2, a worktree with this branch's `node_modules` linked: `package-lock.json` is the same) and HEAD
+(964d6ad4: step 9 with the later fixes, the two phone looks and the public way to extend, which change the core's
+services and a helper of shared/ Layout reads, not the database's nor the table's code). Each benchmark base then head, one run at a time, nothing else running,
+`--workers 1`, `SW_BENCH=1`; one warm-up left out, then the median (least-most) of 5, in ms. The bench specs are the
+same file on both commits. Machine: the Intel i3-9100 of item 6, Linux, 8 GB; Playwright 1.65.1's Chromium headless
+(159.0.8154.6); SilverBullet 3.0.0 (Docker, `3.0.0-slim`), one server (`SW_SB_WORKERS=1`) on both. Started 16:28 CET,
+ended 17:50 CET (table 16:28 to 16:46, the playground's database 16:46 to 17:23, SilverBullet's 17:23 to 17:50); logs
+/home/svc-dev/sw-runs/bench9-*.log.
+
+Each cell: before step 9 / HEAD, the difference of the medians (and in per cent). A cell would be marked `**` where
+the two least-most ranges do not overlap: none is.
+
+*The playground's table* (`silverware-table/ui-tests/bench.spec.ts`, `npm run test:ui`):
+
+| Rows | Generated: shown | Generated: work | Cell edited: shown | Cell edited: work |
+| --- | --- | --- | --- | --- |
+| 1000 | 1267 (1252-1274) / 1258 (1251-1262), -9 (-1%) | 295 (284-313) / 286 (281-290), -9 (-3%) | 1438 (1427-1453) / 1440 (1430-1458), +2 (+0%) | 375 (372-384) / 375 (370-378), +0 (+0%) |
+| 10000 | 16098 (15927-16319) / 15908 (13364-15952), -190 (-1%) | 2781 (2770-2800) / 2774 (2762-2812), -7 (+0%) | 14597 (14112-15197) / 14969 (14648-15032), +372 (+3%) | 3844 (3823-4164) / 3859 (3834-3883), +15 (+0%) |
+
+*The playground's database* (`silverware-database/ui-tests/bench.spec.ts`, `npm run test:ui`, `?big=N&pageSize=P`; the time until the page holds still 500 ms):
+
+| View | Items | At first | First draw | Changed elsewhere | Filter key | Load more |
+| --- | --- | --- | --- | --- | --- | --- |
+| table | 1000 | 1000 | 501 (491-506) / 503 (500-523), +2 (+0%) | 212 (210-214) / 213 (210-216), +1 (+0%) | 208 (178-216) / 182 (180-199), -26 (-12%) | - |
+| list | 1000 | 1000 | 462 (446-532) / 455 (450-471), -7 (-2%) | 142 (141-144) / 144 (142-151), +2 (+1%) | 89 (85-93) / 87 (83-89), -2 (-2%) | - |
+| board | 1000 | 1000 | 428 (426-451) / 419 (415-439), -9 (-2%) | 77 (77-78) / 79 (77-82), +2 (+3%) | 53 (51-57) / 53 (51-54), +0 (+0%) | - |
+| calendar | 1000 | 1000 | 411 (398-416) / 398 (383-446), -13 (-3%) | 56 (34-62) / 58 (39-93), +2 (+4%) | 10 (9-14) / 9 (9-12), -1 (-10%) | - |
+| timeline | 1000 | 1000 | 478 (475-498) / 490 (473-494), +12 (+3%) | 116 (113-119) / 116 (115-123), +0 (+0%) | 55 (53-58) / 53 (53-55), -2 (-4%) | - |
+| table | 1000 | 50 | 403 (381-423) / 417 (393-424), +14 (+3%) | 44 (33-49) / 47 (40-65), +3 (+7%) | 20 (19-24) / 21 (19-26), +1 (+5%) | 85 (59-98) / 65 (59-100), -20 (-24%) |
+| list | 1000 | 50 | 398 (393-427) / 403 (383-406), +5 (+1%) | 45 (31-50) / 55 (49-69), +10 (+22%) | 17 (16-24) / 17 (14-21), +0 (+0%) | 61 (42-80) / 54 (46-76), -7 (-11%) |
+| board | 1000 | 50 | 416 (393-440) / 424 (420-435), +8 (+2%) | 41 (41-58) / 51 (42-68), +10 (+24%) | 20 (17-25) / 18 (18-25), -2 (-10%) | 66 (54-75) / 64 (52-99), -2 (-3%) |
+| calendar | 1000 | 50 | 415 (399-424) / 404 (383-419), -11 (-3%) | 57 (48-62) / 36 (25-56), -21 (-37%) | 9 (9-13) / 9 (9-15), +0 (+0%) | - |
+| timeline | 1000 | 50 | 415 (385-422) / 407 (394-421), -8 (-2%) | 60 (48-65) / 63 (56-70), +3 (+5%) | 15 (15-17) / 15 (15-33), +0 (+0%) | 45 (38-75) / 50 (36-85), +5 (+11%) |
+| table | 10000 | 10000 | 1543 (1534-1586) / 1608 (1560-1621), +65 (+4%) | 2036 (2030-2077) / 2054 (2047-2062), +18 (+1%) | 1477 (1417-1519) / 1437 (1414-1506), -40 (-3%) | - |
+| list | 10000 | 10000 | 1169 (1160-1182) / 1156 (1154-1181), -13 (-1%) | 1336 (1325-1351) / 1345 (1328-1375), +9 (+1%) | 860 (853-906) / 854 (846-879), -6 (-1%) | - |
+| board | 10000 | 10000 | 796 (774-840) / 790 (776-806), -6 (-1%) | 695 (686-699) / 699 (679-704), +4 (+1%) | 582 (548-586) / 549 (533-589), -33 (-6%) | - |
+| calendar | 10000 | 10000 | 579 (561-645) / 559 (549-579), -20 (-3%) | 200 (193-205) / 202 (191-212), +2 (+1%) | 30 (30-32) / 30 (30-32), +0 (+0%) | - |
+| timeline | 10000 | 10000 | 1369 (1322-1375) / 1365 (1351-1374), -4 (+0%) | 1075 (1072-1085) / 1088 (1082-1105), +13 (+1%) | 516 (511-619) / 522 (512-615), +6 (+1%) | - |
+| table | 10000 | 50 | 546 (539-609) / 541 (537-558), -5 (-1%) | 166 (151-182) / 171 (167-182), +5 (+3%) | 33 (33-36) / 33 (33-35), +0 (+0%) | 95 (85-98) / 94 (85-105), -1 (-1%) |
+| list | 10000 | 50 | 551 (535-566) / 549 (547-571), -2 (+0%) | 185 (183-196) / 172 (158-190), -13 (-7%) | 32 (30-34) / 31 (30-38), -1 (-3%) | 88 (62-112) / 89 (66-105), +1 (+1%) |
+| board | 10000 | 50 | 550 (534-582) / 569 (555-573), +19 (+3%) | 182 (173-189) / 179 (171-199), -3 (-2%) | 37 (35-55) / 36 (35-40), -1 (-3%) | 77 (75-115) / 81 (80-91), +4 (+5%) |
+| calendar | 10000 | 50 | 571 (556-625) / 561 (541-568), -10 (-2%) | 200 (197-202) / 200 (175-203), +0 (+0%) | 31 (30-45) / 31 (30-33), +0 (+0%) | - |
+| timeline | 10000 | 50 | 569 (562-598) / 577 (565-602), +8 (+1%) | 192 (181-207) / 194 (188-202), +2 (+1%) | 35 (34-37) / 34 (33-35), -1 (-3%) | 84 (75-115) / 60 (58-94), -24 (-29%) |
+
+*SilverBullet's database* (`silverware-database/ui-tests/sbbench.spec.ts`, `npm run test:ui:sb`, 1000 items):
+
+| View | Items | At first | Opened | Changed elsewhere | Filter key | Written |
+| --- | --- | --- | --- | --- | --- | --- |
+| table | 1000 | 1000 | 1993 (1894-2090) / 2006 (1966-2418), +13 (+1%) | 378 (377-382) / 370 (369-394), -8 (-2%) | 376 (372-401) / 375 (374-413), -1 (+0%) | 193 (180-203) / 192 (179-203), -1 (-1%) |
+| list | 1000 | 1000 | 1620 (1613-1670) / 1663 (1597-1717), +43 (+3%) | 733 (722-752) / 737 (725-753), +4 (+1%) | 209 (208-216) / 209 (206-215), +0 (+0%) | 113 (109-125) / 118 (110-149), +5 (+4%) |
+| board | 1000 | 1000 | 1383 (1352-1410) / 1315 (1272-1488), -68 (-5%) | 191 (185-221) / 197 (184-201), +6 (+3%) | 74 (72-79) / 76 (75-80), +2 (+3%) | 45 (43-51) / 47 (46-67), +2 (+4%) |
+| calendar | 1000 | 1000 | 1249 (1144-1335) / 1252 (1167-1336), +3 (+0%) | 0 (0-156) / 149 (0-160), +149 (+0%) | 25 (10-29) / 11 (8-38), -14 (-56%) | 28 (19-36) / 35 (20-41), +7 (+25%) |
+| timeline | 1000 | 1000 | 1518 (1499-1561) / 1505 (1474-1733), -13 (-1%) | 304 (300-402) / 298 (295-322), -6 (-2%) | 116 (113-122) / 115 (113-117), -1 (-1%) | 107 (95-111) / 108 (98-122), +1 (+1%) |
+| table | 1000 | 50 | 1208 (1097-1332) / 1243 (1111-1254), +35 (+3%) | 151 (130-204) / 148 (135-198), -3 (-2%) | 15 (14-23) / 16 (15-29), +1 (+7%) | 49 (47-74) / 49 (48-52), +0 (+0%) |
+| list | 1000 | 50 | 1234 (1225-1379) / 1235 (1147-1384), +1 (+0%) | 151 (0-154) / 152 (0-157), +1 (+1%) | 11 (11-33) / 12 (11-56), +1 (+9%) | 39 (38-44) / 38 (32-44), -1 (-3%) |
+| board | 1000 | 50 | 1308 (1281-1370) / 1245 (1234-1387), -63 (-5%) | 136 (0-153) / 140 (134-157), +4 (+3%) | 23 (11-33) / 11 (10-12), -12 (-52%) | 38 (36-45) / 38 (33-42), +0 (+0%) |
+| calendar | 1000 | 50 | 1261 (1139-1305) / 1238 (1157-1272), -23 (-2%) | 149 (0-153) / 148 (0-160), -1 (-1%) | 9 (9-44) / 11 (8-31), +2 (+22%) | 34 (29-38) / 35 (30-73), +1 (+3%) |
+| timeline | 1000 | 50 | 1251 (1231-1285) / 1247 (1223-1295), -4 (+0%) | 162 (151-183) / 165 (152-173), +3 (+2%) | 18 (17-18) / 17 (17-19), -1 (-6%) | 44 (42-46) / 42 (36-47), -2 (-5%) |
+
+**Read**: no change beyond noise. Every time's least-most range overlaps between the two commits, in every table; the
+nodes added and removed (the playground) and the places and views' bodies drawn (SilverBullet: 1/1 opened, 0/0 changed
+elsewhere and a filter key, 1/2 written) are the same number in every cell. The long tasks' sums differ beyond their
+ranges in three cells only, each by about 1% (the playground's database at 10,000 items: the list's and the board's
+first draw, the timeline changed elsewhere, +7 to +11 ms), too small to read as a cost. The larger percentages are
+small times or bimodal runs: a calendar changed elsewhere in SilverBullet is 0 in the runs where nothing changes within
+2 s, else about 150 (its median falls on either side: 0 before, 149 after); the filter keys and Load more under 100 ms
+move by one frame's jitter. Expected: the table and the database read the settled index through the core's host now
+instead of their own copies, the same reading as before (one per window instead of one per plugin), and the look is
+sampled once a load; none of it is on the path of a draw. The playground database's first draws are some 10% above item 6's
+of 2026-11-28 on both commits alike (another session; not compared, as item 6 says).
+
+**Decided with the user (2026-12-05)**: at the end of step 10, both benchmarks (the playground's and SilverBullet's,
+as above) are run on the commit just before step 10 and on step 10's last commit, in one session, giving a whole-step
+comparison (beside the per-conversion ones item 6 names). Written into step 10's scope.
+
 ### 10. Preact conversions (10 to 14 weeks)
 
 - **Scope**: docs/silverware-preact.md, *Steps* 2 to 7, in order: the
@@ -3806,7 +3885,10 @@ type drawn anew at each load (in the library page draft: define at a priority ab
   modules alone, the UI calling them: *Storage*, the page writes test's last
   entries but the editing tools gone), every other island
   (docs/silverware-preact.md, *Steps* 7). Each part its own commits, its
-  rendering baselines (step S) checked in place first.
+  rendering baselines (step S) checked in place first. At the end of the step
+  both benchmarks (step S, item 6) are run on the commit just before step 10
+  and on step 10's last commit, in one session, giving a whole-step comparison
+  (decided with the user, 2026-12-05).
 - **Done when**: each part: its rendering baselines hold and its recorded
   blinks are gone, its hand-kept state gone, its tests green in parallel; the
   UI islands test's list holds decorations of SilverBullet's DOM only.

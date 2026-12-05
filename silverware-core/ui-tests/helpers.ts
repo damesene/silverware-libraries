@@ -5,11 +5,11 @@
 // core's files a test changes (`coreAs`) are put back as they were, as the test ends.
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
-import { pageErrors, type Space, withSpace } from "../../scripts/ui-test-helpers.ts";
+import { notifications, pageErrors, recordNotifications, type Space, withSpace } from "../../scripts/ui-test-helpers.ts";
 
-export { expect, type Space };
+export { expect, notifications, recordNotifications, type Space };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 
@@ -70,24 +70,3 @@ export const test = base.extend<{
     }
   },
 });
-
-/**
- * SilverBullet's notifications kept as they come, from the page's start: each shows a few seconds, gone before a page
- * loaded whole is read (`notifications`, their texts)
- */
-export const recordNotifications = (page: Page) =>
-  page.addInitScript(() => {
-    const shown: Element[] = ((window as unknown as { __notifications: Element[] }).__notifications = []);
-    new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          // (One added in the box, or the box added with its first)
-          if (record.target instanceof Element && record.target.matches(".sb-notifications")) shown.push(node);
-          else shown.push(...node.querySelectorAll(".sb-notifications > *"));
-        }
-      }
-    }).observe(document, { childList: true, subtree: true });
-  });
-
-export const notifications = (page: Page) => page.evaluate(() => (window as unknown as { __notifications: Element[] }).__notifications.map((one) => one.textContent ?? ""));

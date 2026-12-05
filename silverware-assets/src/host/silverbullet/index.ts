@@ -1,8 +1,9 @@
 // Silverware Assets in SilverBullet: the files a page embeds and links decorated (decorate.ts) over SilverBullet's
 // page (host/silverbullet/assets.ts), the types of file and actions registered (core/registry.ts: the built-in ones,
-// others through `api`, shared/assets.ts). Silverware Layout, where it is installed, is used through its API alone
-// (taken from Silverware Core's services): a medium's width by its handle (a provider registered, shared/layout.ts), what its
-// grids draw outside the editor (shared/rendered.ts).
+// Space Lua's through `defineTypes` and `defineActions`, core/defined.ts, our plugins' through `api`, shared/assets.ts).
+// Silverware Layout, where it is installed, is used through its API alone (taken from Silverware Core's services): a
+// medium's width by its handle (a provider registered, shared/layout.ts), what its grids draw outside the editor
+// (shared/rendered.ts).
 import { LAYOUT, layoutOf } from "../../../../shared/layout.ts";
 import { startWith } from "../../../../shared/services.ts";
 import { TOOLBAR } from "../../../../shared/toolbar.ts";
@@ -14,6 +15,7 @@ import { renderedOf } from "../../../../shared/rendered.ts";
 import { type SyntaxModeWatcher, watchSyntaxMode } from "../../../../shared/syntaxmode.ts";
 import { type Bridge, missingBridgeFunctions } from "../../bridge.ts";
 import { registerBuiltins } from "../../builtin/index.ts";
+import { LuaDefinitions } from "../../core/defined.ts";
 import { AssetRegistry } from "../../core/registry.ts";
 import { type ListedFile, movedPreviews, orphanedPreviews } from "../../core/stored.ts";
 import { AssetDecorator, type AssetHost } from "../../decorate.ts";
@@ -79,6 +81,30 @@ export const api: Assets = {
   deleteFiles: async (paths) => (decorator ? decorator.deleteFiles(paths) : [...paths]),
 };
 services.offer(ASSETS, api);
+
+// What Space Lua defines (`silverware.assets.defineTypes`, `defineActions`: the public way anyone extends Silverware
+// Assets, our viewers too), registered in the same registry, made anew each load
+const defined = new LuaDefinitions(registry);
+
+/** Space Lua is loaded (again), the API page first: the definitions of before kept until this load gives them again or ends */
+export function resetDefinitions(): void {
+  defined.anew();
+}
+
+/** `silverware.assets.defineTypes`: types of file of a script's or another plugin's; what is wrong with any, which the API page shows as a notification */
+export function defineTypes(definitions: unknown): string | undefined {
+  return defined.types.define(definitions);
+}
+
+/** `silverware.assets.defineActions`: actions on files, as `defineTypes` takes types */
+export function defineActions(definitions: unknown): string | undefined {
+  return defined.actions.define(definitions);
+}
+
+/** Space Lua has loaded (the API page's last block): the definitions of before this load did not give again taken off */
+export function definitionsDone(): void {
+  defined.done();
+}
 
 // The files decorated, one per window (its observers live as long), its host the bridge handed over last
 let decorator: AssetDecorator | undefined;

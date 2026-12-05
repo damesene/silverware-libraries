@@ -298,6 +298,49 @@ export async function withSpace(page: Page, root: string, started: readonly stri
 }
 
 /**
+ * SilverBullet's notifications kept as they come, from the page's start: each shows a few seconds, gone before a page
+ * loaded whole is read (`notifications`, their texts)
+ */
+export const recordNotifications = (page: Page) =>
+  page.addInitScript(() => {
+    const shown: Element[] = ((window as unknown as { __notifications: Element[] }).__notifications = []);
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          // (One added in the box, or the box added with its first)
+          if (record.target instanceof Element && record.target.matches(".sb-notifications")) shown.push(node);
+          else shown.push(...node.querySelectorAll(".sb-notifications > *"));
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+export const notifications = (page: Page) => page.evaluate(() => (window as unknown as { __notifications: Element[] }).__notifications.map((one) => one.textContent ?? ""));
+
+/**
+ * A library fixture's body (`base.extend({ library: (…) => withLibrary(…) })`): files of the test's own under
+ * `Library/<root>/<test's id>/` (a script's page: space-lua runs only under Library/), written before the space is
+ * opened, so Space Lua loads them as it starts; each call gives their folder as the space names it. Removed as the test
+ * ends: the fixture's test closes its page first (CLAUDE.md: a space's pages are not written while SilverBullet has them
+ * open)
+ */
+export async function withLibrary(root: string, use: (library: (files: Readonly<Record<string, string>>) => Promise<string>) => Promise<void>): Promise<void> {
+  const info = test.info();
+  const name = `Library/${root}/${info.testId}`;
+  const folder = join(silverbulletServer(info.parallelIndex, process.env.SW_SB_SPACE ?? "").space, name);
+  try {
+    await use(async (files) => {
+      await mkdir(folder, { recursive: true });
+      for (const [file, text] of Object.entries(files)) await writeFile(join(folder, file), text);
+      return name;
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/**
  * What the document has on top at an element's middle and inside each of its corners: whether each is the element or
  * in it (in a shadow root too), named by where it fails; a point outside the window `"outside view"` (the document has
  * nothing there to hit), not taken for one covered. What lies over it there by its stacking (another plugin's control,

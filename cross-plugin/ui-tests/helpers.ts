@@ -3,11 +3,8 @@
 // (docs/silverware-core-work.md, step S). Every plugin is deployed in the test servers' spaces, so these run against a
 // real SilverBullet only and are skipped on the playground. A test's pages are written into its worker's space
 // (UiCross/<test>/<name>), the first opened, and removed after; Library/Config is put back as it was.
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
-import { boxOf, editorLoaded, expectNoPageErrorsYet, gridsDrawn, ON_TOP, onTopAt, pageErrors, runSilverBulletCommand, type Space, withSpace } from "../../scripts/ui-test-helpers.ts";
+import { boxOf, editorLoaded, expectNoPageErrorsYet, gridsDrawn, ON_TOP, onTopAt, pageErrors, runSilverBulletCommand, type Space, withLibrary, withSpace } from "../../scripts/ui-test-helpers.ts";
 
 export { boxOf, editorLoaded, expect, expectNoPageErrorsYet, gridsDrawn, ON_TOP, onTopAt, runSilverBulletCommand, type Space };
 
@@ -34,25 +31,8 @@ export const test = base.extend<{ space: Space; library: (files: Readonly<Record
     }
   },
   space: async ({ page }, use) => withSpace(page, "UiCross", STARTED, use),
-  /**
-   * Files of the test's own under `Library/UiCross/<test's id>/` (a script's page: space-lua runs only under Library/),
-   * written before the space is opened, so Space Lua loads them as it starts; gives their folder as the space names it.
-   * Removed as the test ends, once its page is closed (CLAUDE.md: a space's pages are not written while SilverBullet has
-   * them open)
-   */
-  library: async ({}, use, info) => {
-    const name = `Library/UiCross/${info.testId}`;
-    const folder = join(silverbulletServer(info.parallelIndex, process.env.SW_SB_SPACE ?? "").space, name);
-    try {
-      await use(async (files) => {
-        await mkdir(folder, { recursive: true });
-        for (const [file, text] of Object.entries(files)) await writeFile(join(folder, file), text);
-        return name;
-      });
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-    }
-  },
+  /** Files of the test's own under `Library/UiCross/<test's id>/`, Space Lua loading them as it starts (`withLibrary`) */
+  library: async ({}, use) => withLibrary("UiCross", use),
 });
 
 /** A database's root page, of the version the store writes, its properties' lines given (`    key: { … }`) */

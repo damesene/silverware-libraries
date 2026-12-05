@@ -32,18 +32,64 @@ if js and js.window then
   if problem then
     silverware_internal.assets.refused = problem
     editor.flashNotification(problem, "error")
+    -- Its API's functions refuse with the same message, so a script calling one says why
+    local function refused() error(problem) end
+    silverware.assets = {}
+    silverware.assets.defineTypes = refused
+    silverware.assets.defineActions = refused
+    -- The core missing, its own API with it: silverware.formulas' functions refuse alike (the first gate's message)
+    if not installed and not silverware.formulas then
+      silverware.formulas = { defineFunctions = refused, defineSource = refused }
+    end
   end
 end
 ```
 
 ```space-lua
 -- priority: 50
--- Silverware Assets, loaded before your scripts (priority 0 unless they say otherwise) and the other plugins' init
--- pages: the module imported offers what the other plugins register with through Silverware Core's services (once per
--- window: the module is imported once, so a plugin registering again replaces what it registered before)
+-- Silverware Assets' Space Lua API, loaded before your scripts (priority 0 unless they say otherwise) and the other
+-- plugins' init pages: silverware.assets.defineTypes and silverware.assets.defineActions, your own types of file and
+-- actions on files (the module imported also offers what the other Silverware plugins use through Silverware Core's
+-- services, once per window)
 silverware = silverware or {}
 silverware.assets = silverware.assets or {}
 if js and js.window and not silverware_internal.assets.refused then
-  js.importFromSpace("Library/damesene/silverware-assets.js")
+  local silverwareAssetsJs = js.importFromSpace("Library/damesene/silverware-assets.js")
+  -- Space Lua is loaded (again): the definitions of before kept until a script gives them again (a type given alike
+  -- kept as it is, no file drawn anew), those not given again taken off once Space Lua has loaded
+  silverwareAssetsJs.resetDefinitions()
+  -- The others are defined; a mistake is shown, the rest of the script goes on
+  local function shown(problem)
+    if problem then
+      editor.flashNotification(problem, "error")
+    end
+  end
+  --- Your own types of file (how the files of a kind are drawn: an icon, a preview, a full view), written in
+  --- JavaScript in your space; one of a built-in type's name replaces it. A mistake in one is shown in a
+  --- notification, the others are defined.
+  --- @param definitions table a JS module's types, e.g. js.importFromSpace("Library/me/types.js")
+  function silverware.assets.defineTypes(definitions)
+    shown(silverwareAssetsJs.defineTypes(definitions))
+  end
+  --- Your own actions on files (in a file's menu, and for a click on it where they fit), written in JavaScript in
+  --- your space; one of a built-in action's name replaces it. A mistake in one is shown in a notification, the
+  --- others are defined.
+  --- @param definitions table a JS module's actions, e.g. js.importFromSpace("Library/me/actions.js")
+  function silverware.assets.defineActions(definitions)
+    shown(silverwareAssetsJs.defineActions(definitions))
+  end
+elseif not silverware_internal.assets.refused then
+  -- Space Lua without a window (no file to draw): nothing to define
+  function silverware.assets.defineTypes() end
+  function silverware.assets.defineActions() end
+end
+```
+
+```space-lua
+-- priority: -900
+-- Space Lua has loaded (after your scripts, unless they say otherwise): the types and actions defined before that no
+-- script defined again taken off, what they replaced back
+if js and js.window and not silverware_internal.assets.refused then
+  js.importFromSpace("Library/damesene/silverware-assets.js").definitionsDone()
 end
 ```

@@ -105,8 +105,24 @@ describe("another plugin's API", () => {
   const own = (body: string, key = "assets") => validateOwnApi(`\`\`\`space-lua\n${body}\n\`\`\`\n`, key);
 
   it("is never read from Space Lua: it is taken through Silverware Core's services", () => {
-    expect(own("if silverware.toolbar and silverware.toolbar.defineActions then\n  silverware.toolbar.defineActions(x)\nend")).toContain("reads toolbar's Space Lua API");
+    expect(own("silverware.toolbar.api.defineActions(x)")).toContain("reads toolbar's Space Lua API");
     expect(own("local a = silverware.layout.api")).toContain("reads layout's Space Lua API");
+    expect(own("local tables = silverware.table")).toContain("reads table's Space Lua API");
+    expect(own("silverware.toolbar.resetDefinitions()")).toContain("reads toolbar's Space Lua API");
+  });
+
+  it("but its define… functions: called, handed on, or checked for, as anyone's script does (the public way to extend a plugin)", () => {
+    const pdf = (body: string) => own(body, "assets_pdf");
+    expect(pdf('silverware.assets.defineTypes(js.importFromSpace("Library/damesene/silverware-assets-pdf.js").types())')).toBeUndefined();
+    expect(pdf("if silverware.assets and silverware.assets.defineTypes then\n  local ok = pcall(silverware.assets.defineTypes, types)\nend")).toBeUndefined();
+    expect(pdf("if not (silverware.assets and silverware.assets.defineActions) then f() end")).toBeUndefined();
+    expect(pdf("if silverware.assets.defineTypes == nil then f() end")).toBeUndefined();
+    // (Nothing else: a check of one plugin guarding another's, the plugin's table itself, one defined or set over it)
+    expect(pdf("if silverware.layout and silverware.assets.defineTypes then f() end")).toContain("reads layout's Space Lua API");
+    expect(pdf("if silverware.assets then f() end")).toContain("reads assets's Space Lua API");
+    expect(pdf("function silverware.assets.defineTypes() end")).toContain("reads assets's Space Lua API");
+    expect(pdf("silverware.assets.defineTypes = nil")).toContain("reads assets's Space Lua API");
+    expect(pdf("silverware.assets.defineTypes(silverware.assets.api)")).toContain("reads assets's Space Lua API");
   });
 
   it("leaves its own, the core's, and a comment or a text naming another's", () => {

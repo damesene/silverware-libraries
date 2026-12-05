@@ -8,12 +8,12 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
-import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, gridsDrawn, notifications, ON_TOP, onTopAt, recordNotifications, reloadSpaceLua, withLibrary } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { appendToPage, editorLoaded, expect, gridsDrawn, ON_TOP, onTopAt, reloadSpaceLua };
+export { appendToPage, editorLoaded, expect, gridsDrawn, notifications, ON_TOP, onTopAt, recordNotifications, reloadSpaceLua };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -39,9 +39,11 @@ export type Space = {
   hasFile(name: string): boolean;
 };
 
-/** Tests get `page` and `space`: an error in the page fails the test */
-export const test = base.extend<{ space: Space }>({
-  page: async ({ page }, use) => {
+/** Tests get `page`, `space` and `library`: an error in the page fails the test */
+export const test = base.extend<{ space: Space; library: (files: Readonly<Record<string, string>>) => Promise<string> }>({
+  // (On `library`: its files removed once the page is closed, never while a client has the space open)
+  page: async ({ page, library }, use) => {
+    void library;
     test.skip(!onSilverBullet, "files are drawn by SilverBullet: tested against SilverBullet only");
     const errors: string[] = [];
     // (The list `expectNoPageErrorsYet` reads before a known bug's mark)
@@ -105,6 +107,8 @@ export const test = base.extend<{ space: Space }>({
     if (configBefore === undefined) await rm(configPath, { force: true });
     else await writeFile(configPath, configBefore);
   },
+  /** Files of the test's own under `Library/UiAssets/<test's id>/` (a script and its module), Space Lua loading them as it starts (`withLibrary`) */
+  library: async ({}, use) => withLibrary("UiAssets", use),
 });
 
 export const ASSETS_SETTINGS = "Silverware Assets: Settings";

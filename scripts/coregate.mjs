@@ -206,18 +206,30 @@ export function validateGuarded(page, key) {
 }
 
 /**
+ * A line's code less what it may name of another plugin's Space Lua API: its `define…` functions, the public way anyone
+ * extends a plugin (the user's decision, 2026-12-05: Silverware Assets PDF defines its type by
+ * `silverware.assets.defineTypes`, as anyone's script would), called or handed on, and a check that one is there
+ * (`silverware.assets and silverware.assets.defineTypes`); one defined or set (`function silverware.x.defineY`,
+ * `silverware.x.defineY = …`) is left, as is the rest of another's API
+ */
+const withoutOthersDefines = (code) =>
+  code
+    .replace(/\bsilverware\.(\w+)\s+and\s+(?=silverware\.\1\.define\w*\b)/g, "")
+    .replace(/(\bfunction\s+)?\bsilverware\.\w+\.define\w*\b(\s*=(?!=))?/g, (all, defining, set) => (defining || set ? all : ""));
+
+/**
  * Why a page of the plugin `key` reads another plugin's Space Lua API, as text, or undefined: a plugin takes another's
- * API through Silverware Core's services alone (docs/silverware-core.md, *Services* F), so its Lua names its own
- * (`silverware.<key>`) and the core's (`silverware.core`, `silverware.formulas`) alone. Comments and texts are left
- * alone
+ * API through Silverware Core's services (docs/silverware-core.md, *Services* F), so its Lua names its own
+ * (`silverware.<key>`), the core's (`silverware.core`, `silverware.formulas`) and of another's only its `define…`
+ * functions (`withoutOthersDefines`). Comments and texts are left alone
  */
 export function validateOwnApi(page, key) {
   const allowed = new Set([key, "core", "formulas"]);
   for (const [block] of page.matchAll(/^```space-lua\n[\s\S]*?^```$/gm)) {
     let problem;
     walk(block, (code, _frames, line) => {
-      const other = [...code.matchAll(/\bsilverware\.(\w+)\b/g)].map(([, name]) => name).find((name) => !allowed.has(name));
-      if (!problem && other) problem = `reads ${other}'s Space Lua API: "${line.trim()}" (another plugin's API is taken through Silverware Core's services)`;
+      const other = [...withoutOthersDefines(code).matchAll(/\bsilverware\.(\w+)\b/g)].map(([, name]) => name).find((name) => !allowed.has(name));
+      if (!problem && other) problem = `reads ${other}'s Space Lua API: "${line.trim()}" (of another plugin's Space Lua API only its define… functions are called; the rest is taken through Silverware Core's services)`;
     });
     if (problem) return problem;
   }

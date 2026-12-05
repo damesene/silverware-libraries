@@ -130,6 +130,8 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | shared/silverbullet/keptkeys.ts:77, silverware-assets/src/ui/renamedialog.ts:149 and insertdialog.ts:591, silverware-icons/src/picker.ts:229, silverware-table/src/features/excel.ts:293 and selection.ts:368, silverware-table/src/core/editor.ts:268 (found by step 7, unit 5's review) | a composition's key told by `isComposing` alone, where Safari ends one with an Enter not marked composing (`keyCode` 229) | shared/keys.ts' `composing` | done (2026-12-03, step 7, unit 8): each of them `composing`; on Android keyboards sending keyCode 229 for every key it also skips Table's cell editor's Enter, Tab and Esc (a phone check in *Open for unit 9*) |
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | done (2026-12-03, step 7, unit 8): `ModuleHost.editorArea`, `onEditorAreaChanged`, `editorAreaHost`, `markSidePanel` and the peek's own `keyKept` (`ModuleHost.keyKept`) removed; `ActionContext.sheetArea` and `AssetHost.sheetArea` kept, Silverware Assets' API to other plugins' actions (decision 39, for the user) |
+| silverware-database/src/host/silverbullet/settledindex.ts, silverware-tags/src/core/catalog.ts (its 300 ms poll) | the index waited for by each plugin: Database's settled index, Tags polling until its writes show | the core's host's settled index (`platform.index`, early and whole changes) | done (2026-12-05, step 9): moved into the core; Tags waits on `Space.onIndexed`, Table follows the whole changes |
+| shared/editorlook.ts, shared/silverbullet/editorsample.ts, Database's `fieldLook` and `editorLook`, Layout's sample rendered once a page, silverware-chart/src/core/theme.ts `watchTheme` | the page's look sampled and watched by each plugin | the core's host's `look` (`PageLook`) | done (2026-12-05, step 9): sampled once a load, one watcher, Database, Layout and Chart following it |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
 | SilverBullet's binding in the core (step 11; the user's check by hand after step 7, 2026-12-04: B, H3, H4) | SilverBullet scrolls to its editor's cursor as a field of ours takes the focus or the on-screen keyboard shows (B, H3: a grid's cell, a database's field), Silverware Table's `TouchKeyboard` (silverware-table/src/core/touch-keyboard.ts) countering it for tables alone; and a touch in a table blurs only SilverBullet's editor, another plugin's field keeping the focus (H4) | the core's SilverBullet binding countering it for every field of `surfaces` (an editing surface focused: SilverBullet's scroll to its cursor undone, its editor blurred under a touch), Table's workaround then gone | done (2026-12-04, before step 8; the user's decision, the mechanism decided by Claude, to confirm): the core's binding keeps the focus in every widget of ours (`ownWidget`) from SilverBullet (src/host/silverbullet/focuskept.ts: `focusin` stopped at the widget, `focusout` where the focus stays in it), not by `surfaces` (a table's cell and a database's value are plain inputs); Table's hold gone, its touch taking the focus from another plugin's field too (H4); see *Before step 8: SilverBullet's scroll to its cursor countered in the core*. Left: a grid's or a database's field not revealed as the on-screen keyboard shrinks the view over https (a reveal of the focused field could be the core's) |
 
@@ -155,7 +157,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 7 | The plugins onto the overlays | done (2026-12-04): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 41); unit 9 done (the suites whole green: `test:ui:sb` 1030 passed, the playground 343, no baseline changed, no *Known* entry passed, five of them expected of steps 9, 10 and K, decision 42; two races of Database's tests and one unit test's fixed; the edge suite left to CI by the user, 2026-12-04); the decisions to confirm in step 7's section (1 to 42) |
 | B | Checkpoint B | reached (2026-12-04): one stack across plugins; stopped for the user (step 7's decisions to confirm, its *For the user at the end*, the phone check of `composing`) |
 | 8 | The registry of the plugins' APIs (F), P3 | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 8's section): the services in the core, every handover gone, P1's aliases gone; two fresh reviews, their findings fixed; `test:ui:sb` 1051 passed (2 flaky: one a race older than step 8, the other not brought out again), `test:ui` 344 passed |
-| 9 | The settled index and the page's look (H, I) | not started |
+| 9 | The settled index and the page's look (H, I) | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 9's section): the settled index and the look one per window in the core's host, every plugin reading them, their copies gone; fresh reviews, their findings fixed; `test:ui:sb` 1053 passed (none flaky), `test:ui` 344 passed; the database's conflict test a race older than step 9 |
 | 10 | Preact conversions | not started |
 | C | Checkpoint C (inside step 10, after the board) | |
 | K | The known bugs fixed: no `test.fail` mark left | not started |
@@ -3465,6 +3467,101 @@ it, they now say it is needed.
 - **Scope**: H and I; Silverware Tags and Table read the settled index.
 - **Done when**: one sample of the look per load (test); the database's index
   tests green from the core.
+
+#### Step 9 as done (2026-12-05, autonomous: the decisions below to confirm)
+
+**Units**
+1. H, the settled index (3125ba5f): Silverware Database's host/silverbullet/settledindex.ts moved into the core's
+   binding (silverware-core/src/host/silverbullet/settledindex.ts); the core's host's `platform.index` is it, one per
+   window: a tag's objects read while SilverBullet's index queue is empty and kept, the last such reading answering
+   while a page is half indexed; each change told early and again whole. The host's `indexIdle` and `onIndexSettled`
+   gone (no plugin read them but Database's copy), the settled index's "no queue known" branch with them (the host
+   answers idle where no queue is handed over). Database's platform takes the host's index as it is. Silverware Table
+   follows the whole changes alone (its pages read for formulas, its `${…}` cells). Silverware Tags reads its tags
+   through it, and its wait for its writes in the index (`indexCaughtUp`) reads them again as the index tells a page
+   taken in whole (`Space.onIndexed`), not every 300 ms; its 10 s cap kept. Unit tests: every plugin reading the
+   index whole (silverbullet.test.ts), Tags' wait woken by a whole change and capped (core.test.ts, index.test.ts);
+   the database's index tests green from the core (settledindex.test.ts moved, platform.test.ts).
+2. I, the page's look (1c87b33b): `host.look` (`PageLook`, silverware-core/src/look.ts; SilverBullet's side
+   src/host/silverbullet/look.ts, from shared/silverbullet/editorsample.ts): `editor()`, `text()`, `at(place)`,
+   `onChanged`; the sample (`LOOK_SAMPLE`, from shared/editorlook.ts, gone) rendered once a load of Space Lua, read
+   where each asks; one watcher of the document (the root's theme attributes, the head's styles, a resize drawing the
+   text otherwise). Database's peek (its field's look, its text's, set again as the look changes), Layout's grids and
+   Chart (its own `watchTheme` gone) follow it; none samples the page itself. Test: "samples the look once a load,
+   however many ask" (look.test.ts). The *Known* entry "the peek's colour kept light after the theme is switched"
+   passes now: its `test.fail` taken off (overlays.spec.ts), its entry removed.
+3. Review fixes (6b54c817, bba6f893, 40724286, 964fb64b): the tags read again at once as the queue empties; a tag
+   named as a deleted page no longer left out (a page's own object, its tag `page` or no `page` key, told by its name;
+   any other object, a data block's tag whose ref is its name too, by its page); a failed reading again caught, its changes kept and told at the next reading while the queue
+   is empty; two readings of one tag at once, the later kept; a style's text written again as it was (Silverware
+   Table's hidden header tags) no change of the look; a resize compared with the text as last told.
+
+**Own ways removed**: Database's settled index (the core's now), its `fieldLook` and `editorLook` sampling,
+shared/editorlook.ts, shared/silverbullet/editorsample.ts, Layout's own sample rendered once a page, Chart's
+`watchTheme`, Tags' 300 ms poll of the index. Left: Database's store's own hold of a page it wrote (no timers, a rule
+of its own over the whole changes).
+
+**Decisions to confirm (decided by Claude, 2026-12-05)**
+- `Host.indexIdle` and `onIndexSettled` removed outright (the core unreleased; no plugin but Database's copy read
+  them).
+- The settled index reads again every tag ever asked for at each emptying with changes (Database's `db`, `task`,
+  `page`, Tags' `tag`, `table`): at once, in parallel. Each `objects()` asks whether the queue is idle (one Lua call).
+- Silverware Table follows only the whole changes; its setting `expressions.refreshDelay` is kept, an extra wait after
+  them. Proposal for the user: drop it, or its default to 0 (its texts drafted below).
+- Tags' poll replaced by `Space.onIndexed` with the 10 s cap kept.
+- The look's sample rendered once a load (Layout's was once a page shown; the sample does not depend on the page).
+- `PageLook.onChanged` plain listeners, not a signal as the plan said: a signal in the core's look.ts would make it a
+  layer that draws (scripts/preactlayers.ts), and its first call on subscribing was not wanted.
+- The watcher's scope: the root's `data-sb-scheme` and `data-theme`, the head's styles and style sheets added, taken
+  out or their text changed, a resize changing the text's font, size, line height or colour; not the root's style
+  (other plugins' variables). A resize changing only the headings is read anew as asked (the fingerprint has the
+  window's width) but tells no follower.
+- The fingerprint holds the theme attributes, the style sheets counted, the window's width, the content's class and
+  style, its computed text, column and content scale.
+- Chart redraws on the core's look changes (before, `data-theme` alone); Layout's grids follow a theme or a style
+  changed too.
+- The peek's field's look (a task's box, a hashtag) still read once an item is shown, not again as the theme changes
+  (its text's look is).
+- The look's content is read at `#sb-main .cm-editor .cm-content` (before `.cm-content`, the same element in
+  SilverBullet).
+- A failed reading again of the index is logged (console.warn), not told to the user.
+
+**Reviews** (a fresh agent each, given the diff alone): unit 1: no correctness bug; the tags read again one after
+another (now at once), the comment's wrap, stale lines in docs (fixed); a deletion waking Tags' wait for one read
+again (left: harmless). Unit 2: the head's watcher told by the title written as each page opens (fixed: styles alone),
+a resize's change of the headings missed by the cache (the width in the fingerprint), the peek keeping properties gone
+(taken off), a test proving less than its name (a style's text changed), stale docs (fixed); re-reviewed: fixed, the
+`relList` nit fixed. The step's whole diff: a tag named as a deleted page left out of Tags' catalog, a style's text
+written alike telling every follower (charts redrawn), a failed reading again losing its changes unhandled, the first
+resize always telling, two readings of a tag out of order (all fixed, bba6f893); its re-review: a page with a key
+`page` in its frontmatter taken for an object of another page, the changes put back never told where no emptying
+comes, the resize's baseline (fixed, 40724286); its re-review: a data block's tag (its ref its name) taken for a
+page's own object (fixed, 964fb64b: told by its tag `page` alone); its re-review, checked against SilverBullet's
+plugs/index: nothing left. Left, a risk older than this step now reaching Table and
+Tags: a queue not yet idle as `mq:emptyQueue:indexQueue` is told leaves the changes to the next emptying or reading
+(Database had it since 2026-11-08).
+
+**Runs (CET)**
+- verify: 3657 unit tests passed (unit 2), 3660 after the review fixes.
+- The affected folders against SilverBullet (3 workers; chart, database, editor, layout, tags, table's formulas and
+  reload): 493 passed, 1 flaky, 32 skipped (11:29 to 12:00).
+- The flaky one, silverware-database/ui-tests/baselines/dialogs.spec.ts:195 (the conflict opened: the header stays
+  "Status", not "Phase", after the page is written elsewhere), `--repeat-each 10`: 2 of 40 failed on the step's tree
+  (12:02 to 12:06), 3 of 40 at 3125ba5f (12:06 to 12:10), 5 of 40 at a44b85c2, before step 9 (a worktree, 12:10 to
+  12:14): a race older than step 9, not fixed here (to look at with step K or the user).
+- The peek's theme test (its `test.fail` taken off) `--repeat-each 10`: 10 passed (12:25 to 12:26).
+- The whole suites at 964fb64b: `test:ui:sb` (3 workers) 1053 passed, 34 skipped, none failed or flaky (12:34 to
+  13:36); `test:ui` (6 workers) 344 passed, 766 skipped (13:37 to 13:41).
+
+**Drafts for the user (nothing changed in a library page)**
+- Silverware Table, its library page's *Delay before refreshing (ms)* (`refreshDelay`) and its init page's setting
+  description: "An extra wait, after SilverBullet has indexed a page whole, before `${…}` cells reading it are
+  refreshed." Or the setting dropped (a release's **Breaking:** only where a space sets it: a value set is then
+  ignored).
+- Changelog lines (every plugin released together at the end): Silverware Core: "The plugins read SilverBullet's
+  index only once it has a page whole, and sample the page's look once." Silverware Database: "The peek follows the
+  theme when it is switched while the peek is open." Silverware Chart and Layout: "Follow a theme or style change of
+  the page." Silverware Tags: "Waits for its changes in the index without polling."
 
 ### 10. Preact conversions (10 to 14 weeks)
 

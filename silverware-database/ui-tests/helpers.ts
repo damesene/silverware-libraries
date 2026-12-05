@@ -10,9 +10,25 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page, type Locator } from "@playwright/test";
-import { boxOf, commandDefined, editorLoaded, expectNoPageErrorsYet, ON_TOP, onPhone, onTopAt, pageErrors, press, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import {
+  boxOf,
+  commandDefined,
+  editorLoaded,
+  expectNoPageErrorsYet,
+  followPageScroll,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  ON_TOP,
+  onPhone,
+  onTopAt,
+  pageErrors,
+  press,
+  reloadSpaceLua,
+  scrollPage,
+} from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, scrollPage };
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 

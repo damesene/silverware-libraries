@@ -1,4 +1,4 @@
-import { expect, item, press, root, test } from "./helpers.ts";
+import { expect, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, item, press, root, scrollPage, test } from "./helpers.ts";
 import { propertiesOpen } from "./baselines/parts.ts";
 
 // On a phone (the "touch" project: a Pixel 7, pressed by a finger)
@@ -49,4 +49,24 @@ test("Properties' option palette open, another option's color tapped once: its p
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(palette).toHaveAttribute("data-option", "Done");
   await expect(status.locator('.swd-option-color[data-option="Done"]')).toHaveAttribute("aria-expanded", "true");
+});
+
+test("a text value edited with SilverBullet's cursor far down the page and a key once typed there (over http, no keyboard measured): the page keeps its place, what is typed written (SilverBullet scrolled to its cursor as the field took the focus)", async ({ page, space }) => {
+  const lines = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the text under the database.`).join("\n\n");
+  const rootPage = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties:\n    status: { type: select, label: Status, options: [Todo, Done] }\n    note: { type: text, label: Note }\n---\n";
+  await space.open({ Page: `# Page\n\n\`\`\`silverware-database\nid: tasks\nview: table\n\`\`\`\n\n${lines}\n`, ...TASKS, "Page/db-tasks": rootPage }, "Page");
+  await hostCursorAtTheEnd(page, "Line 40 of");
+  await hostSeesHardwareKeyboard(page);
+  await hostKeyboardHidden(page);
+  await scrollPage(page, "start");
+  const note = page.locator(".swd-table tbody tr", { hasText: "Fix login" }).locator('td[data-key="note"]');
+  await expect(note).toBeInViewport();
+  const scroll = await followPageScroll(page);
+  await note.tap();
+  const field = note.locator("input");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Call back");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => space.saved("Page/db-tasks/Fix login")).toMatch(/note: "?Call back"?/);
+  expect(await scroll.moved()).toBeLessThan(100);
 });

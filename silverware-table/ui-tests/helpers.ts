@@ -23,10 +23,26 @@ import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { LONG_PRESS_MS } from "../src/core/press.ts";
 
-import { boxOf, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
+import {
+  boxOf,
+  expectNoPageErrorsYet,
+  followPageScroll,
+  gatherPageErrors,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  ON_TOP,
+  onPhone,
+  onTopAt,
+  press,
+  reloadSpaceLua,
+  runSilverBulletCommand,
+  scrollPage,
+  standInVirtualKeyboard,
+} from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, expectNoPageErrorsYet, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, runSilverBulletCommand };
+export { boxOf, expectNoPageErrorsYet, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, runSilverBulletCommand, scrollPage, standInVirtualKeyboard };
 
 export { expect };
 

@@ -1,6 +1,6 @@
 // On a touch screen (the "touch" project: a phone's viewport, touch events)
 import type { Locator, Page } from "@playwright/test";
-import { cell, expect, longPress, markdown, menu, menuTitle, startingOn, table, runSilverBulletCommand, tableIcon, tap, target, test } from "./helpers.ts";
+import { cell, expect, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, longPress, markdown, menu, menuTitle, reload, runSilverBulletCommand, scrollPage, standInVirtualKeyboard, startingOn, table, tableIcon, tap, target, test } from "./helpers.ts";
 
 test.describe("Touch", () => {
   test("a long press on a cell opens its menu", async ({ page }) => {
@@ -215,5 +215,62 @@ test.describe("SilverBullet's space tree over the page", () => {
     await expect(tree).toBeHidden();
     await expect(page.locator(".swt-bar.swt-visible:not(.swt-out-of-view)")).toBeVisible();
     await expect(page.locator(".swt-grip.swt-visible").first()).toBeVisible();
+  });
+});
+
+// SilverBullet scrolled its editor to its own cursor as a cell's field took the focus, wherever that cursor was (here
+// the page's end), and CodeMirror took the table out of the page with the field and what was typed in it: Silverware
+// Core's binding keeps the focus in a widget of ours from SilverBullet (silverware-core/src/host/silverbullet/focuskept.ts)
+test.describe("SilverBullet's scroll to its cursor as a cell's field takes the focus", () => {
+  const LINES = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the text under the table.`).join("\n\n");
+  const PAGE = `# Test\n\n| Name | Qty |\n|---|---|\n| Pear | 1 |\n| Fig | 2 |\n| Plum | 3 |\n\n${LINES}\n`;
+
+  /** A cell edited by two taps (select mode), its text typed over, Enter: written */
+  async function edit(page: Page, at: Locator, text: string): Promise<void> {
+    await tap(page, at);
+    await tap(page, at);
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+  }
+
+  /** The page at its start, its table in view, SilverBullet's cursor out of view at its end */
+  async function atTheTable(page: Page): Promise<void> {
+    await scrollPage(page, "start");
+    await expect(cell(page, 3, 1)).toBeInViewport();
+    await expect(page.locator("#sb-main .cm-line", { hasText: "Line 40 of" })).not.toBeInViewport();
+  }
+
+  test("a key once typed in the page's text (over http, no keyboard measured): a cell edited and Enter, then another cell, the page keeping its place and both edits held", startingOn(PAGE), async ({ page }) => {
+    test.skip(target !== "silverbullet", "SilverBullet's own scroll");
+    await hostCursorAtTheEnd(page, "Line 40 of");
+    await hostSeesHardwareKeyboard(page);
+    await hostKeyboardHidden(page);
+    await atTheTable(page);
+    const scroll = await followPageScroll(page);
+    await edit(page, cell(page, 1, 1), "7");
+    await expect.poll(() => markdown(page)).toMatch(/\| Pear +\| 7 +\|/);
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await edit(page, cell(page, 3, 0), "Kiwi");
+    await expect.poll(() => markdown(page)).toMatch(/\| Kiwi +\| 3 +\|/);
+    expect(await scroll.moved()).toBeLessThan(100);
+    await expect(cell(page, 3, 0)).toBeInViewport();
+  });
+
+  test("an on-screen keyboard rising as the first cell is edited (over https: the VirtualKeyboard API): the page keeping its place and the edit held", startingOn(PAGE), async ({ page }) => {
+    test.skip(target !== "silverbullet", "SilverBullet's own scroll");
+    await standInVirtualKeyboard(page);
+    await reload(page);
+    // (SilverBullet focuses its editor as it opens the page: the keyboard up)
+    await hostKeyboardHidden(page);
+    await hostCursorAtTheEnd(page, "Line 40 of");
+    await hostKeyboardHidden(page);
+    await atTheTable(page);
+    const scroll = await followPageScroll(page);
+    await edit(page, cell(page, 2, 1), "8");
+    await expect.poll(() => markdown(page)).toMatch(/\| Fig +\| 8 +\|/);
+    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    expect(await scroll.moved()).toBeLessThan(100);
   });
 });

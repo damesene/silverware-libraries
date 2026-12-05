@@ -1,6 +1,6 @@
 // A grid's cell edited on a phone (the "touch" project: Pixel 7), against SilverBullet: a tap in a cell, a tap back in
 // the page's text, the page's editor taking the typing again.
-import { boxOf, cellField, expect, gridsDrawn, runCommand, test } from "./helpers.ts";
+import { boxOf, cellField, expect, fieldState, followPageScroll, gridsDrawn, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, runCommand, scrollPage, test } from "./helpers.ts";
 
 test("a tap in a cell edits it, a tap back in the page's text leaves it and writes it, the page's editor taking the typing where tapped", async ({ page, space }) => {
   const text = "# Page\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n\nAfter\n";
@@ -113,4 +113,27 @@ test("Move to grid on a phone: a tap shows where (cells one under another: a lin
   await page.touchscreen.tap(second.x + second.width / 2, second.y + 4);
   await expect.poll(() => space.saved("Page")).toBe("# Page\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nAfter\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n");
   await expect(cellField(page)).toHaveCount(0);
+});
+
+test("a cell edited with SilverBullet's cursor far down the page and a key once typed there (over http, no keyboard measured): the page keeps its place, what is typed written (SilverBullet scrolled to its cursor as the cell's field took the focus, the grid taken out of the page with it)", async ({ page, space }) => {
+  const lines = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the text under the grid.`).join("\n\n");
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n\n${lines}\n` }, "Page");
+  await gridsDrawn(page);
+  await hostCursorAtTheEnd(page, "Line 40 of");
+  await hostSeesHardwareKeyboard(page);
+  await hostKeyboardHidden(page);
+  await scrollPage(page, "start");
+  const cell = page.locator("#sb-main .swl-grid-cell").first();
+  await expect(cell).toBeInViewport();
+  const scroll = await followPageScroll(page);
+  await cell.tap();
+  await expect(cellField(page)).toBeVisible();
+  await expect.poll(async () => (await fieldState(page)).focused).toBe(true);
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("X");
+  // Left by a tap on the page's heading, in view: written
+  await page.locator("#sb-main .cm-line", { hasText: "Page" }).first().tap();
+  await expect(cellField(page)).toHaveCount(0);
+  await expect.poll(() => space.saved("Page")).toContain("<cell>\n\nLeft textX\n\n</cell>");
+  expect(await scroll.moved()).toBeLessThan(100);
 });

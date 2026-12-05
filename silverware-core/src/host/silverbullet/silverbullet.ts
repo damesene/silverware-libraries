@@ -6,6 +6,7 @@
 import { CONFIG_PAGE, saveConfigPage, withConfigSettings } from "./configpage.ts";
 import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../../../../shared/platform.ts";
 import { positionOf } from "./position.ts";
+import { keepFocusFromHost } from "./focuskept.ts";
 import { keepFromWidgetMenu } from "./widgetmenu.ts";
 import type { Host } from "../../host.ts";
 
@@ -298,5 +299,11 @@ export function silverBulletHost(): {
   };
 }
 
-/** SilverBullet's widget menu kept off a widget of ours (widgetmenu.ts: one watcher of the document) */
-export const keepWidget = (widget: Element): void => keepFromWidgetMenu(widget);
+/**
+ * A widget of ours kept from what SilverBullet does with its own: its widget menu (widgetmenu.ts: one watcher of the
+ * document), and its editor taken for focused while the focus is in the widget (focuskept.ts)
+ */
+export const keepWidget = (widget: Element): void => {
+  keepFromWidgetMenu(widget);
+  keepFocusFromHost(widget);
+};

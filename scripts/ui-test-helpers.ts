@@ -104,6 +104,100 @@ export async function appendToPage(page: Page, text: string): Promise<void> {
   }, text);
 }
 
+// SilverBullet on a phone scrolls its editor to its own cursor each time it takes its editor for focused while it sees
+// a keyboard (its client/components/keyboard_bar.tsx and client/lib/keyboard_viewport.ts, 3.0.0): what Silverware
+// Core's binding keeps a field of ours from (silverware-core/src/host/silverbullet/focuskept.ts). Two ways it sees one:
+
+/**
+ * A key typed in the page's text (Shift, which moves nothing: a real key, not an Android keyboard's 229) while no on-screen keyboard is
+ * measured: SilverBullet takes a hardware keyboard for there for the session (its `hardwareKeyboard`), as over plain
+ * http (no VirtualKeyboard API, the layout resized with the keyboard: none measured) the first Enter did on a phone
+ */
+export async function hostSeesHardwareKeyboard(page: Page): Promise<void> {
+  await expect(page.locator("#sb-main .cm-content")).toBeFocused();
+  await page.keyboard.press("Shift");
+}
+
+/**
+ * An on-screen keyboard as Chromium's VirtualKeyboard API tells one over https (`navigator.virtualKeyboard`, which
+ * SilverBullet has overlay the page, pinning its layout above it): 300 px up while an editable element has the focus
+ * (its shadow root's too), down when none has, in three steps a few frames apart as its animation. Set before the
+ * page loads (it is read as SilverBullet and the plugins start): the page loaded again after this
+ */
+export async function standInVirtualKeyboard(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const keyboard = new EventTarget() as EventTarget & { overlaysContent: boolean; boundingRect: DOMRect };
+    let height = 0;
+    keyboard.overlaysContent = false;
+    Object.defineProperty(keyboard, "boundingRect", { get: () => new DOMRect(0, innerHeight - height, innerWidth, height) });
+    Object.defineProperty(Navigator.prototype, "virtualKeyboard", { configurable: true, get: () => keyboard });
+    const editable = (element: Element | null): boolean => {
+      let at = element;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      return !!at && (at.tagName === "INPUT" || at.tagName === "TEXTAREA" || (at as HTMLElement).isContentEditable);
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const follow = () => {
+      clearTimeout(timer);
+      const wanted = editable(document.activeElement) ? 300 : 0;
+      if (wanted === height) return;
+      const steps = [0.33, 0.66, 1].map((part) => Math.round(height + (wanted - height) * part));
+      const step = () => {
+        height = steps.shift()!;
+        keyboard.dispatchEvent(new Event("geometrychange"));
+        if (steps.length) timer = setTimeout(step, 60);
+      };
+      timer = setTimeout(step, 80);
+    };
+    document.addEventListener("focusin", follow, true);
+    document.addEventListener("focusout", () => setTimeout(follow, 0), true);
+  });
+}
+
+/**
+ * SilverBullet's own Hide keyboard pressed (its keyboard bar's, shown while it takes its editor for focused with a
+ * keyboard seen): its editor blurred, so it scrolls to its cursor no more until its editor is focused again. Waits for
+ * the bar shown first (SilverBullet's scroll to its cursor, as the bar came, done by the time the bar goes)
+ */
+export async function hostKeyboardHidden(page: Page): Promise<void> {
+  const dismiss = page.locator(".sb-keyboard-bar .sb-keyboard-bar-dismiss");
+  await expect(dismiss).toBeVisible();
+  await page.touchscreen.tap(...(await boxOf(dismiss).then((box) => [box.x + box.width / 2, box.y + box.height / 2] as const)));
+  await expect(page.locator(".sb-keyboard-bar")).toHaveCount(0);
+  await expect(page.locator("#sb-main .cm-content")).not.toBeFocused();
+}
+
+/** SilverBullet's editor's scroller scrolled to the page's start or end, as a finger would */
+export async function scrollPage(page: Page, to: "start" | "end"): Promise<void> {
+  await page.evaluate((to) => {
+    const scroller = document.querySelector<HTMLElement>("#sb-main .cm-scroller")!;
+    scroller.scrollTop = to === "start" ? 0 : scroller.scrollHeight;
+  }, to);
+}
+
+/** SilverBullet's cursor put by a tap in the page's last line (`text`, a part of it), its editor focused there */
+export async function hostCursorAtTheEnd(page: Page, text: string): Promise<void> {
+  await scrollPage(page, "end");
+  await page.locator("#sb-main .cm-line", { hasText: text }).tap();
+  await expect(page.locator("#sb-main .cm-content")).toBeFocused();
+}
+
+/**
+ * The page's scroll followed from now (SilverBullet's editor's scroller): where it was, and the furthest it has been
+ * from there since (`moved`, in px), so a test tells the page went to SilverBullet's cursor a while, as its scroll took
+ * it, from the page scrolled a little by what a field shows. SilverBullet only
+ */
+export async function followPageScroll(page: Page): Promise<{ readonly start: number; moved(): Promise<number> }> {
+  const start = await page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>("#sb-main .cm-scroller")!;
+    const followed = { start: scroller.scrollTop, moved: 0 };
+    (window as unknown as { swPageScroll: typeof followed }).swPageScroll = followed;
+    scroller.addEventListener("scroll", () => void (followed.moved = Math.max(followed.moved, Math.abs(scroller.scrollTop - followed.start))));
+    return scroller.scrollTop;
+  });
+  return { start, moved: () => page.evaluate(() => (window as unknown as { swPageScroll: { moved: number } }).swPageScroll.moved) };
+}
+
 /**
  * Errors of the page a test fails on, gathered as they come: thrown in it or logged as errors, but SilverBullet's own
  * (scripts/silverbullet-noise.ts) and a 404 (SilverBullet answers what it looks for and does not find with one, which

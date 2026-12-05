@@ -8,6 +8,9 @@ const VAT = (rate: number) => `export default ({ toNumber }) => [{ name: "VAT", 
 /** A script defining the functions of a module of Library/UiTests */
 const FUNCTIONS = (file: string) => `\`\`\`space-lua\nsilverware.table.defineFunctions(js.importFromSpace("Library/UiTests/${file}"))\n\`\`\`\n`;
 
+/** A script counting the writes it is told of, on the window (a global of Space Lua is made anew with each load) */
+const WRITES_SCRIPT = "```space-lua\nsilverware.table.onWrite(function(text, context)\n  js.window.swUiWrites = (js.window.swUiWrites or 0) + 1\n  return {}\nend)\n```\n";
+
 /** A formula computed by Silverware Table's Space Lua API as a page's expression would, as text */
 const evaluated = (page: import("@playwright/test").Page, formula: string) =>
   page.evaluate(async (formula) => String(await (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem.localSyscall("lua.evalExpression", [`silverware.table.evaluateText(${JSON.stringify(formula)})`])), formula);
@@ -65,6 +68,29 @@ test.describe("System: Reload", () => {
     await write(1, '=COUNTIFS(@tasks[done], "FALSE")', "2");
     // (The second row's own formula computed by the source defined anew: 3)
     await expect.poll(() => markdown(page)).toBe(`| Price | Open |\n| ----- | ---- |\n| 220 <meta formulas.f='=VAT(200)'>  | 2 <meta formulas.f='=COUNTIFS(@tasks[done], "FALSE")'>   |\n|       | 3 <meta formulas.f='=COUNTIFS(@tasks[done], "TRUE")'>   |\n`);
+  });
+
+  // Step S's case left for step 8 (docs/silverware-core-work.md): a script's write listener (silverware.table.onWrite) is
+  // given anew with each load of Space Lua, those of before reset: after a reload one listener, told once per write
+  test("after it a script's write listener is told once per write, the one of the load before gone", startingOn("| Price |\n|---|\n| 1 |\n| 9 |\n"), async ({ page }) => {
+    await setOtherPage(page, "Library/UiTests/WritesScript", WRITES_SCRIPT);
+    await reloadSpaceLua(page);
+    // (The first row: Enter in the last adds a row)
+    const write = async (value: string) => {
+      await cell(page, 1, 0).dblclick();
+      const field = page.locator(".swt-cell-editor");
+      await expect(field).toBeFocused();
+      await field.fill(value);
+      await rendersAnew(page, () => page.keyboard.press("Enter"));
+      await expect(cell(page, 1, 0)).toHaveText(value);
+    };
+    const told = () => page.evaluate(() => (window as unknown as { swUiWrites?: number }).swUiWrites ?? 0);
+    await write("2");
+    await expect.poll(told).toBe(1);
+    await reloadSpaceLua(page);
+    await write("3");
+    await expect.poll(told).toBe(2);
+    expect(await markdown(page)).toMatch(/^\| Price \|\n\| -+ \|\n\| 3 +\|\n\| 9 +\|\n$/);
   });
 
   test("after it a table in the sheet view is still in it, its toolbar one", async ({ page }) => {

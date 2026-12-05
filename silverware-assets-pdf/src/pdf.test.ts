@@ -2,8 +2,9 @@
 // Silverware Assets PDF's preview where pdf.js is not loaded (as in a test: it is a file beside the built bundle, not beside
 // src/), and the sizes it draws by. The pages drawn are tested in SilverBullet (ui-tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSETS_VERSION, type Assets, type AssetType, type RenderContext } from "../../shared/assets.ts";
-import { init } from "./index.ts";
+import { ASSETS, type Assets, type AssetType, type RenderContext } from "../../shared/assets.ts";
+import { services } from "silverware-core";
+import { init, start } from "./index.ts";
 import { fittedScale, pdfPreview } from "./preview.ts";
 
 describe("a PDF's preview", () => {
@@ -36,10 +37,10 @@ describe("a PDF's preview", () => {
 });
 
 describe("Silverware Assets PDF", () => {
-  it("registers its type with Silverware Assets' API once while the same API is handed over, again with another", () => {
+  it("registers its type with Silverware Assets' API once while the same API is given, again with another", () => {
     const registered: AssetType[] = [];
     const off = vi.fn();
-    const api = (): Assets => ({ version: ASSETS_VERSION, types: { register: (type) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
+    const api = (): Assets => ({ types: { register: (type) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
     const assets = api();
     init({ assets });
     expect(registered.map((type) => type.name)).toEqual(["pdf"]);
@@ -55,9 +56,27 @@ describe("Silverware Assets PDF", () => {
     expect(() => init({})).not.toThrow();
   });
 
+  it("takes Silverware Assets' API from Silverware Core's services as it is offered, after it starts too, and again as another replaces it", () => {
+    const registered: AssetType[] = [];
+    const off = vi.fn();
+    const api = (): Assets => ({ types: { register: (type) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
+    start();
+    expect(registered).toHaveLength(0);
+    // (Offered after it started: Silverware Assets' API page run after its init page)
+    services.offer(ASSETS, api());
+    expect(registered.map((type) => type.name)).toEqual(["pdf"]);
+    // (Space Lua loaded again: started again, the same API offered, the type kept)
+    start();
+    expect(registered).toHaveLength(1);
+    // (Offered anew: the type taken off the one before, registered with the new one)
+    services.offer(ASSETS, api());
+    expect(registered).toHaveLength(2);
+    expect(off).toHaveBeenCalledTimes(1);
+  });
+
   it("draws a preview only where it has room and a URL, and no full view of its own (the browser's viewer, Assets')", () => {
     const registered: AssetType[] = [];
-    init({ assets: { version: ASSETS_VERSION, types: { register: (type: AssetType) => (registered.push(type), () => undefined) }, actions: { register: () => () => undefined } } });
+    init({ assets: { types: { register: (type: AssetType) => (registered.push(type), () => undefined) }, actions: { register: () => () => undefined } } });
     expect(registered).toHaveLength(1);
     const type = registered.at(-1)!;
     const context = (width: number): RenderContext => ({

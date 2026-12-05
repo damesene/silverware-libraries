@@ -1,8 +1,9 @@
-// The SilverBullet API Silverware Layout uses: in SilverBullet the core's host and what the init page hands over of its
-// own (host/silverbullet/bridgeof.ts `bridgeOf`), so no SilverBullet internals are needed. Only index.ts and
+// The SilverBullet API Silverware Layout uses: in SilverBullet the core's host and what it takes of the other plugins
+// through the core's services (host/silverbullet/bridgeof.ts `bridgeOf`), so no SilverBullet internals are needed. Only index.ts and
 // host/silverbullet/ read it.
 
 import type { PositionOf } from "../../shared/placed.ts";
+import type { Editors } from "../../shared/editor.ts";
 
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
@@ -46,8 +47,8 @@ export type Bridge = {
   readonly filterBox?: (label: string, options: readonly { readonly name: string; readonly description: string; readonly index: number }[]) => unknown;
   // Optional: one of SilverBullet's UI options (`editor.getUiOption`: `markdownSyntaxRendering`, the markdown shown as written)
   readonly getUiOption?: (name: string) => unknown;
-  // Optional: Silverware Editor's API (`silverware.editor.api`), what a grid's cell is edited in (none: a `<textarea>`)
-  readonly editor?: unknown;
+  // Optional: Silverware Editor's API (taken from Silverware Core's services), what a grid's cell is edited in (none: a `<textarea>`)
+  readonly editor?: Editors;
   // Optional: SilverBullet goes to a page or a file by its ref (`editor.navigate`): a link pressed in a cell's field
   // followed (none: a press puts the caret there)
   readonly navigate?: (ref: string) => unknown;

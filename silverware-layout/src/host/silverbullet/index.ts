@@ -3,13 +3,17 @@
 // configuration (saved into Library/Config), a page's own width in its frontmatter (through the page writer), this device's
 // zoom in the browser. Its init page starts it (`start`: SilverBullet's API is the core's host, made its bridge by bridgeof.ts)
 // and calls `pageLoaded` and `pageOpened`; the page edited is told by the core's host.
-import { host as coreHost, type Host, ownWidget } from "silverware-core";
-import { bridgeOf, type OwnBridge } from "./bridgeof.ts";
+import { host as coreHost, type Host, ownWidget, services } from "silverware-core";
+import { bridgeOf } from "./bridgeof.ts";
+import { startWith } from "../../../../shared/services.ts";
+import { EDITOR } from "../../../../shared/editor.ts";
+import { TOOLBAR } from "../../../../shared/toolbar.ts";
 import { type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
 import { LayoutApp, type LayoutStore } from "../../app.ts";
 import { type Bridge, missingBridgeFunctions } from "../../bridge.ts";
 import { Registry } from "../../core/registry.ts";
-import { type FieldDrawer, RENDERED_VERSION, type Rendered, type RenderedItem } from "../../../../shared/rendered.ts";
+import { LAYOUT, type Layout } from "../../../../shared/layout.ts";
+import { type FieldDrawer, type Rendered, type RenderedItem } from "../../../../shared/rendered.ts";
 import { gridLinks } from "../../grid/core/links.ts";
 import { GRID_MODES, isGridMode, isMoveMode, MOVE_MODES, moveIntoGrid, wrapInGrid } from "../../grid/build.ts";
 import { gridTags } from "../../grid/core/tags.ts";
@@ -39,8 +43,8 @@ const MOVE_TO_GRID = "Silverware Layout: Move to grid";
 // (the core's binding: configpage.ts)
 const OWN_MARKER = "-- managed-by: silverware-layout";
 
-// One registry per window: the module is imported once, so `api` is the same object as Space Lua loads again, and a
-// provider registered again (its plugin's init page run again) replaces its own. One app per window as well (its
+// One registry per window: the module is imported once, so `api` is offered once, the same object as Space Lua loads
+// again, and a provider registered again (its plugin started again) replaces its own. One app per window as well (its
 // observers and listeners live as long), started again with each load of Space Lua
 const registry = new Registry((message) => app.problem(message));
 const app = new LayoutApp(document, silverBulletPage(document), registry);
@@ -48,10 +52,11 @@ const app = new LayoutApp(document, silverBulletPage(document), registry);
 app.fontSizeChanged = () => grids?.pageLookChanged();
 
 /**
- * Silverware Layout's API, as its API page hands it to the widget plugins (`silverware.layout.api`): the widgets'
- * providers (shared/layout.ts), and what its grids draw outside the editor (`rendered`, shared/rendered.ts)
+ * Silverware Layout's API, offered through Silverware Core's services (shared/layout.ts `LAYOUT`) as the module is
+ * evaluated: the widgets' providers, and what its grids draw outside the editor (`rendered`, shared/rendered.ts)
  */
-export const api = Object.assign(registry.api(), { rendered: renderedApi(), layOutAgain: () => app.layOutWidgets() });
+export const api: Layout = { ...registry.api(), rendered: renderedApi(), layOutAgain: () => app.layOutWidgets() };
+services.offer(LAYOUT, api);
 
 // The page's grids (docs/silverware-layout-grid.md), made as Silverware Layout starts
 let grids: Grids | undefined;
@@ -63,7 +68,6 @@ let fieldDrawer: FieldDrawer | undefined;
 /** What the grids draw outside the editor and where it is in the page, for another plugin to decorate (shared/rendered.ts) */
 function renderedApi(): Rendered {
   return {
-    version: RENDERED_VERSION,
     items: () => grids?.rendered.items() ?? [],
     ranges: (text) => gridRanges(text),
     onChange: (listener) => {
@@ -83,16 +87,25 @@ function renderedApi(): Rendered {
 const EVENTS_KEY = "__silverwareLayoutEvents";
 
 /**
- * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), Silverware Layout's own handed over
- * (`own`); the page edited followed from the host, once per window
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), Silverware Editor's taken from the
+ * core's services (started again where it is offered later); the page edited followed from the host, once per window
  */
-export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+export function start(given: Host | undefined = coreHost()): Promise<void> {
   if (!given) throw new Error("Silverware Layout: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
   held[EVENTS_KEY] = given.onModified(() => pageEdited());
-  return init(bridgeOf(given, own));
+  let started: Promise<void> = Promise.resolve();
+  startWith(services, "Silverware Layout", { editor: EDITOR, toolbar: TOOLBAR }, ({ editor, toolbar }) => {
+    // Wrap in grid and Move to grid as Silverware Toolbar's buttons, their mode a parameter, where it is there (defined
+    // again, they replace Silverware Layout's own of before)
+    const problem = toolbar?.defineActions("Silverware Layout", toolbarActions());
+    if (problem) console.error(problem);
+    started = init(bridgeOf(given, editor ? { editor } : {}));
+  });
+  return started;
 }
+
 
 /** Started on a bridge (SilverBullet's through `start`, a test's own) */
 export async function init(bridge: Bridge): Promise<void> {
@@ -273,7 +286,7 @@ function wrapIn(given?: Parameters<typeof wrapInGrid>[1]): Promise<void> {
   return wrapInGrid(silverBulletPutHost(current, pages), given);
 }
 
-/** Silverware Toolbar's actions (its public API's definitions, handed over by the init page): Wrap in grid and Move to grid, their mode a parameter */
+/** Silverware Toolbar's actions (shared/toolbar.ts: defined as a user's are): Wrap in grid and Move to grid, their mode a parameter */
 export function toolbarActions(): unknown[] {
   return [
     {

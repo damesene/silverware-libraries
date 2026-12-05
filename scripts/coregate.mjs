@@ -206,24 +206,18 @@ export function validateGuarded(page, key) {
 }
 
 /**
- * Why a page of the plugin `key` takes another plugin's function that its gate may have replaced with a stub (`stubs`,
- * each plugin's key to its API's functions), as text, or undefined: the function is named only in an `if` saying that
- * plugin was not refused (`and not (silverware_internal.<other> and silverware_internal.<other>.refused)`) or inside
- * one; a refused plugin's stubs only refuse, and would break the plugin calling them. The function named through its
- * plugin's table alone is seen (a local alias of `silverware.<other>` is not: the pages name it whole)
+ * Why a page of the plugin `key` reads another plugin's Space Lua API, as text, or undefined: a plugin takes another's
+ * API through Silverware Core's services alone (docs/silverware-core.md, *Services* F), so its Lua names its own
+ * (`silverware.<key>`) and the core's (`silverware.core`, `silverware.formulas`) alone. Comments and texts are left
+ * alone
  */
-export function validateOthersTaken(page, key, stubs) {
+export function validateOwnApi(page, key) {
+  const allowed = new Set([key, "core", "formulas"]);
   for (const [block] of page.matchAll(/^```space-lua\n[\s\S]*?^```$/gm)) {
     let problem;
-    walk(block, (code, frames, line) => {
-      for (const [, other, name] of code.matchAll(/\bsilverware\.(\w+)\.(\w+)\b/g)) {
-        if (problem || other === key || !stubs[other]?.includes(name)) continue;
-        const text = `not (silverware_internal.${other} and silverware_internal.${other}.refused)`;
-        const guard = escaped(text);
-        // (In the if's own condition: the guard before any call of the function, `f(…)`, `f{…}`, `f"…"`, which would run the stub first)
-        const own = /^\s*(if|elseif)\b/.test(code) && holdsOnly(code, guard) && !new RegExp(`silverware\\.${other}\\.${name}\\s*[({"]`).test(code.slice(0, code.search(guard)));
-        if (!own && !frames.some((frame) => holdsOnly(frame.condition, guard))) problem = `takes ${other}'s ${name} where its gate may have refused it: "${line.trim()}" is in no if saying "and ${text}"`;
-      }
+    walk(block, (code, _frames, line) => {
+      const other = [...code.matchAll(/\bsilverware\.(\w+)\b/g)].map(([, name]) => name).find((name) => !allowed.has(name));
+      if (!problem && other) problem = `reads ${other}'s Space Lua API: "${line.trim()}" (another plugin's API is taken through Silverware Core's services)`;
     });
     if (problem) return problem;
   }
@@ -246,12 +240,6 @@ export async function gatePages(library) {
 /** Writes each plugin's gate (or, with `check`, tells each page that differs and each block unguarded); how many failed */
 export async function coreGates(check) {
   let problems = 0;
-  // (Each plugin's API's functions, which its gate replaces with stubs where it refuses)
-  const stubs = {};
-  for (const library of Object.keys(NEEDS)) {
-    const { api } = await gatePages(library);
-    stubs[keyOf(library)] = api ? apiFunctionsOf(keyOf(library), api) : [];
-  }
   for (const [library, need] of Object.entries(NEEDS)) {
     const key = keyOf(library);
     const { api, init, title, gatePath } = await gatePages(library);
@@ -272,7 +260,7 @@ export async function coreGates(check) {
       [`${library}/${library}-api.md`, api],
       [`${library}/${library}-init.md`, init],
     ]) {
-      const problem = text === undefined ? undefined : (validateGuarded(path === gatePath ? gated : text, key) ?? validateOthersTaken(text, key, stubs));
+      const problem = text === undefined ? undefined : (validateGuarded(path === gatePath ? gated : text, key) ?? validateOwnApi(text, key));
       if (problem) {
         console.error(`${path} ${problem}`);
         problems++;

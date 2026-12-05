@@ -1,6 +1,6 @@
 // What Silverware Toolbar may import of the other plugins: nothing (a guard against a slip, as the other plugins'
-// isolation tests are). Silverware Icons is reached through its API, which the init page hands over and
-// shared/icons.ts reads (its stand-in without it), never through its code.
+// isolation tests are). Silverware Icons is reached through its API, taken from Silverware Core's services,
+// which shared/icons.ts reads (its stand-in without it), never through its code.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

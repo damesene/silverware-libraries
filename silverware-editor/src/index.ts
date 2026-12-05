@@ -1,13 +1,13 @@
 // Silverware Editor (docs/silverware-editor.md): a markdown editor for the other plugins, through its API alone
-// (`silverware.editor.api`, its API page hands it over; shared/editor.ts). CodeMirror is a file beside the bundle,
+// (shared/editor.ts `EDITOR`, offered through Silverware Core's services as the module is evaluated, once per window). CodeMirror is a file beside the bundle,
 // loaded as Space Lua starts, once the browser is idle: an editor asked for before it is loaded is the stand-in's
 // (a `<textarea>`), after it CodeMirror's. CodeMirror's editors are the editing surfaces, each registered with Silverware
 // Core as made and ended as destroyed (`surfaces`: what Silverware Toolbar and Assets act on), their blur told as the core
 // says the focus left them (its host's command palette keeping them focused too); the stand-in's none.
-import { EDITOR_VERSION, type EditingSurface, type Editors, ownHistory, textareaEditor, type TextEditor } from "../../shared/editor.ts";
+import { EDITOR, type EditingSurface, type Editors, ownHistory, textareaEditor, type TextEditor } from "../../shared/editor.ts";
 import { type CodeMirror, codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import type { EditorView } from "@codemirror/view";
-import { host as coreHost, type Host, surfaces } from "silverware-core";
+import { host as coreHost, type Host, services, surfaces } from "silverware-core";
 
 const CODEMIRROR_FILE = "./silverware-editor-codemirror.js";
 // How long CodeMirror not loaded is believed before it is asked again (ms)
@@ -74,9 +74,8 @@ function takeHistory(win: Window): void {
   );
 }
 
-/** Silverware Editor's API, as its API page hands it to the other plugins (`silverware.editor.api`) */
+/** Silverware Editor's API, offered to the other plugins through Silverware Core's services (shared/editor.ts `EDITOR`) */
 export const api: Editors = {
-  version: EDITOR_VERSION,
   create(doc, options) {
     const cm = codeMirror;
     if (!cm) return textareaEditor(doc, options, { historyAtWindow: !!current.historyAtWindow });
@@ -106,6 +105,8 @@ export const api: Editors = {
     return highlightCode(await loadCodeMirror(), code, language);
   },
 };
+
+services.offer(EDITOR, api);
 
 /** The bridge with the space's pages listed: its own, else the core's host's where there is one */
 export function withPages(bridge: Bridge, given: Host | undefined): Bridge {

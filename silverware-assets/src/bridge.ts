@@ -1,8 +1,9 @@
-// The SilverBullet API Silverware Assets uses: in SilverBullet the core's host and what the init page hands over of its
-// own (host/silverbullet/bridgeof.ts `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API,
-// where it is installed. Only index.ts and host/silverbullet/ read it.
+// The SilverBullet API Silverware Assets uses: in SilverBullet the core's host (host/silverbullet/bridgeof.ts
+// `bridgeOf`), so no SilverBullet internals are needed; and Silverware Layout's API, where it is installed, taken from
+// the core's services. Only index.ts and host/silverbullet/ read it.
 
 import type { PositionOf } from "../../shared/placed.ts";
+import type { Layout } from "../../shared/layout.ts";
 
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
@@ -43,9 +44,9 @@ export type Bridge = {
   // previews' folder too, which `listDocuments` leaves out)
   readonly listFiles?: () => unknown;
   readonly confirmDelete?: (message: string) => boolean | Promise<boolean>;
-  // Optional: Silverware Layout's API (`silverware.layout.api`), where it is installed: a medium's width by its handle
-  // (shared/layout.ts), what its grids draw outside the editor (its `rendered`, shared/rendered.ts)
-  readonly layout?: unknown;
+  // Optional: Silverware Layout's API (taken from Silverware Core's services), where it is installed: a medium's width by
+  // its handle (shared/layout.ts), what its grids draw outside the editor (its `rendered`, shared/rendered.ts)
+  readonly layout?: Layout;
   // Optional: a plug's function run (`system.invokeFunction`): SilverBullet's own *File: Upload* where Silverware
   // Assets' is turned off; its *Document: Rename* for a file renamed from its menu (`index.renameDocumentCommand`)
   readonly invokeFunction?: (name: string, ...args: unknown[]) => unknown;

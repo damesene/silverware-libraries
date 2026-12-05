@@ -9,7 +9,7 @@ afterEach(() => {
 
 /** An editor's API highlighting a code's `return` alone, bold */
 function editorsWith(highlightCode?: Editors["highlightCode"]): Editors {
-  return { version: 1, create: (doc, options) => textareaEditor(doc, options), surfaceOf: () => undefined, ...(highlightCode ? { highlightCode } : {}) };
+  return { create: (doc, options) => textareaEditor(doc, options), surfaceOf: () => undefined, ...(highlightCode ? { highlightCode } : {}) };
 }
 
 describe("a grid's code blocks highlighted", () => {

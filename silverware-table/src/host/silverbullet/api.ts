@@ -6,6 +6,9 @@
 import { customSeries, customSeriesAnew, defineCustomSeries } from "../../autofill/index.ts";
 import { type Bridge, listOf, missingBridgeFunctions } from "../../bridge.ts";
 import { bridgeWriter, hostTablePlatform, type OwnBridge, tablePlatform } from "./platform.ts";
+import { LAYOUT } from "../../../../shared/layout.ts";
+import { startWith } from "../../../../shared/services.ts";
+import { TABLE } from "../../../../shared/tables.ts";
 import type { TablePlatform } from "../../core/platform.ts";
 import type { DocumentWriter } from "../../../../shared/platform.ts";
 import { silverBulletBinding } from "./binding.ts";
@@ -19,8 +22,8 @@ import type { KeyedModel } from "../../../../shared/table/model.ts";
 import { defineFormulaPlaces as defineFormulaPlacesIn, type FormulaPlaces } from "../../store/markdown/pageformulas.ts";
 import { isError, isRange, type Scalar, single, TimeValue, type Value } from "silverware-core/formulas";
 import { onFunctionsDefined } from "silverware-core/formulas";
-import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, type Host, host as coreHost, readSources } from "silverware-core";
-import { addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
+import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, type Host, host as coreHost, readSources, services } from "silverware-core";
+import { addOfferedWriteListener, addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
 import { cellSourceOffset, findTables, pageTablesOf } from "../../markdown.ts";
 import { decode, decodeCell } from "../../store/markdown/codec.ts";
 import { metaName } from "../../meta.ts";
@@ -319,6 +322,13 @@ export function tables(text: string): TableOfText[] {
 }
 
 /**
+ * What Silverware Table offers the other plugins through Silverware Core's services (shared/tables.ts `TABLE`), as the
+ * module is evaluated, once per window: a text's tables, and its writes told (a listener kept until its plugin takes it
+ * off, not made anew as Space Lua loads again)
+ */
+services.offer(TABLE, { tables, onWrite: addOfferedWriteListener });
+
+/**
  * What a notification says of definitions refused: which and why (the API
  * page's Lua adds where they come from: the definitions do not say)
  */
@@ -434,7 +444,10 @@ export function start(own: OwnBridge, given: Host | undefined = coreHost()): voi
   held[EVENTS_KEY]?.();
   const stops = [given.platform.editor.onOpened!(() => pageLoaded()), given.platform.index.onChanged((change) => !change.deleted && pageIndexed(change.document))];
   held[EVENTS_KEY] = () => stops.forEach((stop) => stop());
-  begin(hostTablePlatform(given, own), given.writer, (message) => given.platform.ui.notify(message, { type: "error" }), spaceSources);
+  // Silverware Layout's API taken from the core's services, where it is offered (started again where it is offered later)
+  startWith(services, "Silverware Table", { layout: LAYOUT }, ({ layout }) =>
+    begin(hostTablePlatform(given, own, layout), given.writer, (message) => given.platform.ui.notify(message, { type: "error" }), spaceSources),
+  );
 }
 
 /** Started with a bridge of its own (the playground; SilverBullet's through `start`); `sources` the space's (SilverBullet's: those Space Lua defines) */

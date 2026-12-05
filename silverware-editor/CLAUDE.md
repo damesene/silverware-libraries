@@ -1,6 +1,6 @@
 # Silverware Editor
 
-A markdown editor for the other plugins (prefix `swe-`, API under `silverware.editor`), CodeMirror 6 underneath and never shown: the plugins see `TextEditor` (`shared/editor.ts`). The plan, the probe's results and the decisions: [docs/silverware-editor.md](../docs/silverware-editor.md). User docs: `silverware-editor.md`; `-api.md` (priority 50: `silverware.editor.api`), `-init.md` (CodeMirror loaded when idle; the space's pages are Silverware Core's host's).
+A markdown editor for the other plugins (prefix `swe-`, API under `silverware.editor`), CodeMirror 6 underneath and never shown: the plugins see `TextEditor` (`shared/editor.ts`). The plan, the probe's results and the decisions: [docs/silverware-editor.md](../docs/silverware-editor.md). User docs: `silverware-editor.md`; `-api.md` (priority 50: the module imported, its API offered through Silverware Core's services, `EDITOR` of shared/editor.ts), `-init.md` (CodeMirror loaded when idle; the space's pages are Silverware Core's host's).
 
 ## Mental model
 

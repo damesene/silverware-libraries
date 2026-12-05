@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
 import { bridgeOf } from "./index.ts";
+import type { Layout } from "../../../../shared/layout.ts";
+import type { Tables } from "../../../../shared/tables.ts";
 
 describe("Silverware Chart's bridge, of the core's host", () => {
   it("picks a table by the filter box, each option's hint and the field's own given, the option picked's index given back", async () => {
@@ -16,8 +18,10 @@ describe("Silverware Chart's bridge, of the core's host", () => {
     expect(asked).toEqual(["Table", [{ name: "prices", hint: "above", index: 0 }, { name: "costs", hint: "below", index: 1 }], "Type to find a table"]);
   });
 
-  it("keeps what the init page hands over of its own", () => {
-    const tables = () => [];
-    expect(bridgeOf(silverBulletHost().host, { tables, layout: "layout" })).toMatchObject({ tables, layout: "layout" });
+  it("keeps what it took of Silverware Table and Layout", () => {
+    const table: Tables = { tables: () => [], onWrite: () => () => undefined };
+    const layout: Layout = { register: () => () => undefined };
+    expect(bridgeOf(silverBulletHost().host, { table, layout })).toMatchObject({ table, layout });
+    expect(bridgeOf(silverBulletHost().host, {})).not.toHaveProperty("table");
   });
 });

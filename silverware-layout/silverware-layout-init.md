@@ -106,11 +106,8 @@ config.define("silverware.layout", {
 if js and js.window and not silverware_internal.layout.refused then
   local silverwareLayoutJs = js.importFromSpace("Library/damesene/silverware-layout.js")
   -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
-  -- event of the page edited); here what is Silverware Layout's own
-  silverwareLayoutJs.start({
-    -- A grid's cell edited in Silverware Editor's editor where it is installed (else a plain text field)
-    editor = silverware.editor and silverware.editor.api,
-  })
+  -- event of the page edited); Silverware Editor's and Silverware Toolbar's taken from the core's services, where installed
+  silverwareLayoutJs.start()
   for _, name in ipairs(silverwareLayoutJs.commandNames()) do
     command.define({
       name = name,
@@ -118,11 +115,6 @@ if js and js.window and not silverware_internal.layout.refused then
         silverwareLayoutJs.runCommand(name)
       end,
     })
-  end
-  -- Wrap in grid and Move to grid as buttons of Silverware Toolbar, their mode a parameter (through its public API, where it
-  -- is installed and not refused by its gate: its stubs only refuse)
-  if silverware.toolbar and silverware.toolbar.defineActions and not (silverware_internal.toolbar and silverware_internal.toolbar.refused) then
-    silverware.toolbar.defineActions(silverwareLayoutJs.toolbarActions)
   end
   for _, slash in ipairs(silverwareLayoutJs.slashCommands()) do
     local name = slash.name

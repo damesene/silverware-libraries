@@ -37,12 +37,10 @@ end
 ```
 
 ```space-lua
--- Silverware Assets XLSX draws workbooks through Silverware Assets' API (its API page, priority 50, loaded before this):
--- without it, nothing is drawn
+-- Silverware Assets XLSX draws workbooks through Silverware Assets' API (taken from Silverware Core's services):
+-- without it, nothing is drawn, and you are told it is needed
 if js and js.window and not silverware_internal.assets_xlsx.refused then
   local silverwareAssetsXlsxJs = js.importFromSpace("Library/damesene/silverware-assets-xlsx.js")
-  silverwareAssetsXlsxJs.init({
-    assets = silverware and silverware.assets and silverware.assets.api,
-  })
+  silverwareAssetsXlsxJs.start()
 end
 ```

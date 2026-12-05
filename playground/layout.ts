@@ -91,7 +91,7 @@ window.addEventListener("resize", paneShown);
 const asked = new URLSearchParams(location.search).get("guides");
 const guides: readonly Guide[] = asked ? asked.split(",").map((guide): Guide => (guide === "full" ? "full" : guide.endsWith("%") ? (guide as Guide) : Number(guide))) : DEFAULT_GUIDES;
 layOutWidgets(document, page, registry, { guides: () => guides, enabled, problem: (message) => flash(message, "error") });
-// Registered as a widget plugin does, through the API its init page hands over
+// Registered as a widget plugin does, through the API Silverware Core's services give it
 layoutOf(registry.api()).register(provider);
 showKept();
 

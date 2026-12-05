@@ -13,7 +13,7 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 ## Invariants
 
 - Isolation (`src/isolation.test.ts`): formats, types and `sources/` import only the core's shapes (model, format, type, blocks) and their own folder; the core imports no module, format, type, source, nor `bridge.ts` / `modules.ts`; modules import no other module nor the bridge.
-- **Charts do not need Silverware Table.** The `tables` module reads markdown tables itself (`above`, `below`, `#Heading`, `[[Page#Heading]]`, sources/markdown.ts). Silverware Table is used only through its public API, by the `silverwareTable` module (`silverware.table.tables(text)` for named tables, `silverware.table.onWrite(fn)` to write the charts' data in the same edit as the table); nothing where it is not installed. Silverware Table knows nothing of charts.
+- **Charts do not need Silverware Table.** The `tables` module reads markdown tables itself (`above`, `below`, `#Heading`, `[[Page#Heading]]`, sources/markdown.ts). Silverware Table is used only through its public API, by the `silverwareTable` module, its API taken from Silverware Core's services (`TABLE`, shared/tables.ts: `tables(text)` for named tables, `onWrite(fn)` to write the charts' data in the same edit as the table, each listener taken off as the chart starts again); nothing where it is not installed. Silverware Table knows nothing of charts.
 - The one place the plugin assumes SilverBullet's DOM: the style page hides SilverBullet's widget menu and the block's Copy button on a chart's widget (`.swc-widget`), as the chart's own toolbar has them.
 - Every write is one edit (settings applied in the settings' order, so a column is drawn before its color is set), made by the page writer's codeBlocks part (shared/pages/): the block found by its language and text, which of those alike by the page writer's count (`writeBlock`), a new one put where the page was read (`insertBlock`); a block changed since it was read, or indented in a list item, is left alone and said (*nothing was written*); the open page edited between the plan and the write is planned anew. The env's `writer` (a `DocumentWriter`) goes to the controller's page writer alone.
 
@@ -35,7 +35,7 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 
 ## Verified in SilverBullet (local 2.12.1 of main, 2026-11-01, unless said)
 
-- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the core's host's `onModified`, the page's text and name read together, `pageModified`; SilverBullet's API is the core's host's, made Chart's `Bridge` by `host/silverbullet/index.ts` `bridgeOf`, the init page handing Silverware Table's and Layout's APIs to `start`).
+- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the core's host's `onModified`, the page's text and name read together, `pageModified`; SilverBullet's API is the core's host's, made Chart's `Bridge` by `host/silverbullet/index.ts` `bridgeOf`, Silverware Table's and Layout's APIs taken from Silverware Core's services by `start`).
 - SilverBullet renders each code widget twice, one element never attached.
 - A click on a chart does not open its markdown; SilverBullet's widget menu shows at its top right (`.sb-widget-menu-bar`).
 - A page's cursor starts at its first line, so a block there shows its markdown (the UI tests start pages with a heading).

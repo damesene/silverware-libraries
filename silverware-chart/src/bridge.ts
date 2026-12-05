@@ -1,10 +1,12 @@
 // The SilverBullet API Silverware Chart uses: in SilverBullet the core's host
-// and what the init page hands over of its own (Silverware Table's
-// silverware.table.tables and onWrite where it is installed, Silverware
-// Layout's API: host/silverbullet/index.ts `bridgeOf`), so no SilverBullet
-// internals are needed.
+// and what it takes of the other plugins through the core's services
+// (Silverware Table's, Silverware Layout's, where they are installed:
+// host/silverbullet/index.ts `bridgeOf`), so no SilverBullet internals are
+// needed.
 
 import type { PositionOf } from "../../shared/placed.ts";
+import type { Layout } from "../../shared/layout.ts";
+import type { Tables } from "../../shared/tables.ts";
 
 export type Bridge = {
   readonly getText: () => string | Promise<string>;
@@ -22,11 +24,10 @@ export type Bridge = {
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Where an element of the editor is in the page's text (the core's host's: which of two charts written alike a widget shows)
   readonly positionOf?: PositionOf;
-  // Optional, Silverware Table's (silverware.table.tables and onWrite), where it is installed
-  readonly tables?: (text: string) => unknown;
-  readonly onWrite?: (listener: (text: string, context: never) => unknown) => unknown;
-  // Optional: Silverware Layout's API (silverware.layout.api), where it is installed: the charts laid out at the width their blocks keep
-  readonly layout?: unknown;
+  // Optional: Silverware Table's API (a text's tables, its writes told), where it is installed
+  readonly table?: Tables;
+  // Optional: Silverware Layout's API, where it is installed: the charts laid out at the width their blocks keep
+  readonly layout?: Layout;
 };
 
 /** The bridge's functions it cannot work without, missing from what the init page gave */
@@ -77,14 +78,3 @@ export async function readSettings(bridge: Partial<Bridge>): Promise<Settings> {
   return { modules, height: typeof height === "string" && height.trim() ? height.trim() : "300px" };
 }
 
-/**
- * A list as handed over: an array, or a Lua table as an object with its
- * items under 1, 2, … (as the other plugins' bridges take them)
- */
-export function listOf(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object") return [];
-  const entries = Object.entries(value as Record<string, unknown>);
-  if (!entries.every(([key], i) => key === String(i + 1))) return [];
-  return entries.map(([, item]) => item);
-}

@@ -38,16 +38,12 @@ end
 
 ```space-lua
 -- priority: 50
--- Silverware Editor's Space Lua API, loaded before your scripts (priority 0 unless they say otherwise) and the other
--- plugins' init pages: silverware.editor.api, the JS object the other plugins are handed (the same object each time:
--- the module is imported once)
+-- Silverware Editor, loaded before your scripts (priority 0 unless they say otherwise) and the other plugins' init
+-- pages: the module imported offers what the other plugins make their editors with through Silverware Core's services
+-- (once per window: the module is imported once)
 silverware = silverware or {}
 silverware.editor = silverware.editor or {}
 if js and js.window and not silverware_internal.editor.refused then
-  local silverwareEditorJs = js.importFromSpace("Library/damesene/silverware-editor.js")
-  silverware.editor.api = silverwareEditorJs.api
-elseif not silverware_internal.editor.refused then
-  -- Space Lua without a window (nothing to edit in)
-  silverware.editor.api = nil
+  js.importFromSpace("Library/damesene/silverware-editor.js")
 end
 ```

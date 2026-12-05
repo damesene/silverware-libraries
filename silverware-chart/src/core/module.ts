@@ -7,6 +7,7 @@ import type { ChartModel, Source, Unreadable } from "./model.ts";
 import type { Setting } from "./setting.ts";
 import type { MenuItem } from "./toolbar.ts";
 import type { ChartType } from "./type.ts";
+import type { TableOfText as NamedTable, TextEdit, WriteContext } from "../../../shared/tables.ts";
 
 /** A source's data: labels, and a series of values for each of its columns, in their order */
 export type SourceData = {
@@ -89,30 +90,8 @@ export type ChartHandle = {
   rewrite(change: (model: ChartModel) => ChartModel): Promise<void>;
 };
 
-/** An edit of a page's text */
-export type TextEdit = { readonly from: number; readonly to: number; readonly text: string };
-
-/** A table as Silverware Table gives it (silverware.table.tables) */
-export type NamedTable = {
-  readonly name?: string;
-  readonly from: number;
-  readonly to: number;
-  readonly columns: readonly { readonly name: string; readonly key: string }[];
-  readonly rows: readonly (readonly string[])[];
-};
-
-/** A table one of Silverware Table's writes wrote, as its context tells it: its name now, a column's name now */
-export type WrittenTable = {
-  readonly name: string | undefined;
-  column(before: string): string | undefined;
-};
-
-/** What one of Silverware Table's writes did, as its listeners may ask */
-export type WriteContext = {
-  renamed(): boolean;
-  table(before: string): WrittenTable | undefined;
-  tableAt(at: number): WrittenTable | undefined;
-};
+/** An edit of a page's text; a table as Silverware Table gives it; what one of its writes did (shared/tables.ts) */
+export type { TableOfText as NamedTable, TextEdit, WriteContext, WrittenTable } from "../../../shared/tables.ts";
 
 /** Silverware Table's public API, where it is installed */
 export type TableApi = {

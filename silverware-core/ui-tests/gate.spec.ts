@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { apiFunctionsOf, keyOf, NEEDS } from "../../scripts/coregate.mjs";
 import { LIBRARIES } from "../../scripts/libraries.mjs";
-import { expect, test } from "./helpers.ts";
+import { expect, notifications, recordNotifications, test } from "./helpers.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
@@ -54,27 +54,6 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // (Tall: every plugin's line drawn at once)
 test.use({ viewport: { width: 1280, height: 2400 } });
 
-/**
- * SilverBullet's notifications kept as they come, from the page's start: each shows a few seconds, gone before a page
- * loaded whole is read (`notifications`, their texts)
- */
-const recordNotifications = (page: Page) =>
-  page.addInitScript(() => {
-    const shown: Element[] = ((window as unknown as { __notifications: Element[] }).__notifications = []);
-    new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          // (One added in the box, or the box added with its first)
-          if (record.target instanceof Element && record.target.matches(".sb-notifications")) shown.push(node);
-          else shown.push(...node.querySelectorAll(".sb-notifications > *"));
-        }
-      }
-    }).observe(document, { childList: true, subtree: true });
-  });
-
-const notifications = (page: Page) => page.evaluate(() => (window as unknown as { __notifications: Element[] }).__notifications.map((one) => one.textContent ?? ""));
-
 const commandsDefined = (page: Page) =>
   page.evaluate((names) => {
     const all = (window as unknown as { client: { clientSystem: { commandHook: { buildAllCommands(): Map<string, unknown> } } } }).client.clientSystem.commandHook.buildAllCommands();
@@ -120,9 +99,10 @@ for (const [version, why] of [
   });
 }
 
-// A plugin taking another's function through its Lua (Assets and Layout the toolbar's `defineActions`) leaves a refused
-// one's alone: its stubs only refuse, and taken they would fail the plugin's own start (what each defines after taking
-// it awaited: Assets' settings command, Layout's slash command /grid; and the error in the page, `pageErrors`)
+// A plugin taking another's service (Assets and Layout the toolbar's actions, through Silverware Core's services) starts
+// without it where its gate refused it: refused, the toolbar's module is never imported, so nothing is offered (what
+// each defines as it starts awaited: Assets' settings command, Layout's slash command /grid; and the error in the page,
+// `pageErrors`)
 test("with the toolbar alone refused, the plugins taking its actions start without it", async ({ page, space, libraryFiles }) => {
   const problem = "Silverware Toolbar needs Silverware Core 1.1 or later (installed 1.0.0): run Library: Update All, then reload the page";
   await libraryFiles("silverware-toolbar-api.md", (text) => {

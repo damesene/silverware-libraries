@@ -1,5 +1,5 @@
-// What other plugins write with Silverware Table's writes (silverware.table.onWrite
-// on the API page): functions given the page's text as a write leaves it and
+// What others write with Silverware Table's writes (a script's silverware.table.onWrite
+// on the API page, a plugin's through the table's service, shared/tables.ts): functions given the page's text as a write leaves it and
 // a context to ask what the write did, each giving edits of the text outside
 // the tables, written in the same edit (one undo step). Silverware Table knows
 // nothing of what they are for (a chart's data, Silverware Chart's). An edit
@@ -15,26 +15,9 @@ import { markdownHeaderText } from "../../columns.ts";
 import { findTables, type Table } from "../../markdown.ts";
 import { metaName } from "../../meta.ts";
 import { nameOf } from "../../names.ts";
+import type { TextEdit, WriteContext, WrittenTable, WriteListener as OfferedListener } from "../../../../shared/tables.ts";
 
-export type TextEdit = { readonly from: number; readonly to: number; readonly text: string };
-
-/** A table written, as a listener asks about it */
-export type WrittenTable = {
-  /** Its name now (undefined: it has none) */
-  readonly name: string | undefined;
-  /** The name a column has now that had the name `before` before the write (any case; or its key); undefined where it was deleted or there was none */
-  column(before: string): string | undefined;
-};
-
-/** What a write did, as a listener asks about it */
-export type WriteContext = {
-  /** Whether a table or a column was renamed in the write */
-  renamed(): boolean;
-  /** The table that had this name before the write, if the write wrote it (any case) */
-  table(before: string): WrittenTable | undefined;
-  /** The table written that is at `at` in the text the listener is given, if the write wrote one there */
-  tableAt(at: number): WrittenTable | undefined;
-};
+export type { TextEdit, WriteContext, WrittenTable } from "../../../../shared/tables.ts";
 
 export type WriteListener = (text: string, context: WriteContext) => unknown;
 
@@ -84,6 +67,17 @@ export function writeContext(written: readonly TableWritten[], text: () => strin
 
 let listeners: WriteListener[] = [];
 let fresh = true;
+// Those of the plugins taking Silverware Table's service (shared/tables.ts), each until it takes itself off: not made
+// anew with Space Lua's load, a plugin's own start taking its own off
+const offered = new Set<OfferedListener>();
+
+/** A plugin's listener (through the service), told of every write until the function given back takes it off */
+export function addOfferedWriteListener(listener: OfferedListener): () => void {
+  // (Each its own: one given twice is told twice, as a script's)
+  const own: OfferedListener = (text, context) => listener(text, context);
+  offered.add(own);
+  return () => void offered.delete(own);
+}
 
 /** A function told of every write (replacing those of before on the first after Space Lua loaded again) */
 export function addWriteListener(listener: WriteListener): void {
@@ -140,7 +134,7 @@ export async function withWriteListeners(written: string, tablesWritten: readonl
   let text = written;
   const made: TextEdit[][] = [];
   const context = writeContext(tablesWritten, () => text);
-  for (const listener of listeners) {
+  for (const listener of [...listeners, ...offered]) {
     let given: unknown;
     try {
       given = await listener(text, context);

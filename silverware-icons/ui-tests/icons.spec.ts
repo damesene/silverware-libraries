@@ -1,6 +1,6 @@
 // Silverware Icons: the picker (its sets as tabs, a set's groups, the search, the keys, those used last) and an icon
-// drawn as the plugins draw it; against SilverBullet, its API from Space Lua
-import { expect, onSilverBullet, picker, shownValues, test } from "./helpers.ts";
+// drawn as the plugins draw it; against SilverBullet, its API taken through Silverware Core's services
+import { expect, icons, onSilverBullet, picker, shownValues, takeIcons, test } from "./helpers.ts";
 
 test.describe("The picker @playground", () => {
   test("Lucide's icons in one grid, its 43 categories a dropdown; one picked drawn in the text's color, as the plugins draw it", async ({ page }) => {
@@ -58,12 +58,11 @@ test.describe("The picker @playground", () => {
 });
 
 test.describe("The API in SilverBullet", () => {
-  test("from Space Lua: an icon's label, a set's icon drawn once its set is in", async ({ page, open }) => {
-    test.skip(!onSilverBullet, "the API page is SilverBullet's");
-    await open("# Icons\n\nLabel: ${silverware.icons.api.text('lucide:house')}\n");
-    await expect(page.locator(".cm-content")).toContainText("Label: House");
-    await expect
-      .poll(() => page.evaluate(async () => String(await (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem.localSyscall("lua.evalExpression", ["silverware.icons.api.markup('lucide:home', 'x')"]))))
-      .toContain('data-swi-state="drawn"');
+  test("taken through Silverware Core's services, as an extension takes it: an icon's label, a set's icon drawn once its set is in", async ({ page, open }) => {
+    test.skip(!onSilverBullet, "the services are SilverBullet's core's");
+    await takeIcons();
+    await open("# Icons\n");
+    await expect.poll(() => icons(page, "text", "lucide:house")).toBe("House");
+    await expect.poll(() => icons(page, "markup", "lucide:home", "x")).toContain('data-swi-state="drawn"');
   });
 });

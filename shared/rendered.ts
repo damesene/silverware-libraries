@@ -2,13 +2,10 @@
 // is in the page's text, for a plugin that decorates what is drawn (Silverware Assets: a file embedded or linked).
 // The contract between them, as shared/layout.ts is between Silverware Layout and the widgets' plugins
 // (docs/silverware-assets-split.md, *The one place they meet*): the one drawing offers it, the one decorating asks for
-// it, neither reads the other's HTML. Handed over as `silverware.layout.api.rendered`. The other way, the plugin that
+// it, neither reads the other's HTML. A part of Silverware Layout's API (shared/layout.ts `Layout.rendered`). The other way, the plugin that
 // draws files registers what it draws in an editor of that markdown (a grid's cell edited: `drawInFields`), so that a
 // file and a link to one look there as in the page.
 import type { FieldDrawing } from "./editor.ts";
-
-/** The version of this contract: a plugin asks for the one it was built for, and gets a stand-in otherwise */
-export const RENDERED_VERSION = 1;
 
 /** A file embedded or linked, as drawn outside the editor */
 export type RenderedItem = {
@@ -34,7 +31,6 @@ export type RenderedRange = { readonly from: number; readonly to: number };
 export type FieldDrawer = (page: string) => FieldDrawing;
 
 export type Rendered = {
-  readonly version: number;
   /** What is drawn outside the editor now, its places known */
   items(): readonly RenderedItem[];
   /**
@@ -51,13 +47,9 @@ export type Rendered = {
   drawInFields?(drawer: FieldDrawer): () => void;
 };
 
-const STAND_IN: Rendered = { version: RENDERED_VERSION, items: () => [], ranges: () => [], onChange: () => () => undefined, drawInFields: () => () => undefined };
+const STAND_IN: Rendered = { items: () => [], ranges: () => [], onChange: () => () => undefined, drawInFields: () => () => undefined };
 
-/** The API as handed over, where it is of this version; else the stand-in: nothing drawn, nothing told */
-export function renderedOf(given: unknown): Rendered {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Rendered>;
-    if (api.version === RENDERED_VERSION && typeof api.items === "function" && typeof api.ranges === "function" && typeof api.onChange === "function") return api as Rendered;
-  }
-  return STAND_IN;
+/** What Silverware Layout's API gives of it, where it is taken; else the stand-in: nothing drawn, nothing told */
+export function renderedOf(given: Rendered | undefined): Rendered {
+  return given ?? STAND_IN;
 }

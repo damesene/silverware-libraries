@@ -1,13 +1,11 @@
 // What Silverware Editor (docs/silverware-editor.md) and the plugins editing markdown in a field of their own agree on: a
 // `TextEditor` (the text, the selection, a range replaced, read-only, focus, where the selection is on screen), made by
-// Silverware Editor's API as the init page hands it over (`silverware.editor.api`), or, without it, by the stand-in
+// Silverware Editor's API, offered through Silverware Core's services by its key (`EDITOR`), or, without it, by the stand-in
 // here: the same editor drawn as a `<textarea>`. A plugin writes against `TextEditor` alone and works the same either
 // way; no plugin needs Silverware Editor. What draws the editor (CodeMirror) is never seen through it. An editor that
 // Silverware Toolbar may act on is an `EditingSurface`, found by `surfaceOf` (the stand-in's none).
 import { keyMatches } from "./keys.ts";
-
-/** The version of the editor's API this file is written for: another is taken as none (updated apart) */
-export const EDITOR_VERSION = 1;
+import type { ServiceKey } from "./services.ts";
 
 /** A selection: from, to (the same: a caret), which way it was made */
 export type TextSelection = { readonly from: number; readonly to: number; readonly backward?: boolean };
@@ -152,7 +150,6 @@ export type TextEditor = EditingSurface & {
 
 /** What a plugin makes editors with */
 export type Editors = {
-  readonly version: number;
   create(doc: Document, options: EditorOptions): TextEditor;
   // The editing surface a node is in (an editor focused, for Silverware Toolbar), none where it is in none
   surfaceOf(node: Node): EditingSurface | undefined;
@@ -160,6 +157,9 @@ export type Editors = {
   // its parts in order, none where the language is not known. Optional: an editor that highlights none has none
   highlightCode?(code: string, language: string): Promise<readonly CodePart[] | undefined>;
 };
+
+/** Silverware Editor's API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const EDITOR: ServiceKey<Editors> = { name: "editor", version: "1.0", title: "Silverware Editor" };
 
 /** A part of a code's text as it is highlighted: its text, the look it is drawn in (CSS properties; none: the text's own) */
 export type CodePart = { readonly text: string; readonly look?: LookProperties };
@@ -228,13 +228,9 @@ export type EditorHost = {
   readonly historyAtWindow?: boolean;
 };
 
-/** Silverware Editor's API as handed over, where it is of this version; else the stand-in, a `<textarea>` each, in a page that behaves as `host` says */
-export function editorsOf(given: unknown, host: EditorHost = {}): Editors {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Editors>;
-    if (api.version === EDITOR_VERSION && typeof api.create === "function" && typeof api.surfaceOf === "function") return api as Editors;
-  }
-  return host.historyAtWindow ? STAND_IN_HISTORY_AT_WINDOW : STAND_IN;
+/** Silverware Editor's API as taken from Silverware Core's services (`EDITOR`), where it is there; else the stand-in, a `<textarea>` each, in a page that behaves as `host` says */
+export function editorsOf(given: Editors | undefined, host: EditorHost = {}): Editors {
+  return given ?? (host.historyAtWindow ? STAND_IN_HISTORY_AT_WINDOW : STAND_IN);
 }
 
 
@@ -333,7 +329,6 @@ export function textareaEditor(doc: Document, options: EditorOptions, host: Edit
 }
 
 const standIn = (host: EditorHost): Editors => ({
-  version: EDITOR_VERSION,
   create: (doc, options) => textareaEditor(doc, options, host),
   surfaceOf: () => undefined,
 });

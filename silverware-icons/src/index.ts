@@ -1,7 +1,8 @@
-// Silverware Icons (docs/silverware-icons.md): sets of icons the other plugins draw and offer to pick from. Its API
-// page hands `api` to Space Lua (`silverware.icons.api`), the other plugins' init pages hand it to theirs; one object
-// per module, as js.importFromSpace gives the same module on each load of Space Lua.
-import { ICONS_VERSION, type Icons, type PickOptions } from "../../shared/icons.ts";
+// Silverware Icons (docs/silverware-icons.md): sets of icons the other plugins draw and offer to pick from. `api` is
+// offered through Silverware Core's services (shared/icons.ts `ICONS`) as the module is evaluated, once per window: the
+// other plugins take it there, an extension of anyone's alike.
+import { services } from "silverware-core";
+import { ICONS, type Icons, type PickOptions } from "../../shared/icons.ts";
 import { Drawing } from "./draw.ts";
 import { BUILT_IN_SETS } from "./manifest.ts";
 import { picker } from "./picker.ts";
@@ -18,9 +19,8 @@ const registry: Registry = new Registry(
 );
 const drawing: Drawing = new Drawing(registry, () => (typeof document === "undefined" ? undefined : document));
 
-/** What the other plugins get (shared/icons.ts `Icons`: its version the one they were written for) */
+/** What the other plugins get (shared/icons.ts `Icons`, its version the key's) */
 export const api: Icons = {
-  version: ICONS_VERSION,
   markup: (value: string, base: string): string => drawing.markup(value, base),
   text: (value: string): string => drawing.text(value),
   pick: (into: HTMLElement, options: PickOptions): (() => void) => picker(registry, drawing, into, options),
@@ -41,3 +41,5 @@ export function defineSets(definitions: unknown): string | undefined {
 export function resetDefinitions(): void {
   registry.anewDefinitions();
 }
+
+services.offer(ICONS, api);

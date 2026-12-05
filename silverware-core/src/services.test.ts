@@ -98,9 +98,23 @@ describe("the services' registry", () => {
     expect(services.problems()).toEqual([]);
   });
 
-  it("keeps a taker that fails from the others", () => {
+  it("ends every taking as Space Lua loads again: each plugin and script takes again, none of the load before told", () => {
+    const services = createServices();
+    const before = vi.fn();
+    services.whenOffered(GREETER, { by: "Taker", required: true }, before);
+    services.loading();
+    expect(services.problems()).toEqual([]);
+    services.offer(GREETER, greeter("again"));
+    expect(before).not.toHaveBeenCalled();
+    const now = vi.fn();
+    services.whenOffered(GREETER, { by: "Taker" }, now);
+    expect(now).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a taker that fails from the others, one answering a promise (Space Lua's) too", async () => {
     const services = createServices();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    services.whenOffered(GREETER, { by: "Lua" }, (() => Promise.reject(new Error("no"))) as () => void);
     const after = vi.fn();
     services.whenOffered(GREETER, { by: "Failing" }, () => {
       throw new Error("no");
@@ -108,7 +122,7 @@ describe("the services' registry", () => {
     services.whenOffered(GREETER, { by: "After" }, after);
     services.offer(GREETER, greeter("hello"));
     expect(after).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2), { timeout: 5_000 });
     error.mockRestore();
   });
 

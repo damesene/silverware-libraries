@@ -68,7 +68,7 @@ type IntoGridWrite = {
 export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer: () => FieldDrawer | undefined = () => undefined) {
   // SilverBullet's shortcuts a cell's field keeps from it, told in its notification (shared/silverbullet/keptkeys.ts)
   const keyKept = keptKeys(bridge.listCommands, (message) => void bridge.flash(message, "info"));
-  // A cell edited in Silverware Editor's editor where the init page hands its API over, else a `<textarea>`
+  // A cell edited in Silverware Editor's editor where its API was taken, else a `<textarea>`
   const editors = editorsOf(bridge.editor, SILVERBULLET_EDITORS);
   // Where a grid drawn is in the page's text, as SilverBullet's editor says (its region's end): which of grids alike it is
   const position = bridge.positionOf;

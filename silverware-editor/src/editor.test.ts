@@ -3,7 +3,7 @@
 // shared/keys.test.ts); the editing surfaces found. CodeMirror is imported here from vendor.ts (in SilverBullet it is a file beside the
 // bundle, loaded when idle).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COMPANION_ATTRIBUTE, COMPANION_LOOK_MS, EDITOR_VERSION, editorsOf, textareaEditor, type TextEditor } from "../../shared/editor.ts";
+import { COMPANION_ATTRIBUTE, COMPANION_LOOK_MS, editorsOf, textareaEditor, type TextEditor } from "../../shared/editor.ts";
 import { codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import * as cm from "./vendor.ts";
 import { forceParsing } from "@codemirror/language";
@@ -477,11 +477,10 @@ describe("the CodeMirror editor's live preview", () => {
 });
 
 describe("the editors' API", () => {
-  it("is the stand-in without Silverware Editor or of another version, a <textarea> each, no surface", () => {
+  it("is the stand-in without Silverware Editor, a <textarea> each, no surface", () => {
     const standIn = editorsOf(undefined);
     expect(standIn.create(document, { text: "x" }).element.tagName).toBe("TEXTAREA");
     expect(standIn.surfaceOf(document.body)).toBeUndefined();
-    expect(editorsOf({ version: EDITOR_VERSION + 1, create: () => undefined, surfaceOf: () => undefined })).toBe(standIn);
   });
 
   it("makes CodeMirror's editors once it is loaded, the stand-in's before; finds the surface a node is in, none once it is gone", async () => {

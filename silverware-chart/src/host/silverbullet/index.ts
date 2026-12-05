@@ -1,14 +1,15 @@
 // Silverware Chart's binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
-// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of its own.
+// host (SilverBullet's API handed over once, by the core's API page) and what it takes of the other plugins through the
+// core's services.
 import type { Choice } from "../../../../shared/platform.ts";
 import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
-/** What the init page hands over of its own: the other plugins' APIs (Silverware Table's, Silverware Layout's) */
-export type OwnBridge = Pick<Bridge, "tables" | "onWrite" | "layout">;
+/** What it takes of the other plugins (Silverware Core's services): Silverware Table's API, Silverware Layout's */
+export type Taken = Pick<Bridge, "table" | "layout">;
 
-/** The bridge of the core's host and Silverware Chart's own (each member calling the host's API as the last load handed it over) */
-export function bridgeOf(given: Host, own: OwnBridge): Bridge {
+/** The bridge of the core's host and what is taken (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host, taken: Taken): Bridge {
   const { editor, space, ui, settings } = given.platform;
   return {
     getText: async () => String(await editor.text()),
@@ -26,6 +27,7 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     getConfig: (path, fallback) => settings.get(path, fallback),
     // Where an element of the editor is in the page's text: which of two charts written alike a widget shows
     positionOf: (element) => given.positionOf(element),
-    ...own,
+    ...(taken.table ? { table: taken.table } : {}),
+    ...(taken.layout ? { layout: taken.layout } : {}),
   };
 }

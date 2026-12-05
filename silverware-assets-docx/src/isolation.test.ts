@@ -1,5 +1,5 @@
-// What Silverware Assets DOCX imports: Silverware Assets only through the contract (shared/assets.ts), handed over by the init
-// page; shared/'s reader shell and elements; no other plugin's code. docx-preview only in vendor.ts, which nothing imports
+// What Silverware Assets DOCX imports: Silverware Assets only through the contract (shared/assets.ts), taken from Silverware
+// Core's services; shared/'s reader shell and elements; no other plugin's code. docx-preview only in vendor.ts, which nothing imports
 // (it is a file of its own, loaded when a document is drawn).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";

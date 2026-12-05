@@ -473,15 +473,13 @@ config.define("silverware.table", {
 })
 
 -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
--- events of a page opened and indexed); here what is the table's own
+-- events of a page opened and indexed); Silverware Layout's taken from the core's services, where installed; here what
+-- is the table's own
 if js and js.window and not silverware_internal.table.refused then
   local silverwareTableJs = js.importFromSpace("Library/damesene/silverware-table.js")
   silverwareTableJs.start({
     -- `${…}` cells evaluated again once the page index is up to date
     evalExpression = lua.evalExpression,
-    -- Silverware Layout, where it is installed (its API page, priority 50, has run by now): the tables laid out at the
-    -- width their metadata keeps
-    layout = silverware.layout and silverware.layout.api,
   })
   command.define {
     name = "Silverware Table: Settings",

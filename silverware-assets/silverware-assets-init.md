@@ -42,15 +42,12 @@ config.define("silverware.assets", {
   },
 })
 
--- Silverware Assets takes SilverBullet's API from Silverware Core; here Silverware Layout's API where it is installed
--- (silverware.layout.api: a file's width by its handle, what its grids draw)
+-- Silverware Assets takes SilverBullet's API from Silverware Core, and the other plugins' from the core's services
 if js and js.window and not silverware_internal.assets.refused then
   local silverwareAssetsJs = js.importFromSpace("Library/damesene/silverware-assets.js")
   -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
-  -- event of a page opened); here the other plugins' APIs
-  silverwareAssetsJs.start({
-    layout = silverware.layout and silverware.layout.api,
-  })
+  -- event of a page opened); Silverware Layout's and Silverware Toolbar's taken from the core's services, where installed
+  silverwareAssetsJs.start()
   -- File: Upload (the toolbar's paperclip, /upload, the File menu's Insert File…) through Silverware Assets' dialog
   -- (docs/silverware-assets-insert.md): a command of Space Lua replaces SilverBullet's of the same name. Turned off in
   -- the settings, or the page read-only: SilverBullet's own
@@ -60,11 +57,6 @@ if js and js.window and not silverware_internal.assets.refused then
       silverwareAssetsJs.upload()
     end,
   })
-  -- Upload file as a button of Silverware Toolbar (through its public API, where it is installed): into the field it is
-  -- run in (a grid's cell, a database's peek), else the page; not where its gate refused it (its stubs only refuse)
-  if silverware.toolbar and silverware.toolbar.defineActions and not (silverware_internal.toolbar and silverware_internal.toolbar.refused) then
-    silverware.toolbar.defineActions(silverwareAssetsJs.toolbarActions)
-  end
   for _, name in ipairs(silverwareAssetsJs.commandNames()) do
     command.define({
       name = name,

@@ -4,7 +4,7 @@
 // registers through the contract alone (shared/assets.ts, how an element is made, and of Silverware Core, every plugin's,
 // its overlays alone: its side panel, its stack), as anyone's; `ui/` (the card, the menus, the Media tab)
 // never the host, the bridge or the page writer, of Silverware Core its overlays alone; `host/silverbullet/` alone knows SilverBullet, used by its own index.ts, its
-// binding. No other plugin's code: Silverware Layout only through its API, handed over by the init page, by the
+// binding. No other plugin's code: Silverware Layout only through its API, taken from Silverware Core's services, by the
 // contracts in shared/ (shared/layout.ts, shared/rendered.ts). And no name of SilverBullet's page in the code but
 // host/silverbullet/'s.
 import { existsSync, readdirSync, readFileSync } from "node:fs";

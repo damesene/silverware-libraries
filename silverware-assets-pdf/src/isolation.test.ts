@@ -1,6 +1,6 @@
-// What Silverware Assets PDF imports: Silverware Assets only through the contract (shared/assets.ts), handed over by the init
-// page; shared/'s elements and the content's scale (its sizes following it), Silverware Core's page (the content's scale
-// as a page is drawn) by its name alone; no other plugin's code.
+// What Silverware Assets PDF imports: Silverware Assets only through the contract (shared/assets.ts), taken from Silverware
+// Core's services; shared/'s elements and the content's scale (its sizes following it), Silverware Core's page (the
+// content's scale as a page is drawn) and services by its name alone; no other plugin's code.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -33,8 +33,8 @@ describe("isolation", () => {
       expect(outside.filter((path) => !allowed.includes(path)), relative(SRC, file)).toEqual([]);
     }
   });
-  it("reads the core in the preview alone: pdf.js' loader and the type's registration need none", () => {
-    for (const file of files(SRC).filter((one) => relative(SRC, one).replace(/\\/g, "/") !== "preview.ts")) {
+  it("reads the core in the preview and the entry alone (its page, its services): pdf.js' loader and the type need none", () => {
+    for (const file of files(SRC).filter((one) => !["preview.ts", "index.ts"].includes(relative(SRC, one).replace(/\\/g, "/")))) {
       expect(imports(file).filter((path) => path === "silverware-core"), relative(SRC, file)).toEqual([]);
     }
   });

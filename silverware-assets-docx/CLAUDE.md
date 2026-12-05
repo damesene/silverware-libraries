@@ -1,6 +1,6 @@
 # Silverware Assets DOCX
 
-Word documents (.docx) drawn by docx-preview (prefix `swa-docx-`, settings and API under `silverware.assets_docx`: none yet), a type of file registered with Silverware Assets through its API alone (`silverware.assets.api`, handed over by the init page; `shared/assets.ts`). The plan and decisions, shared with Silverware Assets PDF and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-docx.md`; `-init.md` (the bridge: Assets' API), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
+Word documents (.docx) drawn by docx-preview (prefix `swa-docx-`, settings and API under `silverware.assets_docx`: none yet), a type of file registered with Silverware Assets through its API alone (taken from Silverware Core's services by `ASSETS`, `shared/assets.ts`, needed: the user told where it is missing or does not fit). The plan and decisions, shared with Silverware Assets PDF and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-docx.md`; `-init.md` (`start`, taking Assets' API), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
 
 ## Mental model
 

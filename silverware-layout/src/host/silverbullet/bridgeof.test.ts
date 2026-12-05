@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
 import { bridgeOf } from "./bridgeof.ts";
+import { editorsOf } from "../../../../shared/editor.ts";
 
 /** The core's host over SilverBullet's API in memory, what it was asked kept */
 function host(more: Partial<SilverBulletApi> = {}) {
@@ -49,8 +50,10 @@ describe("Silverware Layout's bridge, of the core's host", () => {
     expect(config()).toContain("-- managed-by: silverware-layout\nconfig.set(\"silverware.layout.guides\", { 1 })");
   });
 
-  it("keeps what the init page hands over of its own", () => {
-    expect(bridgeOf(host().host, { editor: "editor" })).toMatchObject({ editor: "editor" });
+  it("keeps Silverware Editor's API where it was taken", () => {
+    const editor = editorsOf(undefined);
+    expect(bridgeOf(host().host, { editor })).toMatchObject({ editor });
+    expect(bridgeOf(host().host, {})).not.toHaveProperty("editor");
   });
 
   it("renders a cell's markdown as the core's host renders a page, expanded, its offsets marked; refuses where none was rendered", async () => {

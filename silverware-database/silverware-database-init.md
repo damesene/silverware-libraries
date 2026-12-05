@@ -31,18 +31,11 @@ config.define("silverware.database", {
 -- index's events); here the other plugins' APIs, its commands and its widget
 if js and js.window and not silverware_internal.database.refused then
   local silverwareDatabaseJs = js.importFromSpace("Library/damesene/silverware-database.js")
-  silverwareDatabaseJs.init({
-    -- Silverware Icons, where it is installed (its API page, priority 50, has run by now): items' and properties'
-    -- icons drawn and picked
-    icons = silverware.icons and silverware.icons.api,
-    -- Silverware Editor, where it is installed: an item's content edited in its editor (else a plain text field)
-    editor = silverware.editor and silverware.editor.api,
-    -- Silverware Layout, where it is installed: the places laid out at the width their blocks keep
-    layout = silverware.layout and silverware.layout.api,
-    -- Silverware Assets, where it is installed: the files an item's content embeds drawn in the peek's field as the page
-    -- draws them (else images alone)
-    assets = silverware.assets and silverware.assets.api,
-  })
+  -- Silverware Icons, Editor, Layout and Assets taken from Silverware Core's services, where they are installed: items'
+  -- and properties' icons drawn and picked, an item's content edited in Silverware Editor (else a plain text field), the
+  -- places laid out at the width their blocks keep, the files an item's content embeds drawn in the peek's field as the
+  -- page draws them (else images alone)
+  silverwareDatabaseJs.start()
   for _, name in ipairs(silverwareDatabaseJs.commandNames()) do
     command.define {
       name = name,

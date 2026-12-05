@@ -2,12 +2,11 @@
 // agree on: an embed's asset as a union by kind, a type's match, icon and renderers, a renderer's context, an action.
 // A type provides renderers; Silverware Assets decides what is rendered (the view, the size, the host's own drawing,
 // the card). A type and an action use only what they are handed, and import nothing of Silverware Assets. As
-// shared/layout.ts: Silverware Assets' API as a plugin's init page hands it over, or a stand-in without it (`assetsOf`).
+// shared/layout.ts: Silverware Assets' API, offered through Silverware Core's services by its key (`ASSETS`), or a
+// stand-in without it (`assetsOf`).
 import type { FieldDrawing } from "./editor.ts";
+import type { ServiceKey } from "./services.ts";
 import type { SheetArea } from "./sheetarea.ts";
-
-/** The version of the assets' API this file is written for: another is taken as none (updated apart) */
-export const ASSETS_VERSION = 1;
 
 /**
  * The attribute a renderer marks its element with where it is as wide as the line it is in (a document's reader, read
@@ -167,7 +166,6 @@ export type FilesPlace = { readonly folder: string };
 
 /** What a plugin registers types and actions with */
 export type Assets = {
-  readonly version: number;
   readonly types: { register(type: AssetType): () => void };
   readonly actions: { register(action: AssetAction): () => void };
   /**
@@ -202,17 +200,15 @@ export type Assets = {
   readonly deleteFiles?: (paths: readonly string[]) => Promise<readonly string[]>;
 };
 
-/** Silverware Assets' API as handed over, where it is of this version; else the stand-in, registering nothing */
-export function assetsOf(given: unknown): Assets {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Assets>;
-    if (api.version === ASSETS_VERSION && api.types && api.actions) return api as Assets;
-  }
-  return STAND_IN;
+/** Silverware Assets' API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const ASSETS: ServiceKey<Assets> = { name: "assets", version: "1.0", title: "Silverware Assets" };
+
+/** Silverware Assets' API as taken from Silverware Core's services (`ASSETS`), where it is there; else the stand-in, registering nothing */
+export function assetsOf(given: Assets | undefined): Assets {
+  return given ?? STAND_IN;
 }
 
 const STAND_IN: Assets = {
-  version: ASSETS_VERSION,
   types: { register: () => () => undefined },
   actions: { register: () => () => undefined },
 };

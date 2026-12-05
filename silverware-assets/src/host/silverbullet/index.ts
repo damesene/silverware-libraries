@@ -1,12 +1,14 @@
 // Silverware Assets in SilverBullet: the files a page embeds and links decorated (decorate.ts) over SilverBullet's
 // page (host/silverbullet/assets.ts), the types of file and actions registered (core/registry.ts: the built-in ones,
 // others through `api`, shared/assets.ts). Silverware Layout, where it is installed, is used through its API alone
-// (handed over by the init page): a medium's width by its handle (a provider registered, shared/layout.ts), what its
+// (taken from Silverware Core's services): a medium's width by its handle (a provider registered, shared/layout.ts), what its
 // grids draw outside the editor (shared/rendered.ts).
-import { layoutOf } from "../../../../shared/layout.ts";
-import { host as coreHost, type Dialogs, type Host, overlays } from "silverware-core";
-import { bridgeOf, type OwnBridge } from "./bridgeof.ts";
-import type { AddedFile, Assets, FilesPlace, GivenFiles } from "../../../../shared/assets.ts";
+import { LAYOUT, layoutOf } from "../../../../shared/layout.ts";
+import { startWith } from "../../../../shared/services.ts";
+import { TOOLBAR } from "../../../../shared/toolbar.ts";
+import { host as coreHost, type Dialogs, type Host, overlays, services } from "silverware-core";
+import { bridgeOf } from "./bridgeof.ts";
+import { type AddedFile, ASSETS, type Assets, type FilesPlace, type GivenFiles } from "../../../../shared/assets.ts";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
 import { renderedOf } from "../../../../shared/rendered.ts";
 import { type SyntaxModeWatcher, watchSyntaxMode } from "../../../../shared/syntaxmode.ts";
@@ -59,7 +61,7 @@ registry.onChange(() => {
 });
 
 
-/** Silverware Assets' API, as its API page hands it to other plugins (`silverware.assets.api`): types of file and actions (shared/assets.ts) */
+/** Silverware Assets' API, offered through Silverware Core's services (shared/assets.ts `ASSETS`) as the module is evaluated: types of file and actions */
 export const api: Assets = {
   ...registry.api(),
   // (What is drawn in another plugin's field as the page draws it: a database's peek. Asked of the decorator as each is
@@ -76,6 +78,7 @@ export const api: Assets = {
   insertFiles: (given, place) => uploadFiles(given, place),
   deleteFiles: async (paths) => (decorator ? decorator.deleteFiles(paths) : [...paths]),
 };
+services.offer(ASSETS, api);
 
 // The files decorated, one per window (its observers live as long), its host the bridge handed over last
 let decorator: AssetDecorator | undefined;
@@ -205,7 +208,7 @@ export async function upload(): Promise<void> {
 }
 
 /**
- * Silverware Toolbar's actions (its public API's definitions, handed over by the init page): Upload file, into the field
+ * Silverware Toolbar's actions (shared/toolbar.ts: defined as a user's are): Upload file, into the field
  * it is run in (a grid's cell, a database's peek: the toolbar says which), else the page
  */
 export function toolbarActions(): unknown[] {
@@ -229,10 +232,11 @@ export function toolbarActions(): unknown[] {
 const EVENTS_KEY = "__silverwareAssetsEvents";
 
 /**
- * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the other plugins' APIs handed over
- * (`own`); the page opened followed from the host, once per window, and read now (where files inserted go)
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), Silverware Layout's and Toolbar's taken
+ * from the core's services (started again where one is offered later); the page opened followed from the host, once
+ * per window, and read now (where files inserted go)
  */
-export function start(own: OwnBridge, given: Host | undefined = coreHost()): void {
+export function start(given: Host | undefined = coreHost()): void {
   if (!given) throw new Error("Silverware Assets: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
@@ -243,7 +247,12 @@ export function start(own: OwnBridge, given: Host | undefined = coreHost()): voi
     pageLoaded(name);
   });
   void Promise.resolve(given.platform.editor.documentName()).then((name) => told || pageLoaded(name), () => {});
-  init(bridgeOf(given, own));
+  startWith(services, "Silverware Assets", { layout: LAYOUT, toolbar: TOOLBAR }, ({ layout, toolbar }) => {
+    // Upload file as Silverware Toolbar's button, where it is there (defined again, it replaces Silverware Assets' own)
+    const problem = toolbar?.defineActions("Silverware Assets", toolbarActions());
+    if (problem) console.error(problem);
+    init(bridgeOf(given, layout ? { layout } : {}));
+  });
 }
 
 /** The page opened (the core's host: `editor:pageLoaded`, and as Silverware Assets starts): where files inserted go */
@@ -260,7 +269,7 @@ export function init(bridge: Bridge): void {
   }
   current = bridge;
   const layout = layoutOf(bridge.layout);
-  const rendered = renderedOf((bridge.layout as { readonly rendered?: unknown } | undefined)?.rendered);
+  const rendered = renderedOf(bridge.layout?.rendered);
   const writer = pageWriter(silverBulletPlatform(bridge));
   const raw = silverBulletAssetHost(bridge, writer, document, rendered);
   const host: AssetHost = {

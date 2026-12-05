@@ -1,17 +1,19 @@
 // The table's platform (core/platform.ts; docs/silverware-table-store-plan.md, step 1): in SilverBullet the core's host
-// and what the init page hands over of the table's own (`hostTablePlatform`), elsewhere made of a bridge (the
+// with what the init page hands over of the table's own and Silverware Layout's API taken from the core's services
+// (`hostTablePlatform`), elsewhere made of a bridge (the
 // playground's, a test's: `tablePlatform`, each member calling the bridge as it is used, so a member the bridge has is
 // what the platform offers).
 import type { DocumentWriter, Settings, Space } from "../../../../shared/platform.ts";
 import { type Bridge, listOf } from "../../bridge.ts";
 import type { TablePlatform } from "../../core/platform.ts";
 import type { Host } from "silverware-core";
+import type { Layout } from "../../../../shared/layout.ts";
 
 /** What the init page hands over of its own in SilverBullet: what its API offers no plugin but this one */
-export type OwnBridge = Pick<Bridge, "evalExpression" | "layout">;
+export type OwnBridge = Pick<Bridge, "evalExpression">;
 
 /** The platform of the core's host (SilverBullet's API handed over once, by the core's API page) and the table's own */
-export function hostTablePlatform(given: Host, own: OwnBridge): TablePlatform {
+export function hostTablePlatform(given: Host, own: OwnBridge, layout?: Layout): TablePlatform {
   const { editor, space, ui, settings } = given.platform;
   return {
     editor,
@@ -27,7 +29,7 @@ export function hostTablePlatform(given: Host, own: OwnBridge): TablePlatform {
       },
       ...(own.evalExpression ? { evaluate: (expression: string) => own.evalExpression!(expression) } : {}),
     },
-    ...(own.layout === undefined ? {} : { layout: own.layout }),
+    ...(layout === undefined ? {} : { layout }),
   };
 }
 

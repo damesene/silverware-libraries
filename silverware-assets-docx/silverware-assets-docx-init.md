@@ -37,12 +37,10 @@ end
 ```
 
 ```space-lua
--- Silverware Assets DOCX draws documents through Silverware Assets' API (its API page, priority 50, loaded before this):
--- without it, nothing is drawn
+-- Silverware Assets DOCX draws documents through Silverware Assets' API (taken from Silverware Core's services):
+-- without it, nothing is drawn, and you are told it is needed
 if js and js.window and not silverware_internal.assets_docx.refused then
   local silverwareAssetsDocxJs = js.importFromSpace("Library/damesene/silverware-assets-docx.js")
-  silverwareAssetsDocxJs.init({
-    assets = silverware and silverware.assets and silverware.assets.api,
-  })
+  silverwareAssetsDocxJs.start()
 end
 ```

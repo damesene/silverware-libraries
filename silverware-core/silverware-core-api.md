@@ -17,7 +17,8 @@ if js and js.window then
   local silverwareCoreJs = js.importFromSpace("Library/damesene/silverware-core.js")
   silverware.core.version = silverwareCoreJs.VERSION
   -- The plugins' services to each other, one registry per window (docs/silverware-core.md, *Services* F): what an
-  -- extension offers and takes, from its JS (its init page hands this over) or from Space Lua
+  -- extension offers and takes, from its JS (its init page hands this over) or from Space Lua; each load takes anew
+  silverwareCoreJs.silverBulletLoading()
   silverware.core.services = silverwareCoreJs.services
   -- SilverBullet's API handed to the plugins once (docs/silverware-core.md, *Services* B), first, so nothing after it here
   -- keeps it from them: each plugin's binding takes it from the core, its own init page handing only what is its own

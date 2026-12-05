@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { apiFunctionsOf, GATE_MARK, gateBlock, keyOf, NEEDS, validateGuarded, validateOthersTaken, withGate } from "./coregate.mjs";
+import { apiFunctionsOf, GATE_MARK, gateBlock, keyOf, NEEDS, validateGuarded, validateOwnApi, withGate } from "./coregate.mjs";
 import { LIBRARIES } from "./libraries.mjs";
 
 // (The repository's files, wherever vitest runs from)
@@ -101,30 +101,18 @@ describe("the plugin's blocks guarded", () => {
   });
 });
 
-describe("another plugin's functions taken", () => {
-  const stubs = { toolbar: ["defineActions"], layout: [] };
-  const guard = "not (silverware_internal.toolbar and silverware_internal.toolbar.refused)";
+describe("another plugin's API", () => {
+  const own = (body: string, key = "assets") => validateOwnApi(`\`\`\`space-lua\n${body}\n\`\`\`\n`, key);
 
-  it("only under an if saying its gate did not refuse it", () => {
-    expect(validateOthersTaken(`\`\`\`space-lua\nif silverware.toolbar and silverware.toolbar.defineActions and ${guard} then\n  silverware.toolbar.defineActions(x)\nend\n\`\`\`\n`, "assets", stubs)).toBeUndefined();
-    expect(validateOthersTaken("```space-lua\nif silverware.toolbar and silverware.toolbar.defineActions then\n  silverware.toolbar.defineActions(x)\nend\n```\n", "assets", stubs)).toContain("in no if saying");
-    expect(validateOthersTaken("```space-lua\nsilverware.toolbar.defineActions(x)\n```\n", "assets", stubs)).toContain("in no if saying");
+  it("is never read from Space Lua: it is taken through Silverware Core's services", () => {
+    expect(own("if silverware.toolbar and silverware.toolbar.defineActions then\n  silverware.toolbar.defineActions(x)\nend")).toContain("reads toolbar's Space Lua API");
+    expect(own("local a = silverware.layout.api")).toContain("reads layout's Space Lua API");
   });
 
-  it("the guard joined by and, the function within its if alone, a comment naming it left alone", () => {
-    const taken = (body: string) => validateOthersTaken(`\`\`\`space-lua\n${body}\n\`\`\`\n`, "assets", stubs);
-    expect(taken(`if silverware.toolbar.defineActions(x) and ${guard} then\nend`)).toContain("in no if saying");
-    expect(taken(`if silverware.toolbar.defineActions{ x } and ${guard} then\nend`)).toContain("in no if saying");
-    expect(taken(`if silverware.toolbar.defineActions "x" and ${guard} then\nend`)).toContain("in no if saying");
-    expect(taken(`if x or ${guard} then\n  silverware.toolbar.defineActions(x)\nend`)).toBeDefined();
-    expect(taken(`if silverware.toolbar and ${guard} then\n  silverware.toolbar.defineActions(x)\nend\nsilverware.toolbar.defineActions(y)`)).toContain("in no if saying");
-    expect(taken(`if silverware.toolbar and ${guard} then\n  f()\nelse\n  silverware.toolbar.defineActions(x)\nend`)).toBeDefined();
-    expect(taken("-- Its actions go to silverware.toolbar.defineActions where it is there\nlocal s = \"silverware.toolbar.defineActions\"")).toBeUndefined();
-  });
-
-  it("leaves its own functions, and what no gate replaces (an `api` field)", () => {
-    expect(validateOthersTaken("```space-lua\nsilverware.toolbar.defineActions(x)\nlocal a = silverware.layout.api\n```\n", "toolbar", stubs)).toBeUndefined();
-    expect(validateOthersTaken("```space-lua\nlocal a = silverware.layout.api\n```\n", "assets", stubs)).toBeUndefined();
+  it("leaves its own, the core's, and a comment or a text naming another's", () => {
+    expect(own("function silverware.assets.define() end\nlocal s = silverware.core.services\nsilverware.formulas.defineFunctions(x)")).toBeUndefined();
+    expect(own("-- Its actions go to silverware.toolbar.defineActions where it is there\nlocal s = \"silverware.toolbar.defineActions\"")).toBeUndefined();
+    expect(own("silverware.toolbar.defineActions(x)", "toolbar")).toBeUndefined();
   });
 });
 

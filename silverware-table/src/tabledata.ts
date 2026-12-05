@@ -1,5 +1,5 @@
 // A table as data for what is outside Silverware Table: another plugin
-// (`silverware.table.tables`) or a definition of the user's (the context of
+// (`silverware.table.tables`, the table's service) or a definition of the user's (the context of
 // custom menu entries). Read off the model: its cells' content (no hidden tag,
 // no escape), its columns' headers and own names; its name is given, as who
 // calls it reads it (the entry from the metadata, a module through its host).
@@ -7,17 +7,10 @@ import { columnKey, columnName } from "../../shared/table/columns.ts";
 import { errorCodeIn } from "silverware-core/formulas";
 import type { TableModel } from "../../shared/table/model.ts";
 import { modelColumnName } from "../../shared/table/names.ts";
+import type { TableOfText } from "../../shared/tables.ts";
 
-/** A table as data: its name, its place in the text, its columns, its body's cells */
-export type TableData = {
-  readonly name?: string;
-  readonly from: number;
-  readonly to: number;
-  // Each column's name (its fixed one, else its header's) and the key SilverBullet's index gives it
-  readonly columns: readonly { readonly name: string; readonly key: string }[];
-  // The body's cells as they show (hidden tags left out), row by row; no metadata row
-  readonly rows: readonly (readonly string[])[];
-};
+/** A table as data: its name, its place in the text, its columns, its body's cells (what Silverware Table offers, shared/tables.ts) */
+export type TableData = TableOfText;
 
 /** `table` (at `from`…`to` of its text) as data; `name` its name */
 export function tableData(table: TableModel, place: { readonly from: number; readonly to: number }, name: string | undefined): TableData {

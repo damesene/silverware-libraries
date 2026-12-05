@@ -1,11 +1,14 @@
 // Silverware Toolbar entry point, loaded by the init page's Space Lua:
 //   js.importFromSpace("Library/damesene/silverware-toolbar.js").start({ ... what is its own ... })
-// (SilverBullet's API is the core's host's: host/silverbullet/index.ts)
-import { iconsOf } from "../../shared/icons.ts";
-import { host as coreHost, type Host } from "silverware-core";
+// (SilverBullet's API is the core's host's: host/silverbullet/index.ts; Silverware Icons' API taken from the core's
+// services; its own offered there, the other plugins' actions, shared/toolbar.ts `TOOLBAR`)
+import { ICONS, type Icons, iconsOf } from "../../shared/icons.ts";
+import { startWith } from "../../shared/services.ts";
+import { TOOLBAR } from "../../shared/toolbar.ts";
+import { host as coreHost, type Host, services } from "silverware-core";
 import { hostCommands } from "./host/silverbullet/index.ts";
 import type { Own, ToolbarHost } from "./host.ts";
-import { actionsOf, customActionsAnew, defineCustomActions } from "./actions.ts";
+import { actionsOf, customActionsAnew, defineCustomActions, defineOfferedActions } from "./actions.ts";
 import { OWN_MARKER, PATHS, readSettings, type Settings } from "./config.ts";
 import type { Action } from "./core/action.ts";
 import type { ItemKind } from "./core/items.ts";
@@ -23,34 +26,43 @@ const GLOBAL_KEY = "__silverwareToolbar";
 
 const slot = globalThis as unknown as Record<string, Controller | undefined>;
 
-// The host, what the init page handed over last and the actions of the toolbar started last, for the settings dialog
-let current: { readonly host: ToolbarHost; readonly own: Own; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
+// The host, what the init page handed over last, Silverware Icons' API taken (none: its stand-in) and the actions of the
+// toolbar started last, for the settings dialog
+let current: { readonly host: ToolbarHost; readonly own: Own; readonly icons: Icons | undefined; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
 let settingsDialog: SettingsDialog | undefined;
 
 // The core's host's events followed once per window (a module evaluated again stops those of before)
 const EVENTS_KEY = "__silverwareToolbarEvents";
 
 /**
- * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the toolbar's own handed over (`own`);
- * SilverBullet ready followed from the host, once per window
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the toolbar's own handed over (`own`),
+ * Silverware Icons' taken from the core's services (started again where it is offered later); SilverBullet ready
+ * followed from the host, once per window
  */
 export function start(own: Own, given: Host | undefined = coreHost()): Promise<void> {
   if (!given) throw new Error("Silverware Toolbar: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
   held[EVENTS_KEY] = given.onReady(() => scriptsLoaded());
-  return init(given, own);
+  let started: Promise<void> = Promise.resolve();
+  startWith(services, "Silverware Toolbar", { icons: ICONS }, ({ icons }) => {
+    started = init(given, own, icons);
+  });
+  return started;
 }
 
-/** Started on a host (SilverBullet's, the core's, through `start`; the playground's the core's test host) with what is its own */
-export async function init(host: ToolbarHost, own: Own = {}): Promise<void> {
+/**
+ * Started on a host (SilverBullet's, the core's, through `start`; the playground's the core's test host) with what is
+ * its own and Silverware Icons' API (none: its stand-in)
+ */
+export async function init(host: ToolbarHost, own: Own = {}, icons?: Icons): Promise<void> {
   const read = await readSettings(host.platform.settings);
   // (A switch being written: the configuration read may not have it yet, the switch's toolbars count)
   const settings = pendingSwitch ? { ...read, toolbars: pendingSwitch } : read;
   const running = slot[GLOBAL_KEY];
   // SilverBullet loads its configuration again (Library/Config saved) and the init page hands its own over anew: with the
   // same settings the toolbar as it is takes it, a popup open staying open
-  if (running && current && sameSettings(running, settings)) {
+  if (running && current && current.icons === icons && sameSettings(running, settings)) {
     running.own = own;
     // (Space Lua loaded again: commands may be new)
     running.reloaded();
@@ -60,9 +72,9 @@ export async function init(host: ToolbarHost, own: Own = {}): Promise<void> {
   // The one before stopped only now: init may be called again meanwhile (Space Lua loaded twice), each stops the last
   running?.stop();
   // What draws and picks the favourites' icons: Silverware Icons where it is installed, else its stand-in
-  const icons = iconsOf(own.icons);
+  const drawn = iconsOf(icons);
   const { actions, kinds, refresh } = createModules(settings.modules, {
-    icons,
+    icons: drawn,
     // (SilverBullet's list read by the binding: the commands by name, those it hides marked)
     listCommands: () => hostCommands(host.commands()),
     invokeCommand: (name: string) => host.runCommand(name),
@@ -71,9 +83,9 @@ export async function init(host: ToolbarHost, own: Own = {}): Promise<void> {
   // The toolbar's: those for a touch screen only where this is one (the settings get every action)
   const touch = touchScreen();
   const offered = () => actions().filter((action) => touch || !action.touchOnly);
-  const controller = new Controller(document, host, own, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(host, toolbars), icons);
+  const controller = new Controller(document, host, own, settings, offered, kinds, refresh, () => void openSettings(), (toolbars) => keepSwitched(host, toolbars), drawn);
   slot[GLOBAL_KEY] = controller;
-  current = { host, own, actions, kinds };
+  current = { host, own, icons, actions, kinds };
   controller.start();
   if (Object.keys(settings.migrated).length) void writeMigrated(host, settings.migrated);
 }
@@ -176,12 +188,12 @@ export function showActions(): void {
 /** The "Silverware Toolbar: Settings" command (the popup's last item too): the settings dialog */
 export async function openSettings(): Promise<void> {
   if (!current || settingsDialog?.isOpen) return;
-  const { host, own, actions, kinds } = current;
+  const { host, own, icons, actions, kinds } = current;
   settingsDialog = new SettingsDialog({
     doc: document,
     host,
     own,
-    icons: iconsOf(own.icons),
+    icons: iconsOf(icons),
     // The modules' and the core's own (the switch over the toolbars the dialog edits, … and the settings: favourites too)
     actions: (toolbars) => [...actions(), switchToolbarAction(toolbars, undefined, () => undefined), MORE_ACTION, SETTINGS_ACTION],
     kinds,
@@ -189,7 +201,7 @@ export async function openSettings(): Promise<void> {
     save: (values) => queued(() => saveSettings(host, values)),
     // The toolbar started anew with them (favourites need no reload), with what the init page handed over last (the host
     // may run it again as the settings are saved)
-    saved: () => void init(host, current?.own ?? own),
+    saved: () => void init(host, current?.own ?? own, current ? current.icons : icons),
   });
   await settingsDialog.open();
 }
@@ -227,6 +239,22 @@ export function defineActions(definitions: unknown): string | undefined {
   const again = defineCustomActions(actions);
   return report("actions", problems, again);
 }
+
+/**
+ * What Silverware Toolbar offers the other plugins through Silverware Core's services (shared/toolbar.ts): actions of
+ * their own, checked as the user's, kept by who defined them (not made anew as Space Lua loads again)
+ */
+services.offer(TOOLBAR, {
+  defineActions: (by, definitions) => {
+    const { actions, problems } = actionsOf(definitions);
+    const again = defineOfferedActions(by, actions);
+    const lines = [
+      ...(problems.length ? [`${by}'s actions not defined: ${problems.join("; ")}`] : []),
+      ...(again.length ? [`${by}'s actions defined by another too (the last defined counts): ${again.join(", ")}`] : []),
+    ];
+    return lines.length ? `Silverware Toolbar: ${lines.join(". ")}` : undefined;
+  },
+});
 
 /** Space Lua is loaded (again): the custom definitions are made anew, replacing those of before */
 export function resetDefinitions(): void {

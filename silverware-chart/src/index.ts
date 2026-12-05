@@ -1,14 +1,16 @@
 // Silverware Chart entry point, loaded by the init page's Space Lua:
-//   js.importFromSpace("Library/damesene/silverware-chart.js").start({ ... the other plugins' APIs ... })
+//   js.importFromSpace("Library/damesene/silverware-chart.js").start()
 // then a code widget defined for each of `languages()`, rendering `render(…)`; SilverBullet's API and the page's edits
-// are the core's host's (host/silverbullet/index.ts).
-import { host as coreHost, type Host, ownWidget } from "silverware-core";
-import { bridgeOf, type OwnBridge } from "./host/silverbullet/index.ts";
-import { layoutOf } from "../../shared/layout.ts";
-import { type Bridge, listOf, missingBridgeFunctions, readSettings, type Settings } from "./bridge.ts";
+// are the core's host's (host/silverbullet/index.ts), Silverware Table's and Layout's APIs taken from the core's services.
+import { host as coreHost, type Host, ownWidget, services } from "silverware-core";
+import { bridgeOf } from "./host/silverbullet/index.ts";
+import { LAYOUT, layoutOf } from "../../shared/layout.ts";
+import { startWith } from "../../shared/services.ts";
+import { TABLE, type Tables } from "../../shared/tables.ts";
+import { type Bridge, missingBridgeFunctions, readSettings, type Settings } from "./bridge.ts";
 import { Controller } from "./core/controller.ts";
 import type { ChartConstructor } from "./core/drawn.ts";
-import type { NamedTable, TableApi } from "./core/module.ts";
+import type { TableApi } from "./core/module.ts";
 import { customFormatsAnew, defineCustomFormats, formatsOf } from "./custom.ts";
 import { createModules } from "./modules.ts";
 
@@ -25,17 +27,22 @@ const loadChart = (): Promise<ChartConstructor> => import(new URL("./silverware-
 const EVENTS_KEY = "__silverwareChartEvents";
 
 /**
- * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the other plugins' APIs handed over
- * (`own`); the page's edits followed from the host, once per window
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), Silverware Table's and Layout's taken
+ * from the core's services (started again where one is offered later); the page's edits followed from the host, once
+ * per window
  */
-export function start(own: OwnBridge, given: Host | undefined = coreHost()): Promise<void> {
+export function start(given: Host | undefined = coreHost()): Promise<void> {
   if (!given) throw new Error("Silverware Chart: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
   // (The text and the page's name asked together, as the init page's Lua read them one after the other)
   const { editor } = given.platform;
   held[EVENTS_KEY] = given.onModified(() => void Promise.all([editor.text(), editor.documentName()]).then(([text, page]) => pageModified(String(text), String(page)), () => {}));
-  return init(bridgeOf(given, own));
+  let started: Promise<void> = Promise.resolve();
+  startWith(services, "Silverware Chart", { table: TABLE, layout: LAYOUT }, ({ table, layout }) => {
+    started = init(bridgeOf(given, { ...(table ? { table } : {}), ...(layout ? { layout } : {}) }));
+  });
+  return started;
 }
 
 /** Started on a bridge (SilverBullet's through `start`, a test's own) */
@@ -46,7 +53,10 @@ export async function init(bridge: Bridge): Promise<void> {
     return;
   }
   const { replaceRange, getCursor, moveCursor, flash, filterBox } = bridge;
-  startOn(document, await readSettings(bridge), {
+  const settings = await readSettings(bridge);
+  // (The listeners the controller of before gave Silverware Table taken off: this one's modules give theirs)
+  for (const stop of writeListeners.splice(0)) stop();
+  startOn(document, settings, {
     getText: async () => String(await bridge.getText()),
     getCurrentPage: async () => String(await bridge.getCurrentPage()),
     readPage: async (name) => String(await bridge.readPage(name)),
@@ -68,23 +78,21 @@ export async function init(bridge: Bridge): Promise<void> {
         }
       : undefined,
     loadChart,
-    table: tableApi(bridge),
+    table: tableApi(bridge.table),
     layout: layoutOf(bridge.layout),
     positionOf: bridge.positionOf,
   });
 }
 
-/** Silverware Table's API as the bridge hands it over (its tables as lists from Lua too), where it is installed */
-function tableApi(bridge: Bridge): TableApi | undefined {
-  const { tables, onWrite } = bridge;
-  if (!tables || !onWrite) return undefined;
+// What the controller running gave Silverware Table's writes, each taken off as another controller starts
+const writeListeners: (() => void)[] = [];
+
+/** Silverware Table's API as the modules take it, where it is installed: its listeners kept, to take them off */
+function tableApi(table: Tables | undefined): TableApi | undefined {
+  if (!table) return undefined;
   return {
-    tables: async (text) =>
-      listOf(await tables(text)).map((t) => {
-        const table = t as NamedTable;
-        return { ...table, columns: listOf(table.columns) as NamedTable["columns"], rows: listOf(table.rows).map((row) => listOf(row).map(String)) };
-      }),
-    onWrite: (listener) => void onWrite(listener as (text: string, context: never) => unknown),
+    tables: async (text) => table.tables(text),
+    onWrite: (listener) => void writeListeners.push(table.onWrite(listener)),
   };
 }
 

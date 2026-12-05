@@ -1,13 +1,12 @@
-// Icons as the plugins draw and pick them (docs/silverware-icons.md): Silverware Icons' API as a plugin's init page
-// hands it over, or its stand-in without it (`iconsOf`); how a value is written (`<set>:<name>` or text) is
-// iconref.ts's, pure, which this file gives on.
+// Icons as the plugins draw and pick them (docs/silverware-icons.md): Silverware Icons' API, offered through Silverware
+// Core's services by its key (`ICONS`), or its stand-in without it (`iconsOf`); how a value is written (`<set>:<name>`
+// or text) is iconref.ts's, pure, which this file gives on.
 
 import { iconLabelOf, isReference, referenceOf } from "./iconref.ts";
+import type { ServiceKey } from "./services.ts";
 
 export { type IconReference, iconLabelOf, isReference, referenceOf } from "./iconref.ts";
 
-/** The version of Silverware Icons' API this file is written for: another is taken as none (updated apart) */
-export const ICONS_VERSION = 1;
 
 export type PickOptions = {
   // The tabs: these sets (none: all; one: no tabs)
@@ -20,9 +19,8 @@ export type PickOptions = {
   readonly searchIcon?: string;
 };
 
-/** What a plugin draws and picks icons with: Silverware Icons' API (`silverware.icons.api`), or the stand-in without it */
+/** What a plugin draws and picks icons with: Silverware Icons' API (`ICONS`), or the stand-in without it */
 export type Icons = {
-  readonly version: number;
   // A value's markup in `<base>-icon`: text as itself; a set's icon its SVG, a placeholder filled once its set is in,
   // or a stand-in (a dotted box, its title why). Put into the page as it is made, not kept for later: a placeholder is
   // filled in the page, while its set loads and a moment after
@@ -33,24 +31,22 @@ export type Icons = {
   pick(into: HTMLElement, options: PickOptions): () => void;
 };
 
+/** Silverware Icons' API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const ICONS: ServiceKey<Icons> = { name: "icons", version: "1.0", title: "Silverware Icons" };
+
 // Where Silverware Icons is installed from (its page in the repository, as REPO.md lists it)
 const ICONS_PAGE = "https://github.com/damesene/silverware-libraries/blob/main/silverware-icons/silverware-icons.md";
 
 /**
- * The icons a plugin draws and picks with: Silverware Icons' API as the plugin's init page hands it over, where it is
- * there and of the version this file is written for; else the stand-in (text as itself, an icon a dotted box saying
+ * The icons a plugin draws and picks with: Silverware Icons' API as taken from Silverware Core's services (`ICONS`: of a
+ * version that fits, the core says), where it is there; else the stand-in (text as itself, an icon a dotted box saying
  * it needs Silverware Icons, the picker's place saying so). A plugin calls it once and never asks which it got
  */
-export function iconsOf(given: unknown): Icons {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Icons>;
-    if (api.version === ICONS_VERSION && typeof api.markup === "function" && typeof api.text === "function" && typeof api.pick === "function") return api as Icons;
-  }
-  return STAND_IN;
+export function iconsOf(given: Icons | undefined): Icons {
+  return given ?? STAND_IN;
 }
 
 const STAND_IN: Icons = {
-  version: ICONS_VERSION,
   markup: (value, base) =>
     isReference(value) ? `<span class="${base}-icon ${base}-icon-missing" title="Needs Silverware Icons"></span>` : `<span class="${base}-icon">${escapeMarkup(value)}</span>`,
   text: (value) => {

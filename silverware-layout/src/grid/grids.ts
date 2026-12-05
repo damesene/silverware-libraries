@@ -13,7 +13,7 @@ import { blockAt } from "../../../shared/placed.ts";
 import { gridsOfBody } from "./core/match.ts";
 import { borderAttribute, borderOf } from "./model/border.ts";
 import { columnsWithout, columnTemplate, fitsColumns, minWidthOf, validateMinWidth } from "./model/columns.ts";
-import { RENDERED_VERSION, type Rendered, type RenderedItem, type RenderedRange } from "../../../shared/rendered.ts";
+import { type Rendered, type RenderedItem, type RenderedRange } from "../../../shared/rendered.ts";
 import { type Drawn, drawnIn, itemsOf } from "./drawn.ts";
 import type { LayoutMenuEntry } from "../../../shared/layout.ts";
 import { addCellGrips, type CellAction, gridMenu, type GridMenuState } from "./ui/columngrips.ts";
@@ -205,7 +205,6 @@ export class Grids {
   private readonly listeners = new Set<(items: readonly RenderedItem[]) => void>();
   /** What the grids drew in their cells and where it is in the page, for another to decorate (shared/rendered.ts; what draws embeds in their fields is the API's, host/silverbullet/index.ts) */
   readonly rendered: Rendered = {
-    version: RENDERED_VERSION,
     items: () => this.items(),
     ranges: (text) => gridRanges(text),
     onChange: (listener) => {

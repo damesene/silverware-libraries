@@ -1,6 +1,6 @@
 # Silverware Icons
 
-Sets of icons (Lucide, emoji) that the other plugins draw and offer to pick from, in the page's colors. **A library for the other plugins, nothing on its own**: no init page, no commands, no settings. Its API page (`-- priority: 50`) imports the bundle and sets `silverware.icons.api` and `silverware.icons.defineSets`. Prefix `swi-`. Uses: Silverware Toolbar (own icons, the Emoji action), Silverware Database (items' and properties' icons).
+Sets of icons (Lucide, emoji) that the other plugins draw and offer to pick from, in the page's colors. **A library for the other plugins, nothing on its own**: no init page, no commands, no settings. Its API page (`-- priority: 50`) imports the bundle, which offers its API through Silverware Core's services (`ICONS`, shared/icons.ts) as it is evaluated, and sets `silverware.icons.defineSets`. Prefix `swi-`. Uses: Silverware Toolbar (own icons, the Emoji action), Silverware Database (items' and properties' icons).
 
 Plan, decisions (2026-11-10), sizes and steps: [docs/silverware-icons.md](../docs/silverware-icons.md).
 
@@ -13,8 +13,8 @@ Plan, decisions (2026-11-10), sizes and steps: [docs/silverware-icons.md](../doc
 
 ## How a plugin gets it
 
-- A plugin's init page hands `silverware.icons and silverware.icons.api` over in its bridge (the API page, priority 50, runs before the init pages). JS objects through Lua come back the same object, their methods called synchronously (verified in the local SilverBullet, 2026-11-10).
-- The plugin calls `iconsOf(bridge.icons)` (`shared/icons.ts`) once and uses what it gets: the API where its `version` is `ICONS_VERSION`, else the **stand-in** (text as itself, a reference a dotted box titled *Needs Silverware Icons*, the picker's place a note linking the library page). Plugins and Silverware Icons are updated apart; a plugin never asks whether it is installed.
+- A plugin takes it from Silverware Core's services by `ICONS` (shared/icons.ts; its binding's `startWith`, started again where it is offered later), the core giving it only where its version fits and telling the user where it does not.
+- The plugin calls `iconsOf(taken)` (`shared/icons.ts`) and uses what it gets: the API where it was taken, else the **stand-in** (text as itself, a reference a dotted box titled *Needs Silverware Icons*, the picker's place a note linking the library page). Plugins and Silverware Icons are updated apart; a plugin never asks whether it is installed.
 - **No plugin imports `silverware-icons/src`**: each plugin's isolation test refuses other plugins' code. Only the playground imports it directly.
 - `shared/icons.css` (the `<base>-icon` box and `<base>-icon-missing`) is a template that scripts/sharedstyles.mjs writes into each consumer's style page (`shared-icons` marks). The stand-in's note is styled inline: without Silverware Icons none of its CSS is installed.
 

@@ -1,6 +1,6 @@
 # Silverware Assets XLSX
 
-Excel workbooks (.xlsx) read by ExcelJS and drawn as spreadsheets (prefix `swa-xlsx-`, settings and API under `silverware.assets_xlsx`: none yet), a type of file registered with Silverware Assets through its API alone (`silverware.assets.api`, handed over by the init page; `shared/assets.ts`). The plan and decisions, shared with Silverware Assets PDF and DOCX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-xlsx.md`; `-init.md` (the bridge: Assets' API), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
+Excel workbooks (.xlsx) read by ExcelJS and drawn as spreadsheets (prefix `swa-xlsx-`, settings and API under `silverware.assets_xlsx`: none yet), a type of file registered with Silverware Assets through its API alone (taken from Silverware Core's services by `ASSETS`, `shared/assets.ts`, needed: the user told where it is missing or does not fit). The plan and decisions, shared with Silverware Assets PDF and DOCX: [docs/silverware-viewers.md](../docs/silverware-viewers.md). User docs: `silverware-assets-xlsx.md`; `-init.md` (`start`, taking Assets' API), `-style.md` (its own rules and the shared reader's block, `shared/docreader.css`).
 
 ## Mental model
 

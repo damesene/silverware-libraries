@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Asset, type AssetAction, type AssetType, assetsOf, ASSETS_VERSION } from "../../../shared/assets.ts";
+import { type Asset, type AssetAction, type AssetType, assetsOf } from "../../../shared/assets.ts";
 import { registerBuiltins } from "../builtin/index.ts";
 import { BUILTIN_TYPES } from "../builtin/types.ts";
 import { DEFAULT_ASSET_SETTINGS, DEFAULT_LABEL, fullHeight, insertAsFor, labelFor, previewSize, readAssetSettings, storedAssetSettings, validatePreviewFolder } from "../model/settings.ts";
@@ -204,10 +204,11 @@ describe("the registry", () => {
     expect(validateAssetType({ name: "x", match: { kind: ["file"] }, icon: "", views: { big: () => null } })).toBe('the type x renders a view "big" (preview or full only)');
   });
 
-  it("is reached through assetsOf where its version is this, a stand-in else", () => {
+  it("is reached through assetsOf where it was taken, a stand-in else", () => {
     const registry = new AssetRegistry(() => undefined);
-    expect(assetsOf(registry.api()).version).toBe(ASSETS_VERSION);
-    const standIn = assetsOf({ version: 99 });
+    const api = registry.api();
+    expect(assetsOf(api)).toBe(api);
+    const standIn = assetsOf(undefined);
     expect(standIn.types.register(BUILTIN_TYPES[0]!)()).toBeUndefined();
   });
 });

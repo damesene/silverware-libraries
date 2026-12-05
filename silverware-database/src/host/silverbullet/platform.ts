@@ -1,9 +1,11 @@
 // The database's platform: the core's host (SilverBullet's API handed over once, by the core's API page) with what is
-// the database's own: the other plugins' APIs its init page hands over, the index read only whole (settledindex.ts),
+// the database's own: the other plugins' APIs taken from the core's services, the index read only whole (settledindex.ts),
 // SilverBullet's page objects' keys, dates and tasks (pages.ts), its settings' own block. Everything else asks the
 // platform (shared/platform.ts).
-import { iconsOf } from "../../../../shared/icons.ts";
-import { type EditorLook, editorsOf } from "../../../../shared/editor.ts";
+import { type Icons, iconsOf } from "../../../../shared/icons.ts";
+import { type EditorLook, type Editors, editorsOf } from "../../../../shared/editor.ts";
+import type { Layout } from "../../../../shared/layout.ts";
+import type { Assets } from "../../../../shared/assets.ts";
 import { sampleLook } from "../../../../shared/editorlook.ts";
 import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
 import { CONTENT_SCALE } from "../../../../shared/contentscale.ts";
@@ -12,16 +14,16 @@ import type { Host } from "silverware-core";
 import { PAGE_KEYS, pageDates, referablePages, tasksOfPages } from "./pages.ts";
 import { settledIndex } from "./settledindex.ts";
 
-/** What the init page hands over: the other plugins' APIs where they are installed (step 8 takes them from a registry) */
+/** The other plugins' APIs where they are installed: taken from the core's services (`start`), a test's own (`init`) */
 export type Bridge = {
-  // Silverware Icons' API (`silverware.icons.api`; shared/icons.ts `iconsOf` reads it)
-  readonly icons?: unknown;
-  // Silverware Editor's API (`silverware.editor.api`; shared/editor.ts `editorsOf` reads it): an item's content edited in its editor
-  readonly editor?: unknown;
-  // Silverware Layout's API (`silverware.layout.api`; shared/layout.ts `layoutOf` reads it): the places registered with it
-  readonly layout?: unknown;
-  // Silverware Assets' API (`silverware.assets.api`; shared/assets.ts `assetsOf` reads it): the files an item's content embeds
-  readonly assets?: unknown;
+  // Silverware Icons' API (none: shared/icons.ts' stand-in)
+  readonly icons?: Icons;
+  // Silverware Editor's API (none: shared/editor.ts' stand-in): an item's content edited in its editor
+  readonly editor?: Editors;
+  // Silverware Layout's API: the places registered with it
+  readonly layout?: Layout;
+  // Silverware Assets' API: the files an item's content embeds
+  readonly assets?: Assets;
 };
 
 // The database's own block of the configuration page: the Configuration Manager writes its block anew from the settings its

@@ -11,10 +11,8 @@ import type { Host } from "silverware-core";
  */
 export type ToolbarHost = Pick<Host, "platform" | "writer" | "saveSettingsIn" | "settingsDocument" | "commands" | "runCommand" | "uiOption">;
 
-/** What the init page hands over of its own: the other plugins' APIs, the editor's completion, SilverBullet's own toolbar by a selection */
+/** What the init page hands over of its own: the editor's completion, SilverBullet's own toolbar by a selection */
 export type Own = {
-  // Silverware Icons' API where it is installed (`silverware.icons.api`; shared/icons.ts `iconsOf` reads it)
-  readonly icons?: unknown;
   // For the slash module: the editor's completion started at the caret (editor.startCompletion)
   readonly startCompletion?: () => unknown;
   // The host's own toolbar by a selection, where it has one that can be turned off for every device: whether it is on,

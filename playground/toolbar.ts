@@ -161,8 +161,8 @@ view = new EditorView({
 // For the interaction tests: the editor, to read and set its text and selection
 (window as unknown as { playgroundView: EditorView }).playgroundView = view;
 
-// Silverware Icons' API handed over, as the init page hands it; the editor's completion its own here
-void init(made.host, { icons, startCompletion: () => startCompletion(view) });
+// Silverware Icons' API given, as the services give it in SilverBullet; the editor's completion its own here
+void init(made.host, { startCompletion: () => startCompletion(view) }, icons);
 document.getElementById("swb-settings")!.addEventListener("click", () => void openSettings());
 
 // The sample and the toolbar's settings as they start (its settings are read once it starts: the page loaded anew)

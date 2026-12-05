@@ -37,7 +37,6 @@ describe("files in SilverBullet", () => {
   it("with Silverware Assets: its preview, its side panel, its upload into the folder given and its deletion, every target from the space's top", async () => {
     const calls: unknown[][] = [];
     const assets = assetsOf({
-      version: 1,
       types: { register: () => () => undefined },
       actions: { register: () => () => undefined },
       drawPreview: async (...args: unknown[]) => (calls.push(["preview", ...args.slice(0, 3)]), null),

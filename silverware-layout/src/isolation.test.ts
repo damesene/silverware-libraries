@@ -4,7 +4,7 @@
 // Silverware Core's overlays alone (as `grid/ui/`), never the host nor the bridge; `host/` (the page as any host has it: page.ts, marks.ts, widgets.ts) and the app
 // (app.ts, widgetlayout.ts) know no SilverBullet; `host/silverbullet/` alone knows SilverBullet's page, and only
 // its index.ts, SilverBullet's binding composing the rest, uses it and the bridge. No plugin's code but its own (another plugin only through
-// its API, handed over by the init page). And no name of SilverBullet's page (its elements, its theme's variable) in
+// its API, taken from Silverware Core's services). And no name of SilverBullet's page (its elements, its theme's variable) in
 // the code or the style page's rules but host/silverbullet/'s: Silverware Layout could be carried to another host.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";

@@ -1,10 +1,11 @@
 // The plugins' services to each other (docs/silverware-core.md, *Services* F), one registry per window: a plugin offers
 // its API by its key (shared/services.ts `ServiceKey`: a name, a version, who offers it), another takes it now or as it
 // comes, an extension of anyone's alike, from its JS or from Space Lua (`silverware.core.services`, the core's API
-// page). Nothing goes (a module is never unloaded); an offer by a name offered before replaces it (a load of Space Lua
-// again, a script's API made anew), and a taker taking again replaces its own. A version that does not fit, or a
-// service a taker needs that nobody offered, is told once Space Lua has loaded (`servicesLoaded`), as the gate tells a
-// core that does not fit. Host-free: what tells the user is handed in.
+// page). An offer stays (a module is never unloaded; one by a name offered before replaces it: a script's API made anew
+// as Space Lua loads again). A taking lasts one load of Space Lua (`servicesLoading`: every plugin and script takes
+// again as it starts again, so none of a load before is told of an offer), and a taker taking again within it replaces
+// its own. A version that does not fit, or a service a taker needs that nobody offered, is told once Space Lua has
+// loaded (`servicesLoaded`), as the gate tells a core that does not fit. Host-free: what tells the user is handed in.
 import type { Need, ServiceKey, Services } from "../../shared/services.ts";
 
 type Offer = { readonly key: ServiceKey<unknown>; readonly api: unknown };
@@ -47,7 +48,7 @@ export function serviceProblem(key: ServiceKey<unknown>, need: Need, offered: Se
 }
 
 /** A registry of its own (the core's is one per window: `services`), and what it tells as Space Lua has loaded */
-export function createServices(): Services & { problems(): string[] } {
+export function createServices(): Services & { problems(): string[]; loading(): void } {
   const offers = new Map<string, Offer>();
   const takers = new Map<string, Taker>();
 
@@ -56,10 +57,13 @@ export function createServices(): Services & { problems(): string[] } {
     const offer = offers.get(taker.key.name);
     if (!offer || versionFits(offer.key.version, taker.key.version) !== "fits" || taker.given === offer.api) return;
     taker.given = offer.api;
+    const failed = (error: unknown) => console.error(`Silverware Core: ${taker.need.by} failed to take ${offer.key.title}'s API`, error);
     try {
-      taker.taken(offer.api);
+      // (A taker of Space Lua's answers a promise: its failure is caught there)
+      const done = (taker.taken as (api: unknown) => unknown)(offer.api);
+      if (done && typeof (done as PromiseLike<unknown>).then === "function") Promise.resolve(done).catch(failed);
     } catch (error) {
-      console.error(`Silverware Core: ${taker.need.by} failed to take ${offer.key.title}'s API`, error);
+      failed(error);
     }
   };
 
@@ -82,6 +86,7 @@ export function createServices(): Services & { problems(): string[] } {
         if (takers.get(id) === taker) takers.delete(id);
       };
     },
+    loading: () => takers.clear(),
     problems: () => [...new Set([...takers.values()].flatMap((taker) => serviceProblem(taker.key, taker.need, offers.get(taker.key.name)?.key) ?? []))],
   };
 }
@@ -92,6 +97,11 @@ const registry = createServices();
  * The registry, one per window: `offer(key, api)` and `whenOffered(key, { by, required }, taken)` (shared/services.ts)
  */
 export const services: Services = { offer: registry.offer, whenOffered: registry.whenOffered };
+
+/** Space Lua loads (again; the core's API page's first block): the takings of the load before end, each taken again */
+export function servicesLoading(): void {
+  registry.loading();
+}
 
 /** Space Lua has loaded (the core's API page's last block): what does not fit, or what is needed and missing, told */
 export function servicesLoaded(tell: (message: string) => void): void {

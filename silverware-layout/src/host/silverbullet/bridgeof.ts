@@ -1,14 +1,14 @@
 // Silverware Layout's binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
-// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of Silverware
-// Layout's own.
+// host (SilverBullet's API handed over once, by the core's API page) and what it takes of the other plugins through
+// the core's services.
 import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
-/** What the init page hands over of its own: what SilverBullet's API offers no plugin but this one */
-export type OwnBridge = Pick<Bridge, "editor">;
+/** What it takes of the other plugins (Silverware Core's services): Silverware Editor's API, where it is offered */
+export type Taken = Pick<Bridge, "editor">;
 
-/** The bridge of the core's host and Silverware Layout's own (each member calling the host's API as the last load handed it over) */
-export function bridgeOf(given: Host, own: OwnBridge): Bridge {
+/** The bridge of the core's host and what is taken (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host, taken: Taken): Bridge {
   const { editor, space, ui, settings } = given.platform;
   return {
     getCurrentPage: async () => String(await editor.documentName()),
@@ -45,6 +45,6 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
       if (html === undefined) throw new Error("SilverBullet rendered no markdown");
       return html;
     },
-    ...own,
+    ...(taken.editor ? { editor: taken.editor } : {}),
   };
 }

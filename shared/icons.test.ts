@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { ICONS_VERSION, type Icons, iconsOf, isReference, referenceOf } from "./icons.ts";
+import { type Icons, iconsOf, isReference, referenceOf } from "./icons.ts";
 
 describe("An icon's value", () => {
   it("a reference by its form alone: a set's name and an icon's; anything else text (an emoji, H1, a colon in text)", () => {
@@ -11,12 +11,10 @@ describe("An icon's value", () => {
 });
 
 describe("The icons a plugin gets", () => {
-  const api: Icons = { version: ICONS_VERSION, markup: () => "<i>", text: () => "t", pick: () => () => undefined };
+  const api: Icons = { markup: () => "<i>", text: () => "t", pick: () => () => undefined };
 
-  it("Silverware Icons' API where it is there, of this version", () => {
+  it("Silverware Icons' API where it was taken (its version the services' to check)", () => {
     expect(iconsOf(api)).toBe(api);
-    expect(iconsOf({ ...api, version: ICONS_VERSION + 1 })).not.toBe(api);
-    expect(iconsOf({ version: ICONS_VERSION })).not.toBe(api);
   });
 
   it("else the stand-in: text as itself (escaped), an icon of a set a dotted box saying why, as text its name", () => {

@@ -4,13 +4,16 @@
 // `render` and runs the commands; the API page defines the user's own views, types and
 // converters (`defineViews`, `defineTypes`, `defineConverters`), before
 // `init`, as Space Lua loads.
-import { host as coreHost, type Host, ownWidget } from "silverware-core";
+import { host as coreHost, type Host, ownWidget, services } from "silverware-core";
 import { iconsOf } from "../../../../shared/icons.ts";
 import { editorsOf } from "../../../../shared/editor.ts";
-import { assetsOf } from "../../../../shared/assets.ts";
+import { ASSETS, assetsOf } from "../../../../shared/assets.ts";
+import { startWith } from "../../../../shared/services.ts";
+import { ICONS } from "../../../../shared/icons.ts";
+import { EDITOR } from "../../../../shared/editor.ts";
 import { withImages } from "../../../../shared/silverbullet/embedimage.ts";
 import { followLink } from "../../../../shared/silverbullet/links.ts";
-import { layoutOf } from "../../../../shared/layout.ts";
+import { LAYOUT, layoutOf } from "../../../../shared/layout.ts";
 import { linesOf, linesUnder } from "../../../../shared/markdown/lines.ts";
 import { type ConflictHost, openConflict } from "../../core/conflictdialog.ts";
 import type { ItemConflict } from "../../core/core.ts";
@@ -149,7 +152,15 @@ const COMMANDS: Readonly<Record<string, () => Promise<void>>> = {
   },
 };
 
-/** Started as Space Lua loads: `bridge` the other plugins' APIs, `given` SilverBullet's (the core's host; a test's own) */
+/**
+ * Started in SilverBullet as Space Lua loads: the other plugins' APIs taken from the core's services (started again
+ * where one is offered later), SilverBullet's the core's host
+ */
+export function start(given: Host | undefined = coreHost()): void {
+  startWith(services, "Silverware Database", { icons: ICONS, editor: EDITOR, layout: LAYOUT, assets: ASSETS }, (taken) => init(taken, given));
+}
+
+/** Started on the other plugins' APIs (`bridge`: by `start`, a test's own) and SilverBullet's (`given`: the core's host; a test's own) */
 export function init(bridge: Bridge, given: Host | undefined = coreHost()): void {
   if (!given) throw new Error("Silverware Database: Silverware Core gave no host (its API page did not run)");
   // Space Lua loaded again: the places of before let go (their listeners with them), one tidying; the blocks shown are
@@ -258,7 +269,7 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
     platform.settings,
   );
   app = Object.assign(own, { platform, store, calculated, core, writer, modules, media, shown: before });
-  for (const [element, shown] of before) if (element.isConnected) start(element, shown);
+  for (const [element, shown] of before) if (element.isConnected) startPlace(element, shown);
   // The modules on started (their settings read), the places drawn with what they add
   void modules.start().then(redrawAll);
   timer = setInterval(tidy, 5000);
@@ -293,7 +304,7 @@ function keptParts(given: Host): Kept {
 }
 
 /**
- * The places registered with Silverware Layout, where its API is handed over (else nothing): it lays a place out at the
+ * The places registered with Silverware Layout, where its API was taken (else nothing): it lays a place out at the
  * width its block keeps (`layout.width`), read from the text the place was drawn for and written as the place writes
  * its block. Again as Space Lua loads again: a provider of the same name replaces it
  */
@@ -328,7 +339,7 @@ export function render(body: string, page: string): HTMLElement {
   }
   const shown: Shown = { page, body, current: body, place: undefined, outSince: undefined };
   app.shown.set(element, shown);
-  start(element, shown);
+  startPlace(element, shown);
   return element;
 }
 
@@ -450,7 +461,7 @@ function listOf(definitions: unknown, helpers: unknown): readonly unknown[] | st
 }
 
 /** A block's place made and drawn (none where the block names no database) */
-function start(element: HTMLElement, shown: Shown): void {
+function startPlace(element: HTMLElement, shown: Shown): void {
   // (The place reads the items with their formulas' values; it writes through the core)
   const { calculated: store, core, platform } = app!;
   const id = readBlock(shown.current).get("id");
@@ -555,7 +566,7 @@ function backAfterWriting(): void {
       shown.place?.destroy();
       shown.place = undefined;
       shown.current = shown.body;
-      start(element, shown);
+      startPlace(element, shown);
     }
   }
   if (!waiting) {
@@ -633,7 +644,7 @@ function tidy(): void {
   for (const [element, shown] of app.shown) {
     if (element.isConnected) {
       shown.outSince = undefined;
-      if (!shown.place) start(element, shown);
+      if (!shown.place) startPlace(element, shown);
       continue;
     }
     shown.outSince ??= now;
@@ -804,7 +815,7 @@ async function insertDatabase(): Promise<void> {
   await insertAtTheCursor(blockText(picked.id));
 }
 
-// The bridge the init page handed over last (Space Lua loaded again hands over a new one), and the host it started with:
+// The other plugins' APIs it started with last (each start takes them anew), and the host it started with:
 // what is no part of the platform (a prompt, text typed at the cursor, a widget's place)
 let bridgeCalls: Bridge | undefined;
 let hostCalls: Host | undefined;

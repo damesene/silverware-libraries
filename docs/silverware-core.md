@@ -496,12 +496,32 @@ One stack of what is laid over the page and closed again, across plugins:
 
 ### F. Services of the plugins to each other
 
-- A registry: a plugin offers its API under its name (`offer("icons", api)`),
-  another takes it now or when it comes (`whenOffered("icons", …)`); a module
-  is never unloaded (probe 2), so nothing goes, and a Space Lua reload's offer
-  again replaces the first. Typed by the offering plugin's public types. Replaces the Lua handovers
-  between our plugins: Silverware Icons, Editor, Assets, Layout, Table's
-  `tables` and `onWrite` (*API changes* P3).
+Built in step 8 (2026-12-05, docs/silverware-core-work.md). The one public way
+one plugin's API reaches another, ours or a third party's extension alike
+(docs/silverware-core-extensions.md).
+
+- **A registry, `services`** (src/services.ts): `offer(key, api)` and
+  `whenOffered(key, { by, required }, taken)`. A key is `{ name, version
+  "major.minor", title }`; an offered API is a typed public contract under
+  semver, its key and types in shared/ (`ICONS`, `EDITOR`, `LAYOUT`, `ASSETS`,
+  `TABLE`, `TOOLBAR`). A taker is given the API at once where it is offered,
+  and again where it is offered anew (a Space Lua reload's offer replaces the
+  first), only where the versions fit (the same major, the offer's minor at
+  least the taker's).
+- **Offers last for the window, takings for a load**: a module is never
+  unloaded (probe 2), so an offer made as a bundle is evaluated stays; Space
+  Lua's definitions are made anew each load, so the takings are cleared as the
+  core's API page loads (`servicesLoading`) and every plugin takes again as it
+  starts. Our plugins take through `startWith` (shared/services.ts): started
+  once every service it wants was looked for, again where one comes later or
+  anew.
+- **Never silent**: a `required` service missing, or one whose version does not
+  fit (either way), is told to the user once a load, after the last page of
+  Space Lua (the core's block at -1000): who needs what, and what to do. An
+  optional one missing is no problem (the stand-ins: `iconsOf`, `editorsOf`).
+- **From Space Lua and JS alike**: `silverware.core.services` is the same
+  object an extension's JS is handed; a Lua function given as a taker is
+  called with the API (a JS object, its methods callable from Lua).
 
 ### G. Formulas' registries
 
@@ -580,7 +600,8 @@ Weighed for what they bring; each changes only with the step that needs it.
   today). `silverware.table.defineFunctions` and `defineSource` become
   aliases, said deprecated in the table's library page from then, and are
   removed in the major that removes P3's handovers: one public way to define
-  a function, not two kept for good (consistency over compatibility).
+  a function, not two kept for good (consistency over compatibility). Removed
+  in step 8 (2026-12-05).
 - **P2. Custom views (Silverware Database)** keep `render(host, element)` and
   `update()` / `destroy()`: framework-free on purpose (a user writes a view in
   plain JS or any framework; only DOM elements and callbacks cross the
@@ -593,7 +614,11 @@ Weighed for what they bring; each changes only with the step that needs it.
   are handed from Lua to JS for the other plugins; once every plugin takes them
   from the registry they are removed, **a breaking change** of those plugins'
   Space Lua API (`!`, a major, said in their changelogs). `silverware.table.tables`
-  and `onWrite` stay (documented for scripts), the registry beside them.
+  and `onWrite` stay (documented for scripts), the registry beside them. Done in
+  step 8 (2026-12-05): every handover removed with its Lua bridge, no alias; the
+  toolbar's `defineActions` from another plugin's init page became the
+  toolbar's service (`TOOLBAR`), and Silverware Table's `tables` and `onWrite`
+  are offered as `TABLE` for plugins (Silverware Chart).
 - Settings, the DOM marks, the overlays' classes, and each plugin's other Space
   Lua API do not change.
 
@@ -703,3 +728,9 @@ Weighed for what they bring; each changes only with the step that needs it.
   the focus at nothing, which keeps the field while the palette's hold lasts (ended by the next focus, or a second
   or so after the palette is seen gone). A press on SilverBullet's top bar's Run command button leaves a grid's cell as any press
   beside it (Layout's rule, kept); the palette from a cell is reached by the keyboard (the toolbar's command of it).
+- 2026-12-05 (step 8, decided by Claude, to confirm): the services registry (F) is the one public way between plugins and
+  for extensions; offers last for the window, takings for one load of Space Lua; a required service missing or of a
+  version that does not fit is told once a load at -1000. Our plugins import `services` from the core statically, an
+  extension takes `silverware.core.services`. The keys are in the contracts in shared/. Silverware Toolbar's actions
+  of other plugins are a service of their own (`TOOLBAR`), kept by who defined them. No plugin's Lua reads another's
+  Space Lua API (check-build, `validateOwnApi`).

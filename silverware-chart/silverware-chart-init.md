@@ -40,22 +40,11 @@ config.define("silverware.chart", {
   },
 })
 
--- Silverware Chart takes SilverBullet's API from Silverware Core; here Silverware Table's and Silverware Layout's
+-- Silverware Chart takes SilverBullet's API from Silverware Core, and Silverware Table's and Silverware Layout's from the
+-- core's services, where they are installed
 if js and js.window and not silverware_internal.chart.refused then
   local silverwareChartJs = js.importFromSpace("Library/damesene/silverware-chart.js")
-  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
-  -- event of the page edited); here the other plugins' APIs
-  local bridge = {}
-  -- Silverware Table's API, where it is installed and not refused by its gate (its stubs then only refuse; its API page
-  -- has priority 50: defined before this block)
-  if silverware.table and silverware.table.tables and silverware.table.onWrite and not (silverware_internal.table and silverware_internal.table.refused) then
-    bridge.tables = silverware.table.tables
-    bridge.onWrite = silverware.table.onWrite
-  end
-  -- Silverware Layout, where it is installed (its API page has priority 50): the charts laid out at the width their
-  -- blocks keep
-  bridge.layout = silverware.layout and silverware.layout.api
-  silverwareChartJs.start(bridge)
+  silverwareChartJs.start()
   -- The commands and slash commands of the modules turned on
   for _, name in ipairs(silverwareChartJs.commandNames()) do
     command.define {

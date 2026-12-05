@@ -4,7 +4,7 @@
 // (shared/rendered.ts), each medium framed to be decorated alike.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
-import { type Rendered, RENDERED_VERSION, type RenderedItem } from "../../../../shared/rendered.ts";
+import type { Rendered, RenderedItem } from "../../../../shared/rendered.ts";
 import type { Bridge } from "../../bridge.ts";
 import { drawnLink, drawnTarget, silverBulletAssetHost } from "./assets.ts";
 import { silverBulletPlatform } from "../../../../shared/silverbullet/platform.ts";
@@ -18,7 +18,6 @@ const bridge = { getText: () => "", getCurrentPage: () => "P", replaceRange: () 
 function renderedOf(items: RenderedItem[] = [], ranges: { from: number; to: number }[] = []) {
   const listeners = new Set<(items: readonly RenderedItem[]) => void>();
   const rendered: Rendered = {
-    version: RENDERED_VERSION,
     items: () => items,
     ranges: (_text: string) => ranges,
     drawInFields: () => () => undefined,

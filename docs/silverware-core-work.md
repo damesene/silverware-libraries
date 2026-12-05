@@ -154,7 +154,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | 6 | Overlays in the core (C) | done (2026-12-02): units 1 to 12 (step 6, *Its units*); the suites whole green (`test:ui:sb` 999 passed, `test:ui:sb:edge` 999, the playground 334); steps 6 and 7 autonomous (the user, 2026-12-02), the decisions to confirm in step 6's section (1 to 19); step 7 next |
 | 7 | The plugins onto the overlays | done (2026-12-04): its units planned (step 7, *Its units*); unit 1 done (the marks read by the core's signals, the layers set by the core alone); unit 2 done (every plugin's dialogs the core's, their frames shared/dialog.css; shared/dialog.ts gone); unit 3 done (Assets' and Layout's menus the core's; shared/popupmenu.ts gone); unit 4 done (Chart's, Database's and Table's menus the core's; decisions 12 to 20); unit 5 done (Silverware Toolbar's popup, panel and Turn into's list on the stack, its Esc its own; decisions 21 to 24); unit 6 done (Assets' side panel and the database's peek on the core's side panel, their frames merged; decisions 25 to 33); unit 7 done (the database's editors' panels floated by `overlays.float`, views/float.ts its look alone; decision 34); unit 8 done (the companions by rule (d), `overlays.openedFrom`, the file's menu on the stack, what was kept for the merge's revert removed; decisions 35 to 41); unit 9 done (the suites whole green: `test:ui:sb` 1030 passed, the playground 343, no baseline changed, no *Known* entry passed, five of them expected of steps 9, 10 and K, decision 42; two races of Database's tests and one unit test's fixed; the edge suite left to CI by the user, 2026-12-04); the decisions to confirm in step 7's section (1 to 42) |
 | B | Checkpoint B | reached (2026-12-04): one stack across plugins; stopped for the user (step 7's decisions to confirm, its *For the user at the end*, the phone check of `composing`) |
-| 8 | The registry of the plugins' APIs (F), P3 | not started |
+| 8 | The registry of the plugins' APIs (F), P3 | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 8's section): the services in the core, every handover gone, P1's aliases gone; the suites whole in step 8's *Runs* |
 | 9 | The settled index and the page's look (H, I) | not started |
 | 10 | Preact conversions | not started |
 | C | Checkpoint C (inside step 10, after the board) | |
@@ -847,6 +847,7 @@ Read this first; the dated entries below are the record of what each item did an
     them again (the gate runs anew): seen, left as it is (the user's to decide, at release).
   - check-build's gate checks (scripts/coregate.mjs `validateGuarded`, `validateOthersTaken`) read each line of the
     pages: a guard goes on its `if`'s line, another plugin's function named whole (silverware-core/CLAUDE.md).
+    (`validateOthersTaken` replaced by `validateOwnApi` in step 8, 2026-12-05: no plugin's Lua reads another's API.)
 
 - **Done and pushed** (branch `silverware-core`, each a commit of its own): step S items 1 to 4, and item 5 for
   Silverware Database (`silverware-database/ui-tests/baselines/views.spec.ts`, `overlays.spec.ts`, `dialogs.spec.ts`,
@@ -3333,6 +3334,110 @@ Editor 3). The rest of the plan leans on this step.
   changelog drafts say what breaks and what to do; the major that removes the
   handovers removes the table's formulas aliases with them (P1), the user
   deciding its release.
+
+#### Step 8 as done (2026-12-05, autonomous: the user asleep, the decisions below to confirm)
+
+**Units**
+1. Step S's leftovers recorded (fd263f9f): a reload's effect on Table's write listeners and Layout's providers.
+2. The registry (75b2682d): `services` in the core (src/services.ts), `startWith` (shared/services.ts),
+   `silverware.core.services` in the core's API page, the problems told at -1000.
+3. Every plugin onto it, the handovers removed (P3, one `!` commit: the contracts are entangled, no plugin builds with
+   half of them): Icons, Editor, Layout, Assets offer; Table offers `TABLE` (`tables`, `onWrite`); Toolbar offers
+   `TOOLBAR` (other plugins' actions); Toolbar, Layout, Assets, Chart, Database, Assets PDF, DOCX and XLSX take through
+   `startWith` or `whenOffered`; the Lua bridges and `*_VERSION` constants gone; check-build's `validateOwnApi`
+   refuses a page whose Lua reads another plugin's API. UI scenarios: silverware-core/ui-tests/services.spec.ts (a Lua
+   service offered late and anew, a JS extension taking icons, a required service missing, an incompatible version, a
+   refused Assets), Silverware Icons' specs through a JS extension (`takeIcons`, its helpers).
+4. P1: `silverware.table.defineFunctions` and `defineSource` removed (`silverware.formulas.*` the one way).
+
+**Decisions to confirm (decided by Claude, 2026-12-05)**
+- Our plugins import `services` from the core statically; an extension takes `silverware.core.services` (the same
+  object).
+- The keys and types live in each contract file of shared/ (`ICONS` in shared/icons.ts, …), version `1.0` each.
+- Offers last for the window (a module is evaluated once), takings for one load of Space Lua: cleared by the core's
+  API page's first block (`silverBulletLoading`), each plugin taking again as it starts. So a Lua taking must be at
+  priority 60 or under; a Lua taker of a Lua offer is first given the offer of the load before, then the new one
+  (services.spec's greeter: 3 takings over a reload, not 2).
+- An uninstalled plugin's offer stays until the page is reloaded (a module is never unloaded); the messages already
+  say "reload the page".
+- Silverware Toolbar's actions of other plugins became a service (`TOOLBAR`): Assets' and Layout's init pages
+  called `silverware.toolbar.defineActions` from Lua, another plugin's Space Lua API. Definitions typed `unknown`,
+  checked as a user's custom ones; kept by who defined them; a clash between two plugins reported.
+- Chart's write listeners are taken off as it starts again; Table keeps offered listeners apart from Lua's
+  `onWrite`, not reset by a reload (each plugin takes its own off).
+- `validateOwnApi` replaces `validateOthersTaken` (no plugin's Lua reads another's API).
+- A Lua taker's rejected promise is logged, as a JS taker's throw.
+- The viewers' `requires:` (Silverware Assets) left as a draft below; today they tell the user it is needed.
+
+**Reviews**: a fresh reviewer given the diff of units 2 and 3 (2026-12-05) found no correctness bug; its findings
+fixed: CLAUDE.md files and the core plan's F and P3 stale (rewritten), a toolbar action clash between plugins no longer
+reported (reported again), a Lua taker's rejection not contained (caught). Its note that the API pages' first paragraph
+still names `silverware.<x>.api` is left for the user (user-visible text): drafted below. A second fresh review of the
+fixes and P1: *Runs* below.
+
+**Runs (CET)**
+- services.spec and the icons specs `--repeat-each 10` against SilverBullet: 50 passed (02:39 to 02:42).
+- The affected folders against SilverBullet (3 workers): 92 passed (02:45 to 02:52).
+- verify: 3650 unit tests passed.
+
+**For the user**: the drafts (changelogs, the API pages' prose, `requires:`) below; the extension authors' guide,
+docs/silverware-core-extensions.md.
+
+##### Drafts for the user: what breaks and what to do (step 8)
+
+Nothing below is in a library page, an API page's prose or a changelog: the texts and the release are the user's (every
+plugin released together at the end). Each plugin's number is the user's too; MAJOR where its Space Lua API lost
+something.
+
+**Changelog entries (drafted)**
+
+- **Silverware Icons**: **Breaking:** `silverware.icons.api` is gone. A script that drew or picked icons with it takes
+  Silverware Icons' API through Silverware Core's services instead (`silverware.core.services.whenOffered({ name =
+  "icons", version = "1.0", title = "Silverware Icons" }, { by = "My script" }, function(icons) … end)`). Update every
+  Silverware plugin together (Library: Update All).
+- **Silverware Editor**: **Breaking:** `silverware.editor.api` is gone; the editors are offered through Silverware Core's
+  services (`editor`). Update every Silverware plugin together.
+- **Silverware Layout**: **Breaking:** `silverware.layout.api` is gone; a widget's plugin registers with Silverware
+  Layout through Silverware Core's services (`layout`). Update every Silverware plugin together.
+- **Silverware Assets**: **Breaking:** `silverware.assets.api` is gone; a type of file or an action is registered through
+  Silverware Core's services (`assets`). Update every Silverware plugin together, Silverware Assets PDF, DOCX and XLSX
+  with it.
+- **Silverware Table**: **Breaking:** `silverware.table.defineFunctions` and `silverware.table.defineSource` are gone:
+  use `silverware.formulas.defineFunctions` and `silverware.formulas.defineSource`, which take the same definitions.
+  `silverware.table.tables` and `silverware.table.onWrite` stay. Its API is offered to the other plugins through
+  Silverware Core's services (`table`).
+- **Silverware Toolbar**: Other plugins add their buttons through Silverware Core's services (`toolbar`); your own
+  `silverware.toolbar.defineActions` is as before.
+- **Silverware Chart, Database, Assets PDF, DOCX, XLSX**: Take the other plugins' APIs through Silverware Core's
+  services; update every Silverware plugin together. Assets PDF, DOCX and XLSX now say so where Silverware Assets is not
+  installed, or is of an older version.
+- **Silverware Core**: Services: one registry where the Silverware plugins, and anyone's extensions, offer their APIs
+  and take each other's (`silverware.core.services`, from Space Lua or from JS); a service needed and missing, or of a
+  version that does not fit, is told.
+
+**The API pages' prose (their first paragraph; the code blocks are changed already)**
+
+- silverware-icons-api.md: "The Space Lua API of [Silverware Icons](silverware-icons.md): `silverware.icons.defineSets`
+  (sets of icons of your own). What the other Silverware plugins draw and pick icons with is offered through Silverware
+  Core's services. It is loaded before your scripts and before the other plugins start, so they can use it. It is
+  installed with the library."
+- silverware-editor-api.md: "[Silverware Editor](silverware-editor.md) offers what the other Silverware plugins make their
+  markdown editors with through Silverware Core's services; it has no Space Lua API of its own. This page loads it before
+  your scripts and before the other plugins start. It is installed with the library."
+- silverware-layout-api.md: "[Silverware Layout](silverware-layout.md) offers what the other Silverware plugins register
+  their widgets with through Silverware Core's services, so it can lay them out. This page loads it before your scripts
+  and before the other plugins start. It is installed with the library."
+- silverware-assets-api.md: "[Silverware Assets](silverware-assets.md) offers what the other Silverware plugins register
+  types of file and actions with through Silverware Core's services. This page loads it before your scripts and before
+  the other plugins start. It is installed with the library."
+- The core's library page: a section *Extending the Silverware plugins* (docs/silverware-core-extensions.md, its text
+  when the user decides).
+- Silverware Table's library page: the lines saying `silverware.table.defineFunctions` and `defineSource` are deprecated
+  aliases go (they are gone).
+
+**`requires:` (the user's decision)**: Silverware Assets PDF, DOCX and XLSX need Silverware Assets but `requires:` only
+the core. Adding `../silverware-assets/silverware-assets.md` to their `requires:` would install it with them; without
+it, they now say it is needed.
 
 ### 9. The settled index and the page's look (1 week)
 

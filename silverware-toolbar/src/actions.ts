@@ -53,6 +53,9 @@ const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 // The custom actions by name, as last defined
 let custom = new Map<string, Action>();
 let anew = false;
+// The other plugins' actions (shared/toolbar.ts), by who defined them: kept as Space Lua loads again, replaced as it
+// defines them again
+const offered = new Map<string, readonly Action[]>();
 
 /** The definitions given as a flat list, or what failed making them */
 function definitionsOf(value: unknown, problems: string[]): unknown[] {
@@ -234,13 +237,28 @@ export function customActionsAnew(): void {
 export function resetCustomActions(): void {
   custom = new Map();
   anew = false;
+  offered.clear();
 }
 
-/** The modules' actions with the custom ones: one of a built-in action's id in its place, the others after them */
+/**
+ * Actions another plugin (or an extension) defined through Silverware Core's services, replacing those it defined
+ * before; the names another defined too (the last defined counts)
+ */
+export function defineOfferedActions(by: string, actions: readonly Action[]): string[] {
+  offered.set(by, actions);
+  const others = new Set([...offered].filter(([who]) => who !== by).flatMap(([, list]) => list.map((a) => a.id)));
+  return [...new Set(actions.filter((a) => others.has(a.id)).map((a) => a.id.slice(8)))];
+}
+
+/**
+ * The modules' actions with the other plugins' and the custom ones (the user's last: one of an id before it replaces
+ * it): one of a built-in action's id in its place, the others after them
+ */
 export function withCustomActions(actions: readonly Action[]): Action[] {
-  const own = actions.map((a) => custom.get(a.id) ?? a);
+  const defined = new Map<string, Action>([...[...offered.values()].flat().map((a) => [a.id, a] as const), ...custom]);
+  const own = actions.map((a) => defined.get(a.id) ?? a);
   const ids = new Set(actions.map((a) => a.id));
-  return [...own, ...[...custom.values()].filter((a) => !ids.has(a.id))];
+  return [...own, ...[...defined.values()].filter((a) => !ids.has(a.id))];
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

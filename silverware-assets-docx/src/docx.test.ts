@@ -2,7 +2,7 @@
 // Silverware Assets DOCX's preview and reader where docx-preview is not loaded (as in a test: it is a file beside the built
 // bundle, not beside src/), and the sizes they draw by. The document drawn is tested in SilverBullet (ui-tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSET_WIDE_ATTRIBUTE, ASSETS_VERSION, type AssetType } from "../../shared/assets.ts";
+import { ASSET_WIDE_ATTRIBUTE, type AssetType } from "../../shared/assets.ts";
 import { init } from "./index.ts";
 import { pageSize } from "./load.ts";
 import { docxPreview, previewScale } from "./preview.ts";
@@ -48,10 +48,10 @@ describe("where docx-preview cannot be loaded", () => {
 });
 
 describe("Silverware Assets DOCX", () => {
-  it("registers its type with Silverware Assets' API once while the same API is handed over, again with another", () => {
+  it("registers its type with Silverware Assets' API once while the same API is given, again with another", () => {
     const registered: AssetType[] = [];
     const off = vi.fn();
-    const api = () => ({ version: ASSETS_VERSION, types: { register: (type: AssetType) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
+    const api = () => ({ types: { register: (type: AssetType) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
     const assets = api();
     init({ assets });
     init({ assets });

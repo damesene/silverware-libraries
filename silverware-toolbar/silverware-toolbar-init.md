@@ -97,11 +97,9 @@ config.define("silverware.toolbar", {
 if js and js.window and not silverware_internal.toolbar.refused then
   local silverwareToolbarJs = js.importFromSpace("Library/damesene/silverware-toolbar.js")
   -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
-  -- event of SilverBullet ready); here what is the toolbar's own
+  -- event of SilverBullet ready); Silverware Icons' taken from the core's services, where installed; here what is the
+  -- toolbar's own
   silverwareToolbarJs.start({
-    -- Silverware Icons, where it is installed (its API page, priority 50, has run by now): the icons and emoji of
-    -- the favourites drawn and picked
-    icons = silverware.icons and silverware.icons.api,
     -- The slash module: SilverBullet's completion started at the cursor (its slash commands after a "/")
     startCompletion = editor.startCompletion,
     -- SilverBullet's own toolbar by a selection (its markup bar's bubble, a space's setting), which the style page hides:

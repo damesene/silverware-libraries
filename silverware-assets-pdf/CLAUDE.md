@@ -1,6 +1,6 @@
 # Silverware Assets PDF
 
-PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.assets_pdf`: none yet), a type of file registered with Silverware Assets through its API alone (`silverware.assets.api`, handed over by the init page; `shared/assets.ts`). The plan and decisions, shared with Silverware Assets DOCX and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md); its own decisions, limits and findings: [docs/silverware-assets-pdf.md](../docs/silverware-assets-pdf.md). User docs: `silverware-assets-pdf.md`; `-init.md` (the bridge: Assets' API), `-style.md`.
+PDFs drawn by pdf.js (prefix `swa-pdf-`, settings and API under `silverware.assets_pdf`: none yet), a type of file registered with Silverware Assets through its API alone (taken from Silverware Core's services by `ASSETS`, `shared/assets.ts`, needed: the user told where it is missing or does not fit). The plan and decisions, shared with Silverware Assets DOCX and XLSX: [docs/silverware-viewers.md](../docs/silverware-viewers.md); its own decisions, limits and findings: [docs/silverware-assets-pdf.md](../docs/silverware-assets-pdf.md). User docs: `silverware-assets-pdf.md`; `-init.md` (`start`, taking Assets' API), `-style.md`.
 
 ## Mental model
 

@@ -1,14 +1,14 @@
 // Silverware Assets' binding of SilverBullet as the entry composes it: the bridge its code reads, made of the core's
-// host (SilverBullet's API handed over once, by the core's API page) and what the init page hands over of Silverware
-// Assets' own.
+// host (SilverBullet's API handed over once, by the core's API page) and what it takes of the other plugins through
+// the core's services.
 import type { Host } from "silverware-core";
 import type { Bridge } from "../../bridge.ts";
 
-/** What the init page hands over of its own: Silverware Layout's API */
-export type OwnBridge = Pick<Bridge, "layout">;
+/** What it takes of the other plugins (Silverware Core's services): Silverware Layout's API, where it is offered */
+export type Taken = Pick<Bridge, "layout">;
 
-/** The bridge of the core's host and Silverware Assets' own (each member calling the host's API as the last load handed it over) */
-export function bridgeOf(given: Host, own: OwnBridge): Bridge {
+/** The bridge of the core's host and what is taken (each member calling the host's API as the last load handed it over) */
+export function bridgeOf(given: Host, taken: Taken): Bridge {
   const { editor, space, ui, settings } = given.platform;
   return {
     getCurrentPage: async () => String(await editor.documentName()),
@@ -41,6 +41,6 @@ export function bridgeOf(given: Host, own: OwnBridge): Bridge {
     invokeFunction: (name, ...args) => given.invokeFunction(name, ...args),
     // A file renamed from its menu: the page read again, SilverBullet's rename having rewritten its links on disk
     reloadPage: () => given.reloadDocument(),
-    ...own,
+    ...(taken.layout ? { layout: taken.layout } : {}),
   };
 }

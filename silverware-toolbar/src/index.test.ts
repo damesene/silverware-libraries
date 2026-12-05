@@ -4,6 +4,7 @@ import { testHost } from "silverware-core/testing";
 import { OWN_MARKER, PATHS } from "./config.ts";
 import type { Controller } from "./core/controller.ts";
 import { init, saveSettings } from "./index.ts";
+import type { Icons } from "../../shared/icons.ts";
 import { hostCommands } from "./host/silverbullet/index.ts";
 
 const CONFIG = "Library/Config";
@@ -41,13 +42,26 @@ describe("Silverware Toolbar on the core's host", () => {
 
   it("takes what the init page hands over anew, the settings the same: the toolbar running kept", async () => {
     const made = testHost();
-    await init(made.host, { icons: "first" });
+    const first = () => {};
+    await init(made.host, { startCompletion: first });
     const controller = running();
-    expect(controller?.own).toEqual({ icons: "first" });
+    expect(controller?.own).toEqual({ startCompletion: first });
     const startCompletion = () => {};
     await init(made.host, { startCompletion });
     expect(running()).toBe(controller);
     expect(controller!.own).toEqual({ startCompletion });
+  });
+
+  it("is started anew with Silverware Icons' API offered after it started (its icons drawn by it), kept as the same is given again", async () => {
+    const made = testHost();
+    await init(made.host);
+    const before = running();
+    const icons: Icons = { markup: (value, base) => `<i class="${base}-icon">${value}</i>`, text: (value) => value, pick: () => () => undefined };
+    await init(made.host, {}, icons);
+    const now = running();
+    expect(now).not.toBe(before);
+    await init(made.host, {}, icons);
+    expect(running()).toBe(now);
   });
 
   it("reads SilverBullet's commands by name, those it hides marked", async () => {

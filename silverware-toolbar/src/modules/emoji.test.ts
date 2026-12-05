@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ICONS_VERSION, type Icons, type PickOptions } from "../../../shared/icons.ts";
+import type { Icons, PickOptions } from "../../../shared/icons.ts";
 import type { ActionPanel, Change, Context } from "../core/action.ts";
 import { contextOf } from "../core/context.ts";
 import { marked } from "../core/cursor.ts";
@@ -37,7 +37,7 @@ describe("The Emoji action", () => {
 
   it("opens Silverware Icons' picker in its panel, its emoji alone; one picked written over the selection, the cursor after it; the panel placed again once shown", () => {
     let options: PickOptions | undefined;
-    const icons: Icons = { version: ICONS_VERSION, markup: () => "", text: (value) => value, pick: (_into, given) => ((options = given), () => undefined) };
+    const icons: Icons = { markup: () => "", text: (value) => value, pick: (_into, given) => ((options = given), () => undefined) };
     const { written, place } = open(icons);
     expect(options?.sets).toEqual(["emoji"]);
     options!.picked("👍");

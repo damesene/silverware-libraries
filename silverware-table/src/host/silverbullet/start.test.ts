@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
 import { LAYERS, layerVariable } from "../../../../shared/layers.ts";
 import { hostTablePlatform } from "./platform.ts";
+import type { Layout } from "../../../../shared/layout.ts";
 
 /** SilverBullet's API over one page, as the core's API page hands it */
 function host(more: Partial<SilverBulletApi> = {}) {
@@ -28,14 +29,15 @@ describe("Silverware Table started in SilverBullet, on the core's host", () => {
     expect(document.documentElement.style.getPropertyValue(layerVariable("dialog"))).toBe("");
   });
 
-  it("is the host's editor, space, user and settings, with what the init page hands over of its own", async () => {
+  it("is the host's editor, space, user and settings, with what the init page hands over of its own and Silverware Layout's API taken", async () => {
     const made = host({ renderMarkdown: async (text, expand) => (expand ? `<p>${text}</p>` : text) });
-    const platform = hostTablePlatform(made.host, { evalExpression: (expression) => `= ${expression}`, layout: "layout" });
+    const layout: Layout = { register: () => () => undefined };
+    const platform = hostTablePlatform(made.host, { evalExpression: (expression) => `= ${expression}` }, layout);
     expect(platform.editor).toBe(made.host.platform.editor);
     expect(platform.settings).toBe(made.host.platform.settings);
     expect(await platform.renderer.markdownToHtml!("a")).toBe("<p>a</p>");
     expect(await platform.renderer.evaluate!("1")).toBe("= 1");
-    expect(platform.layout).toBe("layout");
+    expect(platform.layout).toBe(layout);
     expect(Object.keys(hostTablePlatform(made.host, {}).renderer)).toEqual(["markdownToHtml"]);
   });
 

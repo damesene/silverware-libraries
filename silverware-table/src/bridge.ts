@@ -2,6 +2,7 @@
 // Space Lua (`editor.*` and `config.get`), so no SilverBullet internals are needed.
 import type { FormatRule } from "./markdown.ts";
 import { BUILT_IN_THEMES, NATIVE_THEME, STRIPES, type Stripes, stripesLabel, stripesName, themeLabel, themeName, themesInStyles } from "./themes.ts";
+import type { Layout } from "../../shared/layout.ts";
 
 export type Bridge = {
   readonly getText: () => string | Promise<string>;
@@ -38,9 +39,9 @@ export type Bridge = {
   readonly markdownToHtml?: (markdown: string) => string | Promise<string>;
   // Optional, for links in those tables: SilverBullet's navigation to a ref (a page, a hashtag's page)
   readonly navigate?: (ref: string) => unknown;
-  // Optional: Silverware Layout's API (silverware.layout.api), where it is installed: the tables registered with it, laid
-  // out at the width their metadata keeps (shared/layout.ts)
-  readonly layout?: unknown;
+  // Optional: Silverware Layout's API, where it is installed (in SilverBullet taken from Silverware Core's services): the
+  // tables registered with it, laid out at the width their metadata keeps (shared/layout.ts)
+  readonly layout?: Layout;
 };
 
 type Setting<T> = {

@@ -39,9 +39,10 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
   const pending = new Map<string, IndexChange>();
   // Pages told deleted, left out of every answer until told indexed again
   const deleted = new Set<string>();
-  // (An object of a page (a task, a tag) by its page: its name is its own, a tag named as a page deleted is no part of
-  // that page; a page's own object by its name)
-  const present = (object: IndexedObject) => !deleted.has(typeof object.page === "string" ? object.page : String(object.name));
+  // (A page's own object by its name (its ref its name, its tag `page`: a key `page` of its frontmatter is no page of
+  // its); an object in a page (a task, a tag) by its page, its name its own: a tag named as a page deleted stays)
+  const own = (object: IndexedObject) => typeof object.page !== "string" || object.tag === "page" || object.ref === object.name;
+  const present = (object: IndexedObject) => !deleted.has(own(object) ? String(object.name) : String(object.page));
   // (Each tag's reading kept only where none started after it ended first: two at once may end in either order)
   const started = new Map<string, number>();
   const read = async (tag: string) => {
@@ -54,7 +55,10 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
   const index: SettledIndex = {
     async objects(tag) {
       const kept = lastSettled.get(tag);
-      const found = kept && !(await idle()) ? kept : await read(tag);
+      const whole = !kept || (await idle());
+      // (Changes kept from a reading again that failed, the queue empty now: told whole, no emptying to come for them)
+      if (whole && kept && pending.size) void index.settled();
+      const found = whole ? await read(tag) : kept;
       return deleted.size ? found.filter(present) : found;
     },
     changed(change) {
@@ -86,7 +90,7 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
         await Promise.all([...lastSettled.keys()].map(read));
       } catch (error) {
         // (The index failing as it is read (Space Lua reloaded meanwhile): the changes told whole at the next emptying,
-        // where none was told since)
+        // or at the next reading while the queue is empty, where none of a page was told again since)
         for (const change of changes) if (!pending.has(change.document) && !deleted.has(change.document)) pending.set(change.document, change);
         console.warn("Silverware Core: the index was not read again as its queue emptied", error);
         return;

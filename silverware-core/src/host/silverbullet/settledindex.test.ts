@@ -82,15 +82,18 @@ describe("SilverBullet's index, read only whole", () => {
 
   it("leaves out a page deleted by its own objects alone: a tag named as the page, on another page, stays", async () => {
     const objects: IndexedObject[] = [
-      { tag: "tag", name: "work", page: "Notes" },
-      { tag: "tag", name: "home", page: "work" },
+      { tag: "tag", name: "work", page: "Notes", ref: "Notes@4" },
+      { tag: "tag", name: "home", page: "work", ref: "work@2" },
+      // (A page whose frontmatter has a key `page`: the page's own object still)
+      { tag: "page", name: "Trip", page: "work", ref: "Trip" },
+      { tag: "page", name: "work", page: "Trip", ref: "work" },
     ];
     const index = settledIndex(async () => objects, async () => true, () => {});
     index.changed({ document: "work", deleted: true });
-    expect(await index.objects("tag")).toEqual([{ tag: "tag", name: "work", page: "Notes" }]);
+    expect((await index.objects("tag")).map((one) => one.ref)).toEqual(["Notes@4", "Trip"]);
   });
 
-  it("tells the changes whole at the next emptying where the index failed as it was read again, nothing unhandled", async () => {
+  it("tells the changes whole at the next reading where the index failed as it was read again, nothing unhandled", async () => {
     let fails = false;
     let objects: IndexedObject[] = [{ name: "A", tags: ["db"] }];
     let idle = false;
@@ -108,11 +111,11 @@ describe("SilverBullet's index, read only whole", () => {
     expect(list).toEqual(["A early"]);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+    // (No emptying to come: the next reading, the queue empty, tells them)
     fails = false;
     objects = [{ name: "A", tags: ["db"], changed: true }];
-    await index.settled();
-    expect(list).toEqual(["A early", "A"]);
     expect(await index.objects("db")).toEqual(objects);
+    await vi.waitFor(() => expect(list).toEqual(["A early", "A"]));
   });
 
   it("keeps a tag's later reading where an earlier one ends after it", async () => {

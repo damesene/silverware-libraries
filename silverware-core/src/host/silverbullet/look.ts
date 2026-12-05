@@ -146,6 +146,8 @@ export function lookSideOf(doc: Document): LookSide {
         queued = true;
         win.requestAnimationFrame(() => {
           queued = false;
+          // (The text as told: a resize after a style changed it compared with it)
+          last = textNow();
           listener();
         });
       };

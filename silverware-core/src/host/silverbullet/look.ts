@@ -151,20 +151,38 @@ export function lookSideOf(doc: Document): LookSide {
       };
       // (Of the head, its styles alone: SilverBullet writes the page's name into its title as each page opens)
       const styles = (node: Node | null) => node instanceof win.Element && (node.tagName === "STYLE" || (node.tagName === "LINK" && (node as HTMLLinkElement).relList.contains("stylesheet")));
-      const inStyle = (node: Node) => styles(node) || styles(node.parentNode);
+      const styleOf = (node: Node) => (styles(node) ? node : styles(node.parentNode) ? node.parentNode! : undefined);
+      // (A style's text as last seen: a plugin writing its style's text again as it was (Silverware Table's hidden
+      // header tags, as its tables change) is no change of the look)
+      const texts = new WeakMap<Node, string>();
+      for (const style of doc.head?.querySelectorAll("style") ?? []) texts.set(style, style.textContent ?? "");
+      const changed = (record: MutationRecord) => {
+        if (record.type === "attributes") return true;
+        const added = [...record.addedNodes].filter(styles);
+        for (const style of added) texts.set(style, style.textContent ?? "");
+        if (added.length || [...record.removedNodes].some(styles)) return true;
+        const style = styleOf(record.target);
+        if (!style || style.textContent === texts.get(style)) return false;
+        texts.set(style, style.textContent ?? "");
+        return true;
+      };
       const observer = new win.MutationObserver((records) => {
-        if (records.some((record) => record.type === "attributes" || inStyle(record.target) || [...record.addedNodes, ...record.removedNodes].some(styles))) tell();
+        // (Each record looked at: the texts kept for every style it touched)
+        if (records.map(changed).includes(true)) tell();
       });
       // (Not the root's style: other plugins keep variables of theirs there, a bar's room as it docks; the text's size
       // they set is told by a resize or read anew as asked, its fingerprint)
       observer.observe(doc.documentElement, { attributes: true, attributeFilter: [...THEME_ATTRIBUTES] });
       if (doc.head) observer.observe(doc.head, { childList: true, subtree: true, characterData: true });
       // (A rule of the window's width may draw the text otherwise: told where its look differs)
-      let last = "";
-      win.addEventListener("resize", () => {
+      const textNow = () => {
         const element = content();
         const style = element ? win.getComputedStyle(element) : undefined;
-        const now = TEXT.map((name) => style?.getPropertyValue(name) ?? "").join("|");
+        return TEXT.map((name) => style?.getPropertyValue(name) ?? "").join("|");
+      };
+      let last = textNow();
+      win.addEventListener("resize", () => {
+        const now = textNow();
         if (now !== last) {
           last = now;
           tell();

@@ -39,10 +39,16 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
   const pending = new Map<string, IndexChange>();
   // Pages told deleted, left out of every answer until told indexed again
   const deleted = new Set<string>();
-  const present = (object: IndexedObject) => !deleted.has(String(object.name)) && !(typeof object.page === "string" && deleted.has(object.page));
+  // (An object of a page (a task, a tag) by its page: its name is its own, a tag named as a page deleted is no part of
+  // that page; a page's own object by its name)
+  const present = (object: IndexedObject) => !deleted.has(typeof object.page === "string" ? object.page : String(object.name));
+  // (Each tag's reading kept only where none started after it ended first: two at once may end in either order)
+  const started = new Map<string, number>();
   const read = async (tag: string) => {
+    const turn = (started.get(tag) ?? 0) + 1;
+    started.set(tag, turn);
     const found = await query(tag);
-    lastSettled.set(tag, found);
+    if (started.get(tag) === turn) lastSettled.set(tag, found);
     return found;
   };
   const index: SettledIndex = {
@@ -68,14 +74,23 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
     },
     async settled() {
       if (!pending.size) return;
-      // (The readings read anew while the queue is still empty: else a reader told now would get one of before)
-      if (!(await idle())) return;
+      // (The readings read anew while the queue is still empty: else a reader told now would get one of before; a queue
+      // not known as it is asked (Space Lua reloaded meanwhile) taken as busy, the changes kept for its next emptying)
+      if (!(await idle().catch(() => false))) return;
       // (Another call told them meanwhile)
       if (!pending.size) return;
       const changes = [...pending.values()];
       pending.clear();
-      // (Every tag read so far, at once: each reading is a query of its own)
-      await Promise.all([...lastSettled.keys()].map(read));
+      try {
+        // (Every tag read so far, at once: each reading is a query of its own)
+        await Promise.all([...lastSettled.keys()].map(read));
+      } catch (error) {
+        // (The index failing as it is read (Space Lua reloaded meanwhile): the changes told whole at the next emptying,
+        // where none was told since)
+        for (const change of changes) if (!pending.has(change.document) && !deleted.has(change.document)) pending.set(change.document, change);
+        console.warn("Silverware Core: the index was not read again as its queue emptied", error);
+        return;
+      }
       for (const change of changes) tell({ document: change.document, deleted: false });
     },
   };

@@ -101,8 +101,11 @@ describe("the page's look, one per window", () => {
     await vi.waitFor(() => expect(told).toBe(2));
     look.editor();
     expect(counts.editor).toBe(2);
-    // The page's name written into the title as a page opens: no change of its look
+    // The page's name written into the title as a page opens, a style's text written again as it was (Silverware
+    // Table's hidden header tags, as its tables change): no change of its look
     document.title = "Another page";
+    const style = document.head.querySelector("style")!;
+    style.textContent = String(style.textContent);
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(told).toBe(2);

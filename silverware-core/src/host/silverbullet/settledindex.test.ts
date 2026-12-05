@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { IndexChange, IndexedObject } from "../../../../shared/platform.ts";
 import { settledIndex } from "./settledindex.ts";
 
@@ -78,5 +78,56 @@ describe("SilverBullet's index, read only whole", () => {
   it("reads the index as it is the first time a tag is asked for, whole or not (nothing read before to answer with)", async () => {
     const index = settledIndex(async (tag) => [{ name: `page of ${tag}`, tags: [tag] }], async () => false, () => {});
     expect((await index.objects("db")).map((one) => one.name)).toEqual(["page of db"]);
+  });
+
+  it("leaves out a page deleted by its own objects alone: a tag named as the page, on another page, stays", async () => {
+    const objects: IndexedObject[] = [
+      { tag: "tag", name: "work", page: "Notes" },
+      { tag: "tag", name: "home", page: "work" },
+    ];
+    const index = settledIndex(async () => objects, async () => true, () => {});
+    index.changed({ document: "work", deleted: true });
+    expect(await index.objects("tag")).toEqual([{ tag: "tag", name: "work", page: "Notes" }]);
+  });
+
+  it("tells the changes whole at the next emptying where the index failed as it was read again, nothing unhandled", async () => {
+    let fails = false;
+    let objects: IndexedObject[] = [{ name: "A", tags: ["db"] }];
+    let idle = false;
+    const { list, tell } = told();
+    const index = settledIndex(async () => {
+      if (fails) throw new Error("Space Lua reloaded");
+      return objects;
+    }, async () => idle, tell);
+    await index.objects("db");
+    index.changed({ document: "A", deleted: false });
+    fails = true;
+    idle = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await index.settled();
+    expect(list).toEqual(["A early"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    fails = false;
+    objects = [{ name: "A", tags: ["db"], changed: true }];
+    await index.settled();
+    expect(list).toEqual(["A early", "A"]);
+    expect(await index.objects("db")).toEqual(objects);
+  });
+
+  it("keeps a tag's later reading where an earlier one ends after it", async () => {
+    const answers: ((objects: IndexedObject[]) => void)[] = [];
+    let idle = true;
+    const index = settledIndex((() => new Promise((resolve) => answers.push(resolve))) as () => Promise<IndexedObject[]>, async () => idle, () => {});
+    const first = index.objects("db");
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const second = index.objects("db");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!([{ name: "new" }]);
+    await second;
+    answers[0]!([{ name: "old" }]);
+    await first;
+    idle = false;
+    expect(await index.objects("db")).toEqual([{ name: "new" }]);
   });
 });

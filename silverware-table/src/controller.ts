@@ -1920,7 +1920,7 @@ export class Controller implements TableHost {
     return this.metadata.removeFromPage();
   }
 
-  /** SilverBullet's `page:index` event */
+  /** A page indexed, told once the index has it whole (Silverware Core's settled index) */
   async pageIndexed(name: string): Promise<void> {
     for (const feature of this.features) await feature.pageIndexed?.(name);
   }

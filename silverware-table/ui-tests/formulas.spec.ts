@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { waitForIndex } from "../../scripts/ui-test-helpers.ts";
 import { cell, cursorLine, expect, header, markdown, openPage, pickerOfCommand, reload, rendersAnew, setOtherPage, setPage, startingOn, target, test } from "./helpers.ts";
 
 test.describe("Formulas", () => {
@@ -232,5 +233,25 @@ test.describe("Formulas from Space Lua", () => {
     await setPage(page, records);
     await expect(line(page, "Found:")).toContainText("Found: 1 B1 in recs");
     await expect(line(page, "Clean:")).toContainText("Clean: No formula errors");
+  });
+
+  // Its rows tagged by a hashtag of its own: a cell counting them reads the page's index
+  const COUNTED = ["# Counted", "", "| Item | Count |", "|---|---|", '| Pear #uiexprcount | ${#index.queryLuaObjects("uiexprcount", {})} |', "| Plum | |", ""].join("\n");
+
+  test("a ${…} cell reading the index shows its new value once the table's write is indexed", startingOn(COUNTED), async ({ page }) => {
+    // This test's page indexed first (its objects name it), its count shown; a page of a run before may still be in
+    // the index, so the count is compared with the index's own
+    await waitForIndex(page, "uiexprcount", test.info().testId);
+    const before = await page.evaluate(async () => {
+      const found = await (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem.localSyscall("index.queryLuaObjects", ["uiexprcount", {}]);
+      return Array.isArray(found) ? found.length : -1;
+    });
+    await expect(cell(page, 1, 1)).toHaveText(String(before));
+    await cell(page, 2, 0).dblclick();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" #uiexprcount");
+    await rendersAnew(page, () => page.keyboard.press("Enter"));
+    expect(await markdown(page)).toContain("| Plum #uiexprcount |");
+    await expect(cell(page, 1, 1)).toHaveText(String(before + 1));
   });
 });

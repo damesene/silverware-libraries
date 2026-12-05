@@ -96,18 +96,6 @@ config.define("silverware.table", {
         },
       },
     },
-    expressions = {
-      type = "object",
-      additionalProperties = false,
-      properties = {
-        refreshDelay = {
-          type = "number",
-          default = 500,
-          description = "After you edit a table, a cell that holds a Lua expression (${…}) reading the page index (a query, or a formula of a spreadsheet library) shows its new result once SilverBullet has indexed the page again: this is how many milliseconds it waits for that. Raise it if such cells still show old results (a slow device, a large space).",
-          ui = { category = "Silverware Table", label = "Cells with Lua expressions: delay before refreshing (ms)", priority = 0.5 },
-        },
-      },
-    },
     modules = {
       type = "object",
       additionalProperties = false,

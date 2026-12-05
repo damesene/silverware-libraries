@@ -297,14 +297,6 @@ export const SETTINGS = {
     parse: (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined),
     under: { path: "silverware.table.formatLong", value: "compact" },
   } satisfies Setting<number>,
-  // Milliseconds `${…}` cells wait after `page:index` for the indexers to write the index
-  expressionsDelay: {
-    path: "silverware.table.expressions.refreshDelay",
-    label: "Delay before refreshing (ms)",
-    hint: "After an edit, cells with ${…} (a query, a sum) are evaluated again once SilverBullet has indexed the page: how long to wait for that; raise it if they still show old values",
-    default: 500,
-    parse: (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined),
-  } satisfies Setting<number>,
   // How long after editing stops a table in lazy saving writes its cells (the lazy module)
   lazyDelay: {
     path: "silverware.table.modules.lazy.delay",

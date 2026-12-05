@@ -39,7 +39,6 @@ const TABS: readonly { readonly id: string; readonly title: string; readonly gro
       { title: "Tables", keys: ["metadata", "maxHeight", "toolbarNames"] },
       { title: "Formatting", keys: ["autoFormat", "formatLong"] },
       { title: "Cell editor", keys: ["enterKey", "selectOnClick", "ctrlEnterAddsRow"] },
-      { title: "Cells with Lua expressions", keys: ["expressionsDelay"] },
     ],
   },
 ];

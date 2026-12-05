@@ -5,6 +5,7 @@ import { bridge, PAGE, bodyTexts, cell, clickOn, controller, cursorMoves, editor
 import { insertRowWith, pinRowAt } from "./core/structure.ts";
 import { moveColumn } from "../../shared/table/ops.ts";
 // (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
+import { overlays } from "silverware-core";
 import { providePage } from "../../silverware-core/src/page.ts";
 import { navPanelsOf } from "../../silverware-core/src/host/silverbullet/navpanels.ts";
 
@@ -27,6 +28,11 @@ describe("Controller", () => {
     expect(moved).toBe("failed");
     expect(text).toContain("| 3 | x |");
     expect(controller.viewOf(info!).sort?.column).toBe(1);
+  });
+
+  it("marks a table drawn before it started a widget of ours (Silverware Core keeps it from SilverBullet's widget menu and from its editor's focus)", async () => {
+    await setup("| A |\n|---|\n| 1 |\n");
+    expect(cell(1, 0).closest("[data-silverware-widget]")).not.toBeNull();
   });
 
   it("takes a table Silverware Table drew itself for the page's table of its key while it is shown", async () => {
@@ -1169,8 +1175,8 @@ describe("Controller", () => {
       expect(parseFloat(bar.style.top)).toBeGreaterThanOrEqual(SCROLLER_TOP);
     });
 
-    // A workaround, not a feature: what SilverBullet and the browser do on a phone, countered
-    describe("on a touch screen, against SilverBullet and the on-screen keyboard (core/touch-keyboard.ts)", () => {
+    // SilverBullet's scroll to its cursor as a cell's field takes the focus is Silverware Core's binding's (focuskept.ts)
+    describe("on a touch screen, the focus and the on-screen keyboard (core/touch-keyboard.ts)", () => {
       it("hands the focus back to the editor when a cell editor closes, but not on a touch screen (its keyboard would scroll the page to the editor's cursor)", async () => {
         await setup(PAGE, { "silverware.table.editor.enterKey": "save" });
         // Left unchanged with Enter: the table is not rendered anew
@@ -1197,6 +1203,29 @@ describe("Controller", () => {
         editor.focus();
         cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
         expect(document.activeElement).toBe(editor);
+        // Another plugin's field focused in a widget of the page (a database's, a grid's cell): a touch on the table takes
+        // its focus too
+        const widget = editor.appendChild(document.createElement("div"));
+        widget.contentEditable = "false";
+        const field = widget.appendChild(document.createElement("input"));
+        field.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(document.body);
+        widget.remove();
+        // A field outside the page's editor (SilverBullet's own, by its page's name): taken too
+        const outside = document.body.appendChild(document.createElement("input"));
+        outside.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(document.body);
+        outside.remove();
+        // A field over the page (an overlay of Silverware Core's: a dialog's, a side panel's) keeps it
+        const over = document.createElement("input");
+        // (One a press beside leaves open, as a dialog over the page may)
+        const overlay = overlays.open(over, { kind: "dialog", beside: "none" });
+        over.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(over);
+        overlay.close();
       });
 
       it("scrolls the cell being edited back into view when an on-screen keyboard shrinks the view", async () => {
@@ -1233,27 +1262,6 @@ describe("Controller", () => {
         scroller.dispatchEvent(new Event("scroll"));
         await flush();
         expect(td.getBoundingClientRect().bottom).toBeLessThanOrEqual(SCROLLER_TOP + 250);
-      });
-
-      it("brings the cell being edited back when SilverBullet scrolls to its own cursor as the field takes the focus", async () => {
-        await setup(PAGE);
-        layOut(5000);
-        scroller.scrollTop = 900;
-        clickOn(cell(3, 1));
-        const td = editor.querySelector(".swt-cell-editor")!.closest("td")!;
-        const shown = td.getBoundingClientRect().top;
-        // SilverBullet: its editor's content has the focus (the field is in it), so it scrolls to its cursor, at the page's start
-        scroller.scrollTop = 0;
-        scroller.dispatchEvent(new Event("scroll"));
-        expect(td.getBoundingClientRect().top).toBeLessThanOrEqual(SCROLLER_TOP + 500);
-        expect(td.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(SCROLLER_TOP);
-        expect(scroller.scrollTop).toBeGreaterThan(0);
-        // The user scrolls: theirs
-        window.dispatchEvent(new Event("touchstart"));
-        scroller.scrollTop = 0;
-        scroller.dispatchEvent(new Event("scroll"));
-        expect(scroller.scrollTop).toBe(0);
-        expect(shown).toBeGreaterThan(SCROLLER_TOP);
       });
 
       it("scrolls the cell being edited above a keyboard that only shrinks the visual viewport", async () => {

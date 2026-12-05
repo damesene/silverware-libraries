@@ -300,11 +300,8 @@ export class Controller implements TableHost {
       holdRow: (widget, info, row) => this.holdRow(widget, info, row),
       releaseRow: () => this.releaseRow(),
       editingEnded: (widget) => this.editingEnded(widget),
-      editingStarted: () => {
-        this.touchKeyboard.editorOpened();
-        // Its table has the focus: the dots of the +
-        this.queueDots();
-      },
+      // Its table has the focus: the dots of the +
+      editingStarted: () => this.queueDots(),
       fieldClosing: (field) => this.touchKeyboard.keepKeyboard(field),
       navigating: (on) => {
         this.navigating = on;
@@ -313,7 +310,9 @@ export class Controller implements TableHost {
     });
     this.touchKeyboard = new TouchKeyboard({
       doc,
-      inTable: (target) => this.enhancedWidgetOf(target) !== undefined,
+      tableOf: (target) => this.enhancedWidgetOf(target)?.[0],
+      // (Over the page: Silverware Core's overlays, a dialog's, a menu's, a side panel's; the table's own floating parts)
+      over: (element) => overlays.at(element) !== undefined || this.isFloating(element),
       editing: () => this.cellEditor.active !== undefined,
       revealEditing: () => this.cellEditor.revealActive(),
       // The cell being edited wins over keeping a table written in its place:
@@ -1075,7 +1074,11 @@ export class Controller implements TableHost {
    * told, so they may take rows out of the document before they cost a layout
    */
   private tablesAdded(records: readonly MutationRecord[]): void {
-    if (!this.features.some((f) => f.tableAdded || f.tableLook)) return;
+    // (The binding told of each too, whatever modules are on: SilverBullet's binding marks it a widget of ours, which
+    // Silverware Core keeps from SilverBullet's widget menu and its taking its editor for focused; its rows taken and its
+    // look given only for the modules that want them)
+    const watched = this.features.some((f) => f.tableAdded || f.tableLook);
+    if (!this.binding.tableFound && !watched) return;
     for (const record of records) {
       for (const node of Array.from(record.addedNodes)) {
         if (!(node instanceof HTMLElement)) continue;
@@ -1084,10 +1087,11 @@ export class Controller implements TableHost {
         for (const table of tables) {
           const widget = table.closest<HTMLElement>(widgetSelector());
           if (!widget || this.rows.knows(table) || this.ownTable(widget)) continue;
+          this.binding.tableFound?.(widget);
+          if (!watched) continue;
           const rows = this.rows.renderedRows(table);
           // How it looks as a whole, from its metadata as rendered, before the browser lays it out
           this.binding.markRendered(widget, rows, (table) => this.tableLook(table));
-          this.binding.tableFound?.(widget);
           for (const feature of this.features) feature.tableAdded?.(widget, table, rows);
         }
       }
@@ -1109,6 +1113,8 @@ export class Controller implements TableHost {
     for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(widgetSelector()))) {
       const table = renderedTable(widget);
       if (!table || table.rows.length === 0 || this.ownTable(widget)) continue;
+      // (A table drawn before Silverware Table started, never told added: told now; marked again, nothing changes)
+      this.binding.tableFound?.(widget);
       if (this.infos.get(widget)?.table === table || widget.dataset.swtUnsupported) continue;
       pending.push(this.enhance(widget, table));
     }

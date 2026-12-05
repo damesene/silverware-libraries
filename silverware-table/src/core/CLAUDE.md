@@ -66,5 +66,5 @@ Design, limits and decisions: docs/silverware-table-sheets.md. Not obvious from 
 
 ## Touch
 
-- `touch-keyboard.ts` is a workaround, not a feature (see the parent file): it takes the editor's focus on a touch in a table, does not hand it back, and scrolls the edited cell back for a moment after the editor opens or the view resizes.
+- `touch-keyboard.ts` (see the parent file): on a touch screen a touch in a table takes the focus from the rest of the page (SilverBullet's text, another plugin's field in a widget; a cell's field is the table's, what lies over the page keeps it), the focus is not handed back to SilverBullet's editor after editing, the edited cell is revealed as the view resizes, and a field of its own keeps the keyboard up between two cells' fields. SilverBullet's scroll to its cursor is Silverware Core's binding's to counter (focuskept.ts), not this file's.
 - `press.ts` `watchPress` tells taps and long presses (`TAP_MS`, `LONG_PRESS_MS` 550) from pointer events.

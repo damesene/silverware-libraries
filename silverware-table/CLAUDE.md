@@ -61,7 +61,7 @@ Interactive markdown tables in SilverBullet. User docs: [silverware-table.md](si
 - The cell editor's field is `CellField` (input | textarea): add listeners through `HTMLElement`, the union loses event types.
 - The cell editor knows no selection: Esc and Ctrl+Shift+arrows call `selectCells` when `selectsCells()`.
 - Edit mode vs select mode is per browser (`localStorage` `silverware.table.editMode`), not a setting; without the selection module a click always edits.
-- `core/touch-keyboard.ts` is a **workaround** for SilverBullet on phones (it scrolls to its editor's cursor whenever its content holds the focus, which a cell editor's field does). Keep such code there, to be removed once SilverBullet changes.
+- **SilverBullet's scroll to its editor's cursor** on a phone (it took its editor for focused while a cell's field had the focus, its content holding the field) is countered by Silverware Core's binding for every widget of ours (silverware-core/src/host/silverbullet/focuskept.ts; the table marked as one by `ownWidget`), not here. `core/touch-keyboard.ts` keeps the table's own on a touch screen: a touch in a table takes the focus from the rest of the page (SilverBullet's text, another plugin's field in a widget; not a cell's field, nor what lies over the page), the focus not handed back to SilverBullet's editor after editing, the cell revealed as the view resizes, the keyboard kept up between two cells' fields.
 
 ## Verified in SilverBullet
 
@@ -75,7 +75,7 @@ Probe pages: a test table and an inline `${(function() … end)()}` listing `que
 - **Which tables are in the DOM** (SilverBullet's source and CodeMirror alone, 2026-10-22): SilverBullet makes a widget for every table (none for the table holding the cursor: it shows markdown), but CodeMirror keeps in the DOM only blocks within its viewport (view ± about 1000 px) and at the selection. A table far away, even one laid over the window, is removed and made anew later. One table is always drawn whole.
 - **Markdown rendered like the table widget**: `markdown.renderToDom(md)` (Space Lua only, live `${…}`, no `data-pos`) and `markdown.markdownToHtml(md, { expand = true })` (static). Links in such DOM reload the window: route clicks to `editor.navigate` yourself. From commit `1dd7556f` (2026-10-10); the release is not verified. See docs/silverware-table-sheets.md.
 - **A table widget is rendered anew after every edit**; its MutationObserver callback comes before the browser lays it out (largeTables takes rows out there: 165 ms → 13 ms for 1000 rows).
-- **On a phone SilverBullet pins `#sb-root` above the keyboard** (`client/lib/keyboard_viewport.ts`) and scrolls to its cursor when the keyboard or focus changes (`keyboard_bar.tsx`); it focuses its editor when a page opens.
+- **On a phone SilverBullet pins `#sb-root` above the keyboard** (`client/lib/keyboard_viewport.ts`) and scrolls to its cursor when the keyboard or focus changes (`keyboard_bar.tsx`), taking its editor for focused wherever the focus is in its content, a widget's field too (3.0.0; Silverware Core's binding keeps a widget of ours from it); it focuses its editor when a page opens.
 - SilverBullet's scroller has 360 px bottom padding, which `position: sticky` leaves out (bottom-pinned rows correct for it).
 - `editor.flashNotification(msg, type, { timeout = 0, actions = {…} })` stays until closed, with buttons.
 - Commands defined from `commandList()` by their whole names and `/<slash>` work (2026-11-03). `editor:complete` completions show as typed.

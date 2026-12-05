@@ -73,7 +73,7 @@ export type EditorContext = {
   releaseRow(): void;
   // The editor of a cell of the table closed
   editingEnded(widget: HTMLElement): void;
-  // A cell's editor opened: its field's focus makes SilverBullet scroll elsewhere on a touch screen (core/touch-keyboard.ts)
+  // A cell's editor opened
   editingStarted(): void;
   // A cell's field is about to go: the on-screen keyboard kept up for the next one (core/touch-keyboard.ts)
   fieldClosing(field: HTMLElement): void;

@@ -11,7 +11,7 @@ describe("the field keeping the on-screen keyboard between two cells' fields", (
 
   /** A cell's field closed while it has the focus after a touch: the keeper focused in its place */
   function kept(): HTMLInputElement {
-    keyboard = new TouchKeyboard({ doc: document, inTable: () => false, editing: () => false, revealEditing: () => undefined, viewResized: () => undefined });
+    keyboard = new TouchKeyboard({ doc: document, tableOf: () => undefined, over: () => false, editing: () => false, revealEditing: () => undefined, viewResized: () => undefined });
     keyboard.start();
     const field = document.createElement("input");
     document.body.append(field);

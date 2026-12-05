@@ -1,49 +1,34 @@
-// WORKAROUND: SilverBullet and the on-screen keyboard on touch screens.
+// The on-screen keyboard and the focus on a touch screen, around a cell's field.
 //
-// Not a feature: a set of countermeasures to behaviour of SilverBullet (and the
-// browser) that Silverware Table cannot change, kept here so it is clear what they do
-// and can go once SilverBullet behaves otherwise. Verified on Android with a
-// scroll log (see CLAUDE.md, "On a phone SilverBullet scrolls to its editor's
-// cursor"):
+// SilverBullet's own scroll to its editor's cursor as a field in a widget of ours takes the focus is not countered here:
+// Silverware Core's binding keeps that focus from SilverBullet (silverware-core/src/host/silverbullet/focuskept.ts), for
+// every plugin's widget. What is left is the table's own:
 //
-// - SilverBullet focuses its editor when a page opens, and counts its editor as
-//   focused whenever the focus is anywhere in its content, a cell editor's field
-//   included. While it is, every time the on-screen keyboard shows or goes, or
-//   the focus moves, it scrolls the page to its editor's cursor
-//   (client/components/keyboard_bar.tsx), which is wherever the last edit left
-//   it, not at the cell (it cannot be in a table: SilverBullet would show the
-//   table's markdown). The browser scrolls a focused editable's caret into view
-//   on a resize too.
-// - The on-screen keyboard shrinks the view (SilverBullet pins its layout to the
-//   area above it), which can leave the cell being edited behind it.
-// - Every write renders the table anew, its cell editor's field gone with it:
-//   the keyboard goes as nothing focused takes text, and comes back as the next
-//   cell's field opens (Enter going on, a row added), the page moving twice.
-//
-// So, on a touch screen: a touch in a table takes the focus from SilverBullet's
-// editor, and the focus is not handed back to it after editing (the keyboard
-// goes). Whenever the view resizes, the cell being edited is scrolled back into
-// it; for a moment after a cell's editor opens or the view resizes, any scroll
-// that is not the user's brings the cell back. A field closed while it has the
-// focus (its editor saved, the next cell's to open once the table is rendered
-// anew) hands the focus to a field of its own out of sight, which keeps the
-// keyboard up until the next one takes it, or KEEP_MS at most.
+// - A touch in a table takes the focus from the rest of the page (SilverBullet's text, which would keep the keyboard up
+//   and take a key typed for the cell selected; another plugin's field in a widget of the page, a grid's cell or a
+//   database's value, which would keep it too): the table takes its presses itself, so the browser moves no focus for
+//   them. A cell's field is the table's own to leave; what lies over the page (an overlay, a cell's popup) keeps it. The focus is
+//   not handed back to SilverBullet's editor after editing either (its focus would bring the keyboard up again, and
+//   SilverBullet's scroll to its cursor with it).
+// - The on-screen keyboard shrinks the view (SilverBullet pins its layout to the area above it), which can leave the
+//   cell being edited behind it: whenever the view resizes, the cell is scrolled back into it (as SilverBullet does for
+//   its own cursor).
+// - Every write renders the table anew, its cell editor's field gone with it: the keyboard goes as nothing focused
+//   takes text, and comes back as the next cell's field opens (Enter going on, a row added). So a field closed while it
+//   has the focus (its editor saved, the next cell's to open once the table is rendered anew) hands the focus to a
+//   field of its own out of sight, which keeps the keyboard up until the next one takes it, or KEEP_MS at most.
 import { composing } from "../../../shared/keys.ts";
-import { EDITOR_SELECTOR } from "../dom.ts";
-
-// How long after a cell's editor opens or the view resizes the cell is brought
-// back when something else scrolls it away (SilverBullet scrolls after React
-// renders and CodeMirror measures, within a few frames; the keyboard's
-// animation resizes the view several times, each starting it again)
-const HOLD_MS = 600;
+import { deepActiveElement } from "../../../shared/shadow.ts";
 
 // How long the keyboard is kept up for a cell's field to come (after a write: the table rendered anew)
 const KEEP_MS = 3000;
 
 export type TouchKeyboardHost = {
   readonly doc: Document;
-  /** Whether an event's target is in a table Silverware Table enhanced */
-  inTable(target: EventTarget | null): boolean;
+  /** The table Silverware Table enhanced an event's target is in (its widget), none where it is in none */
+  tableOf(target: EventTarget | null): HTMLElement | undefined;
+  /** Whether an element lies over the page (an overlay, a dialog, a cell's popup): what the page's touches leave alone */
+  over(element: Element): boolean;
   /** Whether a cell's editor is open */
   editing(): boolean;
   /** Scrolls the cell being edited into view, if it is not */
@@ -63,8 +48,6 @@ function virtualKeyboard(win: Window): EventTarget | undefined {
 export class TouchKeyboard {
   // The last press was a touch: SilverBullet's editor's focus would bring up the keyboard
   private pressedByTouch = false;
-  // Until when the cell being edited is brought back into view (HOLD_MS)
-  private heldUntil = 0;
   // The field out of sight that keeps the keyboard up between two cells' fields, and the timer letting it go
   private keeper: HTMLInputElement | undefined;
   private keeperTimer: ReturnType<typeof setTimeout> | undefined;
@@ -74,8 +57,6 @@ export class TouchKeyboard {
   start(): void {
     const win = this.host.doc.defaultView!;
     win.addEventListener("pointerdown", this.onPointerDown, true);
-    win.addEventListener("scroll", this.onScroll, true);
-    for (const type of ["touchstart", "wheel", "mousedown"]) win.addEventListener(type, this.userScrolls, { capture: true, passive: true });
     win.addEventListener("resize", this.onViewResize);
     win.visualViewport?.addEventListener("resize", this.onViewResize);
     virtualKeyboard(win)?.addEventListener("geometrychange", this.onViewResize);
@@ -84,8 +65,6 @@ export class TouchKeyboard {
   stop(): void {
     const win = this.host.doc.defaultView!;
     win.removeEventListener("pointerdown", this.onPointerDown, true);
-    win.removeEventListener("scroll", this.onScroll, true);
-    for (const type of ["touchstart", "wheel", "mousedown"]) win.removeEventListener(type, this.userScrolls, true);
     win.removeEventListener("resize", this.onViewResize);
     win.visualViewport?.removeEventListener("resize", this.onViewResize);
     virtualKeyboard(win)?.removeEventListener("geometrychange", this.onViewResize);
@@ -134,11 +113,6 @@ export class TouchKeyboard {
     if (this.keeper && this.host.doc.activeElement === this.keeper) this.keeper.blur();
   }
 
-  /** A cell's editor opened: its field's focus makes SilverBullet scroll to its cursor */
-  editorOpened(): void {
-    this.hold();
-  }
-
   /**
    * Instead of handing the focus back to SilverBullet's editor after a touch:
    * let go of it (the keyboard goes). True when it did.
@@ -150,34 +124,22 @@ export class TouchKeyboard {
     return true;
   }
 
-  private hold(): void {
-    this.heldUntil = Date.now() + HOLD_MS;
-  }
-
   private onPointerDown = (e: PointerEvent): void => {
     this.pressedByTouch = e.pointerType === "touch";
-    // SilverBullet's editor keeps no focus under a touch in a table
-    if (!this.pressedByTouch || !this.host.inTable(e.target)) return;
-    const active = this.host.doc.activeElement;
-    if (active instanceof HTMLElement && active.matches(EDITOR_SELECTOR)) active.blur();
-  };
-
-  // A scroll that is not the user's while the cell is held: the cell comes back
-  private onScroll = (): void => {
-    if (Date.now() < this.heldUntil && this.host.editing()) this.host.revealEditing();
-  };
-
-  // The user scrolls or presses (a touch, a wheel, a press on a scrollbar): the
-  // page is theirs (a press that opens a cell's editor holds it again)
-  private userScrolls = (): void => {
-    this.heldUntil = 0;
+    const table = this.pressedByTouch ? this.host.tableOf(e.target) : undefined;
+    if (!table) return;
+    // Nothing in the page keeps the focus under a touch in the table: SilverBullet's text and its own fields, another
+    // plugin's field in a widget of the page. A cell's field (of this table or another) is the table's to leave as it
+    // goes on; what lies over the page (an overlay of Silverware Core's: a dialog's field, a side panel's; a cell's
+    // popup) and the keeper keeping the keyboard for the next cell's field are left as they are
+    const active = deepActiveElement(this.host.doc);
+    if (!(active instanceof HTMLElement) || active === this.host.doc.body || active === this.keeper) return;
+    if (this.host.tableOf(active) || this.host.over(active)) return;
+    active.blur();
   };
 
   private onViewResize = (): void => {
-    if (this.host.editing()) {
-      this.host.viewResized();
-      this.hold();
-    }
+    if (this.host.editing()) this.host.viewResized();
     this.host.revealEditing();
     // Once the page is laid out in its new size
     this.host.doc.defaultView!.requestAnimationFrame?.(() => this.host.revealEditing());

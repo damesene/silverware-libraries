@@ -26,9 +26,10 @@ import {
   press,
   reloadSpaceLua,
   scrollPage,
+  waitForIndex,
 } from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf, editorLoaded, expectNoPageErrorsYet, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, scrollPage };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, scrollPage, waitForIndex };
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 
@@ -190,16 +191,6 @@ export async function runCommand(page: Page, name: string): Promise<void> {
   await page.evaluate((command) => void (window as unknown as { client: Client }).client.runCommandByName(command), name);
 }
 
-/** Waits until the index has an object of `tag` holding `text` (its page's name, a block's ref): asked of the index itself, not of Space Lua, which loads after the page */
-export async function waitForIndex(page: Page, tag: string, text: string): Promise<void> {
-  type Client = { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } };
-  await expect
-    .poll(async () => {
-      const found = await page.evaluate((one) => (window as unknown as { client: Client }).client.clientSystem.localSyscall("index.queryLuaObjects", [one, {}]), tag);
-      return Array.isArray(found) && found.some((object) => JSON.stringify(object).includes(text));
-    })
-    .toBe(true);
-}
 
 /**
  * A markdown field's text, whoever draws it: the stand-in's `<textarea>`, or Silverware Editor's editor where it is

@@ -2,7 +2,7 @@
 // `defineActions` called by a script of the space under Library/, its types and actions a JS module of its own, as
 // anyone's extension (and our viewers) does. A mistake in a definition told, the others defined; Space Lua loaded again
 // defines them again in place of those of before, not beside them.
-import { expect, notifications, recordNotifications, reloadSpaceLua, test } from "./helpers.ts";
+import { expect, notifications, recordNotifications, reloadSpaceLua, test, waitForIndex } from "./helpers.ts";
 
 const ICON = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'></svg>";
 
@@ -36,25 +36,39 @@ test("a type and an action defined from Space Lua: the file drawn by the type, t
   const at = await library({ "types.js": TYPES, "actions.js": ACTIONS });
   await library({
     "Defines.md": `\`\`\`space-lua\nsilverware.assets.defineTypes(js.importFromSpace("${at}/types.js"))\nsilverware.assets.defineActions(js.importFromSpace("${at}/actions.js"))\n\`\`\`\n`,
+    // (A load of Space Lua ended, after Silverware Assets' end of its definitions at -900: counted on the window)
+    "Loaded.md": "```space-lua\n-- priority: -950\nif js and js.window then\n  js.window.uiLoadsEnded = (js.window.uiLoadsEnded or 0) + 1\nend\n```\n",
   });
   await recordNotifications(page);
   await space.open({ Page: `# Page\n\n![[${space.folder}/note.swadef|||{ view: preview }]]\n` }, "Page", { "note.swadef": "x" });
+  // Space Lua loaded once its pages are in the index (a page written as the space opens may be missed by its first
+  // load): counted loads, the mistake told in each
+  const ended = () => page.evaluate(() => (window as unknown as { uiLoadsEnded?: number }).uiLoadsEnded ?? 0);
+  const told = () => notifications(page).then((all) => all.filter((one) => one.includes(BROKEN)).length);
+  const loadAgain = async () => {
+    const [loads, broken] = [await ended(), await told()];
+    await reloadSpaceLua(page);
+    await expect.poll(ended).toBe(loads + 1);
+    await expect.poll(told).toBeGreaterThan(broken);
+  };
+  await waitForIndex(page, "space-lua", `${at}/Defines@`);
+  await waitForIndex(page, "space-lua", `${at}/Loaded@`);
+  await loadAgain();
   const frame = page.locator("#sb-main [data-swa-type='uitestdefined']");
   await expect(frame.locator(".uitest-defined")).toHaveText("Defined: note.swadef");
-  await expect.poll(() => notifications(page).then((all) => all.filter((one) => one.includes(BROKEN)).length)).toBe(1);
   const shout = page.locator(".swa-popup .swa-menu-item", { hasText: "Shout" });
   await frame.locator(".swa-more").click();
   await expect(shout).toHaveCount(1);
   await shout.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { uiShouted?: number }).uiShouted)).toBe(1);
   await expect(page.locator(".swa-popup")).toHaveCount(0);
-  // Space Lua loaded again: the script defines them again, the same ones; one type drawing the file, one action, the
-  // mistake told again
-  await reloadSpaceLua(page);
-  await expect.poll(() => notifications(page).then((all) => all.filter((one) => one.includes(BROKEN)).length)).toBe(2);
-  await expect(frame.locator(".uitest-defined")).toHaveText("Defined: note.swadef");
+  // Space Lua loaded again: the script defines them again, the same ones, nothing taken off as the load ends (its last
+  // block passed: the menu and the file read after it), the mistake told again. (That the registry is left as it was,
+  // no file drawn anew for it, is core/defined.test.ts': a reload draws a type's preview anew for reasons of its own)
+  await loadAgain();
   await frame.locator(".swa-more").click();
   await expect(shout).toHaveCount(1);
   await shout.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { uiShouted?: number }).uiShouted)).toBe(2);
+  await expect(frame.locator(".uitest-defined")).toHaveText("Defined: note.swadef");
 });

@@ -278,7 +278,8 @@ test("a link's menu stays open as another plugin registers a type (the files dra
   await expect(pdf.locator(".swa-link-marker")).toHaveCount(1);
   await pdf.locator(".swa-link-marker").click();
   await expect(page.locator(".swa-popup")).toBeVisible();
-  // A type registered as a plugin's init page does, through Silverware Assets' API (the module SilverBullet loaded)
+  // A type registered after the files were drawn, through Silverware Assets' API (the module SilverBullet loaded), as a
+  // script's `silverware.assets.defineTypes` registers it
   await page.evaluate(async () => {
     type Api = { types: { register(type: unknown): () => void } };
     const url = "/.fs/Library/damesene/silverware-assets.js";

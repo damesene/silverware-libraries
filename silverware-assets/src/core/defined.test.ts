@@ -44,15 +44,16 @@ describe("Space Lua's definitions of Silverware Assets", () => {
     expect(problems).toEqual([]);
   });
 
-  it("of a name defined twice in one load the last counts, told; taken off, what the first replaced comes back", () => {
+  it("of a name defined twice in one load the last counts, told within one call alone; taken off, what the first replaced comes back", () => {
     const { registry, builtin, defined } = setUp();
     const first = type("pdf");
     const last = type("pdf");
-    defined.types.define(first);
-    expect(defined.types.define(last)).toBe("Silverware Assets: types of file defined again (the last definition counts): pdf");
+    expect(defined.types.define([type("pdf"), first])).toBe("Silverware Assets: types of file defined again (the last definition counts): pdf");
+    // (Another call's, as a user's script over a viewer's type: replaced quietly, the later counting)
+    expect(defined.types.define(last)).toBeUndefined();
     expect(registry.types.get("pdf")).toBe(last);
     // (The same object given again is no second definition)
-    expect(defined.types.define(last)).toBeUndefined();
+    expect(defined.types.define([last, last])).toBeUndefined();
     defined.anew();
     defined.done();
     expect(registry.types.get("pdf")).toBe(builtin);

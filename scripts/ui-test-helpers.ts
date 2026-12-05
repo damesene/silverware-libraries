@@ -318,6 +318,17 @@ export const recordNotifications = (page: Page) =>
 
 export const notifications = (page: Page) => page.evaluate(() => (window as unknown as { __notifications: Element[] }).__notifications.map((one) => one.textContent ?? ""));
 
+/** Waits until the index has an object of `tag` holding `text` (its page's name, a block's ref): asked of the index itself, not of Space Lua, which loads after the page */
+export async function waitForIndex(page: Page, tag: string, text: string): Promise<void> {
+  type Client = { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } };
+  await expect
+    .poll(async () => {
+      const found = await page.evaluate((one) => (window as unknown as { client: Client }).client.clientSystem.localSyscall("index.queryLuaObjects", [one, {}]), tag);
+      return Array.isArray(found) && found.some((object) => JSON.stringify(object).includes(text));
+    })
+    .toBe(true);
+}
+
 /**
  * A library fixture's body (`base.extend({ library: (…) => withLibrary(…) })`): files of the test's own under
  * `Library/<root>/<test's id>/` (a script's page: space-lua runs only under Library/), written before the space is

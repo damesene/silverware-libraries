@@ -21,7 +21,8 @@ let made: readonly AssetType[] | undefined;
 
 /**
  * Its types of file, for `silverware.assets.defineTypes` (the init page, each load of Space Lua): the same each time;
- * SilverBullet's notification and commands the core's host's (`host`), or a test's (`given`)
+ * SilverBullet's notification and commands the core's host's (`host`), or a test's (`given`): those of the first call,
+ * kept for the window with the type (a later call's are not read)
  */
 export function types(given: Given = {}, host: Host | undefined = coreHost()): readonly AssetType[] {
   // (SilverBullet's shortcuts a reader keeps from it, told in its notification: its binding)

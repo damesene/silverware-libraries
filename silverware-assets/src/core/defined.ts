@@ -43,6 +43,9 @@ class Defined<T extends { readonly name: string }> {
   define(definitions: unknown): string | undefined {
     const problems: string[] = [];
     const again: string[] = [];
+    // (The names this call defines: one given twice in it is told; one another call defined is replaced quietly, the
+    // later counting, as a user's script over a viewer's type of a name means to)
+    const given = new Set<string>();
     for (const one of definitionsOf(definitions, problems)) {
       const problem = this.validate(one);
       if (problem) {
@@ -51,13 +54,12 @@ class Defined<T extends { readonly name: string }> {
       }
       const definition = one as T;
       const mine = this.now.get(definition.name);
+      if (given.has(definition.name) && mine?.one !== definition) again.push(definition.name);
+      given.add(definition.name);
       if (mine?.one === definition) continue;
-      // (Defined twice in one load by two definitions: the last counts, told; the first taken off before, so taking off
-      // the last brings back what the first replaced, not the first)
-      if (mine) {
-        again.push(definition.name);
-        mine.off();
-      }
+      // (Defined twice in one load by two definitions: the last counts; the first taken off before, so taking off the
+      // last brings back what the first replaced, not the first)
+      mine?.off();
       const earlier = this.before.get(definition.name);
       if (earlier) {
         this.before.delete(definition.name);

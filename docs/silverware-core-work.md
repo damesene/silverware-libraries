@@ -3588,8 +3588,8 @@ of its own over the whole changes).
   them).
 - The settled index reads again every tag ever asked for at each emptying with changes (Database's `db`, `task`,
   `page`, Tags' `tag`, `table`): at once, in parallel. Each `objects()` asks whether the queue is idle (one Lua call).
-- Silverware Table follows only the whole changes; its setting `expressions.refreshDelay` is kept, an extra wait after
-  them. Proposal for the user: drop it, or its default to 0 (its texts drafted below).
+- Silverware Table follows only the whole changes. Its setting `expressions.refreshDelay` (an extra wait after them)
+  was proposed dropped; **the user decided (2026-12-05): dropped with its code** (done after step 9, below).
 - Tags' poll replaced by `Space.onIndexed` with the 10 s cap kept.
 - The look's sample rendered once a load (Layout's was once a page shown; the sample does not depend on the page).
 - `PageLook.onChanged` plain listeners, not a signal as the plan said: a signal in the core's look.ts would make it a
@@ -3636,10 +3636,10 @@ Tags: a queue not yet idle as `mq:emptyQueue:indexQueue` is told leaves the chan
   13:36); `test:ui` (6 workers) 344 passed, 766 skipped (13:37 to 13:41).
 
 **Drafts for the user (nothing changed in a library page)**
-- Silverware Table, its library page's *Delay before refreshing (ms)* (`refreshDelay`) and its init page's setting
-  description: "An extra wait, after SilverBullet has indexed a page whole, before `${…}` cells reading it are
-  refreshed." Or the setting dropped (a release's **Breaking:** only where a space sets it: a value set is then
-  ignored).
+- Silverware Table's `refreshDelay`: dropped (the user, 2026-12-05; see *After step 9: Table's refresh delay
+  dropped*). Its changelog line at the release: "**Breaking:** the setting *Delay before refreshing (ms)*
+  (`silverware.table.expressions.refreshDelay`) is gone: cells with `${…}` reading the index refresh as soon as the
+  page is indexed. A value set in your configuration is ignored; remove it at will."
 - Changelog lines (every plugin released together at the end): Silverware Core: "The plugins read SilverBullet's
   index only once it has a page whole, and sample the page's look once." Silverware Database: "The peek follows the
   theme when it is switched while the peek is open." Silverware Chart and Layout: "Follow a theme or style change of
@@ -3873,6 +3873,30 @@ of 2026-11-28 on both commits alike (another session; not compared, as item 6 sa
 **Decided with the user (2026-12-05)**: at the end of step 10, both benchmarks (the playground's and SilverBullet's,
 as above) are run on the commit just before step 10 and on step 10's last commit, in one session, giving a whole-step
 comparison (beside the per-conversion ones item 6 names). Written into step 10's scope.
+
+### After step 9: Table's refresh delay dropped (2026-12-05)
+
+- **The user's decision (2026-12-05)**: Silverware Table's `expressions.refreshDelay` dropped with its code. It was
+  a wait for SilverBullet's indexers after `page:index`; since step 9 the table is told once the page's index is
+  whole (the core's settled index), so the wait only delayed the `${…}` cells' new values. Not to be confused with
+  lazy saving's `modules.lazy.delay` (edits kept in memory and written together), which stays.
+- **Done**: the setting gone from the init page's `config.define`, `SETTINGS` (bridge.ts), the settings dialog's
+  General tab and the library page; `Expressions` (host/silverbullet/modules/expressions.ts) refreshes the `${…}`
+  cells as the page is told indexed, one refresh after another (an older one's values never written over a newer
+  one's). The settings dialog's DOM baselines (desktop, phone) lose its group "Cells with Lua expressions", nothing
+  else. A breaking change of settings (`!`): a value a space holds is ignored (the schema's top level takes other
+  keys). The changelog line is drafted in step 9's drafts.
+- **Scenario** (no test covered the refresh before): silverware-table/ui-tests/formulas.spec.ts, a `${…}` cell
+  counting the rows of a hashtag of its own, a row given the hashtag: the cell shows the count one higher. Failed with
+  the refresh taken out (expected 2, received 1).
+- **Review** (a fresh reviewer, the diff alone): the scenario's wait for the index now waits for this test's own page
+  (by its name), not any page with "Pear"; refreshes chained (the timer had merged them); `Controller.pageIndexed`'s
+  comment says what tells it; the runbook's draft resolved.
+- **Runs (CET)**: verify 3671 (20:30 to 20:33); the scenario `--repeat-each 10` on SilverBullet 10 passed (20:33);
+  formulas and the dialogs' baselines on SilverBullet 45 passed (20:36 to 20:38), on the playground 6 passed (the
+  rest SilverBullet only); after the review's fixes: verify 3671 (20:41 to 20:43), the scenario `--repeat-each 10`
+  10 passed (20:43 to 20:44), formulas, sources, choices and the dialogs' baselines on SilverBullet 61 passed
+  (20:44 to 20:48).
 
 ### 10. Preact conversions (10 to 14 weeks)
 

@@ -163,8 +163,10 @@ export class Controller {
     win.addEventListener("mousedown", this.onPress, true);
     win.addEventListener("scroll", this.onScroll, { capture: true, passive: true });
     win.addEventListener("resize", this.onScroll);
-    this.doc.addEventListener("focusin", this.onFocus);
-    this.doc.addEventListener("focusout", this.onBlur);
+    // (In capture: the focus in a widget of the page, a grid's cell, is kept from bubbling past it, Silverware Core's
+    // binding keeping it from SilverBullet: silverware-core/src/host/silverbullet/focuskept.ts)
+    this.doc.addEventListener("focusin", this.onFocus, true);
+    this.doc.addEventListener("focusout", this.onBlur, true);
     this.docking.start();
     // (Something shown over the window, Silverware Core's signal: told as it changes, not as the subscription starts)
     let overWindow = overlays.overWindow.peek();
@@ -202,8 +204,8 @@ export class Controller {
     win.removeEventListener("mousedown", this.onPress, true);
     win.removeEventListener("scroll", this.onScroll, { capture: true });
     win.removeEventListener("resize", this.onScroll);
-    this.doc.removeEventListener("focusin", this.onFocus);
-    this.doc.removeEventListener("focusout", this.onBlur);
+    this.doc.removeEventListener("focusin", this.onFocus, true);
+    this.doc.removeEventListener("focusout", this.onBlur, true);
     this.docking.stop();
     this.stopWatchingWindow?.();
     this.stopWatchingWindow = undefined;

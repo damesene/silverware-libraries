@@ -158,6 +158,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | B | Checkpoint B | reached (2026-12-04): one stack across plugins; stopped for the user (step 7's decisions to confirm, its *For the user at the end*, the phone check of `composing`) |
 | 8 | The registry of the plugins' APIs (F), P3 | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 8's section): the services in the core, every handover gone, P1's aliases gone; two fresh reviews, their findings fixed; `test:ui:sb` 1051 passed (2 flaky: one a race older than step 8, the other not brought out again), `test:ui` 344 passed |
 | 9 | The settled index and the page's look (H, I) | done (2026-12-05, autonomous; its decisions to confirm and drafts in step 9's section): the settled index and the look one per window in the core's host, every plugin reading them, their copies gone; fresh reviews, their findings fixed; `test:ui:sb` 1053 passed (none flaky), `test:ui` 344 passed; the database's conflict test a race older than step 9 |
+| 9+ | The public way to extend Silverware (the user's decisions, 2026-12-05) | done (2026-12-05; its section after step 9, its decisions to confirm and the new notification texts there): `silverware.core.services` gone, `silverware.assets.defineTypes` and `defineActions`, the viewers on them, the gate's exception for `define…`; a fresh review and its re-review, their findings fixed; `test:ui:sb` 1061 passed (none flaky), `test:ui` 344 passed |
 | 10 | Preact conversions | not started |
 | C | Checkpoint C (inside step 10, after the board) | |
 | K | The known bugs fixed: no `test.fail` mark left | not started |
@@ -3336,7 +3337,8 @@ Editor 3). The rest of the plan leans on this step.
 **Units**
 1. Step S's leftovers recorded (fd263f9f): a reload's effect on Table's write listeners and Layout's providers.
 2. The registry (75b2682d): `services` in the core (src/services.ts), `startWith` (shared/services.ts),
-   `silverware.core.services` in the core's API page, the problems told at -1000.
+   `silverware.core.services` in the core's API page (removed on 2026-12-05 by the user's decision: the registry is
+   internal, see *After step 9: the public way to extend Silverware*), the problems told at -1000.
 3. Every plugin onto it, the handovers removed (P3, one `!` commit: the contracts are entangled, no plugin builds with
    half of them): Icons, Editor, Layout, Assets offer; Table offers `TABLE` (`tables`, `onWrite`); Toolbar offers
    `TOOLBAR` (other plugins' actions); Toolbar, Layout, Assets, Chart, Database, Assets PDF, DOCX and XLSX take through
@@ -3349,7 +3351,8 @@ Editor 3). The rest of the plan leans on this step.
 
 **Decisions to confirm (decided by Claude, 2026-12-05)**
 - Our plugins import `services` from the core statically; an extension takes `silverware.core.services` (the same
-  object).
+  object). **Not confirmed**: the user decided otherwise (2026-12-05): the registry is internal between our plugins,
+  `silverware.core.services` removed, an extension goes through each plugin's `define…` functions.
 - The keys and types live in each contract file of shared/ (`ICONS` in shared/icons.ts, …), version `1.0` each.
 - Offers last for the window (a module is evaluated once), takings for one load of Space Lua: cleared by the core's
   API page's first block (`silverBulletLoading`), each plugin taking again as it starts. So a Lua taking must be at
@@ -3394,8 +3397,9 @@ toolbar actions goes to the console, not to the user (a bug of ours, not the use
   no save of the settings' write; to look at with step K or the user. silverware-database/ui-tests/database.spec.ts:19
   (a database whose root page the index has later) passed 10 of 10 run again (10:50 to 10:52): not brought out.
 
-**For the user**: the drafts (changelogs, the API pages' prose, `requires:`) below; the extension authors' guide,
-docs/silverware-core-extensions.md.
+**For the user**: the drafts (changelogs, the API pages' prose, `requires:`) below, rewritten on 2026-12-05 for the
+user's decisions (*After step 9: the public way to extend Silverware*); docs/silverware-core-extensions.md, the public
+`define…` functions and the registry, internal, for our plugins' authors.
 
 ##### Drafts for the user: what breaks and what to do (step 8)
 
@@ -3403,49 +3407,49 @@ Nothing below is in a library page, an API page's prose or a changelog: the text
 plugin released together at the end). Each plugin's number is the user's too; MAJOR where its Space Lua API lost
 something.
 
-**Changelog entries (drafted)**
+**Changelog entries (drafted; rewritten 2026-12-05: the registry is internal, no entry names it)**
 
-- **Silverware Icons**: **Breaking:** `silverware.icons.api` is gone. A script that drew or picked icons with it takes
-  Silverware Icons' API through Silverware Core's services instead (`silverware.core.services.whenOffered({ name =
-  "icons", version = "1.0", title = "Silverware Icons" }, { by = "My script" }, function(icons) … end)`). Update every
-  Silverware plugin together (Library: Update All).
-- **Silverware Editor**: **Breaking:** `silverware.editor.api` is gone; the editors are offered through Silverware Core's
-  services (`editor`). Update every Silverware plugin together.
-- **Silverware Layout**: **Breaking:** `silverware.layout.api` is gone; a widget's plugin registers with Silverware
-  Layout through Silverware Core's services (`layout`). Update every Silverware plugin together.
-- **Silverware Assets**: **Breaking:** `silverware.assets.api` is gone; a type of file or an action is registered through
-  Silverware Core's services (`assets`). Update every Silverware plugin together, Silverware Assets PDF, DOCX and XLSX
-  with it.
+- **Silverware Icons**: **Breaking:** `silverware.icons.api` is gone: it was for the other Silverware plugins, which
+  now share it among themselves. Your own sets of icons stay `silverware.icons.defineSets`. Update every Silverware
+  plugin together (Library: Update All).
+- **Silverware Editor**: **Breaking:** `silverware.editor.api` is gone: the other Silverware plugins share the editors
+  among themselves. Update every Silverware plugin together.
+- **Silverware Layout**: **Breaking:** `silverware.layout.api` is gone: the other Silverware plugins share it among
+  themselves. Update every Silverware plugin together.
+- **Silverware Assets**: **Breaking:** `silverware.assets.api` is gone. Define your own types of file and actions on
+  files with `silverware.assets.defineTypes` and `silverware.assets.defineActions` (see *Your own types and actions*).
+  Update every Silverware plugin together, Silverware Assets PDF, DOCX and XLSX with it.
 - **Silverware Table**: **Breaking:** `silverware.table.defineFunctions` and `silverware.table.defineSource` are gone:
   use `silverware.formulas.defineFunctions` and `silverware.formulas.defineSource`, which take the same definitions.
-  `silverware.table.tables` and `silverware.table.onWrite` stay. Its API is offered to the other plugins through
-  Silverware Core's services (`table`).
-- **Silverware Toolbar**: Other plugins add their buttons through Silverware Core's services (`toolbar`); your own
+  `silverware.table.tables` and `silverware.table.onWrite` stay.
+- **Silverware Toolbar**: The other Silverware plugins add their buttons among themselves; your own
   `silverware.toolbar.defineActions` is as before.
-- **Silverware Chart, Database, Assets PDF, DOCX, XLSX**: Take the other plugins' APIs through Silverware Core's
-  services; update every Silverware plugin together. Assets PDF, DOCX and XLSX now say so where Silverware Assets is not
-  installed, or is of an older version.
-- **Silverware Core**: Services: one registry where the Silverware plugins, and anyone's extensions, offer their APIs
-  and take each other's (`silverware.core.services`, from Space Lua or from JS); a service needed and missing, or of a
-  version that does not fit, is told.
+- **Silverware Chart, Database**: Share the other plugins' APIs through Silverware Core; update every Silverware plugin
+  together.
+- **Silverware Assets PDF, DOCX, XLSX**: Define their type of file through `silverware.assets.defineTypes`, as your own
+  script can; say so where Silverware Assets is not installed. Update every Silverware plugin together.
+- **Silverware Core**: The Silverware plugins share their APIs among themselves through Silverware Core; one a plugin
+  needs that is missing, or of a version that does not fit, is told with what to do.
 
 **The API pages' prose (their first paragraph; the code blocks are changed already)**
 
 - silverware-icons-api.md: "The Space Lua API of [Silverware Icons](silverware-icons.md): `silverware.icons.defineSets`
-  (sets of icons of your own). What the other Silverware plugins draw and pick icons with is offered through Silverware
-  Core's services. It is loaded before your scripts and before the other plugins start, so they can use it. It is
-  installed with the library."
-- silverware-editor-api.md: "[Silverware Editor](silverware-editor.md) offers what the other Silverware plugins make their
-  markdown editors with through Silverware Core's services; it has no Space Lua API of its own. This page loads it before
+  (sets of icons of your own). It is loaded before your scripts and before the other plugins start, so they can use
+  it. It is installed with the library."
+- silverware-editor-api.md: "[Silverware Editor](silverware-editor.md) gives the other Silverware plugins their
+  markdown editors; it has no Space Lua API of its own. This page loads it before
   your scripts and before the other plugins start. It is installed with the library."
-- silverware-layout-api.md: "[Silverware Layout](silverware-layout.md) offers what the other Silverware plugins register
-  their widgets with through Silverware Core's services, so it can lay them out. This page loads it before your scripts
+- silverware-layout-api.md: "[Silverware Layout](silverware-layout.md) lays out the other Silverware plugins' widgets,
+  which they register with it; it has no Space Lua API of its own. This page loads it before your scripts
   and before the other plugins start. It is installed with the library."
-- silverware-assets-api.md: "[Silverware Assets](silverware-assets.md) offers what the other Silverware plugins register
-  types of file and actions with through Silverware Core's services. This page loads it before your scripts and before
-  the other plugins start. It is installed with the library."
-- The core's library page: a section *Extending the Silverware plugins* (docs/silverware-core-extensions.md, its text
-  when the user decides).
+- silverware-assets-api.md (2026-12-05): "The Space Lua API of [Silverware Assets](silverware-assets.md):
+  `silverware.assets.defineTypes` and `silverware.assets.defineActions` (your own types of file and actions on files).
+  It is loaded before your scripts and before the other plugins start, so they can call it. It is installed with the
+  library; see its page for how each is used."
+- The core's library page: no section on the services (internal, the user's decision 2026-12-05). Optionally a
+  line under *Your own functions and sources*: "Each Silverware plugin has functions of its own like these
+  (`silverware.<plugin>.define…`), described in its page: your own column types, views, toolbar actions, icons, types
+  of file and more."
 - silverware-table-api.md's first paragraph: drop "`silverware.table.defineFunctions`, " and "`silverware.table.defineSource`
   (a table of the space formulas read as \@name, from a query; it and `defineFunctions` deprecated,
   `silverware.formulas.defineFunctions` and `defineSource` of [Silverware Core](silverware-core-api.md) in their
@@ -3461,6 +3465,84 @@ something.
 **`requires:` (the user's decision)**: Silverware Assets PDF, DOCX and XLSX need Silverware Assets but `requires:` only
 the core. Adding `../silverware-assets/silverware-assets.md` to their `requires:` would install it with them; without
 it, they now say it is needed.
+
+**`requires:` at the release (the user's decision, 2026-12-05: written with the release, not now)**: each viewer's
+library page (silverware-assets-pdf.md, -docx.md, -xlsx.md) gets the line `- ../silverware-assets/silverware-assets.md`
+under `requires:`, after the core's:
+
+```yaml
+requires:
+- ../silverware-core/silverware-core.md
+- ../silverware-assets/silverware-assets.md
+```
+
+(scripts/coregate.test.ts' "each library page requires the core" reads the core's line alone, by `^…$` with the `m`
+flag: the second line leaves it passing; to check at the release.)
+
+**Silverware Assets' library page: a section drafted (2026-12-05), after *Files of Silverware Database***
+
+> ## Your own types and actions
+>
+> A kind of file Silverware Assets does not know can be drawn your way, and a file's menu can have actions of your own.
+> Both are JavaScript files of your space, given to Silverware Assets by a script:
+>
+> ```lua
+> silverware.assets.defineTypes(js.importFromSpace("Library/me/types.js"))
+> silverware.assets.defineActions(js.importFromSpace("Library/me/actions.js"))
+> ```
+>
+> ```js
+> export default [
+>   {
+>     name: "notes",
+>     label: "Notes",
+>     match: { kind: ["file"], ext: ["notes"] },
+>     icon: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>…</svg>",
+>     views: {
+>       preview: (context) => {
+>         const box = document.createElement("div");
+>         box.textContent = context.asset.path;
+>         return box;
+>       },
+>     },
+>   },
+> ];
+> ```
+>
+> A type has a `name`, what it takes (`match`: `kind` (`file`, `web`), and `ext`, a `mime` or a `test(asset)`), an
+> `icon` (an image's address, or SVG text, which follows the theme's colour) and the views it draws itself (`preview`,
+> `full`: each given the file, the room it has and a `signal` ending what it started, and giving an element, or nothing
+> for Silverware Assets to draw the file as it does); also `label` (its name in the settings) and `document` (drawn in
+> a box of the height the settings give, as a PDF). A type of a built-in one's name replaces it (`image`, `video`,
+> `audio`, `pdf`…).
+>
+> ```js
+> export default [
+>   {
+>     name: "openNotes",
+>     label: "Open in my notes app",
+>     fits: (asset) => asset.kind === "file" && asset.path.endsWith(".notes"),
+>     run: (context) => context.open("notes://" + context.asset.path),
+>   },
+> ];
+> ```
+>
+> An action has a `name`, a `label`, `fits(asset)` (whether it is offered for a file) and `run(context)` (given the
+> file, `open(url)` for a new tab and `render(view, container)` drawing it in a box of yours); `group: "file"` puts it
+> with the file's own actions (copies, a download) instead of the ways of opening it, `gesture: false` keeps it in the
+> menu alone (not offered for a click in the settings). One of a built-in action's name replaces it.
+>
+> Types and actions are defined while SilverBullet loads Space Lua (a script of a priority above -900; the default, 0, is
+> fine); a change of the file shows after reloading the page.
+> A mistake in a definition is shown in a notification, the others are defined. Silverware Assets PDF, DOCX and XLSX
+> are defined the same way.
+
+(To decide with the user: the built-in types' and actions' names listed in full, as the settings' rows show them.)
+
+**The viewers' init pages' prose (their first paragraph; the code blocks are changed already, 2026-12-05)**: "What
+starts [Silverware Assets PDF](silverware-assets-pdf.md) in SilverBullet: the JavaScript loaded, its type of file
+given to Silverware Assets' `silverware.assets.defineTypes`, as your own script would. It is installed with the
+library." (DOCX and XLSX alike.)
 
 ### 9. The settled index and the page's look (1 week)
 
@@ -3607,6 +3689,111 @@ the image's top edge.
   SilverBullet-only ones) (14:16 to 14:17). Deployed to sb-local.
 - Screenshots (`test:ui:sb`, a gradient image; before: the bundles of 5e07bbcc, after: the fixes):
   /home/svc-dev/sw-runs/grip-shots/{before,after}-{desktop,phone}-{grid-tall,grid-preview,outside-preview,outside-full}.png.
+
+### After step 9: the public way to extend Silverware (2026-12-05)
+
+**The user's decisions (2026-12-05)**
+1. Public extension of Silverware from outside goes only through each plugin's `silverware.<plugin>.define…` functions
+   of Space Lua (Table's, Database's, Toolbar's, Icons', Tags', Chart's, the formulas'), documented, checked, under
+   semver. The services registry and the core's JS stay internal between our plugins: undocumented for outsiders, no
+   guarantee, nothing done to block someone reading the code.
+2. `silverware.core.services` removed from the core's Space Lua API.
+3. `silverware.assets.defineTypes` and `silverware.assets.defineActions` added, on the registry's `types.register` and
+   `actions.register`, modelled on the other define functions.
+4. Our viewers (Silverware Assets PDF, DOCX, XLSX) define their types through them, the living example of an outside
+   extension; their `requires:` Silverware Assets written at the release (drafted in step 8's drafts).
+5. `validateOwnApi`: a plugin's pages may call another's `define…` functions, nothing else of its API.
+6. docs/silverware-core-extensions.md rewritten: the registry internal, the public `define…` points listed.
+7. The release drafts updated (step 8's *Drafts for the user*).
+
+**Done**
+- `silverware.core.services` gone from silverware-core-api.md (its comments, services.ts' and api.ts' with it); the
+  core's services.spec and Silverware Icons' `takeIcons` take the registry from the core's module
+  (`js.importFromSpace("Library/damesene/silverware-core.js").services`), as a plugin's JS imports it (819593b7).
+- Silverware Assets (91e9fa64): `silverware.assets.defineTypes` and `defineActions` in its API page (the gate's stubs
+  written for them by scripts/coregate.mjs), `resetDefinitions` as the page loads and `definitionsDone` at -900;
+  `core/defined.ts` (`LuaDefinitions`): definitions given as one, a list, a module's `default` or a Lua table's items,
+  checked by the registry's `validateAssetType` / `validateAssetAction` before they are registered, a mistake returned
+  for the API page's notification; made anew each load: one given again as the same object kept as it is (no file drawn
+  anew), another of its name replacing the one before (taken off first, so what it replaced comes back where it goes),
+  one defined twice in one load told, those not given again taken off as the load ends. `validateOwnApi` lets a page
+  call, hand on or check for another plugin's `define…` functions; one defined or set over another's, or anything else
+  of its API, still refused (scripts/coregate.test.ts). Unit tests: core/defined.test.ts. UI scenario:
+  silverware-assets/ui-tests/define.spec.ts (a script under Library/ defining a type, which draws its file's preview,
+  and an action in its menu, run; a wrong type told; System: Reload: both again, once each, the mistake told again).
+  `withLibrary` (a test's files under Library/) and `recordNotifications` moved into scripts/ui-test-helpers.ts from
+  cross-plugin's and the core's helpers.
+- The viewers (58050a02): their JS gives `types()` (made once a window, the same objects each load), their init pages
+  call `silverware.assets.defineTypes` with it and tell the user, as the core's services did, "<viewer> needs
+  Silverware Assets (not installed, or not started): install it with Library: Install, then reload the page" where
+  it is missing or refused by its gate (`pcall`: its stubs refuse). services.spec: the older-API test now for the
+  database alone (the viewers take no service), and a new test "Silverware Assets not installed: the viewers say so".
+- Docs: docs/silverware-core-extensions.md, docs/silverware-core.md (F, the decisions), docs/silverware-viewers.md,
+  the CLAUDE.md files (core, assets, the viewers'), step 8's drafts (changelogs without the registry, the API pages'
+  prose, Assets' library page section *Your own types and actions*, the viewers' init pages' prose, `requires:`).
+
+**New notification texts (to confirm, the user's)**
+- `Silverware Assets: types of file not defined: <why, each>` (e.g. "the type notes matches no kind of asset"; the
+  registry's own wording of a type's or an action's problem, as before).
+- `Silverware Assets: actions on files not defined: <why, each>`.
+- `Silverware Assets: types of file defined again (the last definition counts): <names>`, and the same for actions on
+  files (two definitions of a name in one call; one of another call, a user's script over a viewer's type, replaces it
+  quietly, the later counting).
+- `nothing was given to define` as the why where the definitions are nil (a module not found).
+- The two lines joined by ". " as Silverware Toolbar's are; the viewers' "needs Silverware Assets" text unchanged.
+
+**Decided by Claude, to confirm**
+- No `!` on the commit removing `silverware.core.services`: it came in step 8, unreleased (the core's 1.0.0 had none),
+  so no space has it.
+- The definitions of the load before are kept until this load gives them again or ends (a block at -900, before the
+  core's problems at -1000), not taken off as the load begins: a type given alike is never taken off, so no file is
+  drawn anew by a reload. A script of a priority under -900 defining a type still defines it; only the taking off of
+  the load before's is done by then.
+- "Defined again" told within one call alone (the review's finding: a user's own `pdf` over Silverware Assets PDF's
+  told as an error at every load); across calls the later counts quietly (by priority, then page name).
+- No version handshake for the viewers (the review's finding: they took `ASSETS` 1.0 with its check before): a
+  `define…` function's definitions stay within the plugin's major, the viewers `requires:` Silverware Assets from their
+  release, said in docs/silverware-core-extensions.md. A viewer meeting an older Silverware Assets without `defineTypes`
+  says "not installed, or not started".
+- The problems are returned and shown by the API page as a plain error notification, as Silverware Toolbar's, not
+  with the calling pages and buttons as Silverware Table's.
+- Definitions taken: one, a list, a module's `default`, a Lua table's items; no function given helpers (Assets has
+  none to give).
+- The gate's exception also lets a page check a define function is there (`silverware.x and silverware.x.defineY`);
+  `silverware.x` alone stays refused, so the viewers cannot tell a missing Silverware Assets from an older one without
+  `defineTypes`: both told "not installed, or not started" (the plugins are released together).
+- The viewers tell a missing or refused Silverware Assets from their init page block, at its load, not at -1000 as the
+  services did; the text the same.
+- The API pages' and the viewers' init pages' first paragraphs left as they were (user-visible prose): drafted.
+- `withLibrary`, `recordNotifications` and `waitForIndex` moved into scripts/ui-test-helpers.ts (a new suite builds on
+  it, not a copy).
+
+**Runs (CET)**
+- define.spec `--repeat-each 10` on `test:ui:sb` (3 workers): 10 passed (14:37 to 14:38); after the review's fixes,
+  10 passed (15:03 to 15:04) and again after the re-review's (15:07 to 15:08). services.spec's three Assets tests
+  `--repeat-each 10`: 30 passed (14:44 to 14:46).
+- verify after each code commit: 3665, 3672, 3671, 3671 unit tests passed.
+- The assets, viewers, cross-plugin and core folders on `test:ui:sb` (3 workers): 169 passed, none failed or flaky
+  (15:10 to 15:19).
+- The whole suites at 3157e913: `test:ui:sb` (3 workers) 1061 passed, 34 skipped, none failed or flaky (15:19 to
+  16:22); `test:ui` (6 workers) 344 passed, 774 skipped (16:22 to 16:26). Deployed to sb-local.
+
+**Found, left for the user**: a System: Reload draws a defined type's preview anew though the registry did not change
+(probed: no change event, Space Lua's definitions kept as the same objects), while an image's frame is kept across a
+reload; older than this change, a cost on reload only. So the UI scenario checks the type and the action after the
+load's end, and "kept, no file drawn anew for it" rests on core/defined.test.ts. A test page under `Library/` written as
+the space opens may be missed by Space Lua's first load (the index not having it yet): define.spec waits for it in the
+index and reloads Space Lua, as the database's helpers do (cross-plugin's formulas spec does not; it has passed so far).
+
+**Reviews**: a fresh reviewer given the diff of the three code commits found no blocking bug (it checked SilverBullet's
+runtime: a JS function called from Lua converts its arguments, not its return value, so `types()`'s objects come back
+the same). Fixed (2d068ee8, 3157e913): "defined again" across calls told as an error (now within one call), the UI test proving
+less than its title (it now waits for its pages in the index and the load's end), a stale test comment, a note on
+`types()` keeping its first host; re-reviewed: the load count waited for exactly (now at least one load), a blank
+line. Left for the user: the viewers' version check (above), the API page's first
+paragraph still naming `silverware.assets.api` (user-visible prose, drafted), the viewers' message for a refused
+Silverware Assets ("install it", kept as before: the behaviour unchanged), a script under priority -900 defining a
+type drawn anew at each load (in the library page draft: define at a priority above -900).
 
 ### 10. Preact conversions (10 to 14 weeks)
 

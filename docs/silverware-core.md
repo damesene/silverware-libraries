@@ -496,14 +496,16 @@ One stack of what is laid over the page and closed again, across plugins:
 
 ### F. Services of the plugins to each other
 
-Built in step 8 (2026-12-05, docs/silverware-core-work.md). The one public way
-one plugin's API reaches another, ours or a third party's extension alike
+Built in step 8 (2026-12-05, docs/silverware-core-work.md). The one way one
+plugin's API reaches another of ours; internal between our plugins (the user's
+decision, 2026-12-05): anyone's extension goes through each plugin's
+`silverware.<plugin>.define…` functions of Space Lua instead
 (docs/silverware-core-extensions.md).
 
 - **A registry, `services`** (src/services.ts): `offer(key, api)` and
   `whenOffered(key, { by, required }, taken)`. A key is `{ name, version
-  "major.minor", title }`; an offered API is a typed public contract under
-  semver, its key and types in shared/ (`ICONS`, `EDITOR`, `LAYOUT`, `ASSETS`,
+  "major.minor", title }`; an offered API is a typed contract between our
+  plugins, versioned, its key and types in shared/ (`ICONS`, `EDITOR`, `LAYOUT`, `ASSETS`,
   `TABLE`, `TOOLBAR`). A taker is given the API at once where it is offered,
   and again where it is offered anew (a Space Lua reload's offer replaces the
   first), only where the versions fit (the same major, the offer's minor at
@@ -519,9 +521,9 @@ one plugin's API reaches another, ours or a third party's extension alike
   fit (either way), is told to the user once a load, after the last page of
   Space Lua (the core's block at -1000): who needs what, and what to do. An
   optional one missing is no problem (the stand-ins: `iconsOf`, `editorsOf`).
-- **From Space Lua and JS alike**: `silverware.core.services` is the same
-  object an extension's JS is handed; a Lua function given as a taker is
-  called with the API (a JS object, its methods callable from Lua).
+- **From JS alone**: our plugins import `services`; `silverware.core.services`,
+  its Space Lua handle of step 8, was removed on 2026-12-05 (the registry is no
+  public API).
 
 ### G. Formulas' registries
 
@@ -740,9 +742,15 @@ Weighed for what they bring; each changes only with the step that needs it.
   the focus at nothing, which keeps the field while the palette's hold lasts (ended by the next focus, or a second
   or so after the palette is seen gone). A press on SilverBullet's top bar's Run command button leaves a grid's cell as any press
   beside it (Layout's rule, kept); the palette from a cell is reached by the keyboard (the toolbar's command of it).
-- 2026-12-05 (step 8, decided by Claude, to confirm): the services registry (F) is the one public way between plugins and
-  for extensions; offers last for the window, takings for one load of Space Lua; a required service missing or of a
+- 2026-12-05 (step 8, decided by Claude; changed by the user's decision the same day, below): the services registry (F)
+  is the one way between plugins; offers last for the window, takings for one load of Space Lua; a required service missing or of a
   version that does not fit is told once a load at -1000. Our plugins import `services` from the core statically, an
   extension takes `silverware.core.services`. The keys are in the contracts in shared/. Silverware Toolbar's actions
   of other plugins are a service of their own (`TOOLBAR`), kept by who defined them. No plugin's Lua reads another's
   Space Lua API (check-build, `validateOwnApi`).
+- 2026-12-05 (the user's decisions): public extension from outside goes only through each plugin's
+  `silverware.<plugin>.define…` functions of Space Lua (documented, checked, under semver); the registry and the
+  core's JS stay internal between our plugins, undocumented for outsiders, nothing done to block a reader of the code.
+  `silverware.core.services` removed; Silverware Assets got `silverware.assets.defineTypes` and `defineActions`, and
+  its viewers define their types through them as an outside extension would; `validateOwnApi` lets a plugin's pages
+  call another's `define…` functions, nothing else of its API (docs/silverware-core-extensions.md).

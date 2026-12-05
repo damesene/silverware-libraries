@@ -169,6 +169,36 @@ export async function previewMoresAtCorner(page: Page, space: Space, touch: bool
   await expect.poll(() => moreInset(edited)).toEqual([4, 4]);
 }
 
+/**
+ * An image of a size (`240x300`) in a grid's first cell, the cell edited and the image settled at that size: its frame
+ * (drawn full), for Silverware Layout's handle placed by it
+ */
+export async function imageInCellEdited(page: Page, space: Space, size: string, touch: boolean): Promise<Locator> {
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|A|${size}]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main .swl-grid-editor");
+  await editorLoaded(page);
+  const text = page.locator("#sb-main .swl-grid-cell").first().getByText("Text");
+  await (touch ? text.tap() : text.click());
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator(".swe-embed [data-swa-type='image']");
+  const [width, height] = size.split("x").map(Number);
+  await expect.poll(async () => {
+    const box = await image.boundingBox();
+    return box && [Math.round(box.width), Math.round(box.height)];
+  }).toEqual([width, height]);
+  return image;
+}
+
+/**
+ * Silverware Layout's handle against a widget: how far its top is from where it stands `offset` under the widget's
+ * top (0: there, as the handle rounds it), and its height
+ */
+export async function handleAgainst(page: Page, widget: Locator, offset: number): Promise<[number, number] | undefined> {
+  const [box, handle] = await Promise.all([widget.boundingBox(), page.locator(".swl-handle").boundingBox()]);
+  return box && handle ? [handle.y - Math.round(box.y + offset), handle.height] : undefined;
+}
+
 /** The insert dialog (a paste, a drop, File: Upload) and its rows, a file each */
 export const insertDialog = (page: Page) => page.locator(".swa-dialog.swa-insert-window");
 export const insertRows = (page: Page) => insertDialog(page).locator(".swa-insert-row");

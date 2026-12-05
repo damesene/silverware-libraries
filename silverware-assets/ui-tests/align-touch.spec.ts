@@ -1,6 +1,6 @@
 // A file aligned on a phone (the "touch" project, against SilverBullet): the pane too narrow for Silverware Layout to
 // lay widths out, the bar beside a file is for its menu alone.
-import { editorLoaded, expect, gridsDrawn, previewMoresAtCorner, PIXEL_PNG, test } from "./helpers.ts";
+import { editorLoaded, expect, gridsDrawn, handleAgainst, imageInCellEdited, previewMoresAtCorner, PIXEL_PNG, test } from "./helpers.ts";
 
 test("on a phone a tap on a file shows its bar for its menu alone: aligned right from it, no width to drag or take off", async ({ page, space }) => {
   await space.open({ Page: `# Page\n\nText above.\n\n![[${space.folder}/a.png|Photo|120]]\n\nText under.\n` }, "Page", { "a.png": PIXEL_PNG });
@@ -89,4 +89,20 @@ test("on a phone an image's … in a grid's cell edited opens the file's menu at
 test("on a phone a preview's menu button at its picture's top right below its label, in the page, in a grid's cell and in the cell edited, as a full file's", async ({ page, space }) => {
   // (Its label's line is the text's size, the "…" a control's own 14px: the "…" stood over the picture's top edge)
   await previewMoresAtCorner(page, space, true);
+});
+
+test("on a phone an image in a grid's cell edited, tall enough: its bar for the menu centred on it beside its \"…\", as on any widget", async ({ page, space }) => {
+  const image = await imageInCellEdited(page, space, "240x300", true);
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  await expect(page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar")).toBeVisible();
+  // (300 tall: the 120 px bar from 90 px under its top, clear of the "…" and a finger's room under it, to 34 px)
+  await expect.poll(() => handleAgainst(page, image, 90)).toEqual([0, 120]);
+});
+
+test("on a phone an image in a grid's cell edited, its centred bar meeting its \"…\": moved down the least it must be, a finger's room under it", async ({ page, space }) => {
+  const image = await imageInCellEdited(page, space, "240x160", true);
+  await image.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  await expect(page.locator(".swl-handle.swl-handle-menu-only .swl-handle-bar")).toBeVisible();
+  // (160 tall: centred from 20 px, within the "…"'s 26 px and a finger's 6 and 2 under it; moved to 34 px, its height kept)
+  await expect.poll(() => handleAgainst(page, image, 34)).toEqual([0, 120]);
 });

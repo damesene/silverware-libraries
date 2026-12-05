@@ -37,3 +37,17 @@ export function longestFree(from: number, to: number, taken: readonly { readonly
   if (at < to && (!best || to - at > best.to - best.from)) best = { from: at, to };
   return best && best.to - best.from >= least ? best : { from, to };
 }
+
+/**
+ * Where a bar `height` tall goes in a span (`from` to `to`) over which the spans `taken` lie: centred on the span where
+ * it meets none of them there; else moved the least it must be within the longest part they leave (`longestFree`, at
+ * least `least` long), no taller than that part; centred as if nothing were taken where no such part is left
+ */
+export function placedClear(from: number, to: number, height: number, taken: readonly { readonly from: number; readonly to: number }[], least = 0): { readonly at: number; readonly height: number } {
+  const centred = from + (to - from - height) / 2;
+  if (!taken.some((span) => span.from < centred + height && span.to > centred)) return { at: centred, height };
+  const free = longestFree(from, to, taken, least);
+  if (free.from === from && free.to === to) return { at: centred, height };
+  const fits = Math.min(height, free.to - free.from);
+  return { at: Math.min(Math.max(centred, free.from), free.to - fits), height: fits };
+}

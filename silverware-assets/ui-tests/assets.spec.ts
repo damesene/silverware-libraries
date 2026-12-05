@@ -3,7 +3,7 @@
 // view into the embed it is on (the same file in a grid and outside it apart), a file SilverBullet cannot draw as a card,
 // a width dragged (in the page, and within a grid's cell), a PDF and a zip in a cell, a link's icon, the settings'
 // card fields and a click shown in the side panel.
-import { ASSETS_SETTINGS, editorLoaded, expect, gridsDrawn, MOVED_PREVIEWS, LAYOUT_SETTINGS, previewMoresAtCorner, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { ASSETS_SETTINGS, editorLoaded, expect, gridsDrawn, handleAgainst, imageInCellEdited, MOVED_PREVIEWS, LAYOUT_SETTINGS, previewMoresAtCorner, PIXEL_PNG, runCommand, test } from "./helpers.ts";
 
 const cell = (text: string) => `<cell>\n\n${text}\n\n</cell>`;
 // What shows a PDF in its frame, whoever draws it: the browser's viewer (Silverware Assets' own type), or Silverware
@@ -1164,4 +1164,20 @@ test("a file's menu opened from the page's text with a mouse: an entry chosen gi
 test("a preview's menu button at its picture's top right below its label, in the page, in a grid's cell and in the cell edited, as a full file's", async ({ page, space }) => {
   // (Its label's line is the text's size, the "…" a control's own 14px: the "…" stood over the picture's top edge)
   await previewMoresAtCorner(page, space, false);
+});
+
+test("an image in a grid's cell edited, tall enough: Silverware Layout's handle centred on it beside its \"…\", as on any widget", async ({ page, space }) => {
+  const image = await imageInCellEdited(page, space, "240x300", false);
+  await image.hover();
+  await expect(page.locator(".swl-handle")).toBeVisible();
+  // (300 tall: the 120 px bar from 90 px under its top, clear of the "…" at its top 4 to 26 px)
+  await expect.poll(() => handleAgainst(page, image, 90)).toEqual([0, 120]);
+});
+
+test("an image in a grid's cell edited, its centred handle meeting its \"…\": moved down the least it must be, 2 px under it", async ({ page, space }) => {
+  const image = await imageInCellEdited(page, space, "240x160", false);
+  await image.hover();
+  await expect(page.locator(".swl-handle")).toBeVisible();
+  // (160 tall: centred from 20 px, over the "…" to 26 px; moved to 28 px, its height kept)
+  await expect.poll(() => handleAgainst(page, image, 28)).toEqual([0, 120]);
 });

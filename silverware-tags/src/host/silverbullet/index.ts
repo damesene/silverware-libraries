@@ -35,6 +35,8 @@ export function bridgeOf(given: Host): Bridge {
     flash: (message, type, options) => ui.notify(message, { ...(type ? { type } : {}), ...((options ?? {}) as object) }),
     // Written pages indexed before the tags are read again
     awaitIndex: () => given.whenIndexed(),
+    // (A change told once the index is whole: told early, it may still be half done)
+    onIndexed: (listener) => index.onChanged((change) => !change.early && listener()),
     getConfig: (path, fallback) => settings.get(path, fallback),
     confirm: async (message) => Boolean(await ui.ask!(message)),
     // The settings dialog: saved as SilverBullet's Configuration Manager saves (the configuration page, loaded again)

@@ -24,11 +24,11 @@ export class Expressions implements AdapterFeature {
     clearTimeout(this.timer);
   }
 
-  /** SilverBullet's `page:index` event for a page */
+  /** A page indexed, told once the index is whole (the core's host) */
   async pageIndexed(name: string): Promise<void> {
     if (this.stopped || !this.host.platform.renderer.evaluate) return;
     if (name !== (await this.host.documentNameNow())) return;
-    // The time the indexers get to write the index
+    // (The setting's wait still kept after it: the index is whole when told, the wait a margin the user may set to 0)
     const delay = await this.host.setting("expressionsDelay");
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.refresh(), delay);

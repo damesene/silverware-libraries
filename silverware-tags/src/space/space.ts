@@ -25,6 +25,8 @@ export interface Space {
   navigate(page: string): Promise<void>;
   /** Waits until the index has caught up with what was written */
   settled(): Promise<void>;
+  /** `listener` told as the index has taken a page in anew, whole (its tags read again then); the function given back stops it */
+  onIndexed(listener: () => void): () => void;
   /** The host's own pages (in SilverBullet its library pages): one told by its name, and where they are as the user is told; none where the space has none */
   readonly hostPages?: HostPages;
 }

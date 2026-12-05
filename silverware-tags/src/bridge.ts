@@ -20,6 +20,8 @@ export type Bridge = {
   readonly flash: (message: string, type?: "info" | "error", options?: unknown) => unknown;
   // Optional: waits until the index has caught up (mq.awaitEmptyQueue("indexQueue"))
   readonly awaitIndex?: () => unknown;
+  // Optional: `listener` told as the index has taken a page in anew, whole (the core's host); the function given back stops it
+  readonly onIndexed?: (listener: () => void) => () => void;
   // Optional: without it, settings keep their defaults
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Optional, for the settings dialog: asks before closing it with changes (else the browser's confirm)

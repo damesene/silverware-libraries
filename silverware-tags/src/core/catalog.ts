@@ -47,16 +47,16 @@ export async function readCatalog(space: Space, options: CatalogOptions = {}): P
 }
 
 // How long a change waits for the index to have its pages as written, before the tags are read as they are
-const INDEX_WAIT_MS = 10_000;
-export const INDEX_POLL_MS = 300;
+export const INDEX_WAIT_MS = 10_000;
 
 /**
  * Waits until the index has the pages written as they are now (a space's
  * index catches up on its own, after the writes: SilverBullet's indexes each
  * page written a moment later): for each page, the tags the change took off
- * it gone from its records, those it gave it there. At most INDEX_WAIT_MS
- * (a tag the index reads otherwise than the scanner does would wait for
- * nothing: only the tags the change made a difference to are looked at)
+ * it gone from its records, those it gave it there, read again each time the
+ * space tells a page taken in (`onIndexed`). At most INDEX_WAIT_MS (a tag the
+ * index reads otherwise than the scanner does would wait for nothing: only
+ * the tags the change made a difference to are looked at)
  */
 export async function indexCaughtUp(space: Space, written: readonly { readonly page: string; readonly renamedTo?: string; tagChanges(): { readonly gone: readonly string[]; readonly added: readonly string[] } }[]): Promise<void> {
   const expected = written.flatMap((one) => {
@@ -64,21 +64,42 @@ export async function indexCaughtUp(space: Space, written: readonly { readonly p
     return gone.length || added.length ? [{ page: one.renamedTo ?? one.page, gone, added }] : [];
   });
   if (!expected.length) return;
-  const until = performance.now() + INDEX_WAIT_MS;
-  while (performance.now() < until) {
-    const byPage = new Map<string, Set<string>>();
-    for (const record of await space.tagRecords()) {
-      let set = byPage.get(record.page);
-      if (!set) byPage.set(record.page, (set = new Set()));
-      set.add(record.name);
+  // (Told before each read is done: a page taken in while the records are read reads them again at once)
+  let told = false;
+  let wake: (() => void) | undefined;
+  const stop = space.onIndexed(() => {
+    told = true;
+    wake?.();
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const until = new Promise<void>((resolve) => (timer = setTimeout(resolve, INDEX_WAIT_MS)));
+  let late = false;
+  void until.then(() => (late = true));
+  try {
+    while (!late) {
+      told = false;
+      if (await caughtUp(space, expected)) return;
+      if (!told) await Promise.race([until, new Promise<void>((resolve) => (wake = resolve))]);
+      wake = undefined;
     }
-    const caught = expected.every(({ page, gone, added }) => {
-      const has = byPage.get(page) ?? new Set<string>();
-      return gone.every((name) => !has.has(name)) && added.every((name) => has.has(name));
-    });
-    if (caught) return;
-    await new Promise((resolve) => setTimeout(resolve, INDEX_POLL_MS));
+  } finally {
+    stop();
+    clearTimeout(timer);
   }
+}
+
+/** Whether the index has each page with the tags expected gone and added */
+async function caughtUp(space: Space, expected: readonly { readonly page: string; readonly gone: readonly string[]; readonly added: readonly string[] }[]): Promise<boolean> {
+  const byPage = new Map<string, Set<string>>();
+  for (const record of await space.tagRecords()) {
+    let set = byPage.get(record.page);
+    if (!set) byPage.set(record.page, (set = new Set()));
+    set.add(record.name);
+  }
+  return expected.every(({ page, gone, added }) => {
+    const has = byPage.get(page) ?? new Set<string>();
+    return gone.every((name) => !has.has(name)) && added.every((name) => has.has(name));
+  });
 }
 
 /** How many pages use each tag */

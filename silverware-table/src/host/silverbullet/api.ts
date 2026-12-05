@@ -53,7 +53,7 @@ functionsHeld[FUNCTIONS_KEY] = onFunctionsDefined(() => definitionsChanged());
 // SilverBullet's events, from the core's host: subscribed once per window (a module evaluated again stops those of before)
 const EVENTS_KEY = "__silverwareTableEvents";
 
-/** A page indexed (the core's host: SilverBullet's `page:index`) */
+/** A page indexed, the index whole (the core's host: told once no page is half indexed) */
 function pageIndexed(name: string): void {
   const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
   void controller?.pageIndexed(name);
@@ -423,7 +423,7 @@ export function start(own: OwnBridge, given: Host | undefined = coreHost()): voi
   if (!given) throw new Error("Silverware Table: Silverware Core gave no host (its API page did not run)");
   const held = globalThis as unknown as Record<string, (() => void) | undefined>;
   held[EVENTS_KEY]?.();
-  const stops = [given.platform.editor.onOpened!(() => pageLoaded()), given.platform.index.onChanged((change) => !change.deleted && pageIndexed(change.document))];
+  const stops = [given.platform.editor.onOpened!(() => pageLoaded()), given.platform.index.onChanged((change) => !change.deleted && !change.early && pageIndexed(change.document))];
   held[EVENTS_KEY] = () => stops.forEach((stop) => stop());
   // Silverware Layout's API taken from the core's services, where it is offered (started again where it is offered later)
   startWith(services, "Silverware Table", { layout: LAYOUT }, ({ layout }) =>

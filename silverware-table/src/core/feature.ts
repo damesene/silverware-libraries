@@ -1205,7 +1205,7 @@ export interface Feature {
   pageFormulasWritten?(before: TableModel, after: TableModel, edit: WriteEdit): readonly PageFormula[];
   /** Other pages read for formulas (the pageLinks module) */
   otherPages?(): OtherPages;
-  /** SilverBullet indexed a page (it changed) */
+  /** The platform indexed a page (it changed), told once its index is whole */
   pageIndexed?(name: string): Promise<void> | void;
   /** What deleting a column of the table also removes, asked first: "the names of 2 rows pear and fig: …" */
   columnDeleteWarning?(info: TableInfo, column: number): string | undefined;

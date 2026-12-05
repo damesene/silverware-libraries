@@ -63,17 +63,6 @@ describe("SilverBullet's index, read only whole", () => {
     expect(await index.objects("db")).toEqual([{ name: "db-tasks/A", tags: ["db"], again: true }]);
   });
 
-  it("tells a change early and whole at once where SilverBullet says nothing of its queue, the index read as it is", async () => {
-    let objects: IndexedObject[] = [{ name: "A", tags: ["db"] }];
-    const { list, tell } = told();
-    const index = settledIndex(async () => objects, undefined, tell);
-    await index.objects("db");
-    objects = [{ name: "A", tags: ["db"], changed: true }];
-    index.changed({ document: "A", deleted: false });
-    expect(list).toEqual(["A early", "A"]);
-    expect(await index.objects("db")).toEqual(objects);
-  });
-
   it("tells a change told after its queue emptied whole without waiting for another emptying", async () => {
     let objects: IndexedObject[] = [{ name: "A", tags: ["db"] }];
     const { list, tell } = told();

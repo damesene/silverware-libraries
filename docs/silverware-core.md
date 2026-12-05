@@ -559,6 +559,10 @@ one plugin's API reaches another, ours or a third party's extension alike
 - **The settled index** (Silverware Database's host/silverbullet/settledindex.ts:
   the last reading kept while SilverBullet's index queue is busy, changes told
   early and whole): moved into the core, read by Silverware Tags and Table too.
+  Done (step 9, 2026-12-05): the core's host's `platform.index` is it
+  (silverware-core/src/host/silverbullet/settledindex.ts); the host's
+  `indexIdle` and `onIndexSettled` went with Database's copy; Tags' wait for its
+  writes follows its whole changes, not a poll; Table follows the whole changes.
 
 ### I. The page's look
 

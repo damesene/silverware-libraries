@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type SilverBulletApi, silverBulletHost } from "../../../../silverware-core/src/host/silverbullet/silverbullet.ts";
 import { MODULE_NAMES } from "../../bridge.ts";
 import { SettingsDialog, type SettingsStore } from "../../settings.ts";
@@ -32,6 +32,28 @@ describe("Silverware Tags' bridge, of the core's host", () => {
       { name: "d", page: "T", parent: "table" },
     ]);
     expect(tagRecordsIn([], [{ tags: "c", page: "T" }])).toEqual([]);
+  });
+
+  it("reads the tags whole while a page is being indexed, and tells a page taken in once the index is whole", async () => {
+    const made = silverBulletHost();
+    let tags: unknown[] = [{ tag: "tag", name: "a", page: "P", parent: "paragraph" }];
+    let idle = true;
+    made.handed({ queryTag: async (tag: string) => (tag === "tag" ? tags : []), indexIdle: async () => idle } as unknown as SilverBulletApi);
+    const space = silverBulletSpace(bridgeOf(made.host));
+    let indexed = 0;
+    space.onIndexed(() => indexed++);
+    expect((await space.tagRecords()).map((one) => one.name)).toEqual(["a"]);
+    // P being indexed anew, its objects cleared meanwhile: the reading before answers, nothing told yet
+    idle = false;
+    tags = [];
+    made.told("page:index", "P");
+    expect((await space.tagRecords()).map((one) => one.name)).toEqual(["a"]);
+    expect(indexed).toBe(0);
+    tags = [{ tag: "tag", name: "b", page: "P", parent: "paragraph" }];
+    idle = true;
+    made.told("mq:emptyQueue:indexQueue");
+    await vi.waitFor(() => expect(indexed).toBe(1));
+    expect((await space.tagRecords()).map((one) => one.name)).toEqual(["b"]);
   });
 });
 

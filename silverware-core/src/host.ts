@@ -17,7 +17,11 @@ export type RenderOptions = { readonly expand?: boolean; readonly positions?: bo
 
 /** What the host offers every plugin, one per window; each member calls the host's API as the last load handed it over */
 export type Host = {
-  /** The document open, the space, the index (its changes told early: `onIndexSettled` says when it is whole), the user, the settings (the host's settings manager's) */
+  /**
+   * The document open, the space, the index (read only whole: while documents are being indexed, the last reading made
+   * with none; each change told early, `early`, and again once the index is whole), the user, the settings (the host's
+   * settings manager's)
+   */
   readonly platform: Platform;
   /** Settings saved into a block of the plugin's own (`marker`, its first line), apart from the host's settings manager's */
   settingsIn(marker: string): Settings;
@@ -60,12 +64,8 @@ export type Host = {
   uiOption(name: string): Promise<unknown>;
   /** Told as the open document is edited, its text not read (`Platform.editor.onEdited` reads it); the function given back stops it */
   onModified(listener: () => void): () => void;
-  /** Whether the index has no document queued nor half indexed: whole, as a query reads it */
-  indexIdle(): Promise<boolean>;
   /** Done once the index has no document queued nor half indexed (now, or when it is so) */
   whenIndexed(): Promise<void>;
-  /** Told as the index has no document queued nor half indexed any more; the function given back stops it */
-  onIndexSettled(listener: () => void): () => void;
   /** Told as the host is ready, its first load done; the function given back stops it */
   onReady(listener: () => void): () => void;
 };

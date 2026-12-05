@@ -91,6 +91,8 @@ export function memorySpace(pages: Readonly<Record<string, string>>, options: { 
       options.navigated?.(page);
     },
     settled: async () => undefined,
+    // (Its index is its pages: never behind them, nothing to tell)
+    onIndexed: () => () => {},
   };
   return space;
 }

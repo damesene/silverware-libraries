@@ -1,6 +1,5 @@
 // The database's platform: the core's host (SilverBullet's API handed over once, by the core's API page) with what is
-// the database's own: the other plugins' APIs taken from the core's services, the index read only whole (settledindex.ts),
-// SilverBullet's page objects' keys, dates and tasks (pages.ts), its settings' own block. Everything else asks the
+// the database's own: the other plugins' APIs taken from the core's services, SilverBullet's page objects' keys, dates and tasks (pages.ts), its settings' own block. Everything else asks the
 // platform (shared/platform.ts).
 import { type Icons, iconsOf } from "../../../../shared/icons.ts";
 import { type EditorLook, type Editors, editorsOf } from "../../../../shared/editor.ts";
@@ -9,10 +8,9 @@ import type { Assets } from "../../../../shared/assets.ts";
 import { sampleLook } from "../../../../shared/editorlook.ts";
 import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
 import { CONTENT_SCALE } from "../../../../shared/contentscale.ts";
-import type { IndexChange, Platform } from "../../../../shared/platform.ts";
+import type { Platform } from "../../../../shared/platform.ts";
 import type { Host } from "silverware-core";
 import { PAGE_KEYS, pageDates, referablePages, tasksOfPages } from "./pages.ts";
-import { settledIndex } from "./settledindex.ts";
 
 /** The other plugins' APIs where they are installed: taken from the core's services (`start`), a test's own (`init`) */
 export type Bridge = {
@@ -31,18 +29,10 @@ export type Bridge = {
 // plugs/configuration-manager, 2026-11-07)
 export const OWN_MARKER = "-- managed-by: silverware-database";
 
-/** The platform over the core's host, `bridge` read as it is used (the last load's); its index told whole once settled */
+/** The platform over the core's host (its index read only whole: the core's), `bridge` read as it is used (the last load's) */
 export function databasePlatform(host: Host, bridge: () => Bridge): Platform {
-  const listeners = new Set<(change: IndexChange) => void>();
   const base = host.platform;
-  // The index read only whole: settledindex.ts
-  const index = settledIndex(
-    async (tag) => base.index.objects(tag),
-    () => host.indexIdle(),
-    (change) => listeners.forEach((listener) => listener(change)),
-  );
-  base.index.onChanged((change) => index.changed({ document: change.document, deleted: change.deleted }));
-  host.onIndexSettled(() => void index.settled());
+  const index = base.index;
   return {
     editor: base.editor,
     space: base.space,
@@ -52,10 +42,7 @@ export function databasePlatform(host: Host, bridge: () => Bridge): Platform {
       documentDates: pageDates,
       tasks: async (pages) => tasksOfPages(await index.objects("task"), pages),
       referableDocuments: async () => referablePages(await index.objects("page"), host.ownDocuments.is),
-      onChanged: (listener) => {
-        listeners.add(listener);
-        return () => void listeners.delete(listener);
-      },
+      onChanged: (listener) => index.onChanged(listener),
     },
     ui: {
       ...base.ui,

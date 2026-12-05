@@ -61,14 +61,13 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect((await host.platform.space.rename!("Gone", "Fourth")).problem).toMatch(/was not renamed/);
   });
 
-  it("tells a page opened, the index's changes early and settled, the text edited where someone listens, ready", async () => {
+  it("tells a page opened, the index's changes early and whole, the text edited where someone listens, ready", async () => {
     const { host, handed, told } = silverBulletHost();
     handed(apiOf({ Page: "now" }).api);
     const heard: string[] = [];
     host.platform.editor.onOpened!((name) => heard.push(`opened ${name}`));
     const stop = host.platform.editor.onEdited!((text) => heard.push(`edited ${text}`));
     host.platform.index.onChanged((change) => heard.push(`changed ${change.document} ${change.deleted} ${change.early}`));
-    host.onIndexSettled(() => heard.push("settled"));
     host.onReady(() => heard.push("ready"));
     host.onModified(() => heard.push("modified"));
     told("editor:pageLoaded", "Page");
@@ -78,13 +77,37 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     told("page:index");
     told("mq:emptyQueue:indexQueue");
     told("system:ready");
-    // (A page's change told without its page tells nothing)
-    await vi.waitFor(() => expect(heard).toHaveLength(7));
-    expect(heard.sort()).toEqual(["changed A false true", "changed B true true", "edited now", "modified", "opened Page", "ready", "settled"]);
+    // (A page's change told without its page tells nothing; a page indexed told again whole, the queue empty, one deleted
+    // whole at once)
+    await vi.waitFor(() => expect(heard).toHaveLength(8));
+    expect(heard.sort()).toEqual(["changed A false true", "changed A false undefined", "changed B true true", "changed B true undefined", "edited now", "modified", "opened Page", "ready"]);
     stop();
     told("editor:pageModified");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(heard.filter((one) => one.startsWith("edited"))).toHaveLength(1);
+  });
+
+  it("reads the index only whole, for every plugin: while a page is being indexed the last reading made with none", async () => {
+    const { host, handed, told } = silverBulletHost();
+    const pages: Record<string, string> = { Page: "text", Other: "more" };
+    let idle = true;
+    handed({ ...apiOf(pages).api, indexIdle: async () => idle });
+    expect((await host.platform.index.objects("page")).map((one) => one.name)).toEqual(["Page", "Other"]);
+    // Other being indexed anew: SilverBullet has cleared its objects meanwhile
+    idle = false;
+    delete pages.Other;
+    told("page:index", "Other");
+    expect((await host.platform.index.objects("page")).map((one) => one.name)).toEqual(["Page", "Other"]);
+    // Whole again: read anew, then told whole
+    pages.Other = "more";
+    pages.Third = "new";
+    const whole: string[] = [];
+    host.platform.index.onChanged((change) => !change.early && whole.push(change.document));
+    idle = true;
+    told("mq:emptyQueue:indexQueue");
+    await vi.waitFor(() => expect(whole).toEqual(["Other"]));
+    idle = false;
+    expect((await host.platform.index.objects("page")).map((one) => one.name)).toEqual(["Page", "Other", "Third"]);
   });
 
   it("notifies, asks and picks as SilverBullet does, a pick's hint under its field", async () => {
@@ -161,7 +184,6 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     expect(await host.files.list()).toEqual([]);
     expect(await host.commands()).toEqual([]);
     expect(await host.renderMarkdown("**a**")).toBeUndefined();
-    expect(await host.indexIdle()).toBe(true);
     expect(await host.uiOption("markdownSyntaxRendering")).toBeUndefined();
     await expect(host.runCommand("x")).rejects.toThrow();
     // (No wait for the index handed over: refused, not taken for an index caught up)
@@ -173,7 +195,6 @@ describe("SilverBullet's API handed over once, one host of it", () => {
       listDocuments: async () => [{ name: "a.png" }],
       listCommands: async () => ({ x: 1 }),
       renderMarkdown: async (_text, expand, positions) => (expand || positions ? `<b expand="${expand}" positions="${positions}">a</b>` : "<b>a</b>"),
-      indexIdle: async () => false,
       invokeCommand: async (name) => void ran.push(name),
       awaitIndex: async () => void ran.push("indexed"),
       getUiOption: async (name) => (name === "markdownSyntaxRendering" ? true : undefined),
@@ -190,7 +211,6 @@ describe("SilverBullet's API handed over once, one host of it", () => {
     // (Its options handed over as booleans, each false where not given)
     expect(await host.renderMarkdown("**a**", { expand: true })).toBe('<b expand="true" positions="false">a</b>');
     expect(await host.renderMarkdown("**a**", { expand: true, positions: true })).toBe('<b expand="true" positions="true">a</b>');
-    expect(await host.indexIdle()).toBe(false);
   });
 });
 

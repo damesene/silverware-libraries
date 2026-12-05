@@ -8,6 +8,7 @@ import type { Choice, IndexChange, IndexedObject, Platform, Settings } from "../
 import { positionOf } from "./position.ts";
 import { keepFocusFromHost } from "./focuskept.ts";
 import { keepFromWidgetMenu } from "./widgetmenu.ts";
+import { settledIndex } from "./settledindex.ts";
 import type { Host } from "../../host.ts";
 
 type Actions = readonly { readonly name: string; readonly run: () => unknown }[];
@@ -157,7 +158,13 @@ export function silverBulletHost(): {
   const edited = listeners<[string]>();
   const modified = listeners<[]>();
   const changed = listeners<[IndexChange]>();
-  const settled = listeners<[]>();
+  // The index read only whole, its changes told early and again whole (settledindex.ts); with no queue handed over,
+  // the index taken as whole
+  const index = settledIndex(
+    async (tag) => listOf<IndexedObject>(await api.queryTag(tag)),
+    async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
+    (change) => changed.tell(change),
+  );
   const ready = listeners<[]>();
   const names = async () => namesOf(await api.listPages());
   // A rename checked by what the space has after it: SilverBullet answers the same whether it renamed or not
@@ -211,7 +218,7 @@ export function silverBulletHost(): {
       },
     },
     index: {
-      objects: async (tag) => listOf<IndexedObject>(await api.queryTag(tag)),
+      objects: (tag) => index.objects(tag),
       onChanged: (listener) => changed.add(listener),
     },
     ui: {
@@ -268,10 +275,8 @@ export function silverBulletHost(): {
     },
     invokeFunction: (name, ...args) => api.invokeFunction!(name, ...args),
     reloadDocument: async () => void (await api.reloadPage!()),
-    indexIdle: async () => (latest?.indexIdle ? Boolean(await latest.indexIdle()) : true),
     // (None handed over: said, not taken for an index caught up)
     whenIndexed: async () => void (await api.awaitIndex!()),
-    onIndexSettled: (listener) => settled.add(listener),
     onReady: (listener) => ready.add(listener),
     runCommand: async (name) => {
       if (!latest?.invokeCommand) throw new Error("SilverBullet runs no command here");
@@ -292,8 +297,8 @@ export function silverBulletHost(): {
         modified.tell();
         if (edited.size) void api.getText().then((text) => edited.tell(String(text)), () => {});
       } else if (event === "page:index" || event === "page:deleted") {
-        if (page) changed.tell({ document: page, deleted: event === "page:deleted", early: true });
-      } else if (event === "mq:emptyQueue:indexQueue") settled.tell();
+        if (page) index.changed({ document: page, deleted: event === "page:deleted" });
+      } else if (event === "mq:emptyQueue:indexQueue") void index.settled();
       else if (event === "system:ready") ready.tell();
     },
   };

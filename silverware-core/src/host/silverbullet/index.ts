@@ -8,6 +8,7 @@ import { providePage } from "../../page.ts";
 import { provideSurfaces } from "../../surfaces.ts";
 import { provideOverlays } from "../../ui/stack.ts";
 import { keepOwnWidgets } from "../../widgets.ts";
+import { servicesLoaded } from "../../services.ts";
 import { editorAreaOf } from "./editorarea.ts";
 import { navPanelsOf } from "./navpanels.ts";
 import { overlaysSideOf } from "./overlays.ts";
@@ -33,4 +34,9 @@ export function silverBulletApi(api: SilverBulletApi): void {
 /** One of SilverBullet's events, told by the core's API page's listeners, with the page it is of where it has one */
 export function silverBulletEvent(event: SilverBulletEvent, page?: string): void {
   made.told(event, page);
+}
+
+/** Space Lua has loaded (the core's API page's last block): a service that does not fit, or is needed and missing, told */
+export function silverBulletLoaded(): void {
+  servicesLoaded((message) => made.host.platform.ui.notify(message, { type: "error" }));
 }

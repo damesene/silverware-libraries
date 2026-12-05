@@ -125,3 +125,19 @@ export type { KeptWidth, SidePanel, SidePanelOptions } from "./overlays.ts";
  * @since 1.0
  */
 export { type FloatOptions, type LiftOptions, useFloating, useKeptFocus } from "./overlays.ts";
+
+/**
+ * The plugins' services to each other (src/services.ts), one registry per window: an API offered by its key
+ * (`offer(key, api)`: a name, a version major.minor, who offers it) and taken now or as it comes (`whenOffered(key, { by,
+ * required }, taken)`), by our plugins and by anyone's extension alike, from JS or from Space Lua
+ * (`silverware.core.services`); a version that does not fit, or a service needed that nobody offered, told as Space Lua
+ * has loaded. The keys and what a binding starts with: shared/services.ts
+ * @since 1.0
+ */
+export { services } from "./services.ts";
+
+/**
+ * A service's key and what a taker says of itself (shared/services.ts)
+ * @since 1.0
+ */
+export type { Need, ServiceKey, Services } from "../../shared/services.ts";

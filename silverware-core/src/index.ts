@@ -3,4 +3,4 @@
 // does: the plugins' bundles take this file as their `silverware-core` module; and its binding of SilverBullet
 // (src/host/silverbullet/), what the core's API page hands SilverBullet's API and its events to.
 export * from "./api.ts";
-export { silverBulletApi, silverBulletEvent } from "./host/silverbullet/index.ts";
+export { silverBulletApi, silverBulletEvent, silverBulletLoaded } from "./host/silverbullet/index.ts";

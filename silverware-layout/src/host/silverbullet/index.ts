@@ -135,6 +135,8 @@ export async function init(bridge: Bridge): Promise<void> {
     grids.textEdges = () => app.textEdges();
     grids.view = () => app.view();
     grids.handleHidden = () => isNarrow(document);
+    // The page's look changed (a theme switched, a style added: Silverware Core's look): what the grids take of it read again
+    bridge.look?.onChanged(() => grids?.pageLookChanged());
     // A grid in a page embedded in this one, which SilverBullet shows as its text: drawn as the grid it is
     const drawing = grids;
     watchEmbeddedGrids(document, (text) => drawing.drawText(text));

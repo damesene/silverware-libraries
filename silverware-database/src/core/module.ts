@@ -113,6 +113,8 @@ export type ModuleHost = DocumentsHost & MentionsHost & MediaHost & {
   showConflict?(conflict: ItemConflict, done: () => void): void;
   /** How the page's text looks (CSS properties: its font, size, line height, color), for what a module shows beside it; none: the style page's */
   editorLook?(): Readonly<Record<string, string>> | undefined;
+  /** `listener` told as the page's look may have changed (a theme switched): what was read of it read again; the function given back stops it */
+  onLookChanged?(listener: () => void): () => void;
   /** What an item's content field draws as the page draws it (shared/editor.ts `FieldDrawing`: an embed, a file's link's icon and its menu's arrow; targets resolved against the item's document); none: its markdown shown */
   fieldDrawing?(item: Item): FieldDrawing;
   /** How what an item's content field draws looks where the page's look is known (shared/editor.ts `EditorLook`: a task's box, a hashtag), read as an item is shown; none: the editor's own */

@@ -386,8 +386,19 @@ export class PeekPanel {
         if (this.panel === panel) this.remove();
       },
     });
-    // The page's text's look (the panel hangs in the document's body, where none of the editor's rules reach)
-    for (const [name, value] of Object.entries(this.host.editorLook?.() ?? {})) panel.element.style.setProperty(name, value);
+    // The page's text's look (the panel hangs in the document's body, where none of the editor's rules reach), read again
+    // as the page's look changes (a theme switched while it shows)
+    let shownLook: readonly string[] = [];
+    const showLook = () => {
+      const now = this.host.editorLook?.() ?? {};
+      // (What it has no more taken off: a column the page sets no longer)
+      for (const name of shownLook) if (!(name in now)) panel.element.style.removeProperty(name);
+      for (const [name, value] of Object.entries(now)) panel.element.style.setProperty(name, value);
+      shownLook = Object.keys(now);
+    };
+    showLook();
+    const stopLook = this.host.onLookChanged?.(showLook);
+    if (stopLook) this.stops.push(stopLook);
     this.panel = panel;
     this.element = element;
   }

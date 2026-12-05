@@ -97,7 +97,7 @@ export type LookProperties = Readonly<Record<string, string>>;
  * the theme's variables). Where a
  * list's marks and text stand and a done task's text are the editor's own rules, as the page draws them in its editor
  * (its rendering strikes no done task through, nor hangs a task's text as its editor does). What the page's editor draws
- * of its own (its rendering differs: shared/silverbullet/editorsample.ts): headings (a line's size, weight, spaces, its
+ * of its own (its rendering differs: the core's host's `look`, silverware-core/src/host/silverbullet/look.ts): headings (a line's size, weight, spaces, its
  * text's colour), a strong text, inline code, a code block's line (its font, ground, inset), a rule's line
  */
 export type EditorLook = {

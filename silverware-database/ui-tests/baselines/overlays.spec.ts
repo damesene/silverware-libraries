@@ -6,7 +6,7 @@
 // caret and the page's scroll kept through SilverBullet drawing the block anew.
 import type { Locator, Page } from "@playwright/test";
 import { keptThrough, type Part, recordParts, setTheme } from "../../../scripts/ui-test-baselines.ts";
-import { editorLoaded, expect, expectNoPageErrorsYet, type Space, fieldReady, item, test } from "../helpers.ts";
+import { editorLoaded, expect, type Space, fieldReady, item, test } from "../helpers.ts";
 import { type Args, BLOCK, DOM, TASKS } from "./parts.ts";
 
 // The day the dated views are drawn on: a Monday, mid-month, its morning (local time: the machine's, Node's and the
@@ -91,7 +91,7 @@ const PARTS: Readonly<Record<string, Part<Args>>> = {
 
 recordParts(test, (title, body) => test(title, ({ page, space }) => body({ page, space })), PARTS, DOM);
 
-test("the theme switched to dark with the peek open: its text in the dark theme's colour (known: kept light)", async ({ page, space }) => {
+test("the theme switched to dark with the peek open: its text in the dark theme's colour", async ({ page, space }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const peek = await openPeek(page, space);
   await setTheme(page, "dark");
@@ -100,9 +100,7 @@ test("the theme switched to dark with the peek open: its text in the dark theme'
   expect(pageColour).toBe("rgb(227, 229, 236)");
   const peekColour = () => peek.locator(".swd-peek-name").evaluate((one) => getComputedStyle(one).color);
   test.info().annotations.push({ type: "peek colour", description: await peekColour() });
-  expectNoPageErrorsYet(page);
-  test.fail(true, "Known (2026-11-26): the peek copies the editor's colour into its inline style once as it opens (host/silverbullet/platform.ts editorLook), so a theme switched while it is open leaves its text in the colour of before, dark on dark; expected to follow the theme once the page's look is the core's, read again as a theme changes (step 9)");
-  await expect.poll(peekColour, { timeout: 5_000 }).toBe(pageColour);
+  await expect.poll(peekColour).toBe(pageColour);
 });
 
 /** A page of the block under enough lines to scroll, scrolled so the block is mid-view, its filter's field typed in */

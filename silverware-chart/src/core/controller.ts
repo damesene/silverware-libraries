@@ -22,7 +22,7 @@ import type { Setting } from "./setting.ts";
 import { openSettings } from "./settingsdialog.ts";
 import { ChartToolbar } from "./toolbar.ts";
 import { IterableWeakSet } from "./weakset.ts";
-import { themeOf, watchFontSize, watchTheme } from "./theme.ts";
+import { themeOf, watchFontSize } from "./theme.ts";
 import type { ChartType, Theme } from "./type.ts";
 
 /** What the core needs of its host (SilverBullet through the bridge, or a test's) */
@@ -48,6 +48,9 @@ export type ControllerEnv = {
   readonly layout?: Layout;
   // Where a chart's element is in the page's text (SilverBullet's editor): which of the blocks written alike it shows
   readonly positionOf?: PositionOf;
+  // `listener` told as the page's look may have changed (a theme switched: Silverware Core's look), the function given
+  // back stopping it; none: drawn in the look of the page as each chart is drawn
+  readonly onLookChanged?: (listener: () => void) => () => void;
 };
 
 // The edits of a page come one per key: the charts read their sources once they pause
@@ -142,7 +145,7 @@ export class Controller {
   private readonly toolbar: ChartToolbar | undefined;
   private chart: Promise<ChartConstructor> | undefined;
   private following: ReturnType<typeof setTimeout> | undefined;
-  private readonly unwatchTheme: () => void;
+  private readonly stopLook: () => void;
   // What writes a chart's block (the page writer's codeBlocks part), where the env writes
   private readonly pages: PageWriter | undefined;
   // The size of each chart's text as it was last drawn (a change of the page's font draws it anew)
@@ -166,7 +169,7 @@ export class Controller {
   ) {
     // (The page writer reads the page open and others as the env does; Silverware Chart makes no page, so lists none)
     this.pages = env.writer ? pageWriter({ editor: { documentName: env.getCurrentPage, text: env.getText }, space: { read: env.readPage, list: () => [] }, writer: env.writer }) : undefined;
-    this.unwatchTheme = watchTheme(doc, () => void this.drawAnew());
+    this.stopLook = env.onLookChanged?.(() => void this.drawAnew()) ?? (() => {});
     env.layout?.register(this.layoutProvider());
     if (this.pages) {
       this.toolbar = new ChartToolbar(doc, (box) => {
@@ -270,7 +273,7 @@ export class Controller {
    * keep a widget's element and show it again, not rendering it anew)
    */
   stop(drawAnew?: (element: HTMLElement, block: RenderedBlock) => void): void {
-    this.unwatchTheme();
+    this.stopLook();
     this.toolbar?.stop();
     clearTimeout(this.following);
     this.drawAnewBy = drawAnew;

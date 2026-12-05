@@ -1403,12 +1403,6 @@ Editor 3). The rest of the plan leans on this step.
     kept, none of its buttons (`core/toolbar.ts` `show`: `replaceChildren`, each button made again) (2026-11-27;
     silverware-table/ui-tests/baselines/menus.spec.ts, "the toolbar's Filter pressed: … (known: its buttons drawn
     anew)"). Expected kept by the Preact conversion (step 10, checkpoint C's measure).
-  - A database's peek keeps the text colour of the theme it was opened in when the theme is switched while it is
-    open: it copies the editor's colour into its inline style once (host/silverbullet/platform.ts `editorLook`), dark
-    text on the dark theme (2026-11-26; silverware-database/ui-tests/baselines/overlays.spec.ts, "(known: kept
-    light)"). Expected to follow the theme once the peek's look is read where it is drawn (steps 6 and 10); step 7
-    did not: expected once the page's look is the core's, read again as a theme changes (step 9, I) (step 7, unit 9,
-    decision 42).
   - System: Reload closes a database's peek open: the modules are made anew by a load of Space Lua, the peek among
     them; what was typed in it is written once as it closes (2026-11-26;
     silverware-database/ui-tests/reload.spec.ts, "the peek kept open (known: closed)"). Expected kept once the peek's

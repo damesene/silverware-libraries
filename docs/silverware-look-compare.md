@@ -19,7 +19,7 @@ The same markdown is drawn by five surfaces, by three plugins and SilverBullet:
 | A database's peek edited | the same field, the caret in it |
 
 Each follows the page by other means (rules of ours with the theme's variables, a sample of the page's rendering
-read: `shared/editorlook.ts`), and SilverBullet's look changes between versions (2.12.1, edge). The UI tests check
+read: Silverware Core's host's `look`), and SilverBullet's look changes between versions (2.12.1, edge). The UI tests check
 behaviour, and a few properties one by one (`grid.spec.ts`' lists and look tests); nothing compares the surfaces
 as a whole.
 
@@ -149,7 +149,7 @@ SilverBullet renders, `${…}`, queries, code widgets, and add an editor per cel
 | Silverware Assets | grid, grid edited, peek, peek edited | ~~a preview 6 px higher; in a field a preview not zoomed with the text, a link's icon in the text's colour~~ (2026-11-18, docs/silverware-look-fixes.md) |
 | Silverware Layout | grid | ~~headings' colour; a quote's colour, ground and indent; code's font and inset, no highlighting; bold; the space round headings~~ (2026-11-18, docs/silverware-look-fixes.md); a rule's line 1 px on edge, as in the fields |
 
-Silverware Editor's are read from the page as its look already is (`shared/editorlook.ts`, `EditorLook`): what differs
+Silverware Editor's are read from the page as its look already is (Silverware Core's host's `look`, `EditorLook`): what differs
 between SilverBullet's versions is the page's to tell, not a number of ours.
 
 ### Steps

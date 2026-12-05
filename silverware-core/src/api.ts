@@ -67,6 +67,13 @@ export { defineFunctions, defineSource, type DefinitionsReader, formulasAnew, re
 export { host, type Host, type OwnDocuments, type RenderOptions } from "./host.ts";
 
 /**
+ * The page's look, the host's `look` (src/look.ts): read once and kept until it may have changed, for a plugin's editor
+ * or a panel beside the page to look as the page does
+ * @since 1.0
+ */
+export type { PageLook } from "./look.ts";
+
+/**
  * A plugin's widget marked as ours and kept from what the host lays beside its own widgets (src/widgets.ts)
  * @since 1.0
  */

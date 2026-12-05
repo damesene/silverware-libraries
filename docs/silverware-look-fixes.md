@@ -33,7 +33,7 @@ text so, not its rules: nothing to read); the fields keep 2.12.1's, `KNOWN` tell
 no language (SilverBullet's `--editor-code-color`) is not read: its language's parts and inline code have none of it.
 
 - **Where it is known**: `shared/silverbullet/editorsample.ts` (SilverBullet's class names, the one place that knows
-  them), giving `EditorLook`'s new parts: `heading1` to `heading3` (the line's and its text's), `strong`,
+  them; Silverware Core's host's `look` since step 9 of docs/silverware-core-work.md: silverware-core/src/host/silverbullet/look.ts), giving `EditorLook`'s new parts: `heading1` to `heading3` (the line's and its text's), `strong`,
   `inlineCode`, `codeBlock` (its line: font, ground, inset), `rule` (its line, its spaces).
 - **Who reads it**: Silverware Database's binding (`fieldLook`, beside the rendering's sample) and Silverware Layout's
   grid (`lookIn`, through its host: its core knows no SilverBullet).

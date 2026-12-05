@@ -64,6 +64,9 @@ const NOTHING_RENAMED: WriteContext = { renamed: () => false, table: () => undef
 const writes: TextEdit[] = [];
 // The page open's edits kept (the text itself not changed: each test reads them); another page written: none
 const recorded = { replace: async (from: number, to: number, text: string) => void writes.push({ from, to, text }), write: async () => Promise.reject(new Error("not the page open")) };
+// Who follows the page's look (the core's, in SilverBullet), told as a test switches the theme
+const lookListeners = new Set<() => void>();
+
 function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES, table: TableApi | null = TABLE_API, positionOf?: PositionOf): Controller {
   return start(
     document,
@@ -75,6 +78,7 @@ function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES,
       writer: recorded,
       loadChart: async () => FakeChart as never,
       table: table ?? undefined,
+      onLookChanged: (listener) => (lookListeners.add(listener), () => void lookListeners.delete(listener)),
       ...(positionOf ? { positionOf } : {}),
     },
   );
@@ -477,6 +481,7 @@ describe("following the page", () => {
   const TWO = SALES.replace("| Month | Revenue |\n|---|--:|", "| Month | Revenue | Cost |\n|---|--:|--:|").replace("| 120 |", "| 120 | 80 |").replace("| 140 |", "| 140 | 90 |");
   const switchTheme = async (theme: string) => {
     document.documentElement.setAttribute("data-theme", theme);
+    lookListeners.forEach((listener) => listener());
     await vi.advanceTimersByTimeAsync(50);
   };
   afterEach(() => document.documentElement.removeAttribute("data-theme"));

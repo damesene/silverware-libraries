@@ -5,6 +5,7 @@
 // concept, so a host of another kind would need one binding of the core.
 import type { DocumentWriter, Platform, Settings } from "../../shared/platform.ts";
 import type { PositionOf } from "../../shared/placed.ts";
+import type { PageLook } from "./look.ts";
 
 /** The host's own documents (SilverBullet's library pages): one of them told by its name, and where they are as the user is told (a text) */
 export type OwnDocuments = {
@@ -33,6 +34,8 @@ export type Host = {
   readonly settingsDocument: string;
   /** The host's own documents, which a plugin changing the space may leave alone and out of what it shows */
   readonly ownDocuments: OwnDocuments;
+  /** The page's look, read once and kept until it may have changed (src/look.ts): for a plugin's editor or a panel beside the page to look as the page does */
+  readonly look: PageLook;
   /** Where an element of the editor is in the open document's text: which of blocks written alike a widget shows */
   readonly positionOf: PositionOf;
   /** The host's commands as it lists them, with their keys (each plugin's binding reads them) */

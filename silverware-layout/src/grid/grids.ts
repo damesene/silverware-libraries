@@ -19,7 +19,6 @@ import type { LayoutMenuEntry } from "../../../shared/layout.ts";
 import { addCellGrips, type CellAction, gridMenu, type GridMenuState } from "./ui/columngrips.ts";
 import { caretWord, type CellEditing, editCell } from "./ui/celleditor.ts";
 import { type EditorLook, type Editors, editorsOf, type FieldDrawing, type LinkOpening } from "../../../shared/editor.ts";
-import { LOOK_SAMPLE, sampleLook } from "../../../shared/editorlook.ts";
 import { addColumnDividers } from "./ui/dividers.ts";
 import { drawGrid, keepBlankLines, plainCell, showBorder, showColumns, showFit } from "./ui/view.ts";
 import { takeOver } from "./takeover.ts";
@@ -89,6 +88,8 @@ export type GridHost = {
   highlightCode?(grid: HTMLElement): void;
   /** The look of what the host's editor draws of its own (headings, code, a rule; none: the rendering's alone) */
   pageEditorLook?(): EditorLook;
+  /** The look of what the host renders (a task's box, a hashtag, a table's cells) read in `place`, with its editor's own; none where it cannot be (none: the field's own) */
+  lookAt?(place: HTMLElement): Promise<EditorLook | undefined>;
   /** The page's text now */
   pageText(): Promise<string>;
   /** A cell's markdown written into the page (one edit); why not, as text */
@@ -192,8 +193,6 @@ export class Grids {
   private readonly drawnIn = new WeakMap<HTMLElement, string>();
   // The page the grids are drawn in, as the host said (`pageShown`)
   private pageNow: string | undefined;
-  // The sample a cell's field's look is read of, as the host renders it (`lookIn`)
-  private lookSample: Promise<string | undefined> | undefined;
   // What is drawn changed since last told (a grid drawn or placed anew), and who is told
   private changedSinceTold = false;
   // The watch of grids put into the page (`watchMounted`)
@@ -563,25 +562,14 @@ export class Grids {
     // (A place being picked in the page before: given up)
     this.picking?.cancel();
     this.drawnAt.clear();
-    // (Rendered again: another page may render otherwise)
-    this.lookSample = undefined;
   }
 
   /**
-   * The page's look of what a cell's field draws as rendered (shared/editorlook.ts): its sample rendered once a page,
-   * its look read in the cell as the field opens (a zoom, a theme changed since read as they are now); none where it
-   * cannot be
+   * The page's look of what a cell's field draws as rendered, read in the cell as the field opens (the host's: its
+   * sample rendered once a load, its editor's own look with it); none where it cannot be
    */
   private async lookIn(cell: HTMLElement): Promise<EditorLook | undefined> {
-    const rendering = (this.lookSample ??= this.host.renderMarkdown(LOOK_SAMPLE).catch(() => undefined));
-    const html = await rendering;
-    // (Not rendered: rendered again next time)
-    if (html === undefined && this.lookSample === rendering) this.lookSample = undefined;
-    if (!cell.isConnected) return undefined;
-    // (The page's editor's own look too, where the host reads it: read as the field opens, nothing drawn between)
-    const own = this.host.pageEditorLook?.() ?? {};
-    const look = html === undefined ? own : { ...sampleLook(cell, html), ...own };
-    return Object.keys(look).length ? look : undefined;
+    return (await this.host.lookAt?.(cell).catch(() => undefined)) ?? undefined;
   }
 
   /** A grid drawn remembered where it starts (the last few places alone: grids moved down the page leave old ones) */

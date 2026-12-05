@@ -81,6 +81,7 @@ export async function init(bridge: Bridge): Promise<void> {
     table: tableApi(bridge.table),
     layout: layoutOf(bridge.layout),
     positionOf: bridge.positionOf,
+    ...(bridge.onLookChanged ? { onLookChanged: bridge.onLookChanged } : {}),
   });
 }
 

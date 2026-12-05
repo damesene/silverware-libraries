@@ -1,13 +1,10 @@
 // The database's platform: the core's host (SilverBullet's API handed over once, by the core's API page) with what is
-// the database's own: the other plugins' APIs taken from the core's services, SilverBullet's page objects' keys, dates and tasks (pages.ts), its settings' own block. Everything else asks the
-// platform (shared/platform.ts).
+// the database's own: the other plugins' APIs taken from the core's services, SilverBullet's page objects' keys, dates
+// and tasks (pages.ts), its settings' own block. Everything else asks the platform (shared/platform.ts).
 import { type Icons, iconsOf } from "../../../../shared/icons.ts";
-import { type EditorLook, type Editors, editorsOf } from "../../../../shared/editor.ts";
+import { type Editors, editorsOf } from "../../../../shared/editor.ts";
 import type { Layout } from "../../../../shared/layout.ts";
 import type { Assets } from "../../../../shared/assets.ts";
-import { sampleLook } from "../../../../shared/editorlook.ts";
-import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
-import { CONTENT_SCALE } from "../../../../shared/contentscale.ts";
 import type { Platform } from "../../../../shared/platform.ts";
 import type { Host } from "silverware-core";
 import { PAGE_KEYS, pageDates, referablePages, tasksOfPages } from "./pages.ts";
@@ -56,41 +53,5 @@ export function databasePlatform(host: Host, bridge: () => Bridge): Platform {
       pick: (label, choices) => base.ui.pick!(label, choices, { hint: "Type to find a database" }),
     },
     settings: host.settingsIn(OWN_MARKER),
-  };
-}
-
-/**
- * The page's look of what an item's content field draws as rendered (shared/editorlook.ts): the sample rendered (`html`,
- * none where it could not be) and the page's editor's (shared/silverbullet/editorsample.ts: headings, code, a rule) read
- * where a database's place is drawn in the page (SilverBullet's rules for what a block renders reach it there: a table's
- * cells, a task's box), else in its editor's content; none where the editor is not there
- */
-export function fieldLook(doc: Document, html: string | undefined): EditorLook | undefined {
-  const place = doc.querySelector<HTMLElement>(".cm-content .swd-place") ?? doc.querySelector<HTMLElement>(".cm-content");
-  return place ? { ...(html === undefined ? {} : sampleLook(place, html)), ...editorSampleLook(doc) } : undefined;
-}
-
-/**
- * How the page's text looks in SilverBullet's editor (its content, `.cm-content`: the theme's font, size, line height,
- * color), for a panel beside the page that is no part of it (it hangs in the document's body, where none of the editor's
- * rules reach: the browser's Times showed): as CSS properties, none where the editor is not there
- */
-export function editorLook(doc: Document): Readonly<Record<string, string>> | undefined {
-  const content = doc.querySelector(".cm-content");
-  const view = doc.defaultView;
-  if (!content || !view) return undefined;
-  const style = view.getComputedStyle(content);
-  // (Its column too, where SilverBullet sets one: what a list's marks are laid out by, in the page and the peek's field)
-  const column = style.getPropertyValue("--editor-column").trim();
-  // (And the content's scale, shared/contentscale.ts: what is over the window keeps 1, but the panel's text is the
-  // page's editor's size, so its files are zoomed as the page's are)
-  const scale = style.getPropertyValue(CONTENT_SCALE).trim();
-  return {
-    "font-family": style.fontFamily,
-    "font-size": style.fontSize,
-    "line-height": style.lineHeight,
-    color: style.color,
-    ...(column ? { "--editor-column": column } : {}),
-    ...(scale ? { [CONTENT_SCALE]: scale } : {}),
   };
 }

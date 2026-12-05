@@ -1,10 +1,47 @@
-// The page's look of what an editor draws as rendered (shared/editor.ts `EditorLook`), for an editor's user to hand
-// it: a sample of markdown rendered by the page (`LOOK_SAMPLE`), put where the editor will be (the page's rules apply
-// there), out of sight, its task's boxes and its hashtag's properties read as computed, the sample
-// taken out at once. Read as the editor is made: a zoom or a theme changed since is read anew. No host's names: a box
-// is an `<input>` of the type, a hashtag the element whose text it is alone. Which properties make each part's look
-// is the editor's live preview's to need (silverware-editor/src/look.ts writes them).
-import type { EditorLook, LookProperties } from "./editor.ts";
+// The page's look (docs/silverware-core.md, *Services* I), one per window for every plugin: what a plugin's markdown
+// editor or a panel beside the page needs of the page's look to look as the page does (shared/editor.ts `EditorLook`:
+// a task's box, a hashtag, a table's cells as the page renders them; the page's editor's headings, strong text, code
+// and rule; the page's text's font), read once and kept until the look may have changed (a theme switched, a style
+// added, the editor's font drawn at another size), the markdown sample rendered once a load of the host's scripts.
+// Host-free: the core's binding hands what knows the host's DOM and renders its markdown (`pageLook(side, render)`, as
+// it makes its host); the reading of a rendered sample is the core's alone, its parts found by what they are (a box is
+// an `<input>` of the type, a hashtag the element whose text it is alone), no host's names. Which properties make each
+// part's look is the editor's live preview's to need (silverware-editor/src/look.ts writes them).
+import type { EditorLook, LookProperties } from "../../shared/editor.ts";
+
+/** The page's look as every plugin reads it, one per window (the core's host's `look`) */
+export type PageLook = {
+  /**
+   * `listener` told as the page's look may have changed (a theme switched, a style added or changed, the window resized
+   * so the text is drawn otherwise), at most once a frame: what keeps a look read reads it again; the function given back
+   * stops it
+   */
+  onChanged(listener: () => void): () => void;
+  /** The look of what the page's editor draws of its own (headings, a strong text, code, a rule), read once and kept until the look changes; none of what it does not have */
+  editor(): EditorLook;
+  /** How the page's text looks (CSS properties: its font, size, line height, colour, column, the content's scale), for what is shown beside the page; none where the host's editor is not there */
+  text(): Readonly<Record<string, string>> | undefined;
+  /**
+   * The look of what the page renders (a task's box, a hashtag, a table's cells: a sample rendered by the host once a
+   * load, read as computed in `place`, else in the page's text, where the page's rules apply) with the editor's own
+   * (`editor()`); none where nothing could be read (no place, `place` taken out of the page meanwhile)
+   */
+  at(place?: HTMLElement): Promise<EditorLook | undefined>;
+};
+
+/** What the host's binding hands the page's look: what knows its DOM */
+export type LookSide = {
+  /** The page's text's element (the host's editor's content), where the rendered sample is read by default; none where it is not there */
+  content(): HTMLElement | undefined;
+  /** The look of what the host's editor draws of its own */
+  editor(): EditorLook;
+  /** How the page's text looks, as CSS properties */
+  text(): Readonly<Record<string, string>> | undefined;
+  /** What tells the look apart from another (the theme, the text's computed font): a look read keeps until it differs */
+  fingerprint(): string;
+  /** `listener` told as the look may have changed (the root's theme, the page's styles, the window resized); for the window's life */
+  watch(listener: () => void): void;
+};
 
 // The sample: an open task, a done one, a hashtag on a line of its own (none of a done task's look on it), a table
 const HASHTAG = "#swlsample";
@@ -100,5 +137,72 @@ function renderedLook(sample: HTMLElement, win: Window): EditorLook {
     ...(tag ? { hashtag: read(win.getComputedStyle(tag), TAG) } : {}),
     ...(head ? { tableHead: grounded(win, head, read(win.getComputedStyle(head), TABLE_CELL)) } : {}),
     ...(cell ? { tableCell: read(win.getComputedStyle(cell), TABLE_CELL) } : {}),
+  };
+}
+
+/**
+ * The page's look over the host's side (`side`, none: no host's DOM, nothing read) and its markdown rendered (`render`,
+ * none where it could not be); `loading` called as the host's scripts load again: the sample rendered anew next time
+ */
+export function pageLook(side: LookSide | undefined, render: (markdown: string) => Promise<string | undefined>): { readonly look: PageLook; loading(): void } {
+  // The changes told, counted (what was read is kept for one count), and who is told
+  let changes = 0;
+  const listeners = new Set<() => void>();
+  let watching = false;
+  // (Watched from the first read or follower on, for the window's life: one watcher of the document)
+  const watch = () => {
+    if (watching || !side) return;
+    watching = true;
+    side.watch(() => {
+      changes++;
+      for (const listener of [...listeners]) listener();
+    });
+  };
+  // What was read, by the fingerprint and the changes counted as it was read
+  let kept: { readonly key: string; editor?: EditorLook; text?: Readonly<Record<string, string>> | undefined; textRead?: boolean } | undefined;
+  const current = () => {
+    watch();
+    const key = `${changes}|${side?.fingerprint() ?? ""}`;
+    if (kept?.key !== key) kept = { key };
+    return kept;
+  };
+  let rendered: Promise<string | undefined> | undefined;
+  const look: PageLook = {
+    onChanged: (listener) => {
+      watch();
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    editor: () => {
+      if (!side) return {};
+      const now = current();
+      return (now.editor ??= side.editor());
+    },
+    text: () => {
+      if (!side) return undefined;
+      const now = current();
+      if (!now.textRead) {
+        now.text = side.text();
+        now.textRead = true;
+      }
+      return now.text;
+    },
+    at: async (place) => {
+      const rendering = (rendered ??= render(LOOK_SAMPLE).catch(() => undefined));
+      const html = await rendering;
+      // (Not rendered: rendered again next time)
+      if (html === undefined && rendered === rendering) rendered = undefined;
+      const where = place ?? side?.content();
+      if (!where?.isConnected) return undefined;
+      // (The editor's own read with it, nothing drawn between)
+      const found = { ...(html === undefined ? {} : sampleLook(where, html)), ...look.editor() };
+      return Object.keys(found).length ? found : undefined;
+    },
+  };
+  return {
+    look,
+    loading: () => {
+      rendered = undefined;
+    },
   };
 }

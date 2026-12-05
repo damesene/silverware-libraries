@@ -45,6 +45,7 @@ export function bridgeOf(given: Host, taken: Taken): Bridge {
       if (html === undefined) throw new Error("SilverBullet rendered no markdown");
       return html;
     },
+    look: given.look,
     ...(taken.editor ? { editor: taken.editor } : {}),
   };
 }

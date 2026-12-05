@@ -27,6 +27,8 @@ export function bridgeOf(given: Host, taken: Taken): Bridge {
     getConfig: (path, fallback) => settings.get(path, fallback),
     // Where an element of the editor is in the page's text: which of two charts written alike a widget shows
     positionOf: (element) => given.positionOf(element),
+    // The page's look changed (a theme switched): the charts drawn in it anew
+    onLookChanged: (listener) => given.look.onChanged(listener),
     ...(taken.table ? { table: taken.table } : {}),
     ...(taken.layout ? { layout: taken.layout } : {}),
   };

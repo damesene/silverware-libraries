@@ -9,6 +9,8 @@ import { positionOf } from "./position.ts";
 import { keepFocusFromHost } from "./focuskept.ts";
 import { keepFromWidgetMenu } from "./widgetmenu.ts";
 import { settledIndex } from "./settledindex.ts";
+import { lookSideOf } from "./look.ts";
+import { pageLook } from "../../look.ts";
 import type { Host } from "../../host.ts";
 
 type Actions = readonly { readonly name: string; readonly run: () => unknown }[];
@@ -241,6 +243,8 @@ export function silverBulletHost(): {
     },
     settings: settingsIn(),
   };
+  // The page's look, read of SilverBullet's page where there is one (none where the bundle is evaluated without a window)
+  const look = pageLook(typeof document === "undefined" ? undefined : lookSideOf(document), (text) => host.renderMarkdown(text));
   const host: Host = {
     platform,
     settingsIn: (marker) => settingsIn(marker),
@@ -275,6 +279,7 @@ export function silverBulletHost(): {
     },
     invokeFunction: (name, ...args) => api.invokeFunction!(name, ...args),
     reloadDocument: async () => void (await api.reloadPage!()),
+    look: look.look,
     // (None handed over: said, not taken for an index caught up)
     whenIndexed: async () => void (await api.awaitIndex!()),
     onReady: (listener) => ready.add(listener),
@@ -289,6 +294,8 @@ export function silverBulletHost(): {
     host,
     handed: (handed) => {
       latest = handed;
+      // (A load of Space Lua: what renders markdown may render otherwise now)
+      look.loading();
     },
     told: (event, page) => {
       // (Its name read as told: what listens needs to know that another page is open, its name where it can be read)

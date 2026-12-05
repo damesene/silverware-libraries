@@ -102,9 +102,10 @@ const ALLOWED: Readonly<Record<string, string>> = {
   // Silverware Tags and Silverware Toolbar: islands whole
   "silverware-tags/src/": "until step 10: the workspace, its dialogs and the settings",
   "silverware-toolbar/src/": "until step 10: the bar, its popup and panels, the settings",
+  // Silverware Core: what is put in the page to be measured, not shown
+  "silverware-core/src/look.ts": "decoration: a sample the page renders, measured",
   // shared/
   "shared/clipboard.ts": "decoration: no island: a textarea the copy command copies",
-  "shared/editorlook.ts": "decoration: a sample the page renders, measured",
   "shared/silverbullet/embedimage.ts": "decoration: an image in a field, as SilverBullet's embed",
   "shared/controls.ts": "until step 10: a settings dialog's controls",
   "shared/diffview.ts": "until step 10: a dialog's diff",

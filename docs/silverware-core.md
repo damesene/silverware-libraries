@@ -556,7 +556,7 @@ one plugin's API reaches another, ours or a third party's extension alike
 
 ### H. The index
 
-- **The settled index** (Silverware Database's host/silverbullet/settledindex.ts:
+- **The settled index** (before step 9 Silverware Database's host/silverbullet/settledindex.ts:
   the last reading kept while SilverBullet's index queue is busy, changes told
   early and whole): moved into the core, read by Silverware Tags and Table too.
   Done (step 9, 2026-12-05): the core's host's `platform.index` is it
@@ -567,8 +567,15 @@ one plugin's API reaches another, ours or a third party's extension alike
 ### I. The page's look
 
 - The editor's look sampled once per load (shared/silverbullet/editorsample.ts,
-  shared/editorlook.ts: today Silverware Database and Layout each render and
-  read their sample) and kept as a signal, read again as a theme changes.
+  shared/editorlook.ts: before step 9 Silverware Database and Layout each
+  rendered and read their sample) and kept as a signal, read again as a theme changes.
+  Done (step 9, 2026-12-05): the core's host's `look` (src/look.ts, its
+  SilverBullet side src/host/silverbullet/look.ts): the sample rendered once a
+  load, the editor's own look and the text's read once and kept until the
+  look may have changed (`onChanged`: the theme on the root, the page's
+  styles, a resize; and as asked, by what tells the look apart, the
+  text's computed font); Database, Layout and Chart follow it, the two files
+  of shared/ gone.
 
 ### Weighed and left out
 

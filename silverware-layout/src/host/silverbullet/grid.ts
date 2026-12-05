@@ -17,7 +17,6 @@ import type { PageWriter } from "../../../../shared/pages/writer.ts";
 import type { Bridge } from "../../bridge.ts";
 import { documentUrl } from "../../../../shared/silverbullet/platform.ts";
 import { withImages } from "../../../../shared/silverbullet/embedimage.ts";
-import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
 import { highlightCodeIn } from "./codeblocks.ts";
 import { afterPress, HANDS_ALT_PRESS_TO_FIELD, SILVERBULLET_EDITORS, textForDrawing } from "./behaviour.ts";
 import { focusPage, isPageText, pressBesideGrid } from "./dom.ts";
@@ -77,8 +76,8 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     // (A cell's code blocks highlighted by it too, where it highlights: SilverBullet's rendering highlights none)
     highlightCode: (grid: HTMLElement) => highlightCodeIn(grid, editors),
     ...(keyKept ? { keyKept } : {}),
-    // (The page's editor's look of headings, code, a rule: shared/silverbullet/editorsample.ts)
-    pageEditorLook: () => editorSampleLook(document),
+    // (The page's look, Silverware Core's: its editor's of headings, code, a rule; what it renders read in a cell)
+    ...(bridge.look ? { pageEditorLook: () => bridge.look!.editor(), lookAt: (place: HTMLElement) => bridge.look!.at(place) } : {}),
     renderMarkdown: async (text: string): Promise<string> => {
       if (!bridge.renderMarkdown) throw new Error("no renderMarkdown is handed over");
       // (An embed SilverBullet's HTML draws none of, a PDF, a zip, kept as a place: the page's widget draws it)

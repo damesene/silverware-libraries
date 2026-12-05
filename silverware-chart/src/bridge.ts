@@ -24,6 +24,8 @@ export type Bridge = {
   readonly getConfig?: (path: string, defaultValue: unknown) => unknown;
   // Where an element of the editor is in the page's text (the core's host's: which of two charts written alike a widget shows)
   readonly positionOf?: PositionOf;
+  // Optional: `listener` told as the page's look may have changed (the core's host's `look`), the function given back stopping it
+  readonly onLookChanged?: (listener: () => void) => () => void;
   // Optional: Silverware Table's API (a text's tables, its writes told), where it is installed
   readonly table?: Tables;
   // Optional: Silverware Layout's API, where it is installed: the charts laid out at the width their blocks keep

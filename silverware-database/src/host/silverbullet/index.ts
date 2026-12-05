@@ -44,8 +44,7 @@ import { BLOCK_LANGUAGE, BlockState, readBlock, writeBlock as blockWithState } f
 import { blockPlaces } from "./places.ts";
 import { silverBulletMedia } from "./media.ts";
 import { layoutEntries, withLayout } from "./layout.ts";
-import { type Bridge, databasePlatform, editorLook, fieldLook } from "./platform.ts";
-import { LOOK_SAMPLE } from "../../../../shared/editorlook.ts";
+import { type Bridge, databasePlatform } from "./platform.ts";
 import { calculatingStore, type CalculatingStore } from "../../core/calculating.ts";
 import { onFunctionsDefined } from "silverware-core/formulas";
 import { inRankOrder } from "../../domain/rank.ts";
@@ -183,9 +182,6 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
   bridgeCalls = bridge;
   hostCalls = given;
   registerLayout(bridge);
-  // (The sample of the content field's look, rendered as the page renders it once a load, as first asked; none where it
-  // cannot be: the editor's own)
-  let sampled: Promise<string | undefined> | undefined;
   kept ??= keptParts(given);
   const { platform, store, calculated, writer, core, ui, own } = kept;
   // The files a value of files names: Silverware Assets' where it is installed, else SilverBullet's own
@@ -252,13 +248,12 @@ export function init(bridge: Bridge, given: Host | undefined = coreHost()): void
       ...documentsHost(platformDocuments(platform), core.noun, platform.ui),
       ...mentionsHost(platform.editor, platform.ui),
       ...(modulesMedia ? { media: modulesMedia } : {}),
-      editorLook: () => editorLook(document),
-      // What an item's content field draws in the page's look: its sample rendered once a load, read as an item is shown
-      // (a theme or zoom changed since read as it is then)
-      fieldLook: async () => {
-        const html = await (sampled ??= given.renderMarkdown(LOOK_SAMPLE));
-        return fieldLook(document, html);
-      },
+      // The page's look, Silverware Core's (read once, kept until it may have changed)
+      editorLook: () => given.look.text(),
+      onLookChanged: (listener) => given.look.onChanged(listener),
+      // What an item's content field draws in the page's look, read as an item is shown: in a database's place in the page
+      // (SilverBullet's rules for what a block renders reach it there: a table's cells, a task's box), else in its text
+      fieldLook: () => given.look.at(document.querySelector<HTMLElement>(".cm-content .swd-place") ?? undefined),
       onChanged: (listener) => store.onChanged((change) => listener(change.database)),
       onDocumentOpened: (listener) => platform.editor.onOpened?.(listener) ?? (() => {}),
       refreshPlaces: (database) => {

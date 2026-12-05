@@ -4,6 +4,7 @@
 
 import type { PositionOf } from "../../shared/placed.ts";
 import type { Editors } from "../../shared/editor.ts";
+import type { PageLook } from "silverware-core";
 
 export type Bridge = {
   // The page open in the editor, its text and one edit of it (one undo step)
@@ -55,6 +56,9 @@ export type Bridge = {
   // Optional: SilverBullet's commands and their shortcuts (`system.listCommands`): one pressed in a cell's field, where it
   // does nothing, told (none: nothing told)
   readonly listCommands?: () => unknown;
+  // Optional: the page's look (Silverware Core's host's `look`), what a grid's rendering and a cell's field take of it
+  // (none: their own look)
+  readonly look?: PageLook;
 };
 
 /** The bridge's functions Silverware Layout cannot work without, missing from what the init page gave */

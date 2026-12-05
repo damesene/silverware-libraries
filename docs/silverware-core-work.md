@@ -131,7 +131,7 @@ above). Each with where, what the core's way is, and when it goes: *now* (within
 | a memory bridge for tests and the playground, promised by step 1 (docs/silverware-core.md, "Unit tests and the playground start the core without Lua") | each plugin's tests and playground pages build a bridge of their own | the core's test host: the real `silverBulletHost()` handed a SilverBullet API in memory (pages, the open page's edits, settings, notifications, places, events; an index optional, as Tags' `memorySpace` makes it), from a test entry of the core allowed only in tests and the playground | built (2026-11-30, step 5, unit 1): `silverware-core/testing`'s `testHost()`; Silverware Database's tests on it; Silverware Toolbar's tests and playground page on it (2026-12-01, step 5, unit 6); the other plugins' tests and playground pages follow, each with its item 3 below |
 | silverware-database/src/core/module.ts (`ModuleHost.editorArea`, `onEditorAreaChanged`, host/silverbullet/platform.ts `editorAreaHost`), shared/assets.ts and silverware-assets (`ActionContext.sheetArea`, `AssetHost.sheetArea`), shared/sidepanel.ts `markSidePanel` (found by step 7, unit 6) | what placed the side panels before the core did: no module reads the editor's area now, Assets' own action no sheet area, and no plugin marks a side panel itself (a unit test alone calls `markSidePanel`); left so the frames' merge reverts alone | the core's side panel placing itself (`page.editor.rect()`) and marking itself | done (2026-12-03, step 7, unit 8): `ModuleHost.editorArea`, `onEditorAreaChanged`, `editorAreaHost`, `markSidePanel` and the peek's own `keyKept` (`ModuleHost.keyKept`) removed; `ActionContext.sheetArea` and `AssetHost.sheetArea` kept, Silverware Assets' API to other plugins' actions (decision 39, for the user) |
 | silverware-editor/ui-tests/helpers.ts (its `space` fixture) | a copy of scripts/ui-test-helpers.ts `withSpace` (a test's folder, its pages written and removed, Library/Config put back), with `saved` added for hosts.spec.ts (found by a review, 2026-12-01) | `withSpace`, `saved` built on it | the user's decision; older than step 5 |
-| SilverBullet's binding in the core (step 11; the user's check by hand after step 7, 2026-12-04: B, H3, H4) | SilverBullet scrolls to its editor's cursor as a field of ours takes the focus or the on-screen keyboard shows (B, H3: a grid's cell, a database's field), Silverware Table's `TouchKeyboard` (silverware-table/src/core/touch-keyboard.ts) countering it for tables alone; and a touch in a table blurs only SilverBullet's editor, another plugin's field keeping the focus (H4) | the core's SilverBullet binding countering it for every field of `surfaces` (an editing surface focused: SilverBullet's scroll to its cursor undone, its editor blurred under a touch), Table's workaround then gone | 11 |
+| SilverBullet's binding in the core (step 11; the user's check by hand after step 7, 2026-12-04: B, H3, H4) | SilverBullet scrolls to its editor's cursor as a field of ours takes the focus or the on-screen keyboard shows (B, H3: a grid's cell, a database's field), Silverware Table's `TouchKeyboard` (silverware-table/src/core/touch-keyboard.ts) countering it for tables alone; and a touch in a table blurs only SilverBullet's editor, another plugin's field keeping the focus (H4) | the core's SilverBullet binding countering it for every field of `surfaces` (an editing surface focused: SilverBullet's scroll to its cursor undone, its editor blurred under a touch), Table's workaround then gone | done (2026-12-04, before step 8; the user's decision, the mechanism decided by Claude, to confirm): the core's binding keeps the focus in every widget of ours (`ownWidget`) from SilverBullet (src/host/silverbullet/focuskept.ts: `focusin` stopped at the widget, `focusout` where the focus stays in it), not by `surfaces` (a table's cell and a database's value are plain inputs); Table's hold gone, its touch taking the focus from another plugin's field too (H4); see *Before step 8: SilverBullet's scroll to its cursor countered in the core*. Left: a grid's or a database's field not revealed as the on-screen keyboard shrinks the view over https (a reveal of the focused field could be the core's) |
 
 **The `Bridge` layer removed** (the user, 2026-11-30; reviewed by a fresh agent: remove it, in this order):
 1. In step 4, unit 3: `renderMarkdown` with options in the core's host, Tags' `queryTags` dropped (rows above). Done (2026-11-30).
@@ -3226,6 +3226,96 @@ Editor 3). The rest of the plan leans on this step.
     stack's, which leaves a prevented Esc), the frames' `tabindex="-1"` adding no Tab stop, the handle's own menu not
     hiding it. The three review fixes are commits of their own, `verify` run once on the three together (each plugin's
     files apart).
+
+- **Before step 8: SilverBullet's scroll to its cursor countered in the core (2026-12-04)**, the *Own ways found* row
+  "SilverBullet's binding in the core" (B, H3, H4), done now by the user's decision (2026-12-04), in the core, one
+  countermeasure for every plugin:
+  - **The cause** (diagnosed read-only on an emulated Pixel 7 against sb-local, SilverBullet 3.0.0; its edge alike):
+    SilverBullet's keyboard bar (`client/components/keyboard_bar.tsx`) takes its editor for focused while
+    `contentDOM.contains(document.activeElement)`, read at each `focusin` and `focusout` reaching the document (bubbling),
+    so a field in a widget inside its content (a table's cell, a grid's cell, a database's value) counts; while it sees a
+    keyboard (an on-screen one measured, `keyboardInset >= 40`, or `hardwareKeyboard`: any real key, an Enter or an arrow,
+    typed while none is measured, set for the session; over plain http, the user's, no VirtualKeyboard API and the layout
+    resized: none is ever measured, so the first Enter sets it) each time `editing` turns true it dispatches CodeMirror's
+    `scrollIntoView` of its own cursor. The page jumped to that cursor as a field took the focus, CodeMirror took the
+    widget out of the page in the same measure, the field with it (no `focusout`), what was typed lost. Not caused by H2.
+  - **The fix**: the core's binding stops the `focusin` of a focus in a widget of ours at the widget, bubbling
+    (`silverware-core/src/host/silverbullet/focuskept.ts`, `keepFocusFromHost`, added by `keepWidget` beside the widget
+    menu's keeping, so every widget marked by `ownWidget`: Silverware Table's tables, Database's places, Layout's grids,
+    Chart's charts), and its `focusout` only where the focus stays in the widget (the window left: another app, the
+    notifications' shade; else SilverBullet would read its editor focused then). SilverBullet's listener at the document
+    is not told, so its editor is not focused for it: no scroll to its cursor, and no markup bar (whose buttons act on the
+    page's text) over a field of ours (a change users see: the bar no longer shows while a field of ours has the focus).
+    Every capture listener (Silverware Core's surfaces and stack, an editor's waiting blur, Silverware Tags' workspace,
+    SilverBullet's object previews) and the widget's own still see it; a `focusout` leaving the widget goes on
+    (SilverBullet reads the focus at nothing then, not focused). CodeMirror follows `focus` and `blur`, which do not
+    bubble, and registers no `focusin`. In SilverBullet's client the keyboard bar's are the only bubbling focus listeners
+    at the document (checked by the reviewer). Silverware Toolbar's `focusin`/`focusout` listeners at the document, the
+    only bubbling ones of ours, are now capture ones: its `onFocus` acts on a focus in the page's text or a surface (a
+    grid's cell's editor), which is in a widget. Not moved onto the core's `surfaces.focused`: that signal does not tell
+    the page's text from a plain input of a widget (counted as the page's) and does not change as the page's text is
+    focused again.
+  - **Weighed** (decided by Claude, to confirm, 2026-12-04): (a) the `focusin` kept from SilverBullet at our widgets
+    (chosen): SilverBullet's own reading of the focus fed what is true of its editor, before anything scrolls, one listener
+    pair per widget, nothing of SilverBullet's patched; (b) SilverBullet's scroll undone after it (Table's way,
+    `TouchKeyboard`'s hold): too late, CodeMirror takes the widget out in the same measure, before any scroll event (the
+    diagnosis), and each plugin would need its own; (c) CodeMirror's `scrollIntoView` filtered (a transaction filter
+    appended to SilverBullet's editor state, or its `dispatch` wrapped): SilverBullet's internals, its state made anew with
+    every page; (d) the `hardwareKeyboard` latch kept from being set (its keydown listener is a capture one at the
+    document: only stopping keys before every listener, which breaks every shortcut) and over https the measured keyboard
+    sets `editing` anyway; (e) one listener on SilverBullet's `contentDOM` in place of one per widget: the same effect, but
+    SilverBullet's element found and found again as it draws its editor anew; the widget's own is kept as the plugin marks
+    it. Only our widgets, never SilverBullet's own (its object previews' fields keep its behaviour). The registry
+    `surfaces` was not the place: it holds Silverware Editor's editors alone, a table's cell and a database's value are
+    plain inputs.
+  - **H4** fell out of Table's side, not the core's: the browser moves no focus under a touch in a table because Silverware
+    Table takes its presses itself, so another plugin's field kept the focus (and the keyboard). A blur of whatever is
+    focused under any touch in any widget of ours, in the core, would break widgets that keep their field's focus on
+    purpose (a grid's controls, a database's buttons acting on its field). So Table's touch takes the focus from the rest
+    of the page (SilverBullet's text as before, now another plugin's field in a widget too), never from a cell's field of
+    a table, what lies over the page (an overlay of the core's stack, the table's own floating parts) or its keeper.
+  - **What of Silverware Table's workaround went**: the hold (`HOLD_MS`, the `scroll` listener bringing the cell back
+    after a scroll that was not the user's, `editorOpened`, the user's touch, wheel and mousedown ending it) and its unit
+    test of SilverBullet's scroll. Kept, as the table's own (core/touch-keyboard.ts, its header rewritten): the touch
+    taking the focus, the focus not handed back to SilverBullet's editor after a touch, the edited cell revealed as the
+    view resizes (what SilverBullet does for its own cursor, a field's own job: the table's knows its held header), the
+    keeper between two cells' fields. Also: the tables are marked as ours (`tableFound`) whatever modules are on
+    (`tablesAdded` returned early where no module watched tables added: with themes and full screen off, none marked),
+    and those drawn before Silverware Table started, found by its first scan (a unit test each).
+  - **Left** (for the user): a grid's or a database's field is not revealed as the on-screen keyboard shrinks the view
+    over https (SilverBullet's scroll went to its cursor instead, never to the field: nothing lost by the fix); over http
+    the browser resizes the page and reveals the focused field itself. A reveal of the focused field for every plugin
+    could be the core's later, the table keeping its own.
+  - **Scenarios** (each failed without the fix: the field gone as the widget left the page):
+    silverware-table/ui-tests/touch.spec.ts (a key typed in the page's text, then a cell edited and Enter, then another:
+    the page in place, both written; a stand-in VirtualKeyboard rising as the first cell is edited), silverware-layout's
+    grid-touch.spec.ts (a grid's cell), silverware-database's touch.spec.ts (a text value), and for H4
+    cross-plugin/ui-tests/stacking/focus-touch.spec.ts (a database's value, then a tap on a table's cell: the field left,
+    the value saved in the item's page, the cell selected; failed without Table's change; and a grid's cell, then a tap
+    on a table's cell of the same page: the grid's text written, the cell selected). Helpers shared in
+    scripts/ui-test-helpers.ts: `hostCursorAtTheEnd`, `hostSeesHardwareKeyboard`, `hostKeyboardHidden` (SilverBullet's own
+    Hide keyboard), `standInVirtualKeyboard`, `scrollPage`, `followPageScroll`. Unit tests: focuskept.test.ts (four);
+    controller.test.ts (another plugin's field in a widget blurred by a touch on a table, one in an overlay kept; a table
+    drawn before Silverware Table started marked as ours).
+  - **Reviews** (fresh reviewers given the diff alone, three rounds): the first found the window-left `focusout` read by
+    SilverBullet as its editor focused (now stopped where the focus stays in the widget), the tables found by the first
+    scan unmarked (now marked), the toolbar's bubbling listeners (now capture); the second found Table's blur too wide (a
+    dialog's field in the body blurred: now only the rest of the page, never an overlay or the table's floating parts) and
+    asked for a grid-then-table scenario (added); the third found the H4 scenario's "written" checked on the cell's early
+    display alone (now the item's page read as saved), nothing else that matters.
+  - **Runs**: `npm run build && npm run verify` (3633 unit tests); the new scenarios ten times each on SilverBullet
+    (`--repeat-each 10`, 3 workers: 60 passed, 00:40 to 00:44 CET; the H4 file again after the third review: 20 passed,
+    00:49 to 00:50); the whole `test:ui:sb` of the folders touched (table, layout, database, toolbar, cross-plugin; 3 workers)
+    812 passed, 34 skipped, none failed or flaky (00:54 to 01:44; the known `test.fail` ones among the passed); the
+    whole `test:ui` (6 workers) 344 passed, 755 skipped (01:44 to 01:48). A first run of `test:ui:sb` (00:50) was
+    stopped at 00:54 as a second of the same target was started over it by mistake (a relayed note said the first had
+    ended): both stopped with their servers, the clean run above started alone. Each commit's tree built and verified
+    alone (a worktree), 3633 unit tests each.
+  - **To confirm by the user**: the choice above, and the change users see: SilverBullet's keyboard bar (its markup
+    buttons) no longer shows on a phone while a field of ours (a table's cell, a grid's cell, a database's value) has
+    the focus.
+  - Commits: `fix(toolbar): follow the focus in capture, …` (d1b2e510), `fix(core): keep the focus in a widget of ours
+    from silverbullet, …` (fdcfec54), `fix(table): drop the hold against silverbullet's scroll, …` (5a401670).
 
 ### 8. The registry of the plugins' APIs (1 week)
 

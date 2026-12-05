@@ -44,15 +44,17 @@ export type Taken<W extends Wanted> = { -readonly [Name in keyof W]?: ApiOf<W[Na
 /**
  * A plugin's binding started with the services it takes: `start` called once with those offered now, and again with
  * each one offered later or offered anew (a plugin is started again as Space Lua loads again, so it takes what it was
- * given each time). `required`: the names it does nothing without, which the user is told of where none is offered
+ * given each time; what a start gives back, a promise, the core's to catch: a start failing is logged). `required`: the
+ names it does nothing without, which the user is told of where none is offered
  */
-export function startWith<W extends Wanted>(services: Services, by: string, wanted: W, start: (taken: Taken<W>) => void, required: readonly (keyof W)[] = []): void {
+export function startWith<W extends Wanted>(services: Services, by: string, wanted: W, start: (taken: Taken<W>) => unknown, required: readonly (keyof W)[] = []): void {
   const taken: Taken<W> = {};
   let starting = true;
   for (const name of Object.keys(wanted) as (keyof W & string)[]) {
     services.whenOffered(wanted[name]!, { by, required: required.includes(name) }, (api) => {
       taken[name] = api as Taken<W>[typeof name];
-      if (!starting) start({ ...taken });
+      if (!starting) return start({ ...taken });
+      return undefined;
     });
   }
   starting = false;

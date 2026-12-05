@@ -101,7 +101,8 @@ export function start(given: Host | undefined = coreHost()): Promise<void> {
     // again, they replace Silverware Layout's own of before)
     const problem = toolbar?.defineActions("Silverware Layout", toolbarActions());
     if (problem) console.error(problem);
-    started = init(bridgeOf(given, editor ? { editor } : {}));
+    // (Its promise given back to the core too, so a start again as a service comes later is caught there)
+    return (started = init(bridgeOf(given, editor ? { editor } : {})));
   });
   return started;
 }

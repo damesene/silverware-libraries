@@ -30,6 +30,8 @@ const slot = globalThis as unknown as Record<string, Controller | undefined>;
 // toolbar started last, for the settings dialog
 let current: { readonly host: ToolbarHost; readonly own: Own; readonly icons: Icons | undefined; readonly actions: () => readonly Action[]; readonly kinds: () => readonly ItemKind[] } | undefined;
 let settingsDialog: SettingsDialog | undefined;
+// The starts made (`init`): one that a later start overtook while it read the settings starts nothing
+let inits = 0;
 
 // The core's host's events followed once per window (a module evaluated again stops those of before)
 const EVENTS_KEY = "__silverwareToolbarEvents";
@@ -45,9 +47,8 @@ export function start(own: Own, given: Host | undefined = coreHost()): Promise<v
   held[EVENTS_KEY]?.();
   held[EVENTS_KEY] = given.onReady(() => scriptsLoaded());
   let started: Promise<void> = Promise.resolve();
-  startWith(services, "Silverware Toolbar", { icons: ICONS }, ({ icons }) => {
-    started = init(given, own, icons);
-  });
+  // (The start's promise given back to the core too, so a start again as a service comes later is caught there)
+  startWith(services, "Silverware Toolbar", { icons: ICONS }, ({ icons }) => (started = init(given, own, icons)));
   return started;
 }
 
@@ -56,7 +57,10 @@ export function start(own: Own, given: Host | undefined = coreHost()): Promise<v
  * its own and Silverware Icons' API (none: its stand-in)
  */
 export async function init(host: ToolbarHost, own: Own = {}, icons?: Icons): Promise<void> {
+  const call = ++inits;
   const read = await readSettings(host.platform.settings);
+  // (Started again meanwhile, Silverware Icons offered as the settings were read: the later start counts)
+  if (call !== inits) return;
   // (A switch being written: the configuration read may not have it yet, the switch's toolbars count)
   const settings = pendingSwitch ? { ...read, toolbars: pendingSwitch } : read;
   const running = slot[GLOBAL_KEY];
@@ -250,7 +254,7 @@ services.offer(TOOLBAR, {
     const again = defineOfferedActions(by, actions);
     const lines = [
       ...(problems.length ? [`${by}'s actions not defined: ${problems.join("; ")}`] : []),
-      ...(again.length ? [`${by}'s actions defined by another too (the last defined counts): ${again.join(", ")}`] : []),
+      ...(again.length ? [`${by}'s actions defined by another too (a custom action of yours counts, else the one defined last): ${again.join(", ")}`] : []),
     ];
     return lines.length ? `Silverware Toolbar: ${lines.join(". ")}` : undefined;
   },

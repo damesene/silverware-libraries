@@ -3373,8 +3373,14 @@ Editor 3). The rest of the plan leans on this step.
 **Reviews**: a fresh reviewer given the diff of units 2 and 3 (2026-12-05) found no correctness bug; its findings
 fixed: CLAUDE.md files and the core plan's F and P3 stale (rewritten), a toolbar action clash between plugins no longer
 reported (reported again), a Lua taker's rejection not contained (caught). Its note that the API pages' first paragraph
-still names `silverware.<x>.api` is left for the user (user-visible text): drafted below. A second fresh review of the
-fixes and P1: *Runs* below.
+still names `silverware.<x>.api` is left for the user (user-visible text): drafted below. A second fresh review (the
+committed unit 3 and P1, 2026-12-05) found no blocking bug; fixed: of two plugins' toolbar actions of one name the
+plugin that defined first always won (now the one defined last), a user's custom action of a plugin's name not told
+(told both ways, the user's counting), a start again as a service comes later not handing its promise to the core
+(`startWith` gives it back: a failure logged, not unhandled), two toolbar starts at once could keep the earlier one's
+controller (the later start counts), Chart's write listeners kept for the window as its controller is, stale lines in
+silverware-core/src/formulas/CLAUDE.md and docs/silverware-toolbar.md. Left as is: a clash among our plugins' own
+toolbar actions goes to the console, not to the user (a bug of ours, not the user's to act on).
 
 **Runs (CET)**
 - services.spec and the icons specs `--repeat-each 10` against SilverBullet: 50 passed (02:39 to 02:42).

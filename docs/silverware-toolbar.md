@@ -251,7 +251,7 @@ silverware.toolbar.defineFormats(js.importFromSpace("Library/my-formats.js"))
 silverware.toolbar.defineActions(js.importFromSpace("Library/my-actions.js"))
 ```
 
-As the table's `defineFunctions`: the priority-50 API block; each load of
+As the table's `defineTypes`: the priority-50 API block; each load of
 Space Lua replaces the definitions before; a mistake is a notification.
 `defineActions` takes actions with code that are no format:
 `{ name, label, icon, group, edit(context) → change }` (or `perform(context, editor)`, `listed`), `afterWrite` too.

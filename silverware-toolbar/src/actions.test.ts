@@ -12,16 +12,23 @@ describe("The other plugins' actions (Silverware Core's services)", () => {
     defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload", perform: () => undefined }).actions);
     defineOfferedActions("Silverware Layout", actionsOf({ name: "grid", label: "Grid", perform: () => undefined }).actions);
     customActionsAnew();
-    defineCustomActions(actionsOf({ name: "grid", label: "My grid", perform: () => undefined }).actions);
+    // (A name another plugin's actions have: said as defined again, the user's counting)
+    expect(defineCustomActions(actionsOf({ name: "grid", label: "My grid", perform: () => undefined }).actions)).toEqual(["grid"]);
     expect(withCustomActions([builtIn("formats.bold")]).map((a) => [a.id, a.label])).toEqual([
       ["formats.bold", "formats.bold"],
       ["actions.upload", "Upload"],
       ["actions.grid", "My grid"],
     ]);
     expect(defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload file", perform: () => undefined }).actions)).toEqual([]);
-    expect(withCustomActions([]).map((a) => a.label)).toEqual(["Upload file", "My grid"]);
-    // (Another's name taken: said, the last defined counting)
+    expect(withCustomActions([]).map((a) => a.label)).toEqual(["My grid", "Upload file"]);
+    // (Another's name taken: said, the one defined last counting, whoever defined first)
     expect(defineOfferedActions("An extension", actionsOf({ name: "upload", label: "Mine", perform: () => undefined }).actions)).toEqual(["upload"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.upload")?.label).toBe("Mine");
+    expect(defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload file", perform: () => undefined }).actions)).toEqual(["upload"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.upload")?.label).toBe("Upload file");
+    // (A name of the user's custom actions: said, the user's counting)
+    expect(defineOfferedActions("Silverware Layout", actionsOf({ name: "grid", label: "Grid", perform: () => undefined }).actions)).toEqual(["grid"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.grid")?.label).toBe("My grid");
   });
 });
 

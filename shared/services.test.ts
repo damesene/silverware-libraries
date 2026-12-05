@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createServices } from "../silverware-core/src/services.ts";
 import { type ServiceKey, startWith } from "./services.ts";
 
@@ -27,6 +27,19 @@ describe("a binding started with the services it takes", () => {
     services.offer(ONE, { one: 1 });
     expect(first).toEqual([{}]);
     expect(second).toEqual([{}, { one: { one: 1 } }]);
+  });
+
+  it("gives the core a start again's promise, so its failure is logged, not left unhandled", async () => {
+    const services = createServices();
+    const errors: unknown[][] = [];
+    const error = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => void errors.push(args));
+    try {
+      startWith(services, "Taker", { one: ONE }, (taken) => (taken.one ? Promise.reject(new Error("broken")) : Promise.resolve()));
+      services.offer(ONE, { one: 1 });
+      await vi.waitFor(() => expect(errors.map(([message]) => message)).toEqual(["Silverware Core: Taker failed to take One's API"]), { timeout: 5_000 });
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it("says which services it needs, told where none is offered", () => {

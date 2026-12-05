@@ -225,7 +225,9 @@ function call<T>(name: string, fn: string, f: () => T): T {
 export function defineCustomActions(actions: readonly Action[]): string[] {
   const before = anew ? new Map<string, Action>() : custom;
   anew = false;
-  const again = actions.filter((a, i) => before.has(a.id) || actions.findIndex((b) => b.id === a.id) < i).map((a) => a.id.slice(8));
+  // (Of a name another plugin's actions have too: said as defined again, the user's counting)
+  const offeredIds = new Set([...offered.values()].flat().map((a) => a.id));
+  const again = actions.filter((a, i) => before.has(a.id) || offeredIds.has(a.id) || actions.findIndex((b) => b.id === a.id) < i).map((a) => a.id.slice(8));
   custom = new Map([...before, ...actions.map((a) => [a.id, a] as const)]);
   return [...new Set(again)];
 }
@@ -242,11 +244,13 @@ export function resetCustomActions(): void {
 
 /**
  * Actions another plugin (or an extension) defined through Silverware Core's services, replacing those it defined
- * before; the names another defined too (the last defined counts)
+ * before (its now the last: of one name, the one defined last counts); the names another plugin or the user's custom
+ * actions defined too (the user's win)
  */
 export function defineOfferedActions(by: string, actions: readonly Action[]): string[] {
+  offered.delete(by);
   offered.set(by, actions);
-  const others = new Set([...offered].filter(([who]) => who !== by).flatMap(([, list]) => list.map((a) => a.id)));
+  const others = new Set([...[...offered].filter(([who]) => who !== by).flatMap(([, list]) => list.map((a) => a.id)), ...custom.keys()]);
   return [...new Set(actions.filter((a) => others.has(a.id)).map((a) => a.id.slice(8)))];
 }
 

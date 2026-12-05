@@ -8,7 +8,8 @@ import type { ServiceKey } from "./services.ts";
 /** What Silverware Toolbar offers */
 export type Toolbar = {
   /**
-   * Actions of `by`'s (a plugin's title, an extension's name), replacing those it defined before; `definitions` as
+   * Actions of `by`'s (a plugin's title, an extension's name), replacing those it defined before (of a name another
+   * defined too, the one defined last counts; the user's custom actions over all); `definitions` as
    * `silverware.toolbar.defineActions` takes them (a definition, a list, or a function given the helpers giving them).
    * What is wrong with any, as one text; undefined where all is well
    */

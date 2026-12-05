@@ -41,7 +41,7 @@ docs/silverware-core-work.md; its decisions there.
 | `layout` | 1.0 | Silverware Layout | widgets laid out by their handle: `register(provider)`, `layOutAgain`, `rendered` (shared/layout.ts `Layout`, shared/rendered.ts) |
 | `assets` | 1.0 | Silverware Assets | types of file and actions: `types.register`, `actions.register`, and what another plugin's files need (shared/assets.ts `Assets`) |
 | `table` | 1.0 | Silverware Table | a text's tables as data, its writes told: `tables(text)`, `onWrite(listener)` giving back its stop (shared/tables.ts `Tables`) |
-| `toolbar` | 1.0 | Silverware Toolbar | buttons of one's own: `defineActions(by, definitions)`, kept by who defined them, as the user's custom actions are written (shared/toolbar.ts `Toolbar`) |
+| `toolbar` | 1.0 | Silverware Toolbar | buttons of one's own: `defineActions(by, definitions)`, kept by who defined them, as the user's custom actions are written; of a name defined twice the last counts, a user's custom action over all, the clash told (shared/toolbar.ts `Toolbar`) |
 
 The types are in shared/ of this repository, beside each key. A TypeScript extension may copy them; its key's version is
 the one it was written for.

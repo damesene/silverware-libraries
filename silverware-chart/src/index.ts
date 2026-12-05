@@ -39,9 +39,8 @@ export function start(given: Host | undefined = coreHost()): Promise<void> {
   const { editor } = given.platform;
   held[EVENTS_KEY] = given.onModified(() => void Promise.all([editor.text(), editor.documentName()]).then(([text, page]) => pageModified(String(text), String(page)), () => {}));
   let started: Promise<void> = Promise.resolve();
-  startWith(services, "Silverware Chart", { table: TABLE, layout: LAYOUT }, ({ table, layout }) => {
-    started = init(bridgeOf(given, { ...(table ? { table } : {}), ...(layout ? { layout } : {}) }));
-  });
+  // (The start's promise given back to the core too, so a start again as a service comes later is caught there)
+  startWith(services, "Silverware Chart", { table: TABLE, layout: LAYOUT }, ({ table, layout }) => (started = init(bridgeOf(given, { ...(table ? { table } : {}), ...(layout ? { layout } : {}) }))));
   return started;
 }
 
@@ -50,6 +49,7 @@ export async function init(bridge: Bridge): Promise<void> {
   const missing = missingBridgeFunctions(bridge);
   if (missing.length) {
     console.error(`Silverware Chart: its bridge lacks ${missing.join(", ")}`);
+    for (const stop of writeListeners.splice(0)) stop();
     return;
   }
   const { replaceRange, getCursor, moveCursor, flash, filterBox } = bridge;
@@ -84,8 +84,10 @@ export async function init(bridge: Bridge): Promise<void> {
   });
 }
 
-// What the controller running gave Silverware Table's writes, each taken off as another controller starts
-const writeListeners: (() => void)[] = [];
+// What the controller running gave Silverware Table's writes, each taken off as another controller starts; kept for the
+// window, as the controller is (a module evaluated again finds those of before)
+const LISTENERS_KEY = "__silverwareChartWriteListeners";
+const writeListeners = ((globalThis as unknown as Record<string, (() => void)[] | undefined>)[LISTENERS_KEY] ??= []);
 
 /** Silverware Table's API as the modules take it, where it is installed: its listeners kept, to take them off */
 function tableApi(table: Tables | undefined): TableApi | undefined {

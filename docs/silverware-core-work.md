@@ -3348,7 +3348,8 @@ Editor 3). The rest of the plan leans on this step.
    refuses a page whose Lua reads another plugin's API. UI scenarios: silverware-core/ui-tests/services.spec.ts (a Lua
    service offered late and anew, a JS extension taking icons, a required service missing, an incompatible version, a
    refused Assets), Silverware Icons' specs through a JS extension (`takeIcons`, its helpers).
-4. P1: `silverware.table.defineFunctions` and `defineSource` removed (`silverware.formulas.*` the one way).
+4. P1: `silverware.table.defineFunctions` and `defineSource` removed (`silverware.formulas.*` the one way; the table's
+   unit and UI tests call those), their API page's Lua, stubs and the bundle's exports with them.
 
 **Decisions to confirm (decided by Claude, 2026-12-05)**
 - Our plugins import `services` from the core statically; an extension takes `silverware.core.services` (the same
@@ -3432,6 +3433,15 @@ something.
   the other plugins start. It is installed with the library."
 - The core's library page: a section *Extending the Silverware plugins* (docs/silverware-core-extensions.md, its text
   when the user decides).
+- silverware-table-api.md's first paragraph: drop "`silverware.table.defineFunctions`, " and "`silverware.table.defineSource`
+  (a table of the space formulas read as \@name, from a query; it and `defineFunctions` deprecated,
+  `silverware.formulas.defineFunctions` and `defineSource` of [Silverware Core](silverware-core-api.md) in their
+  place), "; say instead "(your own functions and sources of the space are Silverware Core's,
+  `silverware.formulas.defineFunctions` and `defineSource`)".
+- The core's library page (silverware-core.md, line 37): "`silverware.table.defineFunctions` and
+  `silverware.table.defineSource` are their old names: they still work, but are deprecated and will be removed in a
+  later major version." becomes "`silverware.table.defineFunctions` and `silverware.table.defineSource`, their old
+  names, are gone: call these instead."
 - Silverware Table's library page: the lines saying `silverware.table.defineFunctions` and `defineSource` are deprecated
   aliases go (they are gone).
 

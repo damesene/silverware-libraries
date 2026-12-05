@@ -6,7 +6,7 @@ import { bodyRows, cell, defineSources, SAMPLE_SOURCES, expect, hoverCell, markd
 /** The library page's VAT at a rate of its own, as a module of the space */
 const VAT = (rate: number) => `export default ({ toNumber }) => [{ name: "VAT", minArgs: 1, maxArgs: 2, call: ([amount, rate = ${rate}]) => toNumber(amount) * (1 + toNumber(rate)) }];\n`;
 /** A script defining the functions of a module of Library/UiTests */
-const FUNCTIONS = (file: string) => `\`\`\`space-lua\nsilverware.table.defineFunctions(js.importFromSpace("Library/UiTests/${file}"))\n\`\`\`\n`;
+const FUNCTIONS = (file: string) => `\`\`\`space-lua\nsilverware.formulas.defineFunctions(js.importFromSpace("Library/UiTests/${file}"))\n\`\`\`\n`;
 
 /** A script counting the writes it is told of, on the window (a global of Space Lua is made anew with each load) */
 const WRITES_SCRIPT = "```space-lua\nsilverware.table.onWrite(function(text, context)\n  js.window.swUiWrites = (js.window.swUiWrites or 0) + 1\n  return {}\nend)\n```\n";

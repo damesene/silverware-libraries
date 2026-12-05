@@ -1,5 +1,5 @@
 // Silverware Table's Space Lua API, SilverBullet's binding's (docs/silverware-table-store-plan.md, step 6): what the
-// init and API pages' Lua call (`start`, `evaluated`, `defineFunctions`, `tables`…), exported by the entry (index.ts)
+// init and API pages' Lua call (`start`, `evaluated`, `defineTypes`, `tables`…), exported by the entry (index.ts)
 // under these names, which the Lua calls them by:
 //   js.importFromSpace("Library/damesene/silverware-table.js").start({ ... what is the table's own ... })
 // SilverBullet's API is the core's host (`start`); the playground hands a bridge of its own (`init`).
@@ -22,7 +22,7 @@ import type { KeyedModel } from "../../../../shared/table/model.ts";
 import { defineFormulaPlaces as defineFormulaPlacesIn, type FormulaPlaces } from "../../store/markdown/pageformulas.ts";
 import { isError, isRange, type Scalar, single, TimeValue, type Value } from "silverware-core/formulas";
 import { onFunctionsDefined } from "silverware-core/formulas";
-import { defineFunctions as defineFormulasFunctions, defineSource as defineFormulasSource, type Host, host as coreHost, readSources, services } from "silverware-core";
+import { type Host, host as coreHost, readSources, services } from "silverware-core";
 import { addOfferedWriteListener, addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
 import { cellSourceOffset, findTables, pageTablesOf } from "../../markdown.ts";
 import { decode, decodeCell } from "../../store/markdown/codec.ts";
@@ -39,11 +39,11 @@ export const version = "0.1.0";
 // One controller per window, even if the module is loaded again (e.g. after an update)
 const GLOBAL_KEY = "__silverwareTable";
 
-// The sources Space Lua defines (silverware.formulas.defineSource, kept by the core: silverware.table.defineSource too),
+// The sources Space Lua defines (silverware.formulas.defineSource, kept by the core),
 // SilverBullet's provider of them
 const spaceSources = new LuaSources();
 readSources(spaceSources);
-// Tables are checked again as custom functions are defined (silverware.formulas.defineFunctions, the table's alias too);
+// Tables are checked again as custom functions are defined (silverware.formulas.defineFunctions);
 // subscribed once per window: a module evaluated again (an update) stops the listener of before
 const FUNCTIONS_KEY = "__silverwareTableFunctions";
 const functionsHeld = globalThis as unknown as Record<string, (() => void) | undefined>;
@@ -337,16 +337,7 @@ function notDefined(what: string, problems: readonly string[]): string | undefin
 }
 
 /**
- * `silverware.table.defineFunctions` (the API page's Space Lua), deprecated: `silverware.formulas.defineFunctions`, the
- * core's, which it calls (custom functions every plugin's formulas call). What is wrong with any of them, which the API
- * page shows as a notification (an error there would stop the rest of the user's script)
- */
-export function defineFunctions(definitions: unknown): string | undefined {
-  return defineFormulasFunctions(definitions);
-}
-
-/**
- * `silverware.table.defineTypes`: custom column types, as `defineFunctions` takes
+ * `silverware.table.defineTypes`: custom column types, as `silverware.formulas.defineFunctions` takes
  * functions. Tables rendered from now on show them (Space Lua defines them
  * before a page shows); what is wrong with any of them, for a notification.
  */
@@ -359,7 +350,7 @@ export function defineTypes(definitions: unknown): string | undefined {
 
 /**
  * `silverware.table.defineSeries`: custom series for AutoFill (lists of words to go
- * round, or series as the built-in ones), as `defineFunctions` takes
+ * round, or series as the built-in ones), as `defineTypes` takes
  * functions. The next fill uses them (no table shows them); what is wrong with
  * any of them, for a notification.
  */
@@ -398,16 +389,6 @@ export function defineMenuEntries(definitions: unknown): string | undefined {
   const { list, problems } = customMenuEntries(definitions);
   defineCustomMenuEntries(list);
   return notDefined("menu entries", problems);
-}
-
-/**
- * `silverware.table.defineSource({ name, data, columns })`, deprecated: `silverware.formulas.defineSource`, the core's,
- * which it calls (read by `spaceSources`). A source of the space, its rows what the Lua function `data`
- * gives (a query's), read now and again as SilverBullet indexes pages; formulas read it as `@name`. Why not,
- * for a notification
- */
-export function defineSource(definition: unknown): string | undefined {
-  return defineFormulasSource(definition);
 }
 
 /**

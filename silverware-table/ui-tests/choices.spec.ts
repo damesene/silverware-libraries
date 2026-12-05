@@ -219,7 +219,7 @@ test.describe("Choices", () => {
         page,
         [
           "```space-lua",
-          'silverware.table.defineSource({ name = "uichoices", data = function() return query[[from p = index.tag "uichoice" select p.name]] end })',
+          'silverware.formulas.defineSource({ name = "uichoices", data = function() return query[[from p = index.tag "uichoice" select p.name]] end })',
           "```",
           "",
         ].join("\n"),

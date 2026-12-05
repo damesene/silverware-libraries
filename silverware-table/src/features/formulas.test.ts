@@ -5,7 +5,7 @@ import { FORMULAS_NEED_METADATA } from "./formulas.ts";
 import { insertRowWith } from "../core/structure.ts";
 import { clearCustomFunctions, defineCustomFunctions, functionNamed } from "../../../silverware-core/src/formulas/registry.ts";
 import { toNumber, type Value } from "../../../silverware-core/src/formulas/values.ts";
-import { defineFunctions, resetDefinitions } from "../index.ts";
+import { resetDefinitions } from "../index.ts";
 import { defineFunctions as defineFormulasFunctions, formulasAnew } from "silverware-core";
 
 describe("Formulas", () => {
@@ -505,7 +505,7 @@ describe("Formulas", () => {
       await setup("| Name | Price | Gross |\n|---|---|---|\n| Pear | 4 | |\n");
       // As the init page's entry does: the controller is the window's
       (globalThis as Record<string, unknown>)[GLOBAL_KEY] = controller;
-      defineFunctions([vat(1.5)]);
+      defineFormulasFunctions([vat(1.5)]);
       clickOn(cell(1, 2));
       await type("=VAT([@price])");
       expect(text).toContain(`| Pear | 4 | 6 <meta formulas.f='=VAT([@price])'> |`);
@@ -529,17 +529,17 @@ describe("Formulas", () => {
       // Loaded again, defined no more (its file gone): the result stays as written, Recalculate highlighted
       formulasAnew();
       resetDefinitions();
-      defineFunctions([{ name: "OTHER", call: () => 1 }]);
+      defineFormulasFunctions([{ name: "OTHER", call: () => 1 }]);
       await checked();
       expect(attention()).toBe(true);
       expect(text).toContain(`| Pear | 4 | 8 <meta formulas.f='=VAT([@price])'> |`);
     });
 
     it("says what is wrong with definitions, and defines the others", () => {
-      expect(defineFunctions([{ name: "OK", call: () => 1 }, { name: "NOCALL" }])).toBe(
+      expect(defineFormulasFunctions([{ name: "OK", call: () => 1 }, { name: "NOCALL" }])).toBe(
         "Silverware Core: custom functions not defined: function 2: NOCALL has no call function.",
       );
-      expect(defineFunctions([{ name: "OKAY", call: () => 1 }])).toBeUndefined();
+      expect(defineFormulasFunctions([{ name: "OKAY", call: () => 1 }])).toBeUndefined();
       expect(functionNamed("OK")).toBeDefined();
     });
   });

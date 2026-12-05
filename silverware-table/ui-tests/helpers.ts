@@ -326,14 +326,14 @@ export const SAMPLE_SOURCES = [
   '    { name = "Send the invoice", page = "Projects/Comet", due = "2025-11-08", done = true, tags = { "money" } },',
   "  }",
   "end",
-  'silverware.table.defineSource({ name = "tasks", columns = { "name", "page", "due", "done", "tags" }, data = tasks })',
-  'silverware.table.defineSource({ name = "projects", data = function() return { "Atlas", "Beacon", "Comet" } end })',
+  'silverware.formulas.defineSource({ name = "tasks", columns = { "name", "page", "due", "done", "tags" }, data = tasks })',
+  'silverware.formulas.defineSource({ name = "projects", data = function() return { "Atlas", "Beacon", "Comet" } end })',
   "```",
   "",
 ].join("\n");
 
 /**
- * The sources of the space the tests read (silverware.table.defineSource): the
+ * The sources of the space the tests read (silverware.formulas.defineSource): the
  * playground's are fixed in its code (tasks, projects), SilverBullet's defined
  * by `script` (a page's space-lua block; by default the playground's, alike), written and loaded
  */

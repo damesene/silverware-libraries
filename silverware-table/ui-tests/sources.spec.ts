@@ -1,4 +1,4 @@
-// Sources of the space: tables a space-lua block gives (silverware.table.defineSource),
+// Sources of the space: tables a space-lua block gives (silverware.formulas.defineSource),
 // read in formulas as @name. The playground has fixed sources (tasks, projects),
 // SilverBullet those a script of the test defines alike; a query's source read anew
 // as a page is indexed: SilverBullet only.
@@ -65,7 +65,7 @@ test.describe("Sources of the space", () => {
         "local function uiprojects()",
         '  return query[[from p = index.tag "uiproject" select { name = p.name }]]',
         "end",
-        'silverware.table.defineSource({ name = "uiprojects", data = uiprojects })',
+        'silverware.formulas.defineSource({ name = "uiprojects", data = uiprojects })',
         "```",
         "",
       ].join("\n"),

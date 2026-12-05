@@ -1,7 +1,6 @@
 // The host's side of the sources of the space, apart from the rest of
 // Silverware Table, which knows nothing of Lua: `silverware.formulas.defineSource`
-// (Silverware Core's API page, kept there and handed here: `readSources`; the
-// table's `silverware.table.defineSource` a deprecated alias) gives a Space Lua
+// (Silverware Core's API page, kept there and handed here: `readSources`) gives a Space Lua
 // function by a name; it is called (a Lua
 // function called from JS gives a Promise: it may await SilverBullet) as it is
 // defined, and again REFRESH_MS after the last page SilverBullet indexed (the

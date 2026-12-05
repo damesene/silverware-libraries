@@ -128,7 +128,7 @@ describe("the repository's plugins", () => {
 
   it("an API's functions are read from its page, once each", () => {
     expect(apiFunctionsOf("tags", "function silverware.tags.a(x)\n  function silverware.tags.b()\nfunction silverware.tags.a()\nfunction silverware.other.c()\n")).toEqual(["a", "b"]);
-    expect(apiFunctionsOf(keyOf("silverware-table"), read("silverware-table/silverware-table-api.md"))).toContain("defineFunctions");
+    expect(apiFunctionsOf(keyOf("silverware-table"), read("silverware-table/silverware-table-api.md"))).toContain("defineTypes");
   });
 
   it("a plugin's key is its folder's name past silverware-, as Lua names it", () => {

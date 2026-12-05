@@ -35,13 +35,11 @@ if js and js.window then
     -- Its API's functions refuse with the same message, so a script calling one says why
     local function refused() error(problem) end
     silverware.table = {}
-    silverware.table.defineFunctions = refused
     silverware.table.defineTypes = refused
     silverware.table.defineSeries = refused
     silverware.table.defineConditions = refused
     silverware.table.defineFormats = refused
     silverware.table.defineMenuEntries = refused
-    silverware.table.defineSource = refused
     silverware.table.evaluate = refused
     silverware.table.evaluateText = refused
     silverware.table.errors = refused
@@ -61,11 +59,9 @@ end
 ```space-lua
 -- priority: 50
 -- Silverware Table's Space Lua API, loaded before your scripts (they have priority 0
--- unless they say otherwise): silverware.table.defineFunctions (deprecated: silverware.formulas.defineFunctions,
--- Silverware Core's), silverware.table.defineTypes and
--- silverware.table.defineSeries, see "Custom functions", "Custom column types" and "Custom series";
+-- unless they say otherwise): silverware.table.defineTypes and
+-- silverware.table.defineSeries, see "Custom column types" and "Custom series";
 -- silverware.table.defineMenuEntries, see "Custom menu entries";
--- silverware.table.defineSource (deprecated: silverware.formulas.defineSource), see "Sources of the space";
 -- silverware.table.defineConditions and silverware.table.defineFormats, see "Custom conditions and formats";
 -- silverware.table.evaluate, evaluateText, evaluateAlias, evaluateTextAlias, errors and errorsText, see
 -- "Formulas from Space Lua";
@@ -126,13 +122,6 @@ if js and js.window and not silverware_internal.table.refused then
       editor.flashNotification(problem, "error", { timeout = 0, actions = actions })
     end
   end
-  --- Deprecated: silverware.formulas.defineFunctions (Silverware Core's), which this calls. Your own functions for formulas.
-  --- A mistake in one is shown in a notification, the others are defined.
-  --- @param definitions table a JS module's functions, e.g. js.importFromSpace("Library/me/functions.js")
-  --- @see Library/damesene/silverware-table#Custom functions
-  function silverware.table.defineFunctions(definitions)
-    shown(silverwareTableJs.defineFunctions(definitions), "defineFunctions")
-  end
   --- Your own column types (a header's hashtag), written in JavaScript in your space; they replace those
   --- defined before. A mistake in one is shown in a notification, the others are defined.
   --- @param definitions table a JS module's types, e.g. js.importFromSpace("Library/me/types.js")
@@ -168,18 +157,6 @@ if js and js.window and not silverware_internal.table.refused then
   --- @see Library/damesene/silverware-table#Custom menu entries
   function silverware.table.defineMenuEntries(definitions)
     shown(silverwareTableJs.defineMenuEntries(definitions), "defineMenuEntries")
-  end
-  --- Deprecated: silverware.formulas.defineSource (Silverware Core's), which this calls.
-  --- A source of the space: a table formulas, views and pivots read as @name (@tasks[due], @tasks[#Data]).
-  --- Its data function gives its rows (a query's, usually); it runs now and again a moment after SilverBullet
-  --- indexes a page. A mistake is shown, the source keeping the rows it had.
-  --- @param definition table { name = "tasks", data = function() … end, columns = { "name", "due" } }:
-  --- name the source's, as a table's (letters, digits and _); data a function giving a list of records (each a row)
-  --- or of values (one column, value), e.g. function() return query[[from t = index.tag "task" select { name = t.name, due = t.due }]] end;
-  --- columns (optional) its columns in this order, or some of them
-  --- @see Library/damesene/silverware-table#Sources of the space
-  function silverware.table.defineSource(definition)
-    shown(silverwareTableJs.defineSource(definition), "defineSource")
   end
   -- A formula calculated by the JS's function `calculate` (evaluated or evaluatedText) on the page it is on
   -- (a ${…}'s, else the page shown), its result as that function gives it.
@@ -346,13 +323,11 @@ if js and js.window and not silverware_internal.table.refused then
   end
 elseif not silverware_internal.table.refused then
   -- Space Lua without a window (no tables to show): nothing to define
-  function silverware.table.defineFunctions() end
   function silverware.table.defineTypes() end
   function silverware.table.defineSeries() end
   function silverware.table.defineConditions() end
   function silverware.table.defineFormats() end
   function silverware.table.defineMenuEntries() end
-  function silverware.table.defineSource() end
   function silverware.table.evaluate() return nil, { code = "#N/A", detail = "formulas are off" } end
   function silverware.table.evaluateText() return "\\#N/A" end
   function silverware.table.evaluateAlias() end

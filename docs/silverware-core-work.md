@@ -3563,6 +3563,51 @@ Tags: a queue not yet idle as `mq:emptyQueue:indexQueue` is told leaves the chan
   theme when it is switched while the peek is open." Silverware Chart and Layout: "Follow a theme or style change of
   the page." Silverware Tags: "Waits for its changes in the index without polling."
 
+### After step 9: two looks the user found on a phone (2026-12-05)
+
+The user, on a real phone in sb-local (`Test/Scénáře kroku 7`): (a) Silverware Layout's bar no longer centred on a
+tall image in a grid's cell; (b) Silverware Assets' "…" in a grid's cell a few px higher than outside a grid, over
+the image's top edge.
+
+- **(a) The cause: A2 itself (646ba80c), a regression.** It placed the bar centred in the longest part of its span
+  that the marked controls leave, wherever they lay, so a tall image's bar went down by half the "…"'s room even
+  where a centred bar met nothing (240x300: 14 px lower with a mouse, 17 px on a phone). **The fix**: the bar centred
+  on the widget as before A2; only where the centred bar (with the controls' 2 px and, on a touch screen, a finger's
+  room) meets a marked control is it moved, the least it must be within the longest part they leave, no taller than
+  that part; centred as before where none is left (`shared/widgetcontrols.ts` `placedClear`, read by
+  silverware-layout/src/ui/handle.ts). Commit 6dc1e162.
+- **(b) The cause: older than A2, and not the grid's.** Measured on `test:ui:sb` (desktop and Pixel 7, the editor's
+  font 18px): the "…" of a preview with its label above stood 1.1 px over the picture's top edge in the page, in a
+  grid's cell and in the cell edited alike; a full file's (no label) 4 px under it everywhere. The user's image in the
+  grid was a preview with its label, the one outside a full file (sb-local's `views.default` is `full`), hence "in a
+  grid". The rule moving the "…" under a label (`top: calc(1.275em + 2px + 4px)`, c87f6a16, 2026-11-14) counted the
+  label's height in ems of the "…"'s own font, which 06ab1573 (2026-11-16) fixed at a control's 14px: right only at
+  a 14px text, 1.275 x (font - 14) px too high above it. **The fix** (silverware-assets-style.md): the label's height
+  read where the label is, as a length (a registered `<length>` property, `--swa-label-above-height`, as Layout's
+  task box reads `--swl-task-column`), the "…" and the mark of a failed render placed by it. A registered property in
+  the document applies in the editor's shadow root too (the cell edited). Commit 69ab61ff.
+- **Scenarios** (silverware-assets/ui-tests/, exact boxes): assets.spec.ts and align-touch.spec.ts each (a) a
+  240x300 image in a cell edited, the handle's box at 90 px under its top, 120 tall (centred); a 240x160 one, moved to
+  28 px with a mouse, 34 px on a phone (the least clear of the "…"), 120 tall; (b) `previewMoresAtCorner` (helpers.ts):
+  the "…" 4 px in from the picture's top right for a full file and a preview in the page, a preview in a grid's
+  cell and in the cell edited. All six failed without the fixes (a: 14, 6, 17 and 3 px off; b: -1.1 px), 13:47 CET.
+  Unit tests of `placedClear` (shared/widgetcontrols.test.ts). No baseline changed.
+- **Decided by Claude, to confirm**: (a) moved within A2's longest free part, not the nearest part it fits in (the
+  bar starts centred, so nearly always the same; the user's wording "still inside the free part"); the bar's height
+  kept where the free part holds it (A2 stretched it to the part, up to 120). (b) a registered CSS property rather
+  than the label's height given by code or the "…" moved into a box with the picture (DOM and baselines changed).
+- Reviewed by a fresh agent (the diff alone): no bug; fixed: the insets read once (now polled), the page's frames
+  told from the grid's by order alone (now `:not(.swl-grid *)`), unit tests for a bar taller than its span, several
+  controls and a tie; the scenario shared by both spec files. Re-reviewed: nothing new.
+- Runs (CET): the six scenarios `--repeat-each 10` on `test:ui:sb` (3 workers): 40 of 60 passed (13:48 to 13:51), the
+  20 failing (b's two) by their titles: a `"…"` at a title's start made the test's folder name hold two spaces, which
+  the grid's file link did not find (renamed; 20 passed, 13:52 to 13:53); after the review's fixes 60 passed (13:56 to
+  14:00). verify 3665 passed (14:00 to 14:02). The layout, assets and cross-plugin folders on `test:ui:sb` 264 passed,
+  2 skipped, none failed or flaky (14:02 to 14:16); `test:ui` for layout and assets 13 passed, 243 skipped (the
+  SilverBullet-only ones) (14:16 to 14:17). Deployed to sb-local.
+- Screenshots (`test:ui:sb`, a gradient image; before: the bundles of 5e07bbcc, after: the fixes):
+  /home/svc-dev/sw-runs/grip-shots/{before,after}-{desktop,phone}-{grid-tall,grid-preview,outside-preview,outside-full}.png.
+
 ### 10. Preact conversions (10 to 14 weeks)
 
 - **Scope**: docs/silverware-preact.md, *Steps* 2 to 7, in order: the

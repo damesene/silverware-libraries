@@ -39,9 +39,10 @@ export function settledIndex(query: (tag: string) => Promise<readonly IndexedObj
   const pending = new Map<string, IndexChange>();
   // Pages told deleted, left out of every answer until told indexed again
   const deleted = new Set<string>();
-  // (A page's own object by its name (its ref its name, its tag `page`: a key `page` of its frontmatter is no page of
-  // its); an object in a page (a task, a tag) by its page, its name its own: a tag named as a page deleted stays)
-  const own = (object: IndexedObject) => typeof object.page !== "string" || object.tag === "page" || object.ref === object.name;
+  // (A page's own object by its name (its tag `page`: a key `page` of its frontmatter is no page of its); an object in a
+  // page (a task, a tag, a tag of a data block whose ref is its name) by its page, its name its own: a tag named as a
+  // page deleted stays)
+  const own = (object: IndexedObject) => typeof object.page !== "string" || object.tag === "page";
   const present = (object: IndexedObject) => !deleted.has(own(object) ? String(object.name) : String(object.page));
   // (Each tag's reading kept only where none started after it ended first: two at once may end in either order)
   const started = new Map<string, number>();

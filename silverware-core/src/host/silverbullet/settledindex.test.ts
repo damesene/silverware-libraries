@@ -84,13 +84,16 @@ describe("SilverBullet's index, read only whole", () => {
     const objects: IndexedObject[] = [
       { tag: "tag", name: "work", page: "Notes", ref: "Notes@4" },
       { tag: "tag", name: "home", page: "work", ref: "work@2" },
+      // (A tag of a data block: its ref its name, its page another's)
+      { tag: "tag", name: "work", page: "Ideas", ref: "work", parent: "data" },
+      { tag: "tag", name: "trip", page: "work", ref: "trip", parent: "data" },
       // (A page whose frontmatter has a key `page`: the page's own object still)
       { tag: "page", name: "Trip", page: "work", ref: "Trip" },
       { tag: "page", name: "work", page: "Trip", ref: "work" },
     ];
     const index = settledIndex(async () => objects, async () => true, () => {});
     index.changed({ document: "work", deleted: true });
-    expect((await index.objects("tag")).map((one) => one.ref)).toEqual(["Notes@4", "Trip"]);
+    expect((await index.objects("tag")).map((one) => one.ref)).toEqual(["Notes@4", "work", "Trip"]);
   });
 
   it("tells the changes whole at the next reading where the index failed as it was read again, nothing unhandled", async () => {

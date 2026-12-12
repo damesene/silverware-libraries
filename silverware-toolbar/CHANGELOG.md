@@ -1,5 +1,16 @@
 # Silverware Toolbar: changelog
 
+## 3.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** your toolbars are kept under `silverware.toolbar.toolbars` (were `silverware.toolbar.favorites`); the settings are moved once as the toolbar starts (their version 3). A script of yours setting `silverware.toolbar.favorites` should set `silverware.toolbar.toolbars` instead (and `silverware.toolbar.version` 3).
+- Styling by CSS variables: a `space-style` block sets the toolbar's colors and font (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes and attributes are internal and may change.
+- In a table's cell being edited, the toolbar formats the cell's text, not the page.
+- The settings' toolbar tabs, and an item's Show and Pin choices, are keyed by the arrows (one stop of Tab); a click on an advice's text no longer turns it off, its button does.
+- An action's `icon` takes a short text such as an emoji too.
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling the function with a button opening each; when SilverBullet loads Space Lua again, your definitions stay until it has loaded, those no script gives again taken off then. The Space Lua functions show their help in SilverBullet's completion.
+- Fixes: the popup placed under the bar, as wide as its list, and closed as another page opens; a bar docked at the top or bottom over a sheet or a database's peek lies where it should; a docked line keeps its scroll; the popup follows a selection made while it is open.
+
 ## 2.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

@@ -1,5 +1,16 @@
 # Silverware Layout: changelog
 
+## 4.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** `silverware.layout.api` is gone: the other Silverware plugins share it among themselves. Silverware Layout has no Space Lua API of its own now.
+- Styling by CSS variables: a `space-style` block sets Silverware Layout's colors and font (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes and attributes are internal and may change.
+- A grid snapped to a guide ends exactly at it, also after you let go and while you edit a cell.
+- A click beside a picture or a table in a grid's cell keeps it drawn instead of showing its markdown; in a cell you are editing it leaves the cursor where it was, as the page does.
+- A cell's edit refused because the cell changed meanwhile offers what you typed to copy from the notice.
+- *Narrowest editor laid out (px)* takes text in px (`700px`) too.
+- Fixes: a widget's handle keeps clear of the widget's own controls (a picture's … in a grid's cell can be pressed) and stays centred on it; a cell's edit kept as its grid is drawn again by another write; a text cursor over links in a cell.
+
 ## 3.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

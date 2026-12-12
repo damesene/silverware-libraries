@@ -1,5 +1,9 @@
 # Silverware Layout: changelog
 
+## 4.0.1 (2026-12-12)
+
+- Fix: a picture or file in a grid's cell no longer shows at full size for a moment as the page opens, before it turns into its card or preview.
+
 ## 4.0.0 (2026-12-12)
 
 - **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.

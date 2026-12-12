@@ -142,6 +142,13 @@ export type GridHost = {
 
 // How long after a grid is drawn its attributes are read again (it is in the page by then, its place in the text known)
 const SETTLE_MS = 50;
+// A medium a grid drew, kept unseen until who decorates it is told (the style page's rule)
+const UNTOLD = "data-swl-untold";
+
+/** The grids' media shown, each told by now or never to be (`render` marks them) */
+function shownWhole(grids: readonly HTMLElement[]): void {
+  for (const grid of grids) for (const medium of grid.querySelectorAll(`[${UNTOLD}]`)) medium.removeAttribute(UNTOLD);
+}
 // How long a grid written is waited for to be drawn anew (the host draws it a moment after its text changed), at most
 const REDRAWN_MS = 3000;
 // What a click in a cell leaves to the cell's rendering: a link, a tag, a button, a field, an editor open
@@ -358,7 +365,13 @@ export class Grids {
     // decorated), not drawn anew (a write of one cell drew every other again: its images and previews flashed, the
     // page under it jumped)
     // (What it drew taken before: what is taken over was drawn by an earlier drawing, and may be decorated by now)
-    this.drawnItems.set(element, drawnIn(element));
+    const drawnHere = drawnIn(element);
+    this.drawnItems.set(element, drawnHere);
+    // Its place not sure (its text not the page's yet, or another grid of its body): its media kept unseen until who
+    // decorates them is told, as its places are read (`refresh`), not shown plain for some frames first (SilverBullet
+    // after 3.0.1 draws a grid before its editor has the page's text). Marked before the cells are taken over: what is
+    // taken over was told already
+    if (!(first && alike.length === 1)) for (const one of drawnHere) if (one.kind === "embed") one.element.setAttribute(UNTOLD, "");
     if (first) this.takeOverUnchanged(element, cells.map((cell) => cell.content), first, text);
     this.drawnIn.set(element, text);
     this.bodies.set(element, body);
@@ -469,7 +482,10 @@ export class Grids {
     const drawn = this.drawn();
     if (!drawn.length) return;
     const text = await this.host.pageText().catch(() => undefined);
-    if (text === undefined) return;
+    if (text === undefined) {
+      shownWhole(drawn);
+      return;
+    }
     let changed = false;
     for (const element of drawn) {
       const found = await this.found(text, element);
@@ -490,6 +506,8 @@ export class Grids {
     }
     if (changed) this.onAttributes?.();
     this.tell();
+    // (In the same task as told, before the page is painted: decorated as they show. One not placed shown as drawn)
+    shownWhole(drawn);
   }
 
   /** What the grids in the page drew (or those given), their places known */

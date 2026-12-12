@@ -555,6 +555,33 @@ describe("what a grid draws, told", () => {
     }
   });
 
+  it("keeps the media of a grid whose place is not sure unseen until they are told (drawn before its page's text was there, or one of two alike); one never placed shown", async () => {
+    const cellBody = "<cell>\n\n![[cat.png]]\n\n</cell>";
+    const one = `<grid>\n${cellBody}\n</grid>\n`;
+    for (const [drawnIn, later] of [["", one], [`${one}\n${one}`, `${one}\n${one}`], ["", "No grid here"]] as const) {
+      const { state, gridHost } = host(drawnIn);
+      const grids = new Grids(document, { ...gridHost, renderMarkdown: async () => `<img src=".fs/cat.png" data-pos="0">` });
+      // (Whether the medium was still unseen as it was told)
+      const unseenAsTold: boolean[] = [];
+      grids.rendered.onChange((items) => unseenAsTold.push(...items.map((item) => item.element.hasAttribute("data-swl-untold"))));
+      const grid = await grids.render(cellBody);
+      expect(grid.querySelector("img")!.hasAttribute("data-swl-untold")).toBe(true);
+      state.text = later;
+      document.body.append(grid);
+      await vi.waitFor(() => expect(grid.querySelector("img")!.hasAttribute("data-swl-untold")).toBe(false));
+      expect(unseenAsTold).toEqual(later === "No grid here" ? [] : [true]);
+      grid.remove();
+    }
+  });
+
+  it("leaves the media of a grid whose place is sure as drawn: told as it is put in", async () => {
+    const cellBody = "<cell>\n\n![[cat.png]]\n\n</cell>";
+    const { gridHost } = host(`<grid>\n${cellBody}\n</grid>\n`);
+    const grids = new Grids(document, { ...gridHost, renderMarkdown: async () => `<img src=".fs/cat.png" data-pos="0">` });
+    const grid = await grids.render(cellBody);
+    expect(grid.querySelector("img")!.hasAttribute("data-swl-untold")).toBe(false);
+  });
+
   it("tells them however long after it is drawn it is put in the page (scrolled to), and again as it is put in again", async () => {
     const cellBody = "<cell>\n\n![[cat.png]]\n\n</cell>";
     const { gridHost } = host(`<grid>\n${cellBody}\n</grid>\n`);

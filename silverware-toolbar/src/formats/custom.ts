@@ -7,30 +7,18 @@
 import { letters } from "../icons.ts";
 import type { BlockInfo, BlockItem, Format, FormatEditor, Found, ReadContext, Written } from "./format.ts";
 import { HELPERS } from "./helpers.ts";
+import { isObject } from "../../../shared/objects.ts";
+import { definitionsOf } from "../../../shared/definitions.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 // A name as ids are written (formats.<name>)
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
-
-/** The definitions given as a flat list of objects, or what failed making them */
-function definitionsOf(value: unknown, problems: string[]): unknown[] {
-  if (isObject(value) && !Array.isArray(value) && "default" in value) return definitionsOf(value.default, problems);
-  if (typeof value === "function") {
-    try {
-      return definitionsOf((value as (helpers: typeof HELPERS) => unknown)(HELPERS), problems);
-    } catch (e) {
-      problems.push(`the definitions failed: ${message(e)}`);
-      return [];
-    }
-  }
-  if (Array.isArray(value)) return value.flatMap((item) => definitionsOf(item, problems));
-  return [value];
-}
 
 /** The formats defined, and what is wrong with the others */
 export function formatsOf(definitions: unknown): { formats: Format[]; problems: string[] } {
   const problems: string[] = [];
   const formats: Format[] = [];
-  definitionsOf(definitions, problems).forEach((definition, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const format = formatOf(definition);
     if (typeof format === "string") problems.push(`format ${isObject(definition) && typeof definition.name === "string" ? definition.name : i + 1}: ${format}`);
     else formats.push(format);
@@ -119,7 +107,7 @@ function afterWriteOf(name: string, afterWrite: (written: Written, editor: Forma
     try {
       afterWrite(written, editor);
     } catch (e) {
-      throw new Error(`${name}'s afterWrite failed: ${message(e)}`);
+      throw new Error(`${name}'s afterWrite failed: ${errorText(e)}`);
     }
   };
 }
@@ -150,7 +138,7 @@ function attempt(name: string, fn: string, call: () => unknown): unknown {
   try {
     return call();
   } catch (e) {
-    throw new Error(`${name}'s ${fn} failed: ${message(e)}`);
+    throw new Error(`${name}'s ${fn} failed: ${errorText(e)}`);
   }
 }
 
@@ -162,12 +150,4 @@ function describe(value: unknown): string {
 
 function escape(text: string): string {
   return text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-export function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

@@ -9,7 +9,7 @@ import type { Panel, PanelAnchor, PanelOptions, Rect } from "./feature.ts";
 export type PanelContext = {
   readonly doc: Document;
   /** A floating element in the page (TableHost.floating) */
-  floating(className: string): HTMLElement;
+  floating(className: string, testId: string): HTMLElement;
   /** Places a floating element at a point, kept inside the window sideways, and shows it (TableHost.place) */
   place(element: HTMLElement, left: number, top: number): void;
   /** Where an anchor is in the window, if in view */
@@ -27,9 +27,10 @@ class FloatingPanel implements Panel {
   constructor(
     private readonly context: PanelContext,
     className: string,
+    testId: string,
     private readonly removed: (panel: FloatingPanel) => void,
   ) {
-    this.element = context.floating(className);
+    this.element = context.floating(className, testId);
   }
 
   get shown(): boolean {
@@ -72,6 +73,7 @@ class FloatingPanel implements Panel {
     const roomAbove = rect.top - gap - view.top;
     const above = at.options.place === "above" ? roomAbove >= height || roomAbove > roomBelow : height > roomBelow && roomAbove > roomBelow;
     this.element.classList.toggle("swt-above", above);
+    this.element.toggleAttribute("data-swt-above", above);
     if (above) this.context.place(this.element, left, rect.top - gap - height);
   }
 }
@@ -82,8 +84,8 @@ export class Panels {
 
   constructor(private readonly context: PanelContext) {}
 
-  create(className: string): Panel {
-    const panel = new FloatingPanel(this.context, className, (p) => this.panels.delete(p));
+  create(className: string, testId: string): Panel {
+    const panel = new FloatingPanel(this.context, className, testId, (p) => this.panels.delete(p));
     this.panels.add(panel);
     return panel;
   }

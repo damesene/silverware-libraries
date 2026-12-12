@@ -5,12 +5,14 @@
 // (HELPERS). Definitions are checked here; what a type's method gives is
 // checked as it is called, and a method that throws marks the cell (the
 // column types module), so a mistake never breaks a table.
-import { parseDate } from "../../../shared/formulas/dates.ts";
+import { parseDate } from "silverware-core/formulas";
 import { lineIcon } from "../icons.ts";
 import { dateTimeFormat, numberFormat } from "../../../shared/intl.ts";
 import { formatNumber, notANumber, numberOf } from "./format.ts";
 import { readParams } from "./registry.ts";
 import type { Choice, ColumnType, Params, ParamSpec, ParamSpecs, Shown } from "./type.ts";
+import { isObject, isRecord } from "../../../shared/objects.ts";
+import { definitionsOf } from "../../../shared/definitions.ts";
 
 /** What the built-in types use, for custom ones (a definitions function gets them) */
 export const HELPERS = { numberOf, notANumber, formatNumber, numberFormat, dateTimeFormat, parseDate, lineIcon } as const;
@@ -19,24 +21,13 @@ export const HELPERS = { numberOf, notANumber, formatNumber, numberFormat, dateT
 const NAME_RE = /^[a-z][a-z0-9_]*$/i;
 
 /**
- * The definitions given: a list of types, or a function that gets HELPERS and
- * returns that list (a module whose default export is one of them). The
- * types, and what is wrong with the others.
+ * The definitions given (shared/definitions.ts: one, a list, a module, a function given HELPERS). The types, and what is
+ * wrong with the others.
  */
 export function customTypes(definitions: unknown): { types: ColumnType[]; problems: string[] } {
-  let list = definitions;
-  if (isObject(list) && !Array.isArray(list) && "default" in list) list = list.default;
-  if (typeof list === "function") {
-    try {
-      list = (list as (helpers: typeof HELPERS) => unknown)(HELPERS);
-    } catch (e) {
-      return { types: [], problems: [`the definitions failed: ${message(e)}`] };
-    }
-  }
-  if (!Array.isArray(list)) return { types: [], problems: ["the definitions are not a list of types (or a function returning one)"] };
   const types: ColumnType[] = [];
   const problems: string[] = [];
-  list.forEach((definition: unknown, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const type = customType(definition);
     if (typeof type === "string") problems.push(`type ${i + 1}: ${type}`);
     else types.push(type);
@@ -59,7 +50,7 @@ function customType(definition: unknown): ColumnType | string {
   }
   const specs = specsOf(params);
   if (typeof specs === "string") return `${tag}: ${specs}`;
-  if (!isObject(aliases) || Array.isArray(aliases)) return `${tag}: its aliases are not an object`;
+  if (!isRecord(aliases)) return `${tag}: its aliases are not an object`;
   for (const [alias, written] of Object.entries(aliases)) {
     if (!NAME_RE.test(alias)) return `${tag}: the alias ${alias} is not letters, digits and _`;
     if (typeof written !== "string" || !readParams(specs, written || undefined)) return `${tag}: the alias ${alias} stands for parameters ${JSON.stringify(written)} the type does not take`;
@@ -121,7 +112,7 @@ function customType(definition: unknown): ColumnType | string {
 
 /** A type's parameters as declared, as the registry reads them, or what is wrong with them */
 function specsOf(params: unknown): ParamSpecs | string {
-  if (!isObject(params) || Array.isArray(params)) return "its params are not an object";
+  if (!isRecord(params)) return "its params are not an object";
   const names = Object.keys(params);
   const specs: Record<string, ParamSpec> = {};
   for (const [i, name] of names.entries()) {
@@ -171,12 +162,4 @@ function specOf(spec: unknown, last: boolean): ParamSpec | string {
 
 function kindOf(value: unknown): string {
   return value === null ? "null" : Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : `a ${typeof value}`;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

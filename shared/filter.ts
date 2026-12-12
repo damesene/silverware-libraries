@@ -1,3 +1,4 @@
+import { errorText } from "./errors.ts";
 // Filters as typed into a filter field: what a field's text matches. Pure,
 // no DOM, shared by the plugins: Silverware Table's filters module types them
 // and hides the rows they do not match.
@@ -106,8 +107,24 @@ function parseRegex(pattern: string, flags: string): ParsedFilter {
     const re = new RegExp(pattern, jsFlags);
     return { match: (value) => re.test(value) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
+    return { error: errorText(e) };
   }
+}
+
+/**
+ * A filter over a value of several (a list: a multiple select's options, tags, files): it holds where it holds for
+ * the whole text (`a, b`) or for any one part; `!filter` where the rest holds for neither (`!=a|b`: none of them).
+ * Only a leading `!` is the list's: one inside alternatives (`x|!red`) holds for an element, so a list of `red, green`
+ * is kept by it (green is not red)
+ */
+export function listMatcher(filter: string, options = DEFAULT_FILTER_OPTIONS): ((whole: string, parts: readonly string[]) => boolean) | undefined {
+  const text = filter.trim();
+  if (options.smart && text.startsWith("!")) {
+    const inner = listMatcher(text.slice(1), options);
+    return inner && ((whole, parts) => !inner(whole, parts));
+  }
+  const match = parseFilter(text, options).match;
+  return match && ((whole, parts) => match(whole) || parts.some(match));
 }
 
 export function filterMatcher(filter: string, options = DEFAULT_FILTER_OPTIONS): Match | undefined {

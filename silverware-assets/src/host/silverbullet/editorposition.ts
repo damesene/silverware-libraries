@@ -1,10 +1,10 @@
 // SILVERBULLET-INTERNAL: the one place Silverware Assets reaches into SilverBullet past its API (search the repository
 // for this mark to find every such place).
 //
-// What: where a point of the window is in the page's text (a file dropped there: docs/silverware-assets-insert.md),
+// What: where a point of the window is in the page's text (a file dropped there: docs/archive/silverware-assets-insert.md),
 // asked of SilverBullet's editor itself: the global `client.editorView`, CodeMirror's `posAtCoords` (2026-11-15).
 // SilverBullet has no public call for it; where an element is (an embed's widget, a link) it has one,
-// `editor.posAtDOM` (from 3.0), which the init page hands over (shared/silverbullet/position.ts).
+// `editor.posAtDOM` (from 3.0), which the core's host hands over (silverware-core/src/host/silverbullet/position.ts).
 //
 // Why here and how safe: the user's choice (2026-11-14), weighed against the repository's rule of no SilverBullet
 // internals (docs/silverware-assets.md). Used where it is there; without it a drop is placed at the cursor.

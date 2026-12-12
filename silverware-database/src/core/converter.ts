@@ -1,12 +1,13 @@
 // What a converter is and what it gives: text selected in a page read as a
 // database's items, with the properties they need
-// (docs/silverware-database-converters.md). The built-in converters
+// (docs/archive/silverware-database-converters.md). The built-in converters
 // (converters/builtin/) and the user's (`silverware.database.defineConverters`)
 // are written against this alike, importing only types from the core. A
 // converter reads; what is made of what it read (a new database now, items
 // added to one later) is the core's, so a converter knows no database.
 import type { Item, Params, Property, Value } from "../model/database.ts";
 import { DefinitionRegistry } from "./registry.ts";
+import { isRecord } from "../../../shared/objects.ts";
 
 /** A property the items read need: its key (what their values are under), label, type and the type's settings */
 export type ConvertedProperty = { readonly key: string; readonly label: string; readonly type: string; readonly params?: Params; readonly system?: string };
@@ -52,14 +53,13 @@ export function validateConverted(converted: unknown): string | undefined {
   if (typeof read !== "object" || read === null || !Array.isArray(read.properties) || !Array.isArray(read.items)) return "it gave no { properties, items }";
   const text = (value: unknown) => typeof value === "string";
   const maybe = (value: unknown, test: (value: unknown) => boolean) => value === undefined || test(value);
-  const record = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
-  if (read.view !== undefined && (!record(read.view) || !text(read.view.name) || !read.view.name || !maybe(read.view.groupBy, text))) return `its view is no { name, groupBy }: ${JSON.stringify(read.view)}`;
+  if (read.view !== undefined && (!isRecord(read.view) || !text(read.view.name) || !read.view.name || !maybe(read.view.groupBy, text))) return `its view is no { name, groupBy }: ${JSON.stringify(read.view)}`;
   for (const one of read.properties) {
-    if (!record(one) || !text(one.key) || !text(one.label) || !text(one.type) || !maybe(one.params, record) || !maybe(one.system, text)) return `a property is no { key, label, type, params }: ${JSON.stringify(one)}`;
+    if (!isRecord(one) || !text(one.key) || !text(one.label) || !text(one.type) || !maybe(one.params, isRecord) || !maybe(one.system, text)) return `a property is no { key, label, type, params }: ${JSON.stringify(one)}`;
   }
   for (const one of read.items) {
     const tags = (value: unknown) => Array.isArray(value) && value.every(text);
-    if (!record(one) || !text(one.name) || !maybe(one.values, record) || !maybe(one.body, text) || !maybe(one.tags, tags) || !maybe(one.source, text)) return `an item is no { name, values, body, tags }: ${JSON.stringify(one)}`;
+    if (!isRecord(one) || !text(one.name) || !maybe(one.values, isRecord) || !maybe(one.body, text) || !maybe(one.tags, tags) || !maybe(one.source, text)) return `an item is no { name, values, body, tags }: ${JSON.stringify(one)}`;
   }
   return undefined;
 }

@@ -7,25 +7,13 @@ import type { ConditionDefinition, FormatDefinition } from "./api.ts";
 import { HELPERS } from "./helpers.ts";
 import { validateSpecs } from "./params.ts";
 import { checkStyle } from "./style.ts";
+import { isObject } from "../../../shared/objects.ts";
+import { definitionsOf } from "../../../shared/definitions.ts";
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/i;
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-
-/** A definition given as a function of the helpers called; what it gives, or why it failed */
-function made(definition: unknown): unknown {
-  if (typeof definition !== "function") return definition;
-  try {
-    return (definition as (helpers: typeof HELPERS) => unknown)(HELPERS);
-  } catch (e) {
-    return new Error(message(e));
-  }
-}
-
 /** Why a definition is none (as a condition, or as a format); undefined: it is one */
 function validateDefinition(d: unknown, kind: "condition" | "format"): string | undefined {
-  if (d instanceof Error) return `failed: ${d.message}`;
   if (!isObject(d)) return `is no ${kind} (an object, or a function of the helpers giving one)`;
   if (typeof d.name !== "string" || !NAME_RE.test(d.name)) return "has no name (letters, digits and _, starting with a letter)";
   const name = d.name;
@@ -47,20 +35,14 @@ function validateDefinition(d: unknown, kind: "condition" | "format"): string | 
   return undefined;
 }
 
-/** The definitions given (a module, a list, a function of the helpers), checked: those that are ones, and what is wrong with the others */
+/**
+ * The definitions given (shared/definitions.ts: one, a list, a module, a function given HELPERS, each item a function of
+ * the helpers too, as a built-in file is), checked: those that are ones, and what is wrong with the others
+ */
 export function checkedDefinitions<T>(definitions: unknown, kind: "condition" | "format"): { readonly list: T[]; readonly problems: string[] } {
-  let list = definitions;
-  if (isObject(list) && !Array.isArray(list) && "default" in list) list = list.default;
-  if (typeof list === "function") {
-    const given = made(list);
-    if (given instanceof Error) return { list: [], problems: [`the definitions failed: ${given.message}`] };
-    list = given;
-  }
-  if (!Array.isArray(list)) return { list: [], problems: [`the definitions are not a list of ${kind}s (or a function returning one)`] };
   const out: T[] = [];
   const problems: string[] = [];
-  list.forEach((item: unknown, i) => {
-    const definition = made(item);
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const problem = validateDefinition(definition, kind);
     if (problem) problems.push(`${kind} ${i + 1} ${problem}`);
     else out.push(definition as T);

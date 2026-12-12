@@ -1,4 +1,4 @@
-// Two fingers on the page (docs/silverware-layout-font-size.md, *Pinch*): what they do, told by how they move. A tap
+// Two fingers on the page (docs/archive/silverware-layout-font-size.md, *Pinch*): what they do, told by how they move. A tap
 // (both lifted soon, hardly moved) is the host's own gesture, given back to it; a pinch (the distance between them
 // changed) zooms the font, as the fingers spread or close; a move of both together (the distance kept) is the page's
 // scroll, nothing of ours. Pure: the points and times are the touch events'.

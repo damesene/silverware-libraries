@@ -1,5 +1,5 @@
+import { codeBlocksAlike, codeBlocksOf } from "../../../shared/pages/blocks.ts";
 import { describe, expect, it } from "vitest";
-import { blockOf, blocksOf } from "../core/blocks.ts";
 import { cellsOf, columnIndex, columnKey, dataOf, numberOf, pageOf, plainNumberOf, tableByPlace, tablesOf } from "./markdown.ts";
 
 const TEXT = `# Costs
@@ -49,7 +49,7 @@ describe("markdown tables", () => {
   });
 
   it("finds a table by its place: above, below, under a heading", () => {
-    const block = blocksOf(TEXT)[0]!;
+    const block = codeBlocksOf(TEXT)[0]!;
     expect(tableByPlace(TEXT, "above", block)?.columns[0]?.name).toBe("Month");
     expect(tableByPlace(TEXT, "below", block)?.columns[0]?.name).toBe("A");
     expect(tableByPlace(TEXT, "#other", undefined)?.columns[0]?.name).toBe("A");
@@ -100,11 +100,11 @@ describe("markdown tables", () => {
 
 describe("fenced blocks", () => {
   it("are found with their language and body, a block found by its text", () => {
-    const block = blockOf(TEXT, "mermaid", "| not | a table |\n|---|---|")!;
+    const block = codeBlocksAlike(TEXT, "mermaid", "| not | a table |\n|---|---|")[0]!;
     expect(block).toMatchObject({ language: "mermaid", body: "| not | a table |\n|---|---|" });
     expect(TEXT.slice(block.from, block.to)).toBe("```mermaid\n| not | a table |\n|---|---|\n```");
     expect(TEXT.slice(block.bodyFrom, block.bodyTo)).toBe(block.body);
-    expect(blockOf(TEXT, "mermaid", "other")).toBeUndefined();
-    expect(blocksOf("~~~~js\na\n~~~\nb\n~~~~\n")).toMatchObject([{ language: "js", body: "a\n~~~\nb" }]);
+    expect(codeBlocksAlike(TEXT, "mermaid", "other")[0]).toBeUndefined();
+    expect(codeBlocksOf("~~~~js\na\n~~~\nb\n~~~~\n")).toMatchObject([{ language: "js", body: "a\n~~~\nb" }]);
   });
 });

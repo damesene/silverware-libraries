@@ -1,6 +1,10 @@
 # Silverware Toolbar: plan
 
-Status: decided on 2026-10-26, built on the branch `silverware-toolbar`,
+Status: reference
+
+Since 2026-12-11 the toolbars are kept under `silverware.toolbar.toolbars` (settings migration 3, docs/silverware-migrations.md); `silverware.toolbar.favorites` below is the key as it was when each part was decided.
+
+Decided on 2026-10-26, built on the branch `silverware-toolbar`,
 merged into `main` (the branch deleted on 2026-10-31).
 
 ## The request
@@ -106,7 +110,7 @@ usable without a mouse.
    `defineFormats` / `defineActions`, the key as the command's, the toolbar
    without a selection, favourites, the shared dialog and settings.
 
-## Extensions (decided and built 2026-10-26; the settings dialog and the shared dialog not yet)
+## Extensions (decided and built 2026-10-26; the settings dialog and the shared dialog not yet then, built since: *Status and next*)
 
 Formats (bold, a heading, a link) and actions can be added, built-in and the
 user's alike, without changing the core, the formats domain or a module. The
@@ -251,7 +255,7 @@ silverware.toolbar.defineFormats(js.importFromSpace("Library/my-formats.js"))
 silverware.toolbar.defineActions(js.importFromSpace("Library/my-actions.js"))
 ```
 
-As the table's `defineFunctions`: the priority-50 API block; each load of
+As the table's `defineTypes`: the priority-50 API block; each load of
 Space Lua replaces the definitions before; a mistake is a notification.
 `defineActions` takes actions with code that are no format:
 `{ name, label, icon, group, edit(context) → change }` (or `perform(context, editor)`, `listed`), `afterWrite` too.
@@ -329,6 +333,10 @@ config.set("silverware.toolbar.favorites", {
   kind's schema. Not offered in the popup itself.
 
 ### Favourites for touch (decided and built 2026-10-27)
+
+*Since (2026-11-10):* replaced by toolbars (*Toolbars: rows, where and when one
+thing* below); `favorites-touch` and `favorites-touch-enabled` are moved into
+toolbars by the settings' migration 2 (src/migrations/2-toolbars.ts).
 
 - Two sets: `silverware.toolbar.favorites` (Click: a mouse, and the
   default) and `silverware.toolbar.favorites-touch` (Touch), the latter
@@ -463,6 +471,10 @@ or opening its choices).
   picked replaces the selection, the cursor after it. Its emoji are not the
   popup's actions (too many among the formats). Basic emoji only, no skin
   tones; Emoji 15.1 at most (newer ones were empty boxes in Chrome on Windows).
+- *Since:* the picker and its emoji are Silverware Icons' (its emoji set,
+  `silverware-icons-emoji-search.js`, made by scripts/icons/emoji.mjs), opened by
+  the emoji module (src/modules/emoji.ts); without Silverware Icons the panel says
+  it is needed. What follows is how it was first built.
 - Its data is a file beside the bundle (`silverware-toolbar-emoji.js`, 118 kB,
   39 kB gzipped), in the library page's `files:`, imported the first time the
   picker opens through the bundle's own URL (`import.meta.url`): the main
@@ -523,9 +535,18 @@ daily use.
 **Next**, in this order, each with unit tests and, for what is used by
 pointer or keys, UI tests (`npm run test:ui`):
 
+*Since (2026-12-11):* 1 and 2 are done (*Done* above). What they name has
+moved on: the dialog is Silverware Core's (`shared/dialog.ts` gone, step 7),
+the tabs and a setting's row and switch are Preact (`shared/tabs.tsx`
+`TabButtons`/`TabPanel`, `shared/controls.tsx` `SettingRow`/`Switch`), the
+configuration page is the core's binding's
+(silverware-core/src/host/silverbullet/configpage.ts), the toolbar's dialog is
+`src/settings/dialog.tsx`, and settings are saved through the core's host
+(`saveSettingsIn`), no `bridge` nor Lua handed over. 3 is left to the user.
+
 1. **`shared/`** (a folder of the repository, bundled into each plugin; no
    dependency at run time):
-   - `shared/dialog.ts`: a modal dialog over the page, its look given by a
+   - `shared/dialog.ts` (gone in step 7 of docs/silverware-core-work.md: Silverware Core's dialogs since, the same frame): a modal dialog over the page, its look given by a
      class base (`base`, e.g. `swt-dialog`, `swt-settings`, `swb-dialog`): the
      backdrop `${base}-backdrop` (plus classes the caller adds: the table's
      UI_CLASS), the box `${base}`, `${base}-head` with `${base}-titles`
@@ -714,6 +735,7 @@ its popup or panel, and the room kept for a docked one is given back; once it
 ends, a toolbar shown always or while writing shows again (one by a selection,
 with the next selection). The plugins know nothing of each other: the one
 showing marks its element with `data-silverware-over-window`
-(`shared/overwindow.ts`), and the toolbar watches the document for the mark
-(told at once as one shows, 100 ms after the last goes, so a view rendered
-anew does not flicker) and checks it before it reads the page for a show.
+(`shared/overwindow.ts`), and the toolbar follows Silverware Core's
+`overlays.overWindow` (its one watcher of the document for the mark: told at
+once as one shows, 100 ms after the last goes, so a view rendered anew does not
+flicker) and checks it before it reads the page for a show.

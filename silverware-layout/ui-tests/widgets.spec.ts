@@ -36,7 +36,7 @@ const contentMiddle = async (page: Page) => {
 async function barOf(page: Page, key: string) {
   const b = await box(page, key);
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = (await bar.boundingBox())!;
   return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
@@ -92,7 +92,7 @@ test("@playground a drag far right snaps to Full width: the pane less 40 px, kep
   await expect.poll(() => kept(page)).toEqual({ "table-1": { width: "full" } });
   await expect.poll(async () => Math.round((await box(page, "table-1")).width)).toBe(Math.round(pane - 40));
   await barOf(page, "table-1");
-  await expect(page.locator(".swl-handle-bar")).toHaveAttribute("title", "Width: Full width. Drag to change it, click for where it stands, double-click for the text's width");
+  await expect(page.getByTestId("swl-handle-bar")).toHaveAttribute("title", "Width: Full width. Drag to change it, click for where it stands, double-click for the text's width");
 });
 
 test("@playground Esc during a drag puts the width back, writing nothing", async ({ page }) => {
@@ -132,7 +132,7 @@ test("@playground over the window or in a narrow pane a widget is left to its pl
   await expect.poll(async () => (await box(page, "table-1")).width).not.toBe(1200);
   const b = await box(page, "table-1");
   await page.mouse.move(b.x + 40, b.y + 40);
-  await expect(page.locator(".swl-handle")).toBeHidden();
+  await expect(page.getByTestId("swl-handle")).toBeHidden();
   await page.locator("#over-window").click();
   await expect.poll(async () => (await box(page, "table-1")).width).toBe(1200);
   // A pane narrower than 600 px: the text's width, no handle; wider again, its width back
@@ -149,7 +149,7 @@ test("@playground the bar is 120 px at most, centred on the part of the widget i
   const middleOf = (b: { y: number; height: number }) => b.y + b.height / 2;
   await barOf(page, "chart-1");
   const chart = await box(page, "chart-1");
-  let bar = (await page.locator(".swl-handle-bar").boundingBox())!;
+  let bar = (await page.getByTestId("swl-handle-bar").boundingBox())!;
   expect(Math.round(bar.height)).toBe(120);
   expect(Math.abs(middleOf(bar) - middleOf(chart))).toBeLessThan(2);
   // Scrolled so its top half is above the window: the bar on the half in view
@@ -157,27 +157,29 @@ test("@playground the bar is 120 px at most, centred on the part of the widget i
   await expect.poll(async () => Math.round((await box(page, "chart-1")).y)).toBeLessThan(0);
   const shown = await box(page, "chart-1");
   const inView = { y: 0, height: shown.y + shown.height };
-  await expect.poll(async () => Math.abs(middleOf((await page.locator(".swl-handle-bar").boundingBox())!) - middleOf(inView))).toBeLessThan(2);
-  bar = (await page.locator(".swl-handle-bar").boundingBox())!;
+  await expect.poll(async () => Math.abs(middleOf((await page.getByTestId("swl-handle-bar").boundingBox())!) - middleOf(inView))).toBeLessThan(2);
+  bar = (await page.getByTestId("swl-handle-bar").boundingBox())!;
   expect(Math.round(bar.height)).toBe(Math.round(Math.min(120, inView.height)));
 });
 
 test("@playground while the bar is dragged, a quiet guide each side for the text's width and each guide; the one snapped to a little stronger; none after", async ({ page }) => {
   await drag(page, "table-1", 40);
-  const guides = page.locator(".swl-handle-guide");
+  const guides = page.getByTestId("swl-handle-guide");
   // The text's width, the guides 900 px and 1200 px, Full width: two lines each
   await expect(guides).toHaveCount(8);
-  await expect(page.locator(".swl-handle-guide-label")).toHaveText(["Page width", "900 px", "1200 px", "Full width"]);
-  await expect(page.locator(".swl-handle-guide-near")).toHaveCount(0);
+  await expect(page.getByTestId("swl-handle-guide-label")).toHaveText(["Page width", "900 px", "1200 px", "Full width"]);
+  // (Lit: a solid line, the others dashed)
+  const lit = () => guides.evaluateAll((lines) => lines.filter((line) => getComputedStyle(line).borderLeftStyle === "solid").length);
+  expect(await lit()).toBe(0);
   // Each guide where a widget of its width has its edges, centred on the text
   const middle = await contentMiddle(page);
   const wide = (await page.locator('[data-swl-guide="1200 px"]').boundingBox())!;
   expect(Math.round(wide.x)).toBe(Math.round(middle + 600));
   // Near 1200 px: its two lines lit, the others not
-  const at = (await page.locator(".swl-handle-bar").boundingBox())!;
+  const at = (await page.getByTestId("swl-handle-bar").boundingBox())!;
   await page.mouse.move(at.x + at.width / 2 + (1196 - TEXT - 80) / 2, at.y + at.height / 2, { steps: 5 });
-  await expect(page.locator(".swl-handle-guide-near")).toHaveCount(2);
-  await expect(page.locator('[data-swl-guide="1200 px"]')).toHaveClass(/swl-handle-guide-near/);
+  await expect.poll(lit).toBe(2);
+  await expect(page.locator('[data-swl-guide="1200 px"]')).toHaveCSS("border-left-style", "solid");
   await page.mouse.up();
   await expect(guides).toHaveCount(0);
 });
@@ -186,7 +188,7 @@ test("@playground guides near each other: their names in rows, none over another
   // The text's width (760 px), 780 and 800 px: three lines 10 px apart each side
   await page.goto("layout.html?guides=780,800,full");
   await drag(page, "table-1", 40);
-  const labels = page.locator(".swl-handle-guide-label");
+  const labels = page.getByTestId("swl-handle-guide-label");
   await expect(labels).toHaveText(["Page width", "780 px", "800 px", "Full width"]);
   const boxes = await labels.evaluateAll((all) => all.map((label) => label.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
   for (const [i, a] of boxes.entries()) {

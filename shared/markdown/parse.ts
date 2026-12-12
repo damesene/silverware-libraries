@@ -185,6 +185,7 @@ class Reader {
       case "CommentBlock":
         return this.comment(node);
       // (A footnote's definition, `[^1]: …`, SilverBullet's own: a paragraph, its text read inline)
+      // biome-ignore lint/suspicious/noFallthroughSwitchClause: a footnote's definition is read as a paragraph, the case below
       case "LinkReference":
         if (!this.text.startsWith("[^", node.from)) return { kind: "definition", from, to, lines: this.lines(node.from, node.to, prefixes, Infinity) };
       // falls through

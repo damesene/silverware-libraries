@@ -92,6 +92,8 @@ export function chartBox(doc: Document): ChartBox {
 
         connectedCallback(): void {
           clearTimeout(this.#timer);
+          // (Its widget's frame, SilverBullet's: found by a test as the chart's widget)
+          this.closest(".swc-widget")?.setAttribute("data-testid", "swc-widget");
           if (!this.#make) return;
           this.#chart ??= this.#make();
           // (Told each time it comes back, its chart kept or made again)

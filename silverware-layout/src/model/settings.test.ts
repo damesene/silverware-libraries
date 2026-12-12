@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GUIDES, DEFAULT_MIN_PANE_WIDTH, guideName, keptGuides, PATHS, readFontSize, readSettings, readTextAlign, validateFontSize, validateGuide } from "./settings.ts";
+import { DEFAULT_GUIDES, DEFAULT_MIN_PANE_WIDTH, guideName, keptGuides, PATHS, readFontSize, readPaneWidth, readSettings, readTextAlign, validateFontSize, validateGuide } from "./settings.ts";
 
 const configured = (values: Record<string, unknown>) => (path: string) => values[path];
 
@@ -15,6 +15,10 @@ describe("Silverware Layout's settings", () => {
     );
     expect(settings).toEqual({ textWidth: { amount: 90, unit: "%" }, minPaneWidth: 700, guides: [600, 1000, "full"], fontSize: 20, fontZoom: false, fontPinch: false, fontScaleFiles: false, alignments: {} });
     expect(PATHS.fontZoom).toBe("silverware.layout.fontZoom.enabled");
+  });
+
+  it("the pane's least width a number or text in px, as every plugin's lengths read; anything else the default", () => {
+    expect([readPaneWidth(700), readPaneWidth("700px"), readPaneWidth("700"), readPaneWidth("wide"), readPaneWidth(-1), readPaneWidth(undefined)]).toEqual([700, 700, 700, DEFAULT_MIN_PANE_WIDTH, DEFAULT_MIN_PANE_WIDTH, DEFAULT_MIN_PANE_WIDTH]);
   });
 
   it("guides from Lua (an object of 1, 2, …), each once, one not read left out, an empty list kept empty", () => {

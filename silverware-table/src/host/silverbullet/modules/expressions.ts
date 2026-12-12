@@ -4,33 +4,32 @@
 // page is re-indexed, so a `${…}` cell that reads the index (e.g. a formula
 // from a spreadsheet library) shows a stale result until the table renders
 // again. Once the page is indexed, Silverware Table has SilverBullet re-evaluate such
-// cells (lua.evalExpression) and shows the new values in place. `page:index` is
-// the event the indexers write the index on, not a signal that they are done,
-// so the evaluation waits a moment for them.
+// cells (lua.evalExpression) and shows the new values in place, as soon as
+// Silverware Core's host tells the page's index is whole (its settled index).
 import type { AdapterFeature, TableHost } from "../../../core/feature.ts";
-import { cellText, renderedTable, UI_CLASS, WIDGET_SELECTOR } from "../../../dom.ts";
-import { formatLuaNumber } from "../../../../../shared/formulas/format.ts";
+import { cellText, renderedTable, UI_CLASS } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
+import { formatLuaNumber } from "silverware-core/formulas";
 import { encodeOver } from "../../../store/markdown/codec.ts";
 
 export class Expressions implements AdapterFeature {
-  private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
+  // One refresh after another: an older one's values never written over a newer one's
+  private refreshing: Promise<void> = Promise.resolve();
 
   constructor(private readonly host: TableHost) {}
 
   stop(): void {
     this.stopped = true;
-    clearTimeout(this.timer);
   }
 
-  /** SilverBullet's `page:index` event for a page */
+  /** A page indexed, told once the index is whole (the core's host) */
   async pageIndexed(name: string): Promise<void> {
     if (this.stopped || !this.host.platform.renderer.evaluate) return;
     if (name !== (await this.host.documentNameNow())) return;
-    // The time the indexers get to write the index
-    const delay = await this.host.setting("expressionsDelay");
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.refresh(), delay);
+    // (An earlier one's failure was its own caller's: the next one runs anyway)
+    this.refreshing = this.refreshing.catch(() => undefined).then(() => this.refresh());
+    await this.refreshing;
   }
 
   private async refresh(): Promise<void> {

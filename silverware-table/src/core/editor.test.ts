@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { surfaces } from "silverware-core";
 import { PAGE, cell, clickOn, controller, cursorMoves, editor, flashes, flush, key, press, setup, text, useTablePage } from "../testing/page.ts";
 
 describe("Cell editor", () => {
@@ -17,6 +18,24 @@ describe("Cell editor", () => {
     await flush();
     expect(text).toBe("Intro\n\n| Name | Qty |\n|---|---|\n| Pear | 4 \\| 5 |\n| apple | 10 |\n| Fig | 2 |\n");
     expect(cursorMoves).toEqual([]);
+  });
+
+  it("is an editing surface of Silverware Core's while it is open, one line of inline text, written as typed; ended as it closes", async () => {
+    await setup(PAGE);
+    clickOn(cell(1, 1));
+    const field = editor.querySelector<HTMLInputElement>(".swt-cell-editor")!;
+    const surface = surfaces.at(field);
+    expect(surface?.kind).toBe("field");
+    const edited = surface?.kind === "field" ? surface.field : undefined;
+    expect(edited?.element).toBe(field);
+    expect(edited?.inline).toBe(true);
+    // (What the toolbar writes, the field's own: the table saves it as typed)
+    edited!.replaceRange(0, 1, "**3**");
+    expect(field.value).toBe("**3**");
+    key(field, "Enter");
+    await flush();
+    expect(text).toContain("| Pear | **3** |");
+    expect(surfaces.at(field)).toBeUndefined();
   });
 
   describe("a cell past the table (editBeyond)", () => {

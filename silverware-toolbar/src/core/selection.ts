@@ -1,11 +1,12 @@
-// Follows the selection in the page's text (dom.ts: not a widget's, not
+// Follows the selection in the page's text (the host's page, core/page.ts: not a widget's, not
 // another editor's): told once one is made, which is once the mouse is let go
 // (not while dragging), or a moment after the keys that made it; told at once
 // when there is none any more. The caret too, a moment after it moved (the
 // toolbar shown always follows it). Also the selection in an editing surface
-// (Silverware Editor's editor, shared/editor.ts), read in its shadow root.
+// (Silverware Editor's editor, shared/editor.ts), read in its shadow root, and
+// in a text control made one (a table's cell), its own.
 import type { EditingSurface } from "../../../shared/editor.ts";
-import { pageContentOf } from "../dom.ts";
+import { pageDom } from "./page.ts";
 
 // After the last change of a selection made with the keyboard: Shift+arrows pressed again soon go on
 const SETTLE_MS = 200;
@@ -62,6 +63,8 @@ export class SelectionWatcher {
 
   /** The selection in the page's text now, if there is one (not collapsed) */
   current(): Range | undefined {
+    const control = this.control();
+    if (control) return control.selectionStart !== control.selectionEnd ? at(control) : undefined;
     const range = this.selection();
     if (!range || range.collapsed) return undefined;
     const content = this.textOf(range.startContainer);
@@ -70,13 +73,26 @@ export class SelectionWatcher {
 
   /** The caret in the page's text now, if the selection is one */
   caret(): Range | undefined {
+    const control = this.control();
+    if (control) return control.selectionStart === control.selectionEnd ? at(control) : undefined;
     const range = this.selection();
     return range && range.collapsed && this.textOf(range.startContainer) ? range : undefined;
   }
 
+  /**
+   * The text control focused where it is an editing surface (a table's cell): the document's selection shows none of
+   * its text (Chromium's a caret beside it), its own selection is its
+   */
+  private control(): HTMLInputElement | HTMLTextAreaElement | undefined {
+    const active = this.doc.activeElement;
+    const win = this.doc.defaultView;
+    if (!win || !(active instanceof win.HTMLInputElement || active instanceof win.HTMLTextAreaElement)) return undefined;
+    return this.surfaceAt(active)?.element === active ? active : undefined;
+  }
+
   /** What text a node is in: the page's editable area, or an editing surface's element; none where neither */
   private textOf(node: Node): Element | undefined {
-    return pageContentOf(node) ?? this.surfaceAt(node)?.element;
+    return pageDom().pageContentOf(node) ?? this.surfaceAt(node)?.element;
   }
 
   /**
@@ -131,6 +147,16 @@ export class SelectionWatcher {
     this.shown = !!range;
     this.changed(range);
   }
+}
+
+/**
+ * Where a text control's selection is told: a range in the control itself, collapsed (it holds no nodes of its text), so
+ * its box is the control's and the surface it is in is found from it
+ */
+function at(control: HTMLInputElement | HTMLTextAreaElement): Range {
+  const range = control.ownerDocument.createRange();
+  range.setStart(control, 0);
+  return range;
 }
 
 /**

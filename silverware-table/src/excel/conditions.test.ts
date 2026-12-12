@@ -46,7 +46,7 @@ describe("Conditional formatting in Excel", () => {
 
   it("knows the palette's light colors as the style page has them", () => {
     const style = readFileSync(join(here, "../../silverware-table-style.md"), "utf8");
-    const root = /:root \{([^}]*--swt-cf-red-fill[^}]*)\}/.exec(style)![1]!;
+    const root = /:where\(:root\) \{([^}]*--swt-cf-red-fill[^}]*)\}/.exec(style)![1]!;
     for (const [name, shades] of Object.entries(PALETTE_HEX)) {
       for (const [use, hex] of Object.entries(shades)) expect(root, `${name} ${use}`).toContain(`--swt-cf-${name}-${use}: ${hex};`);
     }

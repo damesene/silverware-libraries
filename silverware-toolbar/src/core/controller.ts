@@ -1,6 +1,6 @@
 // The core: follows the selection in the page's text (core/selection.ts),
-// shows the toolbar by it (core/bar.ts: the favourite actions) and the popup
-// of every action under the toolbar (core/popup.ts: the toolbar's …, the
+// shows the toolbar by it (core/bar.tsx: the favourite actions) and the popup
+// of every action under the toolbar (core/popup.tsx: the toolbar's …, the
 // command and its key, which SilverBullet handles), and writes what an action
 // changes: the page's text and selection read again for it (the context:
 // core/context.ts), its change written as one edit (one undo step) unless the
@@ -13,18 +13,20 @@
 // database in full screen: shared/overwindow.ts), no toolbar, popup or panel
 // shows, docked or not, and the page is not read for one; once it ends, a
 // toolbar shown always or while writing shows again (one by a selection, as
-// the next selection is made). Where the focus is in an editing surface
-// (Silverware Editor's editor in a grid's cell or a database's peek,
-// shared/editor.ts), the toolbar reads and writes it in place of the page.
-import { type EditingSurface, type Editors, editorsOf } from "../../../shared/editor.ts";
-import { keyMatches } from "../../../shared/keys.ts";
-import { type Icons, iconsOf } from "../../../shared/icons.ts";
-import { overWindowOf, overWindowShown, watchOverWindow } from "../../../shared/overwindow.ts";
-import { type Bridge, readShortcut, type Settings } from "../bridge.ts";
-import { CONTENT_SELECTOR, inEditor, navPanelOverPage, pageContentOf, viewTopOf, watchNavPanels } from "../dom.ts";
+// the next selection is made). Where Silverware Core's surface focused is a
+// field (Silverware Editor's editor in a grid's cell or a database's peek,
+// registered with the core), the toolbar reads and writes it in place of the page.
+import type { EditingSurface } from "../../../shared/editor.ts";
+import { composing, keyMatches } from "../../../shared/keys.ts";
+import { type Icons, iconsOf } from "../../../shared/icons.tsx";
+import { overWindowOf, roomKeptOverWindow } from "../../../shared/overwindow.ts";
+import { readShortcut, type Settings } from "../config.ts";
+import type { Own, ToolbarHost } from "../host.ts";
+import { pageDom } from "./page.ts";
+import { overlays, page, surfaces } from "silverware-core";
 import { ICONS } from "../icons.ts";
 import { type Action, type ActionEditor, type Change, type Context, NO_ARGS, withArgs } from "./action.ts";
-import { Bar, type Dock, type Shown } from "./bar.ts";
+import { Bar, type Dock, type Shown } from "./bar.tsx";
 import { contextOf } from "./context.ts";
 import { Docking } from "./dock.ts";
 import { isActionItem, isSeparator, type Look, orderedByPins, OWN_ICON, type Pin, type SlotRef, slotItemOf, slotOf } from "./favorites.ts";
@@ -34,13 +36,14 @@ import { switchToolbarAction } from "./switch.ts";
 import { docks, type Input, inputOf, type Toolbar, toolbarFor, useToolbarFor } from "./toolbars.ts";
 import { marked } from "./cursor.ts";
 import type { Box } from "./place.ts";
-import { Panel } from "./panel.ts";
-import { Popup } from "./popup.ts";
+import { Panel } from "./panel.tsx";
+import { Popup } from "./popup.tsx";
 import { SelectionWatcher } from "./selection.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 type State = { readonly active: boolean; readonly enabled: boolean };
 
-/** What the toolbar reads and writes: the page's editor (the bridge), or an editing surface */
+/** What the toolbar reads and writes: the page's editor (the core's host's), or an editing surface */
 type Target = {
   getSelection(): { readonly from: number; readonly to: number } | Promise<{ readonly from: number; readonly to: number }>;
   getText(): string | Promise<string>;
@@ -93,8 +96,11 @@ export class Controller {
   private shows = 0;
   // Stopped (a newer controller started): a read answered after it shows nothing
   private stopped = false;
-  // The context the toolbar was last shown for: the state of a list's choices it opens
+  // The context the toolbar or its popup was last shown for: the state of a list's choices it opens, and what a
+  // selection made while the popup or a panel is open is compared with
   private context: Context | undefined;
+  // The field that context was read in (none: the page's editor)
+  private contextField: EditingSurface | undefined;
   // SilverBullet's keyboard bar put in or taken out (it renders it as the keyboard comes and goes, after the events
   // that tell those): the docked toolbar placed again where its line moved, looked at once a frame at most; watched
   // only while docked
@@ -106,18 +112,21 @@ export class Controller {
   private retryAt = 0;
   // Watching for something shown over the whole window (shared/overwindow.ts), while started
   private stopWatchingWindow: (() => void) | undefined;
-  // Watching SilverBullet's panels over the page (its space tree on a phone), while started
+  // Watching the host's panels over the page (Silverware Core's `page.panels`: SilverBullet's space tree on a phone), while started
   private stopWatchingPanels: (() => void) | undefined;
-  // The editing surface the toolbar acts on (where the focus last was in text: kept while the toolbar's own fields
-  // have it), none: the page's editor
-  private surface: EditingSurface | undefined;
+  // The page's scrolls and the window's resizes followed (Silverware Core's one listener of each)
+  private stopScroll: (() => void) | undefined;
+  private stopResize: (() => void) | undefined;
+  private stopWatchingPages: (() => void) | undefined;
   // The key of every action (the command's, which the page's editor runs): taken here in a surface, which keeps keys from it
   private shortcut: string | undefined;
 
   constructor(
     readonly doc: Document,
-    // Handed over anew when SilverBullet loads its configuration again (the settings the same)
-    public bridge: Bridge,
+    // Silverware Core's host: the page's editor, the user, the host's commands
+    private readonly host: ToolbarHost,
+    // What the init page hands over of its own, anew when SilverBullet loads its configuration again (the settings the same)
+    public own: Own,
     // (Its toolbars changed by a switch, the rest as read)
     public settings: Settings,
     // The actions offered, asked for each time they show (definitions made later count)
@@ -130,15 +139,13 @@ export class Controller {
     private readonly openSettings?: () => void,
     // The toolbars after a switch, to be kept (written to the configuration; none: the switch for this visit)
     private readonly switched?: (toolbars: readonly Toolbar[]) => void,
-    // What draws the favourites' own icons (Silverware Icons, or its stand-in: shared/icons.ts)
+    // What draws the favourites' own icons (Silverware Icons, or its stand-in: shared/icons.tsx)
     private readonly icons: Icons = iconsOf(undefined),
-    // The editing surfaces besides the page (Silverware Editor's API, or the stand-in's none: shared/editor.ts)
-    private readonly editors: Editors = editorsOf(undefined),
   ) {
     this.watcher = new SelectionWatcher(
       doc,
       (range) => void this.selected(range),
-      (node) => this.owns(node),
+      (node) => surfaces.keeps(node),
       (range) => void this.caretMoved(range),
       (node) => this.surfaceAt(node),
     );
@@ -150,29 +157,62 @@ export class Controller {
     });
     this.popup = new Popup(doc);
     this.panel = new Panel(doc);
-    this.docking = new Docking(doc, () => (this.bar.shown ? this.bar.dockedAt : undefined), this.onScroll);
+    this.docking = new Docking(doc, () => (this.bar.shown ? this.bar.dockedAt : undefined), this.onScroll, () => overlays.overWindow.peek() && roomKeptOverWindow(doc));
   }
 
   start(): void {
     const win = this.doc.defaultView!;
     this.watcher.start();
-    void readShortcut(this.bridge).then((key) => (this.shortcut = key));
+    void readShortcut(this.host.platform.settings).then((key) => (this.shortcut = key));
     win.addEventListener("keydown", this.onKey, true);
     win.addEventListener("mousedown", this.onPress, true);
-    win.addEventListener("scroll", this.onScroll, { capture: true, passive: true });
-    win.addEventListener("resize", this.onScroll);
-    this.doc.addEventListener("focusin", this.onFocus);
-    this.doc.addEventListener("focusout", this.onBlur);
+    // (Started again without a stop: followed once, as a listener added twice was)
+    this.stopScroll?.();
+    this.stopResize?.();
+    this.stopScroll = page.onScroll(this.doc, this.onScroll);
+    this.stopResize = page.onResize(this.doc, this.onScroll);
+    // (In capture: the focus in a widget of the page, a grid's cell, is kept from bubbling past it, Silverware Core's
+    // binding keeping it from SilverBullet: silverware-core/src/host/silverbullet/focuskept.ts)
+    this.doc.addEventListener("focusin", this.onFocus, true);
+    this.doc.addEventListener("focusout", this.onBlur, true);
     this.docking.start();
-    this.stopWatchingWindow = watchOverWindow(this.doc, this.windowChanged);
-    // (A panel of SilverBullet's over the page stands it back as what shows over the window does: told as that changes,
-    // not on every move in the panel, a transition of its items' hover among them)
-    let panelOver = navPanelOverPage(this.doc);
-    this.stopWatchingPanels = watchNavPanels(this.doc, () => {
-      const over = navPanelOverPage(this.doc);
+    // (Something shown over the window, Silverware Core's signal: told as it changes, not as the subscription starts)
+    let overWindow = overlays.overWindow.peek();
+    this.stopWatchingWindow = overlays.overWindow.subscribe((shown) => {
+      if (shown === overWindow) return;
+      overWindow = shown;
+      this.windowChanged(shown);
+    });
+    // (A panel of the host's over the page, Silverware Core's `page.panels`, stands it back as what shows over the
+    // window does: told as that changes, not on every move in the panel, a transition of its items' hover among them,
+    // nor as the subscription starts: nothing has moved then)
+    let panelOver = page.panels.overPage();
+    let panelsSeen = false;
+    this.stopWatchingPanels = page.panels.changed.subscribe(() => {
+      if (!panelsSeen) {
+        panelsSeen = true;
+        return;
+      }
+      const over = page.panels.overPage();
       if (over === panelOver) return;
       panelOver = over;
-      this.windowChanged(over || overWindowShown(this.doc));
+      this.windowChanged(over || overlays.overWindow.peek());
+    });
+    // Another page opened (a link followed, history back): the popup and an action's panel, open for the page left,
+    // closed with nothing given back (no selection of that page to restore in this one); the same page told again
+    // (loaded anew) leaves them
+    // (The name read as it starts, unless a page opened meanwhile told it first)
+    let shownPage: string | undefined;
+    void Promise.resolve(this.host.platform.editor.documentName()).then(
+      (name) => void (shownPage ??= name),
+      () => undefined,
+    );
+    this.stopWatchingPages = this.host.platform.editor.onOpened?.((name) => {
+      const before = shownPage;
+      shownPage = name;
+      if (name === before) return;
+      this.popup.close(true);
+      this.panel.close(true);
     });
     // Running: the style page hides the host's own toolbar by a selection meanwhile (one toolbar there, this one)
     this.doc.documentElement.setAttribute(RUNNING_ATTRIBUTE, "");
@@ -186,15 +226,18 @@ export class Controller {
     this.watcher.stop();
     win.removeEventListener("keydown", this.onKey, true);
     win.removeEventListener("mousedown", this.onPress, true);
-    win.removeEventListener("scroll", this.onScroll, { capture: true });
-    win.removeEventListener("resize", this.onScroll);
-    this.doc.removeEventListener("focusin", this.onFocus);
-    this.doc.removeEventListener("focusout", this.onBlur);
+    this.stopScroll?.();
+    this.stopResize?.();
+    this.stopScroll = this.stopResize = undefined;
+    this.doc.removeEventListener("focusin", this.onFocus, true);
+    this.doc.removeEventListener("focusout", this.onBlur, true);
     this.docking.stop();
     this.stopWatchingWindow?.();
     this.stopWatchingWindow = undefined;
     this.stopWatchingPanels?.();
     this.stopWatchingPanels = undefined;
+    this.stopWatchingPages?.();
+    this.stopWatchingPages = undefined;
     this.doc.documentElement.removeAttribute(RUNNING_ATTRIBUTE);
     this.bar.remove();
     this.popup.remove();
@@ -221,16 +264,19 @@ export class Controller {
     this.shows++;
     this.atCaret = context.from === context.to;
     this.showBar(context, range);
+    // (The popup opened for this context, the bar shown or not: a selection made while it is open is compared with it)
+    this.context = context;
+    this.contextField = this.field();
     this.popup.open({
       actions: this.listed(),
       state: (action) => this.state(action, context),
-      rect: this.bar.shown ? this.bar.rect() : undefined,
+      rect: () => (this.bar.shown ? this.bar.rect() : undefined),
       above: this.bar.docked && !this.bar.dockedTop,
-      viewTop: viewTopOf(range?.startContainer ?? this.doc.querySelector(CONTENT_SELECTOR)),
+      viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
       run: (action) => void this.run(action),
       tools: this.openSettings ? [SETTINGS_ACTION] : [],
-      closed: () => this.focusEditor(),
-      keeps: (node) => this.bar.owns(node),
+      closed: (beside) => this.closedBeside(beside),
+      keeps: [this.bar.element],
       ...(choices ? { choices } : {}),
     });
   }
@@ -333,44 +379,52 @@ export class Controller {
    * space tree on a phone, whose items the toolbar docked at the bottom lay over)
    */
   private standsBack(): boolean {
-    if (navPanelOverPage(this.doc)) return true;
-    const over = overWindowShown(this.doc);
+    if (page.panels.overPage()) return true;
+    const over = overlays.overWindow.peek();
     let inside = false;
     if (over) {
-      // (The field the focus is in now, as the target reads it)
-      this.target();
-      const surface = this.surface?.element.isConnected ? this.surface : undefined;
-      inside = !!surface && !!overWindowOf(surface.element);
+      // (The field focused now, as the target reads it)
+      const field = this.field();
+      inside = !!field && !!overWindowOf(field.element);
     }
     this.doc.documentElement.toggleAttribute("data-swb-over-sheet", inside);
     return over && !inside;
   }
 
-  private owns(node: Node): boolean {
-    return this.bar.owns(node) || this.popup.owns(node) || this.panel.owns(node);
+  /** The field a node is in (Silverware Core's editing surfaces: Silverware Editor's editor), none where it is in none */
+  private surfaceAt(node: Node | null): EditingSurface | undefined {
+    const surface = node ? surfaces.at(node) : undefined;
+    return surface?.kind === "field" ? surface.field : undefined;
   }
 
-  /** The editing surface a node is in (Silverware Editor's editor), none where it is in none */
-  private surfaceAt(node: Node | null): EditingSurface | undefined {
-    return node ? this.editors.surfaceOf(node) : undefined;
+  /** The field Silverware Core says is focused, where it is still in the page; none: the page's editor */
+  private field(): EditingSurface | undefined {
+    const focused = surfaces.focused.peek();
+    return focused.kind === "field" && focused.field.element.isConnected ? focused.field : undefined;
   }
 
   /** Whether a node is in text the toolbar acts on: the page's, or an editing surface's */
   private inText(node: Node | null): boolean {
-    return !!pageContentOf(node) || !!this.surfaceAt(node);
+    return !!pageDom().pageContentOf(node) || !!this.surfaceAt(node);
   }
 
   /**
-   * What the toolbar reads and writes now: the surface the focus is in, or was last in text (the popup's search has it
-   * meanwhile), while it is in the page; else the page's editor
+   * What the toolbar reads and writes now: Silverware Core's surface focused (kept while the focus is in the toolbar's
+   * own fields, any companion, the host's command palette, or nothing), a field while it is in the page; else the
+   * page's editor
    */
-  private target(): Target {
-    // (The focus in the toolbar's own fields, or in nothing (a press beside, the window's): the surface kept; anywhere
-    // else, the surface it is in, none (the page) where it is in none: not a surface the focus left for a field)
-    const active = this.doc.activeElement;
-    if (active && active !== this.doc.body && !this.owns(active)) this.surface = this.surfaceAt(active);
-    const surface = this.surface?.element.isConnected ? this.surface : undefined;
-    if (!surface) return this.bridge;
+  private target(surface = this.field()): Target {
+    if (!surface) {
+      const { editor } = this.host.platform;
+      return {
+        getSelection: () => editor.selection!(),
+        getText: () => editor.text(),
+        setSelection: (from, to) => editor.select!(from, to),
+        // (The page's text written as the user would: the toolbar's editing tool)
+        replaceRange: (from, to, text) => this.host.writer.replace(from, to, text),
+        focus: () => editor.focus!(),
+      };
+    }
     return {
       getSelection: () => surface.getSelection(),
       getText: () => surface.getText(),
@@ -393,10 +447,11 @@ export class Controller {
   /** The selection's context, read anew (undefined: reading failed) */
   private async read(): Promise<Context | undefined> {
     try {
-      const target = this.target();
+      const field = this.field();
+      const target = this.target(field);
       const selection = await target.getSelection();
       const text = await target.getText();
-      return { ...contextOf(text, selection.from, selection.to), ...(target !== this.bridge ? { inField: true } : {}) };
+      return { ...contextOf(text, selection.from, selection.to), ...(field ? { inField: true } : {}), ...(field?.inline ? { inline: true } : {}) };
     } catch (e) {
       console.error("Silverware Toolbar: could not read the selection", e);
       return undefined;
@@ -455,11 +510,15 @@ export class Controller {
     if (this.standsBack()) range = undefined;
     this.range = range;
     if (!range) {
+      // (Nothing shown by a context: none kept, a safeguard so no selection made later is compared with an old one)
+      this.context = undefined;
+      this.contextField = undefined;
       this.bar.hide();
       this.panel.close(true);
       return;
     }
     this.context = context;
+    this.contextField = this.field();
     // The first show after Space Lua loaded: the actions read anew (a script's commands), shown once read
     this.refreshIfStale();
     const rows = this.favorites(context);
@@ -472,12 +531,47 @@ export class Controller {
       // editor would jump with each)
       this.bar.dock(rows, this.dockAt(), more, this.persistent());
       this.docking.follow(true);
-    } else this.bar.show(rows, rectOf(range), viewTopOf(range.startContainer), more);
+    } else this.bar.show(rows, rectOf(range), pageDom().viewTopOf(range.startContainer), more);
+  }
+
+  /**
+   * The popup or a panel closed without running anything: the editor focused; closed by a press beside, the toolbar
+   * shown by the selection as it is now (the press may have made one while it was open, which it did not follow: a
+   * finger's tap closes it only at its click)
+   */
+  private closedBeside(beside: boolean): void {
+    this.focusEditor();
+    if (beside) void this.again();
+  }
+
+  /** Whether the focus is in the popup or a panel (its search, an emoji's field) */
+  private focusInOwn(): boolean {
+    const active = this.doc.activeElement;
+    return !!active && (this.popup.owns(active) || this.panel.owns(active));
+  }
+
+  /** Whether a context is the selection the toolbar was shown by: the same field, the same place in its text */
+  private shownBy(context: Context): boolean {
+    const shown = this.context;
+    return !!shown && shown.from === context.from && shown.to === context.to && this.contextField === this.field();
   }
 
   /** A selection made in the page's text: the toolbar by it; none: the toolbar goes (unless shown at the caret) */
   private async selected(range: Range | undefined): Promise<void> {
     const show = ++this.shows;
+    // A selection made while the popup or a panel is open with the focus out of it (a finger's long press in the text,
+    // sending no click to close it): it is done, the toolbar by the selection. Not the one the toolbar was shown by,
+    // told again as the focus goes back to the text (a command run from the host's palette), nor its text drawn anew:
+    // compared by where it is in the text
+    let now: Context | undefined;
+    if (range && (this.popup.isOpen || this.panel.isOpen) && !this.focusInOwn()) {
+      now = await this.read();
+      if (!now || show !== this.shows || this.stopped) return;
+      if (!this.shownBy(now)) {
+        this.popup.close();
+        this.panel.close();
+      }
+    }
     if (!range) {
       // Shown always while writing: it goes to the caret once it settles (caretMoved)
       if (!this.atCaret && !(this.persistent() && (this.writing() || this.stays()))) {
@@ -489,7 +583,8 @@ export class Controller {
     }
     this.atCaret = false;
     if (this.popup.isOpen || this.standsBack()) return;
-    const context = await this.read();
+    // (Read just above where a popup or panel was open: the same, not read twice)
+    const context = now ?? (await this.read());
     if (!context || show !== this.shows || this.stopped) return;
     // The editor's selection is a caret (the page's selection is not its own, or was just changed): no toolbar
     // (shown always: it stays as it is)
@@ -520,6 +615,14 @@ export class Controller {
     this.panel.close(true);
     if (action === SETTINGS_ACTION) {
       this.hideBar();
+      // The text acted on focused first, as the command opens the dialog from there: the dialog gives the focus back
+      // to what had it as it opened, here the popup's search or the bar's button, gone or hidden (the focus then at
+      // nothing, typing lost). Not given (the field taken out meanwhile), the dialog opens all the same
+      try {
+        await this.target().focus?.();
+      } catch {
+        // (The text not focusable: the dialog opens all the same, as by the command)
+      }
       this.openSettings?.();
       return;
     }
@@ -536,7 +639,7 @@ export class Controller {
       const change = action.edit(context, NO_ARGS);
       if (change) await this.write(change, context);
     } catch (e) {
-      void this.bridge.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+      this.flash(`Silverware Toolbar: ${action.label} failed: ${errorText(e)}`, "error");
     }
     this.focusEditor();
     // The toolbar shows what the change made (a format now on), once the editor has the selection set
@@ -554,10 +657,10 @@ export class Controller {
       action,
       {
         rect: this.bar.shown ? this.bar.rect() : undefined,
-        viewTop: viewTopOf(range?.startContainer ?? this.doc.querySelector(CONTENT_SELECTOR)),
+        viewTop: pageDom().viewTopOf(range?.startContainer ?? this.doc.querySelector(pageDom().contentSelector)),
         above: this.bar.docked && !this.bar.dockedTop,
-        keeps: (node) => this.bar.owns(node),
-        closed: () => this.focusEditor(),
+        keeps: [this.bar.element],
+        closed: (beside) => this.closedBeside(beside),
       },
       (element) =>
         action.panel!({
@@ -580,7 +683,7 @@ export class Controller {
         const change = edit(context);
         if (change) await this.write(change, context);
       } catch (e) {
-        void this.bridge.flash(`Silverware Toolbar: writing failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+        this.flash(`Silverware Toolbar: writing failed: ${errorText(e)}`, "error");
       }
     }
     this.focusEditor();
@@ -591,30 +694,28 @@ export class Controller {
   private async perform(action: Action, context: Context): Promise<void> {
     this.hideBar();
     this.focusEditor();
-    const { bridge } = this;
-    const target = this.target();
+    const { host, own } = this;
+    const field = this.field();
+    const target = this.target(field);
     // (SilverBullet's completion is its editor's alone)
-    const surface = target !== bridge;
+    const surface = !!field;
     // The selection set again once the editor has the keyboard back (from the popup's search): a phone did not show
     // it selected again by itself, which an action done on it (the keyboard hidden) then lost
     await new Promise((resolve) => this.doc.defaultView!.requestAnimationFrame(resolve));
     await target.setSelection(context.from, context.to);
     const missing = (what: string) => new Error(`the init page did not hand over ${what}`);
     const editor: ActionEditor = {
-      invokeCommand: async (name) => {
-        if (!bridge.invokeCommand) throw missing("invokeCommand");
-        await bridge.invokeCommand(name);
-      },
+      invokeCommand: (name) => host.runCommand(name),
       navigate: async (page) => {
-        if (!bridge.navigate) throw missing("navigate");
-        await bridge.navigate(page);
+        if (!host.platform.editor.open) throw new Error("the host opens no page here");
+        await host.platform.editor.open(page);
       },
-      flash: (message, type) => void bridge.flash(message, type),
+      flash: (message, type) => this.flash(message, type),
       select: (from, to) => void target.setSelection(from, to),
       // (The selection set again once the keyboard has gone: a phone may drop it as it goes)
       hideKeyboard: () =>
         hideKeyboard(
-          (surface ? this.surface?.element : undefined) ?? pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(CONTENT_SELECTOR),
+          (surface ? field?.element : undefined) ?? pageDom().pageContentOf(this.doc.activeElement) ?? this.doc.querySelector<HTMLElement>(pageDom().contentSelector),
           () => void target.setSelection(context.from, context.to),
         ),
       write: async (from, to, text) => {
@@ -623,16 +724,16 @@ export class Controller {
       },
       startCompletion: async () => {
         if (surface) throw new Error("completion is the page's editor's alone");
-        if (!bridge.startCompletion) throw missing("startCompletion");
-        await bridge.startCompletion();
+        if (!own.startCompletion) throw missing("startCompletion");
+        await own.startCompletion();
       },
-      completes: !surface && !!bridge.startCompletion,
-      ...(surface && this.surface ? { field: this.surface } : {}),
+      completes: !surface && !!own.startCompletion,
+      ...(surface && field ? { field } : {}),
     };
     try {
       await action.perform!(context, editor, NO_ARGS);
     } catch (e) {
-      void this.bridge.flash(`Silverware Toolbar: ${action.label} failed: ${e instanceof Error ? e.message : String(e)}`, "error");
+      this.flash(`Silverware Toolbar: ${action.label} failed: ${errorText(e)}`, "error");
     }
     this.doc.defaultView!.requestAnimationFrame(() => void this.again());
   }
@@ -642,7 +743,7 @@ export class Controller {
     const { text, select: marks } = marked(change.insert);
     const target = this.target();
     if ((await target.getText()) !== context.text) {
-      void this.bridge.flash("Silverware Toolbar: the page changed meanwhile, nothing was written: try again", "error");
+      this.flash("Silverware Toolbar: the page changed meanwhile, nothing was written: try again", "error");
       return;
     }
     await target.replaceRange(change.from, change.to, text);
@@ -660,13 +761,26 @@ export class Controller {
     }
     const context = await this.read();
     if (!context || this.stopped || !this.atCaret) return;
-    this.showBar(context, this.watcher.caret());
+    this.showBar(context, this.caretOrDock());
+  }
+
+  /**
+   * Where a toolbar at the caret shows: the caret, else, shown always and docked, nowhere in the text (its place is its
+   * edge's: shown again after an action or the actions read anew, the page's text without the focus, it stays)
+   */
+  private caretOrDock(): Range | undefined {
+    return this.watcher.caret() ?? (this.stays() && this.docks() ? this.doc.createRange() : undefined);
   }
 
   private focusEditor(): void {
     const target = this.target();
     if (target.focus) void target.focus();
-    else this.doc.querySelector<HTMLElement>(CONTENT_SELECTOR)?.focus({ preventScroll: true });
+    else this.doc.querySelector<HTMLElement>(pageDom().contentSelector)?.focus({ preventScroll: true });
+  }
+
+  /** The user told (the host's notification) */
+  private flash(message: string, type?: "info" | "error"): void {
+    this.host.platform.ui.notify(message, type ? { type } : undefined);
   }
 
   private hideBar(keepRoom = false): void {
@@ -688,22 +802,47 @@ export class Controller {
     }
     // (A panel's keys its own: its Esc closes it alone)
     if (this.popup.isOpen || this.panel.isOpen) return;
+    // (Esc an overlay of the stack's took, or one on top over what the toolbar acts on: Turn into's list, another
+    // plugin's menu or panel, theirs alone; Esc closes the top one alone)
+    // (An Esc ending an input method's composition is the composition's)
+    if (e.key === "Escape" && composing(e)) return;
+    if (e.key === "Escape" && (e.defaultPrevented || this.overlayOver())) return;
     // (Shown always: it stays, Esc is the editor's. Else a selection or a caret still to be told is not: hidden, or not
     // shown yet, the toolbar stays so)
     if (e.key === "Escape" && !this.persistent()) this.watcher.dismiss();
     if (!this.bar.shown) return;
     if (e.key === "Escape") {
-      if (!this.persistent()) this.hideBar();
+      if (this.persistent()) return;
+      this.hideBar();
+      // Pressed in a field it acts on: the toolbar's Esc alone, as an overlay's (a grid's cell still edited, a database's
+      // peek still open: the next Esc theirs). In the page's own editor it goes on as before, to the keymaps of its own
+      // (Vim's leaving its mode by it; SilverBullet's leaves the selection as it is)
+      const from = e.composedPath()[0];
+      if (from instanceof Node && this.surfaceAt(from)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     } else if (this.atCaret && !this.persistent() && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) this.hideBar();
   };
 
+  /**
+   * Whether an overlay of Silverware Core's stack is on top over what the toolbar acts on: none holds the field focused
+   * (the page's editor is under every overlay; a field in the top one, a database's peek's content, is over it)
+   */
+  private overlayOver(): boolean {
+    const top = overlays.top.peek();
+    if (!top) return false;
+    const field = this.field();
+    return !field || overlays.at(field.element) !== top;
+  }
+
   // Shown at the caret, a press elsewhere hides it (shown always: it stays)
   private onPress = (e: MouseEvent): void => {
-    if (!this.atCaret || !this.bar.shown || this.stays() || (e.target instanceof Node && this.owns(e.target))) return;
+    if (!this.atCaret || !this.bar.shown || this.stays() || (e.target instanceof Node && surfaces.keeps(e.target))) return;
     // Shown always, a press in the page's text moves the caret it follows
     if (this.persistent() && e.target instanceof Node && this.inText(e.target)) return;
     // (Docked, a press elsewhere in the editor, a table's: the room kept for it stays, the editor does not jump)
-    this.hideBar(e.target instanceof Node && inEditor(e.target));
+    this.hideBar(e.target instanceof Node && pageDom().inEditor(e.target));
   };
 
   /** Whether the toolbar shows while the page's text is edited, with nothing selected too (the toolbar's show: writing, always) */
@@ -722,7 +861,7 @@ export class Controller {
     const show = ++this.shows;
     const context = await this.read();
     if (!context || show !== this.shows || this.stopped || this.bar.shown) return;
-    const range = this.watcher.caret() ?? (this.docks() ? this.doc.createRange() : undefined);
+    const range = this.caretOrDock();
     if (!range) return;
     this.atCaret = context.from === context.to;
     this.showBar(context, range);
@@ -764,7 +903,7 @@ export class Controller {
         if (!this.docking.stillEditing(active)) this.bar.dropRoom();
         return;
       }
-      if (!this.persistent() || this.stays() || this.writing() || this.popup.isOpen || (active && this.owns(active))) return;
+      if (!this.persistent() || this.stays() || this.writing() || this.popup.isOpen || surfaces.keeps(active)) return;
       this.hideBar(this.docking.stillEditing(active));
     });
   };
@@ -789,13 +928,13 @@ export class Controller {
     if (this.bar.shown && this.bar.docked) {
       this.bar.placeDocked(this.dockAt());
       const above = !this.bar.dockedTop;
-      if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTopOf(this.range?.startContainer ?? null), above);
-      if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTopOf(this.range?.startContainer ?? null), above);
+      if (this.popup.isOpen) this.popup.place(this.bar.rect(), pageDom().viewTopOf(this.range?.startContainer ?? null), above);
+      if (this.panel.isOpen) this.panel.place(this.bar.rect(), pageDom().viewTopOf(this.range?.startContainer ?? null), above);
       return;
     }
     const range = this.range;
     if (!range || !this.inText(range.startContainer) || !this.bar.shown) return;
-    const viewTop = viewTopOf(range.startContainer);
+    const viewTop = pageDom().viewTopOf(range.startContainer);
     this.bar.place(rectOf(range), viewTop);
     if (this.popup.isOpen) this.popup.place(this.bar.rect(), viewTop);
     if (this.panel.isOpen) this.panel.place(this.bar.rect(), viewTop, false);

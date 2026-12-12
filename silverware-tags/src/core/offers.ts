@@ -15,7 +15,7 @@ export type RenameOffer = {
   /** Several tags merged into one, as an operation to review where the asker is (their subtags under it) */
   merge(tags: readonly string[], into: string, catalog: Catalog): Operation;
 };
-// (The module's name, bridge.ts MODULE_NAMES)
+// (The module's name, config.ts MODULE_NAMES)
 export const RENAME_OFFER = "rename";
 
 /** A row of the tags' panel: a tag (or a level of them), as a host's tree of rows shows it */

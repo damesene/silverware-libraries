@@ -26,7 +26,7 @@ test("a table widened by its handle: its width kept in its metadata, drawn anew 
 
   const b = await boxOf(table);
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -70,7 +70,7 @@ test("a tall table scrolled nearly out at the top: the bar beside its held heade
   await expect.poll(async () => ((await table.boundingBox())?.y ?? Number.NaN)).toBeLessThan(0);
   const b = await boxOf(table);
   await page.mouse.move(b.x + 60, b.y + b.height - 8);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const head = await boxOf(table.locator("thead"));
   await expect.poll(async () => Math.round((await bar.boundingBox())?.y ?? Number.NaN)).toBe(Math.round(head.y));

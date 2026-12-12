@@ -1,13 +1,12 @@
 // What Silverware Editor (docs/silverware-editor.md) and the plugins editing markdown in a field of their own agree on: a
 // `TextEditor` (the text, the selection, a range replaced, read-only, focus, where the selection is on screen), made by
-// Silverware Editor's API as the init page hands it over (`silverware.editor.api`), or, without it, by the stand-in
+// Silverware Editor's API, offered through Silverware Core's services by its key (`EDITOR`), or, without it, by the stand-in
 // here: the same editor drawn as a `<textarea>`. A plugin writes against `TextEditor` alone and works the same either
 // way; no plugin needs Silverware Editor. What draws the editor (CodeMirror) is never seen through it. An editor that
-// Silverware Toolbar may act on is an `EditingSurface`, found by `surfaceOf` (the stand-in's none).
+// Silverware Toolbar may act on is an `EditingSurface` (Silverware Editor's editors, the stand-in's none), or a plugin's
+// plain text control made one (`textControlSurface`: a table's cell), registered with Silverware Core's surfaces.
 import { keyMatches } from "./keys.ts";
-
-/** The version of the editor's API this file is written for: another is taken as none (updated apart) */
-export const EDITOR_VERSION = 1;
+import type { ServiceKey } from "./services.ts";
 
 /** A selection: from, to (the same: a caret), which way it was made */
 export type TextSelection = { readonly from: number; readonly to: number; readonly backward?: boolean };
@@ -69,6 +68,10 @@ export type EditorOptions = {
   readonly readOnly?: boolean;
   // Where the caret is, or a selection (none: at the text's end)
   readonly selection?: number | TextSelection;
+  // The caret put by a press beside what is drawn (a file, a table), as the page's cursor lands beside it: what is drawn
+  // there kept drawn, its markdown not shown, until the caret moves or the text changes (none: shown as the caret
+  // touches it)
+  readonly keepsDrawn?: boolean;
   readonly keys?: EditorKeys;
   // The keys it does not take go on to its user's elements, which keep them from the page's editor themselves (a panel
   // stopping keys at its own element, its Esc closing it); none: kept at the editor (the page's editor takes none)
@@ -99,7 +102,7 @@ export type LookProperties = Readonly<Record<string, string>>;
  * the theme's variables). Where a
  * list's marks and text stand and a done task's text are the editor's own rules, as the page draws them in its editor
  * (its rendering strikes no done task through, nor hangs a task's text as its editor does). What the page's editor draws
- * of its own (its rendering differs: shared/silverbullet/editorsample.ts): headings (a line's size, weight, spaces, its
+ * of its own (its rendering differs: the core's host's `look`, silverware-core/src/host/silverbullet/look.ts): headings (a line's size, weight, spaces, its
  * text's colour), a strong text, inline code, a code block's line (its font, ground, inset), a rule's line
  */
 export type EditorLook = {
@@ -131,7 +134,52 @@ export type EditingSurface = {
   focus(): void;
   // Optional: whether it takes no edit now (none said: it takes them)
   readonly readOnly?: boolean;
+  // Optional: whether it holds one line of inline markdown alone (a table's cell): no block, no line break (none said:
+  // any markdown)
+  readonly inline?: boolean;
 };
+
+/**
+ * A text control (an `<input>`, a `<textarea>`) as an editing surface: its text and selection, a range replaced as
+ * typing does it where it has the focus (its own undo takes it in, its `input` event told), else set (its `input` event
+ * told too), one of one line (`inline`) taking a line break as a space; no rectangle of its selection (a control draws
+ * none the page can measure)
+ */
+export function textControlSurface(field: HTMLInputElement | HTMLTextAreaElement, options: { readonly inline?: boolean } = {}): EditingSurface {
+  const within = (offset: number) => Math.max(0, Math.min(field.value.length, offset));
+  const doc = field.ownerDocument;
+  return {
+    element: field,
+    getText: () => field.value,
+    getSelection: () => ({ from: field.selectionStart ?? field.value.length, to: field.selectionEnd ?? field.value.length, backward: field.selectionDirection === "backward" }),
+    setSelection: (from, to = from, backward = false) => field.setSelectionRange(within(Math.min(from, to)), within(Math.max(from, to)), backward ? "backward" : "forward"),
+    replaceRange: (from, to, given) => {
+      // (One line: a line break a space, as a control of one line would drop it and join the words)
+      const text = options.inline ? given.replace(/\r?\n/g, " ") : given;
+      const [start, end] = [within(from), within(to)];
+      const before = field.value;
+      const expected = before.slice(0, start) + text + before.slice(end);
+      if (doc.activeElement === field && typeof doc.execCommand === "function") {
+        field.setSelectionRange(start, end);
+        try {
+          doc.execCommand("insertText", false, text);
+        } catch {
+          // (Not supported: set below)
+        }
+      }
+      // (Typed: done, as the control took it; an `<input>` drops a line break, which is no reason to write it again)
+      if (field.value === expected || field.value !== before) return;
+      field.setRangeText(text, start, end, "end");
+      field.dispatchEvent(new (doc.defaultView ?? window).Event("input", { bubbles: true }));
+    },
+    get readOnly() {
+      return field.readOnly;
+    },
+    selectionRect: () => undefined,
+    focus: () => field.focus({ preventScroll: true }),
+    ...(options.inline ? { inline: true } : {}),
+  };
+}
 
 export type TextEditor = EditingSurface & {
   // Whether it shows the markdown as the page shows it (its marks hidden, a task's box): its user draws it in the look
@@ -152,14 +200,14 @@ export type TextEditor = EditingSurface & {
 
 /** What a plugin makes editors with */
 export type Editors = {
-  readonly version: number;
   create(doc: Document, options: EditorOptions): TextEditor;
-  // The editing surface a node is in (an editor focused, for Silverware Toolbar), none where it is in none
-  surfaceOf(node: Node): EditingSurface | undefined;
   // A code's text highlighted in its language (a code block's info, `csharp`), as the editor highlights a code block:
   // its parts in order, none where the language is not known. Optional: an editor that highlights none has none
   highlightCode?(code: string, language: string): Promise<readonly CodePart[] | undefined>;
 };
+
+/** Silverware Editor's API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const EDITOR: ServiceKey<Editors> = { name: "editor", version: "1.0", title: "Silverware Editor" };
 
 /** A part of a code's text as it is highlighted: its text, the look it is drawn in (CSS properties; none: the text's own) */
 export type CodePart = { readonly text: string; readonly look?: LookProperties };
@@ -179,12 +227,13 @@ export function inCompanion(node: EventTarget | null): boolean {
 /**
  * An editor's blur told to its user as the editor is left: at once, or, the focus gone to a companion, once it goes
  * from there elsewhere (not back into the editor: then nothing), or to nothing. What the editor's own blur listener
- * calls with its event; `inside` says whether a node is the editor's
+ * calls with its event; `inside` says whether a node is the editor's; `keeps` whether the focus at a node is no editor
+ * left (a companion; Silverware Editor's, by Silverware Core's surfaces: its host's command palette too)
  */
-export function companionBlur(doc: Document, inside: (node: EventTarget | null) => boolean, told: () => void, signal: AbortSignal): (event: FocusEvent) => void {
+export function companionBlur(doc: Document, inside: (node: EventTarget | null) => boolean, told: () => void, signal: AbortSignal, keeps: (node: EventTarget | null) => boolean = inCompanion): (event: FocusEvent) => void {
   let waiting: AbortController | undefined;
   return (event) => {
-    if (!inCompanion(event.relatedTarget)) {
+    if (!keeps(event.relatedTarget)) {
       told();
       return;
     }
@@ -197,14 +246,15 @@ export function companionBlur(doc: Document, inside: (node: EventTarget | null) 
       waiting = undefined;
       if (left) told();
     };
-    doc.addEventListener("focusin", (focus) => !inCompanion(focus.target) && done(!inside(focus.target)), { capture: true, signal: wait.signal });
+    doc.addEventListener("focusin", (focus) => !keeps(focus.target) && done(!inside(focus.target)), { capture: true, signal: wait.signal });
     // Where the focus is, looked at as it leaves an element and a while after: gone to nothing (a press beside the
     // companion; the companion taken away while it had the focus, which tells nothing at all), the editor left
     const check = () => {
       const active = doc.activeElement;
-      if (!active || active === doc.body) done(true);
-      else if (inside(active)) done(false);
-      else if (!inCompanion(active)) done(true);
+      const at = active && active !== doc.body ? active : null;
+      if (at && inside(at)) done(false);
+      // (Nothing kept by `keeps` alone: Silverware Core's host's palette closing, before it gives the focus back)
+      else if (!keeps(at)) done(true);
     };
     doc.addEventListener("focusout", () => setTimeout(check, 0), { capture: true, signal: wait.signal });
     const look = setInterval(check, COMPANION_LOOK_MS);
@@ -226,13 +276,9 @@ export type EditorHost = {
   readonly historyAtWindow?: boolean;
 };
 
-/** Silverware Editor's API as handed over, where it is of this version; else the stand-in, a `<textarea>` each, in a page that behaves as `host` says */
-export function editorsOf(given: unknown, host: EditorHost = {}): Editors {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Editors>;
-    if (api.version === EDITOR_VERSION && typeof api.create === "function" && typeof api.surfaceOf === "function") return api as Editors;
-  }
-  return host.historyAtWindow ? STAND_IN_HISTORY_AT_WINDOW : STAND_IN;
+/** Silverware Editor's API as taken from Silverware Core's services (`EDITOR`), where it is there; else the stand-in, a `<textarea>` each, in a page that behaves as `host` says */
+export function editorsOf(given: Editors | undefined, host: EditorHost = {}): Editors {
+  return given ?? (host.historyAtWindow ? STAND_IN_HISTORY_AT_WINDOW : STAND_IN);
 }
 
 
@@ -291,22 +337,20 @@ export function textareaEditor(doc: Document, options: EditorOptions, host: Edit
       }
     }
   }, { signal });
-  const within = (offset: number) => Math.max(0, Math.min(field.value.length, offset));
+  // (Its text, selection and a range replaced a text control's: a range replaced tells its `input`, which grows it and
+  // tells `onChange`)
+  const surface = textControlSurface(field);
   const editor: TextEditor = {
     element: field,
     preview: false,
-    getText: () => field.value,
+    getText: surface.getText,
     setText: (text) => {
       field.value = text;
       grow();
     },
-    getSelection: () => ({ from: field.selectionStart, to: field.selectionEnd, backward: field.selectionDirection === "backward" }),
-    setSelection: (from, to = from, backward = false) => field.setSelectionRange(within(Math.min(from, to)), within(Math.max(from, to)), backward ? "backward" : "forward"),
-    replaceRange: (from, to, text) => {
-      field.setRangeText(text, within(from), within(to), "end");
-      grow();
-      options.onChange?.(field.value);
-    },
+    getSelection: surface.getSelection,
+    setSelection: surface.setSelection,
+    replaceRange: surface.replaceRange,
     get readOnly() {
       return field.readOnly;
     },
@@ -331,9 +375,7 @@ export function textareaEditor(doc: Document, options: EditorOptions, host: Edit
 }
 
 const standIn = (host: EditorHost): Editors => ({
-  version: EDITOR_VERSION,
   create: (doc, options) => textareaEditor(doc, options, host),
-  surfaceOf: () => undefined,
 });
 const STAND_IN = standIn({});
 const STAND_IN_HISTORY_AT_WINDOW = standIn({ historyAtWindow: true });

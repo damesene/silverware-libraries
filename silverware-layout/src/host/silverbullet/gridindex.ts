@@ -1,4 +1,4 @@
-// A grid's links as SilverBullet's index keeps a link (docs/silverware-layout-grid.md, *Indexing*): the relations its
+// A grid's links as SilverBullet's index keeps a link (docs/archive/silverware-layout-grid.md, *Indexing*): the relations its
 // index makes of a link outside a grid (`plugs/index/relation.ts`, `emitTextualEdge`, 2.12.1), so its backlinks and its
 // rename of a page or an attachment see the links in a grid too (probed 2026-11-13: a rename updated a grid's link
 // indexed so). Only here: the shape is SilverBullet's. The links are the grid's to find (src/grid/core/links.ts).

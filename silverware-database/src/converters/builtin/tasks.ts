@@ -1,4 +1,4 @@
-// Tasks to a database (docs/silverware-database-converters.md, *Decided*): each
+// Tasks to a database (docs/archive/silverware-database-converters.md, *Decided*): each
 // task at the selection's top level an item; what is under it (subtasks of any
 // depth, other lines) its body. Its name the task's text (its lines going on
 // without a blank line too, as SilverBullet names a task), its marks in a

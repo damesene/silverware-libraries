@@ -4,7 +4,7 @@
 // from the line after it) takes it over the grid: to the line after it, or the end of the line before it. Clicks keep
 // out by the grid's own focus (src/grid/ui/view.ts); the markdown shown on purpose by Alt+click or the menu.
 import { readGrids } from "../../../../shared/markdown/grid.ts";
-import type { Bridge } from "../../bridge.ts";
+import type { Editor } from "../../../../shared/platform.ts";
 
 // A line of SilverBullet's editor (CodeMirror's), and the frame of a grid drawn in one (its custom syntax's, the class
 // the init page gives it)
@@ -17,10 +17,10 @@ const COMPLETION = ".cm-tooltip-autocomplete";
 
 const watched = new WeakSet<Document>();
 
-type CursorBridge = Pick<Bridge, "getText" | "getCursor" | "moveCursor">;
+type CursorEditor = Pick<Editor, "text" | "cursor" | "moveCursor">;
 
-/** SilverBullet's cursor kept out of the grids' text as the arrows move it (once per document; the bridge as handed over last) */
-export function keepCursorOutOfGrids(doc: Document, bridgeNow: () => CursorBridge): void {
+/** SilverBullet's cursor kept out of the grids' text as the arrows move it (once per document; the editor of the host started last) */
+export function keepCursorOutOfGrids(doc: Document, editorNow: () => CursorEditor): void {
   if (watched.has(doc)) return;
   watched.add(doc);
   doc.addEventListener(
@@ -29,8 +29,8 @@ export function keepCursorOutOfGrids(doc: Document, bridgeNow: () => CursorBridg
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
       if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
-      const bridge = bridgeNow();
-      if (!bridge.moveCursor || !bridge.getCursor) return;
+      const editor = editorNow();
+      if (!editor.moveCursor || !editor.cursor) return;
       // (A completion's list open: the arrows its own)
       if (doc.querySelector(COMPLETION)) return;
       const line = caretLine(doc);
@@ -45,7 +45,7 @@ export function keepCursorOutOfGrids(doc: Document, bridgeNow: () => CursorBridg
       if (!next?.querySelector(GRID_FRAME)) return;
       event.preventDefault();
       event.stopPropagation();
-      void over(bridge, forward).catch((error: unknown) => console.error("Silverware Layout: the cursor could not be moved over the grid", error));
+      void over(editor, forward).catch((error: unknown) => console.error("Silverware Layout: the cursor could not be moved over the grid", error));
     },
     true,
   );
@@ -81,20 +81,20 @@ function atEdge(doc: Document, line: Element, edge: "start" | "end"): boolean {
 }
 
 /** The cursor moved over the grid after it (to the line after it) or before it (to the end of the line before it); none there: where it is */
-async function over(bridge: CursorBridge, forward: boolean): Promise<void> {
-  const text = String(await bridge.getText());
-  const cursor = Number(await bridge.getCursor?.());
+async function over(editor: CursorEditor, forward: boolean): Promise<void> {
+  const text = String(await editor.text());
+  const cursor = Number(await editor.cursor?.());
   if (!Number.isFinite(cursor)) return;
   const grids = readGrids(text);
   if (forward) {
     const grid = grids.find((one) => one.from >= cursor);
     if (!grid) return;
     const after = text.startsWith("\r\n", grid.to) ? grid.to + 2 : text.startsWith("\n", grid.to) ? grid.to + 1 : undefined;
-    if (after !== undefined) await bridge.moveCursor?.(after);
+    if (after !== undefined) await editor.moveCursor?.(after);
     return;
   }
   const grid = [...grids].reverse().find((one) => one.to <= cursor);
   if (!grid || grid.from === 0) return;
   const before = text[grid.from - 2] === "\r" ? grid.from - 2 : grid.from - 1;
-  await bridge.moveCursor?.(before);
+  await editor.moveCursor?.(before);
 }

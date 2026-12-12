@@ -29,8 +29,6 @@ export type BlockLine =
   // A list's item with a state in brackets (`[ ]`, `[x]`, one of its own); its `item` the list's marker
   | (LineCommon & { readonly kind: "task"; readonly state: string; readonly done: boolean; readonly item: LineItem });
 
-export type LineKind = BlockLine["kind"];
-
 const HEADING_RE = /^(#{1,6})(?:[ \t]+|$)/;
 // A horizontal rule (`---`, `***`, `- - -`): read before a bullet, which `- - -` would otherwise be
 const RULE_RE = /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/;

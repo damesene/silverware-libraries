@@ -3,7 +3,7 @@
 // changes (changes.ts), as the page writer writes pages: planned (nothing
 // written), applied document by document where each is still as read,
 // reported, undone the same way. One store keeps them in pages
-// (store/pages/, step 4), another in memory (store/memory.ts: the tests, the
+// (store/pages/), another in memory (store/memory.ts: the tests, the
 // playground); every store passes the same contract (store/contract.ts).
 // Modules and views never see a store: they ask the core.
 import type { Skip, SkipCause } from "../../../shared/store.ts";

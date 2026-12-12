@@ -58,7 +58,7 @@ test("SilverBullet's markdown shown as written: a click on an embed's `![[` plac
   expect(page.url()).toBe(url);
   // The box off in the settings dialog's Markdown tab: the click SilverBullet's again (what it does with it, its own)
   await runCommand(page, LAYOUT_SETTINGS);
-  const dialog = page.locator(".swl-dialog");
+  const dialog = page.getByTestId("swl-dialog");
   await dialog.getByRole("tab", { name: "Markdown" }).click();
   await dialog.getByLabel("A click only places the cursor; Ctrl+click opens the link").uncheck();
   await dialog.getByRole("button", { name: "Save" }).click();

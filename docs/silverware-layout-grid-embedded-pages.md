@@ -1,12 +1,14 @@
 # A page embedded in a grid's cell (proposal)
 
-Status: not done; the user's decision (2026-11-17). Written while fixing a cell's blank lines (branch
+Status: planned
+
+Not done; the user's decision (2026-11-17). Written while fixing a cell's blank lines (branch
 `fix/layout-grid-blank-before-list`), where it was first handled and then taken out to be decided on its own.
 
 ## The problem
 
 A grid's cell is rendered by SilverBullet's `markdownToHtml(text, { expand = true, annotationPositions = true })`
-(the init page's `renderMarkdown`). With `expand`, a page embedded in the cell (`![[Notes]]`, and an image of no file,
+(the core's host's `renderMarkdown`, with `expand` and `positions`). With `expand`, a page embedded in the cell (`![[Notes]]`, and an image of no file,
 `![logo](Notes)`, alike) is expanded where it stands, in the line holding it: a paragraph, a heading, a task's text.
 Its elements carry `data-pos` offsets **of the embedded page's text**, not of the cell's.
 

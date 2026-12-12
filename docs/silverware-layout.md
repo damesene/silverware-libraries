@@ -1,6 +1,8 @@
 # Silverware Layout: plan
 
-Proposed 2026-11-11, nothing built. A new plugin for a page's layout, starting with widths: the width of a page's text, and the width of each widget (a table, a database, a chart; images later) on its own, wider or narrower than the text, as Confluence's tables are. Prefix `swl-`, settings and API under `silverware.layout`.
+Status: reference
+
+Proposed 2026-11-11; built since (Silverware Layout 1.0.0, 2026-11-12; what is done in *Steps*, the code where they differ). A new plugin for a page's layout, starting with widths: the width of a page's text, and the width of each widget (a table, a database, a chart; images later) on its own, wider or narrower than the text, as Confluence's tables are. Prefix `swl-`, settings and API under `silverware.layout`.
 
 **Responsibilities**: a widget's plugin draws the widget; Silverware Layout lays the page out, widgets' boxes included. A widget's plugin keeps Silverware Layout's entries for it in its own markdown without understanding them, and tells Silverware Layout how its widgets are found. Without Silverware Layout installed nothing of the layout shows: widgets are as wide as the text, the stored entries stay unused.
 
@@ -34,9 +36,9 @@ Proposed 2026-11-11, nothing built. A new plugin for a page's layout, starting w
 
 ## The contract between Silverware Layout and a widget's plugin
 
-Silverware Layout knows no widget by name or format. A plugin offering widgets registers a **layout provider** through Silverware Layout's public API, as Silverware Toolbar and Silverware Database take Silverware Icons' (`silverware.layout.api` set on the API page, priority 50; each widget plugin's init page hands `silverware.layout and silverware.layout.api` to its JS; `nil` where Silverware Layout is not installed: nothing registered, nothing else changes).
+Silverware Layout knows no widget by name or format. A plugin offering widgets registers a **layout provider** through Silverware Layout's public API, as Silverware Toolbar and Silverware Database take Silverware Icons' (offered through Silverware Core's services under the key `LAYOUT` of `shared/layout.ts`, taken by a widget plugin's start, `startPlugin`'s `wants`; where Silverware Layout is not installed, the stand-in: nothing registered, nothing else changes). Before Silverware Core's services it was `silverware.layout.api`, handed over by each widget plugin's init page; the sketch below is the first one, `shared/layout.ts` holds the contract as it is (a provider's optional `kinds`, `kindOf`, `resizable`, `scales`, `unsized`, `room`, `menu`; the API's `layOutAgain`, `rendered`).
 
-In `shared/layout.ts` (written 2026-11-11, reviewed against `shared/icons.ts`), in short:
+In `shared/layout.ts` (written 2026-11-11, reviewed against `shared/icons.tsx`), in short:
 
 ```ts
 /** Silverware Layout's keys (`width`) and values, as text whose meaning is Silverware Layout's */
@@ -52,17 +54,19 @@ type LayoutProvider = {
   seen?(element: Element): { top: number; bottom: number } | undefined; // optional: what is seen of it, not its box
 };
 
-/** silverware.layout.api, or the stand-in without it */
+/** Silverware Layout's API (`LAYOUT`), or the stand-in without it */
 type Layout = {
-  readonly version: number;
   register(provider: LayoutProvider): () => void;
 };
 
-/** The API as the init page hands it over, where it is there and of LAYOUT_VERSION; else a stand-in laying nothing out */
-function layoutOf(given: unknown): Layout;
+/** Its key in Silverware Core's services, the version a key's (a member added is a minor, one changed a major) */
+const LAYOUT: ServiceKey<Layout>;
+
+/** The API as taken from Silverware Core's services, where it is there; else a stand-in laying nothing out */
+function layoutOf(given: Layout | undefined): Layout;
 ```
 
-- As `shared/icons.ts` for Silverware Icons: the version this file is written for (`LAYOUT_VERSION`) and `layoutOf`, which takes what the init page handed over and gives the API, or a stand-in whose `register` does nothing. A widget's plugin calls it once, registers its provider, and never asks whether Silverware Layout is there. Silverware Layout's API object is made with the same `LAYOUT_VERSION`. Its comments carry the rules a provider keeps (the box's width is Silverware Layout's in the page's flow, `data-silverware-over-window` out of it).
+- As `shared/icons.tsx` for Silverware Icons: the key (`LAYOUT`, its version checked by Silverware Core's services) and `layoutOf`, which takes what the services gave and gives the API, or a stand-in whose `register` does nothing. A widget's plugin calls it once, registers its provider, and never asks whether Silverware Layout is there. Silverware Layout offers its API under the same `LAYOUT`. Its comments carry the rules a provider keeps (the box's width is Silverware Layout's in the page's flow, `data-silverware-over-window` out of it).
 - **Keys are bare in the API** (`width`); a provider keeps them apart from its own under the name `layout`, in its own form: Silverware Table as the metadata owner `layout` (its core makes `layout.width`), Silverware Chart `%% layout.width: 1100`, Silverware Database `layout.width: 1100`. A key with the prefix in the API would be stored `layout.layout.width` by Silverware Table's metadata names, or taken apart by it, which is understanding it.
 - **Values are text**: a table's metadata, a comment, a block's line all keep text, so a number would come back as text from one and a number from another. Silverware Layout reads its values itself (`1100`, `full`, later `16:9`).
 - **The name is the provider's identity**: Space Lua loaded again runs the widget plugins' init pages again, while Silverware Layout's API is the same object (`js.importFromSpace` gives the same module): a provider registered under a name already there replaces it, so nothing is registered twice.
@@ -70,7 +74,7 @@ function layoutOf(given: unknown): Layout;
 - The keys and their values are Silverware Layout's vocabulary alone (`width` now; `aspect` of a chart or an image later), so a new key needs no change in any widget plugin.
 - **`read` is synchronous**: the plugin has the widget's source parsed as it renders it (Silverware Table's cached `parseTable`, a code widget's block text), so Silverware Layout can lay the widget out before the browser paints it.
 - **The provider writes through its own pipeline**: Silverware Table's `write` (one `replaceRange`; with the metadata setting off it writes nothing and says why, and the width holds for the view only), Silverware Database's place state, Silverware Chart's format.
-- Built-in providers of Silverware Layout itself (the grid, [silverware-layout-grid.md](silverware-layout-grid.md)) implement the same interface. Images are not one (superseded 2026-11-13): embedded media are decorated by registered asset types, their size in SilverBullet's own syntax ([silverware-assets.md](silverware-assets.md)).
+- Built-in providers of Silverware Layout itself (the grid, [silverware-layout-grid.md](archive/silverware-layout-grid.md)) implement the same interface. Images are not one (superseded 2026-11-13): embedded media are decorated by registered asset types, their size in SilverBullet's own syntax ([silverware-assets.md](silverware-assets.md)).
 
 ## How a width is shown
 
@@ -79,7 +83,7 @@ function layoutOf(given: unknown): Layout;
 - So **while a widget is in the page's flow, its element's width is Silverware Layout's**: the provider does not set its `width`, `max-width` or margins, nor replace its `style` attribute whole (Silverware Layout's variable is in it). Part of the contract. What the widget lays out inside its box stays its own (Silverware Table sets its `<table>`'s and `<col>`s' widths, a table wider than its box scrolling in it, its `max-height` and CSS variables on the widget: none of them a width of the box).
 - **Out of the page's flow, Silverware Layout stands back.** A plugin showing a widget over the window marks it with the shared `data-silverware-over-window` (`shared/overwindow.ts`), already done: Silverware Table's and Silverware Database's full screen mark the widget itself, Silverware Table's sheet view marks its board and moves the tables into it (setting their `left`, `top`, `width` on the grid). Silverware Layout's rule applies only to a widget in `.cm-content` neither marked nor in a marked element (`:not([data-silverware-over-window], [data-silverware-over-window] *)`), whichever comes first, its mark or the plugin's; its handle is not shown there either. A plugin taking a widget out of the flow some new way marks it the same.
 - A drag sets the same variable, so a frame of a drag is what will be stored.
-- The widget's content follows its box by itself: Silverware Table's column widths are stored as pixels of the box the table had (`widths.box`, docs/silverware-table-column-resize.md, *Later: the table's room*), a wider box widens the columns in proportion; Chart.js redraws to its container's width.
+- The widget's content follows its box by itself: Silverware Table's column widths are stored as pixels of the box the table had (`widths.box`, docs/archive/silverware-table-column-resize.md, *Later: the table's room*), a wider box widens the columns in proportion; Chart.js redraws to its container's width.
 
 ## Later: a widget's height
 
@@ -89,11 +93,15 @@ A chart's height is kept as an **aspect ratio** (`layout.aspect`), never in pixe
 
 As the other plugins, checked by an isolation test:
 
-- `model/`: the entries' keys and values, guides.
-- `domain/`: pure: the width a drag gives (the shown width is CSS's), snapping to the guides and the text width, the debounce of a value.
-- `core/`: the provider registry, the handle and its drag (`shared/drag.ts`), the dialog (`shared/dialog.ts`), which widget is hovered. Knows no provider.
+As built (silverware-layout/CLAUDE.md, *Layers*, holds them as they are; no `domain/` was made, its part is `core/`'s):
+
+- `model/`: widths (px or %) and settings, pure.
+- `core/`: pure: the provider registry, which text width applies, a widget's width (the width a drag gives, snapping to the guides and the text width), the font size, the pinch, where the text stands. Knows no provider.
+- `ui/`: the settings dialog, drawn by Silverware Core's dialogs (`overlays.dialogs`), the handle and its menu, the font zoom, the guides' lines.
+- `host/`: the page as any host has it (`PageHost`, the marks, the widgets laid out, this device's zoom); `app.ts` and `widgetlayout.ts` tie the layers together.
+- `grid/`: the grids (columns), an area with the layers above inside ([silverware-layout-grid.md](archive/silverware-layout-grid.md)).
 - `host/silverbullet/`: the binding: the observer of the editor's content, whether the pane is narrower than `minPaneWidth` (a `ResizeObserver`: a container query's size cannot be a setting), the page's frontmatter (through `shared/pages/`), `--editor-width` for the page open, events (`editor:pageLoaded`, `editor:pageModified`).
-- Pages: `silverware-layout.md` (user docs), `-init.md` (settings, commands), `-api.md` (priority 50, `silverware.layout.api`), `-style.md`.
+- Pages: `silverware-layout.md` (user docs), `-init.md` (settings, commands), `-api.md` (priority 50: the API offered through Silverware Core's services, `LAYOUT`), `-style.md`.
 
 ## The page's text width
 
@@ -185,7 +193,7 @@ Two pages, `Wide` (`_layout: { width: 1100 }` in its frontmatter) and `Plain` (n
 3. ~~Silverware Layout: the plugin's shape, the registry, the page's text width with the dialog and the default setting~~: done (2026-11-12), version 0.1.0, not in REPO.md yet. What building it found:
    - **The width of a page opened is handed over by the init page's Lua** (`pageLoaded(page, width)`, `editor.getCurrentPageMeta()`), set synchronously: read from JS through the bridge (each call a promise) it showed the page at the old width for frames. The text is read right after as well (the meta is the index's, which may lag behind a write). Measured in the UI test: the width set about 20 ms after the click, before the new page's first frame; on a busy machine one frame late (as probe 2 found).
    - Taking a page's width off takes `_layout` with it where it held nothing else (the writer left `_layout: {}`).
-   - The unit switch is `segmentedControl` in shared/controls.ts. It shares the menu's segmented entry's classes and CSS, moved from shared/menu.css into `shared/segments.css` (written into every style page with the menu, and Silverware Layout's); the menu keeps drawing its own buttons, as they are menu items (`menuitemradio`, the menu's keys), the control a radio group.
+   - The unit switch is `segmentedControl` in shared/controls.ts (since Preact, `Segments` in shared/controls.tsx). It shares the menu's segmented entry's classes and CSS, moved from shared/menu.css into `shared/segments.css` (written into every style page with the menu, and Silverware Layout's); the menu keeps drawing its own buttons, as they are menu items (`menuitemradio`, the menu's keys), the control a radio group.
    - The bundle is about 110 kB: the page writer brings lezer's markdown parser. Left so: the writer is the one place writing a page.
    - UI tests (silverware-layout/ui-tests/): the text and the top bar at a page's width, a link followed both ways (no frame at the old width after the width is set), the dialog's % saved and Default taking `_layout` off, the slider snapping, Cancel, the default saved into CONFIG, the guides saved, a narrow pane, a width typed in the frontmatter.
    - **The presets became guides, and the dialog was redesigned** (the user, 2026-11-12: the dialog was not clear, and guides of their own as Confluence's were missing). See *Guides and the dialog* below.
@@ -209,16 +217,16 @@ Two pages, `Wide` (`_layout: { width: 1100 }` in its frontmatter) and `Plain` (n
 7. ~~**Guides in %**~~ (2026-11-12, the user: the same px / % switch as a page's width): a guide is px (200 to 10000), a percent of the editor's pane (10 to 100, `"80%"`) or `full`, typed in its row of the Guides tab with the unit switch (the number converted as it is switched). A widget snapped to a % guide keeps the percent (`layout.width: 80%`, the plugins keep it as any value of theirs, unread), so in another window it is still at the guide; its CSS is that share of `--swl-pane-width`, at most the pane less its gutter (weighed with the user: kept in px it would leave the guide in another window). Guides in px and in % at the same width show one line, as two of the same width did.
 8. ~~**The dialog in tabs**~~ (2026-11-13, the user: the Page tab of four sliders had grown unclear): tabs *Page width* (This page, All pages), *Font* (All pages, This device with *Ctrl + scroll zooms here*), *Guides*. Each row its name where it holds (this page, all pages, this device), a slider, the value typed and ↺; without a value of its own the field is empty, the value it follows its placeholder, and a note says which (*Uses all pages' width*). The switches Default/Own and Theme/Own went: moving a slider or typing already made a row its own. *Text width* is called *Page width* everywhere it shows (the tab, the guide of a drag): *editor width*, SilverBullet's own word, would read as the editor's pane, which % and Full width are of.
 9. ~~**Preview and Default guides**~~ (2026-11-13, the user): on the Guides tab, *Preview* (an eye), held, draws the guides as typed on the page (the page's width with them, as a drag does), the dialog all but gone as for a slider; let go, both back. *Default guides* (↺) puts the default ones back once confirmed (the user's own would go), saved on Save as all of the dialog. The lines' drawing moved out of the handle into `ui/guidelines.ts`, the handle's drag and the Preview one code. Each guide's row has a slider too (one room for all, so their places compare), the guides shown on the page while it is held. With the dialog open, Ctrl + scroll and Ctrl+0 set its *This device* row (kept on Save, put back on Cancel): before, they did nothing there.
-10. Later: aspect ratios (charts), more page layout. Columns and media have plans of their own: [silverware-layout-grid.md](silverware-layout-grid.md), [silverware-assets.md](silverware-assets.md).
+10. Later: aspect ratios (charts), more page layout. Columns and media have plans of their own: [silverware-layout-grid.md](archive/silverware-layout-grid.md), [silverware-assets.md](silverware-assets.md).
 
 ## Decided (2026-11-11)
 
 - Responsibilities: a widget's plugin draws it and keeps the `layout.*` entries opaque; Silverware Layout alone shows them, finding widgets by their providers' selectors. Without it, no layout.
 - The width stored is the width wanted, shown clamped to the pane; heights later as aspect ratios.
 - Writes on release, debounce only where there is no release.
-- Widget plugins register with `silverware.layout.api`, and work as before where it is not installed.
+- Widget plugins register with `silverware.layout.api`, and work as before where it is not installed. (Since: through Silverware Core's services, `LAYOUT`; *The contract*.)
 - The page's key is `_layout`.
-- A widget is always centred; guides as Confluence's, snapped to while dragging; the guides a setting, as many as the user wants (presets with names until 2026-11-12).
+- A widget is always centred (since 2026-11-14 it stands as its entry `align` says, else its kind's default, else centred: docs/archive/silverware-layout-align.md); guides as Confluence's, snapped to while dragging; the guides a setting, as many as the user wants (presets with names until 2026-11-12).
 - A table with the metadata setting off stores no width: it holds until the table is rendered anew.
 - Off below a pane width (a setting, 600 px by default).
 - A page's text width: `--editor-width` inline on the root, important, from `editor:pageLoaded` (probe 2); nothing set where neither the page nor the default has one.

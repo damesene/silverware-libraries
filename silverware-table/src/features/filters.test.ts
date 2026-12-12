@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { bridge, PAGE, bodyTexts, cell, clickOn, controller, editor, flush, key, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
+import { api, PAGE, bodyTexts, cell, clickOn, controller, editor, flush, key, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
 
 describe("Filters", () => {
   useTablePage();
@@ -83,22 +84,24 @@ describe("Filters", () => {
     await setup(STATUS);
     openColumnFilter(1);
     const values = () => Array.from(document.querySelectorAll<HTMLElement>(".swt-filter-value"));
-    expect(values().map((v) => v.textContent)).toEqual(["done1", "open2", "blocked1"]);
-    const tick = (label: string) => {
+    await drawnUntil(() => expect(values().map((v) => v.textContent)).toEqual(["done1", "open2", "blocked1"]));
+    // (What a tick changes is drawn a moment later: waited for)
+    const tick = async (label: string) => {
       const box = values().find((v) => v.textContent!.startsWith(label))!.querySelector("input")!;
       box.checked = !box.checked;
       box.dispatchEvent(new Event("change"));
+      await flush();
     };
-    tick("open");
+    await tick("open");
     expect(popoverField()!.value).toBe("=open");
     expect(bodyTexts()).toEqual(["Sort", "Filters"]);
-    tick("blocked");
+    await tick("blocked");
     expect(popoverField()!.value).toBe("=open|blocked");
     expect(bodyTexts()).toEqual(["Sort", "Filters", "Release"]);
     // Ticked as the field says
     expect(values().map((v) => v.querySelector("input")!.checked)).toEqual([false, true, true]);
-    tick("open");
-    tick("blocked");
+    await tick("open");
+    await tick("blocked");
     expect(popoverField()!.value).toBe("");
     expect(bodyTexts()).toEqual(["Docs", "Sort", "Filters", "Release"]);
   });
@@ -108,8 +111,10 @@ describe("Filters", () => {
     openColumnFilter(1);
     // A column of numbers: comparing first
     const hints = () => Array.from(document.querySelectorAll<HTMLElement>(".swt-filter-hint"));
-    expect(hints()[0]!.textContent).toBe(">10 above");
+    await drawnUntil(() => expect(hints()[0]!.textContent).toBe(">10 above"));
     typeInto(popoverField()!, "5");
+    // (Its help drawn for the text typed)
+    await flush();
     hints()[0]!.click();
     expect(popoverField()!.value).toBe(">5");
     expect(bodyTexts()).toEqual(["apple"]);
@@ -192,13 +197,13 @@ describe("Filters", () => {
 
     it("shows the stored filters again when the metadata comes back (Ctrl+Z)", async () => {
       await setup(STORED);
-      bridge.confirm = () => true;
+      api.confirm = () => true;
       tableMenuItem(/^Remove metadata$/)!.click();
       await flush();
       await controller.scan();
       expect(bodyTexts()).toEqual(["Pear", "apple", "Fig"]);
       // The markdown as it was
-      await bridge.replaceRange(0, text.length, STORED);
+      await api.replaceRange(0, text.length, STORED);
       await controller.scan();
       expect(bodyTexts()).toEqual(["Pear", "apple"]);
     });
@@ -256,7 +261,7 @@ describe("Filters", () => {
 
     it("are removed with the metadata", async () => {
       await setup(STORED);
-      bridge.confirm = () => true;
+      api.confirm = () => true;
       tableMenuItem(/^Remove metadata$/)!.click();
       await flush();
       await controller.scan();

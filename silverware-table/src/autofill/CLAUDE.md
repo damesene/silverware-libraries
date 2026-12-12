@@ -4,7 +4,7 @@ The domain of AutoFill (the `autofill` module, `features/autofill.ts`, is its UI
 
 ## Decisions
 
-- **Custom series** (`silverware.table.defineSeries`, the API page) are JS, as custom functions are: the same API block, replaced as Space Lua loads again. A definition is data, `words` to go round (`alone: false` for words also used otherwise), or a series of its own (`match`), never both.
+- **Custom series** (`silverware.table.defineSeries`, the API page) are JS, as custom functions are (Silverware Core's `silverware.formulas.defineFunctions`): given in the table's API block, replaced as Space Lua loads again. A definition is data, `words` to go round (`alone: false` for words also used otherwise), or a series of its own (`match`), never both.
 - **Tried before the built-in ones**, a custom one of a built-in one's name in its place: a user's words are meant to win (Q1 … Q4 go round, not on to Q5).
 - Nothing is checked again when they change: a fill reads them as it starts.
 - A cell another part claims (`ModelHost.fillCell`: a formula, the formulas module's copy) is copied over, its references moved, rather than continued as a series.

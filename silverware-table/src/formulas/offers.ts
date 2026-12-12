@@ -1,9 +1,9 @@
 // What Silverware Table's modules offer each other about formulas (ModelHost.offered): the formulas module's cells
 // and calculations, the pageLinks module's pages read, the modules calculating tables (a view, a pivot) and those
-// holding formulas in a table's metadata (a choice list). The formulas themselves are shared/formulas/.
+// holding formulas in a table's metadata (a choice list). The formulas themselves are Silverware Core's (silverware-core/formulas).
 import type { KeyedModel, TableModel } from "../../../shared/table/model.ts";
-import type { CalculatedBy, ErrorCode, FormulaCells, FormulaChoices, FormulaError, FormulaHelp, Grid, HeldFormulas, Scalar, Value } from "../../../shared/formulas/index.ts";
-import type { FormulaHelpers } from "../../../shared/formulafield.ts";
+import type { CalculatedBy, ErrorCode, FormulaCells, FormulaChoices, FormulaError, FormulaHelp, Grid, HeldFormulas, Scalar, Value } from "silverware-core/formulas";
+import type { FormulaHelpers } from "../../../shared/formulafield.tsx";
 
 /**
  * What the formulas module offers other modules (ModelHost.offered("formulas")): its cells as the formulas read them;

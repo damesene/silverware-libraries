@@ -1,11 +1,12 @@
 // Files dropped or pasted on what draws a value of files (a table's cell, a board's card, the peek's row, the files'
-// popup: docs/silverware-database-files.md): taken there, uploaded through the host's dialog (Silverware Assets') and
+// popup: docs/archive/silverware-database-files.md): taken there, uploaded through the host's dialog (Silverware Assets') and
 // added at the end of the value as it is once they are written. The element is marked as taking files itself
 // (shared/takesfiles.ts), so another plugin taking files at the document (Silverware Assets' insert into the page)
 // leaves it alone. A paste with no file in it (a text) is left to whatever takes it.
 import { markTakesFiles } from "../../../shared/takesfiles.ts";
 import type { GivenFiles } from "../core/media.ts";
 import type { ViewHost } from "../core/view.ts";
+import { hostTools } from "./hosttools.ts";
 import { readFiles, writeFile } from "../domain/types/files.ts";
 import type { Item } from "../model/database.ts";
 
@@ -59,12 +60,13 @@ export function takeFiles(element: HTMLElement, take: (given: GivenFiles, at: El
  * since the view was drawn), those it has already left out. Without the host's upload, said; a value that does not read
  * as files is not written over (said)
  */
-export function uploadInto(host: Pick<ViewHost, "database" | "media" | "update" | "notify" | "current">, shown: Item, key: string, label: string, given?: GivenFiles): void {
-  const upload = host.media?.upload;
+export function uploadInto(host: Pick<ViewHost, "database" | "update" | "notify">, shown: Item, key: string, label: string, given?: GivenFiles): void {
+  const tools = hostTools(host);
+  const upload = tools?.media?.upload;
   if (!upload) return host.notify(`${label}: uploading files needs Silverware Assets`);
-  void upload(host.database.id, given).then(async (targets) => {
+  void upload(host.database.peek().id, given).then(async (targets) => {
     if (!targets?.length) return;
-    const item = (await host.current(shown)) ?? shown;
+    const item = (await tools?.current(shown)) ?? shown;
     const kept = readFiles(item.values[key]);
     if (!kept) return host.notify(`${label} of ${item.name}: its value is no list of files: the files uploaded are not added (${targets.map((one) => one.target).join(", ")})`);
     const was = kept.map((one) => one.written);

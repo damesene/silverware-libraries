@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toolbars } from "./2-toolbars.ts";
+import { toolbarsKey } from "./3-toolbars-key.ts";
 import { type Migration, migrate, MIGRATIONS, SETTINGS_VERSION, VERSION_PATH } from "./index.ts";
 
 /** Settings as configured, by path */
@@ -86,5 +87,15 @@ describe("Version 2: toolbars", () => {
     // Where and when alone set: the default rows, as Toolbars
     const where = (await toolbars.migrate(reader({ "silverware.toolbar.placement": "bottom" })))[FAVORITES] as { name: string; placement: string }[];
     expect(where.map((one) => [one.name, one.placement])).toEqual([["Docked", "bottom"], ["Docked 2", "bottom"]]);
+  });
+
+  it("3 moves the toolbars from `favorites` to `toolbars`, keeping one set there by hand, `favorites` taken out", async () => {
+    const lists = [{ name: "Mine", rows: [] }];
+    expect(await toolbarsKey.migrate(reader({ "silverware.toolbar.favorites": lists }))).toEqual({ "silverware.toolbar.toolbars": lists, "silverware.toolbar.favorites": undefined });
+    const mine = [{ name: "Set", rows: [] }];
+    expect(await toolbarsKey.migrate(reader({ "silverware.toolbar.favorites": lists, "silverware.toolbar.toolbars": mine }))).toEqual({ "silverware.toolbar.favorites": undefined });
+    expect(await toolbarsKey.migrate(reader({ "silverware.toolbar.toolbars": mine }))).toEqual({});
+    // From the model of 2: moved, the version 3
+    expect(await migrate(reader({ "silverware.toolbar.favorites": lists, [VERSION_PATH]: 2 }))).toEqual({ "silverware.toolbar.toolbars": lists, "silverware.toolbar.favorites": undefined, [VERSION_PATH]: 3 });
   });
 });

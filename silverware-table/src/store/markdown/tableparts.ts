@@ -1,4 +1,4 @@
-// The markdown store's parts of the page writer (shared/pages/, docs/silverware-table-store-plan.md,
+// The markdown store's parts of the page writer (shared/pages/, docs/archive/silverware-table-store-plan.md,
 // step 4b): a page's tables and its page formulas written as the writer's
 // changes, data that finds what it changes in the page's text as it is when
 // written (a table by its text and its order among the tables alike, as the

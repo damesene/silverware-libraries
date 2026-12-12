@@ -13,7 +13,7 @@
 // whose items are not all pinned). The keys of before are taken out.
 import { DEFAULT_FAVORITES, DEFAULT_TOUCH_FAVORITES } from "../core/favorites.ts";
 import { type Placement, PLACEMENTS, type ShowWhen, SHOWS } from "../core/toolbars.ts";
-import { listOf } from "../lists.ts";
+import { listOf } from "../../../shared/objects.ts";
 import type { Migration, ReadSetting } from "./index.ts";
 
 const FAVORITES = "silverware.toolbar.favorites";
@@ -28,6 +28,7 @@ const GESTURES = "silverware.toolbar.modules.gestures.enabled";
 // The keys of before besides the favourites: taken out once migrated
 const BEFORE = [TOUCH, TOUCH_ON, PLACEMENT, PLACEMENT_TOUCH, SHOW, SHOW_TOUCH];
 
+// old-form: toolbar-model-1 (docs/silverware-migrations.md)
 export const toolbars: Migration = {
   version: 2,
   name: "toolbars",
@@ -42,7 +43,7 @@ export const toolbars: Migration = {
     const [touchValue, touchOn, placement, placementTouch, show, showTouch] = before;
     const touch = rowsOf(touchValue);
     const gestures = (await read(GESTURES)) !== false;
-    // As the settings of before read them (bridge.ts readSettings then)
+    // As the settings of before read them (readSettings then)
     const clickRows = click ?? DEFAULT_FAVORITES;
     const touchRows = touch ?? (gestures ? DEFAULT_TOUCH_FAVORITES : undefined);
     const touchShown = (touchOn == null ? !(click && !touch) : touchOn !== false) && !!touchRows;

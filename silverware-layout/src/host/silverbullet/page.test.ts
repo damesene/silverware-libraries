@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { Platform } from "../../../../shared/platform.ts";
-import { pageWriter } from "../../../../shared/pages/writer.ts";
+import { pageWriter, type WritingPlatform } from "../../../../shared/pages/writer.ts";
 import { type PageTextLayout, pageLayoutOf, writePageLayout } from "./page.ts";
 
 /** A page open in an editor of memory, as the page writer writes it (through the editor) */
 function openPage(name: string, text: string) {
   const page = { text };
-  const platform: Pick<Platform, "editor" | "space"> = {
+  const platform: WritingPlatform = {
     editor: {
       documentName: () => name,
       text: () => page.text,
-      replace: (from, to, insert) => {
-        page.text = page.text.slice(0, from) + insert + page.text.slice(to);
-      },
     },
     space: {
       read: () => page.text,
+      list: () => [name],
+    },
+    writer: {
+      replace: (from, to, insert) => {
+        page.text = page.text.slice(0, from) + insert + page.text.slice(to);
+      },
       write: (_, written) => {
         page.text = written;
       },
-      list: () => [name],
     },
   };
   const layout = (written: PageTextLayout) => writePageLayout(pageWriter(platform), name, page.text, written);

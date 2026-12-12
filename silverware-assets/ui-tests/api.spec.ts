@@ -1,12 +1,12 @@
 // Silverware Assets' API for another plugin's files (shared/assets.ts: drawPreview, showFile, insertFiles, deleteFiles;
-// docs/silverware-database-files.md), against SilverBullet: called as a plugin calls it, through the module SilverBullet
+// docs/archive/silverware-database-files.md), against SilverBullet: called as a plugin calls it, through the module SilverBullet
 // loaded.
 import type { Page } from "@playwright/test";
 import { expect, PIXEL_PNG, test } from "./helpers.ts";
 
 const PNG = PIXEL_PNG.toString("base64");
 const MODULE = "/.fs/Library/damesene/silverware-assets.js";
-const dialog = (page: Page) => page.locator(".swa-dialog.swa-insert-window");
+const dialog = (page: Page) => page.getByRole("dialog", { name: /^Insert files?$/ });
 
 /** Files uploaded through the API, as a plugin would on a drop (`given`: a PNG of each name), its answer kept as `window.uploaded` once it comes */
 async function upload(page: Page, folder: string, names: readonly string[]): Promise<void> {
@@ -25,15 +25,14 @@ async function upload(page: Page, folder: string, names: readonly string[]): Pro
 
 const uploaded = (page: Page) => page.evaluate(() => (window as unknown as { uploaded?: readonly unknown[] | null }).uploaded);
 
-test("another plugin's upload: the dialog asks the names alone, as its companion; resolved with the paths once written, nothing put in the page", async ({ page, space }) => {
+test("another plugin's upload: the dialog asks the names alone; resolved with the paths once written, nothing put in the page", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nText\n" }, "Page");
   await upload(page, `${space.folder}/files`, ["photo.png"]);
   await expect(dialog(page)).toBeVisible();
-  await expect(dialog(page)).toHaveAttribute("data-silverware-editor-companion", "");
   // (No choice of how it is shown: the plugin writes its own link)
-  await expect(dialog(page).locator(".swa-insert-choices:visible")).toHaveCount(0);
+  await expect(dialog(page).locator("[data-testid='swa-insert-choices']:visible")).toHaveCount(0);
   await expect(dialog(page)).not.toContainText("how it is put in the page");
-  await expect(dialog(page).locator(".swa-insert-path")).toHaveValue(`${space.folder}/files/photo.png`);
+  await expect(dialog(page).getByTestId("swa-insert-path")).toHaveValue(`${space.folder}/files/photo.png`);
   await dialog(page).getByRole("button", { name: "Add" }).click();
   await expect.poll(() => uploaded(page)).toEqual([{ target: `${space.folder}/files/photo.png` }]);
   expect(space.hasFile("files/photo.png")).toBe(true);
@@ -69,10 +68,10 @@ test("another plugin's file: its preview drawn, shown in the side panel, deleted
     },
     { module: MODULE, target, page: `${space.folder}/Page` },
   );
-  await expect(page.locator(".swa-side-panel .swa-panel-body img")).toBeVisible();
-  await expect(page.locator(".swa-side-panel .swa-panel-title")).toHaveText("photo.png");
+  await expect(page.locator("[data-testid='swa-side-panel'] [data-testid='swa-panel-body'] img")).toBeVisible();
+  await expect(page.locator("[data-testid='swa-side-panel'] [data-testid='swa-panel-title']")).toHaveText("photo.png");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".swa-side-panel")).toHaveCount(0);
+  await expect(page.getByTestId("swa-side-panel")).toHaveCount(0);
   const left = await page.evaluate(
     async ({ module, paths }) => {
       const { api } = (await import(module)) as { api: { deleteFiles(paths: readonly string[]): Promise<readonly string[]> } };

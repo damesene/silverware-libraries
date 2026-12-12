@@ -1,7 +1,10 @@
 // Where tables and their cells are on screen: boxes in viewport coordinates,
 // what of a table is in view as the page and the table scroll. Functions of
 // the DOM only, no state; the controller offers them to features (TableHost).
-import { besideNavPanels, SCROLLER_SELECTOR, WIDGET_SELECTOR } from "../dom.ts";
+import { page as corePage } from "silverware-core";
+import { overWindowOf } from "../../../shared/overwindow.ts";
+import { SCROLLER_SELECTOR } from "../dom.ts";
+import { pageMarks } from "./page.ts";
 import type { WidgetInfo } from "./feature.ts";
 
 /** A box in viewport coordinates; sides may be infinite (no limit on that side) */
@@ -56,12 +59,12 @@ export function scrollParentOf(element: HTMLElement): HTMLElement | undefined {
  * Where the page is in view around an element: its scroller (below the
  * editor's top bar, also while the page is too short to scroll), or the
  * window, cut to what an on-screen keyboard leaves visible, and (with `besidePanels`, the default) less the host's
- * panels lying over the page (SilverBullet's space tree)
+ * panels lying over the page (SilverBullet's space tree: Silverware Core's `page.panels`, none without its binding)
  */
 export function viewBounds(element: HTMLElement, besidePanels = true): Rect {
   const win = element.ownerDocument.defaultView!;
   // A table whose box is laid over the window (position: fixed, e.g. shown full screen) is in view across the window
-  const widget = element.closest<HTMLElement>(WIDGET_SELECTOR);
+  const widget = element.closest<HTMLElement>(pageMarks().widgetSelector);
   const overWindow = !!widget && win.getComputedStyle(widget).position === "fixed";
   // A page too short to scroll has no scroll parent, but its view still starts below the top bar
   const scroller = overWindow ? undefined : (scrollParentOf(element) ?? element.closest<HTMLElement>(SCROLLER_SELECTOR) ?? undefined);
@@ -74,8 +77,10 @@ export function viewBounds(element: HTMLElement, besidePanels = true): Rect {
   const visibleTop = visual && visual.height > 0 ? visual.offsetTop : -Infinity;
   const page = { left: view.left, right: view.right, top: Math.max(view.top, visibleTop), bottom: Math.min(view.bottom, visibleBottom) };
   // Less SilverBullet's panels lying over the page (its space tree on a phone): what is placed by the view stays out of
-  // them, never over them (a widget laid over the window lies over them itself)
-  return overWindow || !besidePanels ? page : besideNavPanels(page, element.ownerDocument);
+  // them, never over them. What is laid over the window (a widget full screen, or one in what a plugin shows over the
+  // window: the sheet's board, marked so, shared/overwindow.ts) lies over them itself: they cover none of its view (the
+  // space tree docked at the left took the board's left, the toolbar pushed right of a table under it)
+  return overWindow || !besidePanels || overWindowOf(element) ? page : corePage.panels.beside(page);
 }
 
 /** Where a table is in view: the table, cut to the box that scrolls it sideways */

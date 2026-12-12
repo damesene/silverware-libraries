@@ -1,4 +1,4 @@
-// Tables kept in memory (docs/silverware-table-store-plan.md, *Stores*, step
+// Tables kept in memory (docs/archive/silverware-table-store-plan.md, *Stores*, step
 // 5): a document is its tables in order, each a model with a key and a
 // revision of its own; for tests (modules over a store, no text) and the
 // playground's benchmark. Keys are made by the register (core/tables.ts, the

@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModuleDefinition } from "./module.ts";
-import { SettingsDialog } from "./settings.ts";
+import { SettingsDialog } from "./settings.tsx";
 import { pageSize } from "./general.ts";
 import type { ViewDefinition } from "./view.ts";
 import { ViewRegistry } from "./views.ts";
 
 const VIEWS: ViewDefinition[] = [
-  { name: "board", label: "Board", icon: "B", settings: [{ key: "columns", label: "Columns", control: "number", default: 3 }, { key: "dense", label: "Dense", control: "switch", default: false }, { key: "look", label: "Look", control: "choice", choices: ["a", "b"], default: "a" }], render: () => {} },
-  { name: "list", label: "List", icon: "L", render: () => {} },
+  { name: "board", label: "Board", icon: "B", settings: [{ key: "columns", label: "Columns", control: "number", default: 3 }, { key: "dense", label: "Dense", control: "switch", default: false }, { key: "look", label: "Look", control: "choice", choices: ["a", "b"], default: "a" }], component: () => null },
+  { name: "list", label: "List", icon: "L", component: () => null },
 ];
 
 const MODULES: ModuleDefinition[] = [{ name: "peek", label: "Peek", description: "An item beside the page", settings: [{ key: "width", label: "Width", control: "number", default: 400 }], start: () => {} }];
@@ -27,6 +27,9 @@ function setup(configured: Record<string, unknown> = {}, canSave = true) {
 
 afterEach(() => document.body.replaceChildren());
 
+// (A change drawn a moment after it is made: the dialog's state in signals, docs/silverware-preact.md)
+const drawn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 describe("the settings dialog", () => {
   it("shows each view's switch and its own settings, as configured or by their defaults", async () => {
     const { dialog, q } = setup({ "silverware.database.views.list.enabled": false, "silverware.database.views.board.columns": 5 });
@@ -43,15 +46,18 @@ describe("the settings dialog", () => {
     const columns = q<HTMLInputElement>('[data-swd-setting="silverware.database.views.board.columns"]');
     columns.value = "x";
     columns.dispatchEvent(new Event("input"));
+    await drawn();
     expect(columns.classList.contains("swd-settings-invalid")).toBe(true);
     columns.value = "4";
     columns.dispatchEvent(new Event("input"));
+    await drawn();
     const list = q<HTMLInputElement>('[data-swd-view="list"]');
     list.checked = false;
     list.dispatchEvent(new Event("change"));
+    await drawn();
     q<HTMLButtonElement>(".swd-settings-save").click();
     await vi.waitFor(() => expect(saves).toEqual([{ "silverware.database.views.board.columns": 4, "silverware.database.views.list.enabled": false }]), { timeout: 5_000 });
-    expect(saved()).toBe(1);
+    await vi.waitFor(() => expect(saved()).toBe(1), { timeout: 5_000 });
     expect(dialog.isOpen).toBe(false);
   });
 
@@ -64,11 +70,13 @@ describe("the settings dialog", () => {
     expect(width.value).toBe("500");
     width.value = "320";
     width.dispatchEvent(new Event("input"));
+    await drawn();
     peek.checked = false;
     peek.dispatchEvent(new Event("change"));
+    await drawn();
     q<HTMLButtonElement>(".swd-settings-save").click();
     await vi.waitFor(() => expect(saves).toEqual([{ "silverware.database.modules.peek.width": 320, "silverware.database.modules.peek.enabled": false }]), { timeout: 5_000 });
-    expect(saved()).toBe(1);
+    await vi.waitFor(() => expect(saved()).toBe(1), { timeout: 5_000 });
   });
 
   it("says where the settings cannot be saved", async () => {
@@ -84,6 +92,7 @@ describe("the settings dialog", () => {
     expect(select.value).toBe("zzz");
     select.value = "a";
     select.dispatchEvent(new Event("change"));
+    await drawn();
     expect(q<HTMLButtonElement>(".swd-settings-save").disabled).toBe(false);
   });
 
@@ -94,9 +103,11 @@ describe("the settings dialog", () => {
     const list = q<HTMLInputElement>('[data-swd-view="list"]');
     list.checked = false;
     list.dispatchEvent(new Event("change"));
+    await drawn();
     const columns = q<HTMLInputElement>('[data-swd-setting="silverware.database.views.board.columns"]');
     columns.value = "";
     columns.dispatchEvent(new Event("input"));
+    await drawn();
     expect(q<HTMLButtonElement>(".swd-settings-save").disabled).toBe(true);
   });
 });
@@ -110,11 +121,13 @@ describe("Silverware Database's own settings", () => {
     for (const wrong of ["5", "20000", "12.5"]) {
       size.value = wrong;
       size.dispatchEvent(new Event("input"));
+      await drawn();
       expect([wrong, size.classList.contains("swd-settings-invalid"), size.title.startsWith("Not saved: ")]).toEqual([wrong, true, true]);
       expect(q<HTMLButtonElement>(".swd-settings-save").disabled).toBe(true);
     }
     size.value = "120";
     size.dispatchEvent(new Event("input"));
+    await drawn();
     q<HTMLButtonElement>(".swd-settings-save").click();
     await vi.waitFor(() => expect(saves).toEqual([{ "silverware.database.pageSize": 120 }]), { timeout: 5_000 });
   });
@@ -128,6 +141,7 @@ describe("Silverware Database's own settings", () => {
     const list = q<HTMLInputElement>('[data-swd-view="list"]');
     list.checked = false;
     list.dispatchEvent(new Event("change"));
+    await drawn();
     q<HTMLButtonElement>(".swd-settings-save").click();
     await vi.waitFor(() => expect(saves).toEqual([{ "silverware.database.views.list.enabled": false }]), { timeout: 5_000 });
   });

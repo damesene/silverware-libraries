@@ -41,7 +41,7 @@ export const pdfType: AssetType = {
   views: {
     // A smaller viewer; no room for one (narrower than a preview may be set, 40 px), or no URL: the host's own
     preview: (context) =>
-      "url" in context.asset && context.viewport.width >= 40 ? el(document, "object", { class: "swa-pdf", attrs: { type: "application/pdf", data: context.asset.url } }) : null,
+      "url" in context.asset && context.viewport.width >= 40 ? el(document, "object", { class: "swa-pdf", attrs: { "data-testid": "swa-pdf", type: "application/pdf", data: context.asset.url } }) : null,
   },
 };
 

@@ -3,6 +3,8 @@ name: Library/damesene/silverware-database
 tags: meta/library
 version: 2.0.0
 description: "Silverware Database: databases of pages, in the spirit of Notion's: one item a page, its properties the page's frontmatter, shown in your pages as a table, a list, a board, a calendar or a timeline. In development."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-database.js
 - silverware-database-init.md
@@ -44,7 +46,7 @@ A database can be shown on as many pages as you like, and more than once on one 
 
 Above it, one bar: at its left, quietly, the database's name and how many items show (a note, not a heading: write one in the page if you want one), then the view shown as one button (its icon, its name, a down arrow), at its right its tools. Pressed, the view's button lists the views (the one shown checked; arrows and Enter from the keys, Esc closes it). The one you pick is written into the block (`view: …`), and so is what a view keeps there (its filter, its sort, prefixed by its name). Its tools:
 
-* **Filter**: a condition for each property, written as in Silverware Table's filter row (`Done`, `!=Done`, `>3`, `/regex/`); every condition has to hold. It applies as you type, and is kept in the block by Enter or once you leave the field (so the block is not written, and drawn anew, while you type); one that does not read is marked red and not applied.
+* **Filter**: a condition for each property, written as in Silverware Table's filter row (`Done`, `!=Done`, `>3`, `/regex/`); every condition has to hold. Under the field you are typing in, the same help as in Silverware Table: what the field understands (*exactly*, *not*, *either*, *above*…), a click putting it into the field, and the property's values to tick, each with how many items have it, which writes `=Todo|Doing` for you. A select offers all its options, also those no item has yet; another property its values where only a few differ, those of every item of the database (also those *Load more* has not shown yet). For a property holding several values (a select of several options, tags, people, files) a condition holds where it holds for any one of them: `=red` keeps the items having *red* among others, `!=red` those without it. It applies as you type, and is kept in the block by Enter or once you leave the field (so the block is not written, and drawn anew, while you type or tick); one that does not read is marked red and not applied.
 * **Sort**: a property and its direction; *Order by hand* is the order you give items yourself (a board's cards dragged).
 * **Undo**: puts this database's last change back, where it is still as it was written (also the command **Silverware Database: Undo**). One that writes 200 pages or more (an option renamed in many items) asks first, and the button shows how far it is while it writes; it waits for no other: while a change is written, Undo says so and does nothing.
 * **Full screen**: shows the database over the whole window, its views and tools as they are (the item's panel still opens over it); the same icon (**Exit full screen**) or Esc puts it back in its page. With the module turned off (Settings, Modules), no icon.
@@ -63,14 +65,7 @@ A view shows its first 50 items, of each group where it is grouped (a table's or
 * **Calendar**: a month of days, each item on the days it lasts: from its **Start** to its **End** (two properties picked in ⋯: a date or a date and time, Created and Modified too; the first such and no end by default, each item then a day alone). An item lasting several days is a bar across them (cut at a week's edge, its ends dashed there); its time before its name where it starts. **‹ ›** step the months, **Today** comes back; the month shown is not written into the block. A day's **+** (shown as you hover it) adds an item on that day; an item pressed opens it; dragged by its body onto another day, it moves there whole (its length and times kept); its ends' handles (shown as you hover it) change its start or its end alone (an end before the start is refused, said; an item a day alone gets an end so). The items without a start are over the month (**No Start · 3**, folded by a press), dragged onto a day to give them one; an item whose start reads as no day (`soon`) is not dragged: its text would be lost. A week of many items shows three rows of them and **+N more**, which shows 50 rows more each time it is pressed (**Show fewer** goes back); the picked day's items and those without a start show their first ones and **Load more**, as every view does, so a calendar of thousands of items stays quick. A day pressed is picked: where the database is narrow (a phone, a narrow column) the bars are marks, and the picked day's items (those lasting over it too, with their days) are listed under the month, whole, with **+ New**. Weeks start on Monday (**Week starts on** in Settings, under the views). A property not changed by hand (Created) offers no + and no drag.
 * **Timeline**: a row each item, in the view's order, its bar from its **Start** to its **End** (picked in ⋯ as the calendar's, each view its own) on an axis of days; the names stay on the left as it scrolls sideways. The button in its top left corner folds the names to a strip (the bars name their items; the strip shows their icons, else their names' first three letters; a row without a bar names its item) and back; your browser keeps it so for that database, and where the timeline is narrow (a phone) it starts folded. **Days**, **Weeks** and **Months** set how wide a day is (kept in the block); **Today** scrolls to today, marked by a line; weekends are shaded lightly (Days), weeks lined (Weeks). A bar pressed opens its item; dragged by its body, it moves a day at a time, its length and times kept (with a finger, a bar is taken once held a moment, so a swipe scrolls the timeline; dragged near the timeline's left or right edge, it scrolls on, as a board's card does); its ends' handles (on a bar wide enough for them) change its start or its end alone (an end before the start is refused, said); **Esc** while dragging puts it back. The axis goes at most five years either side of today: an item past that (a year typed wrong) is drawn at its edge, its ends dashed. From the keys: **Alt+← →** move a bar, **Alt+Shift+← →** its end. An item without a start has no bar: its row says so (*No Due: press a day*), a dashed day under the mouse shows where a press puts it, and the press gives it that day. An item whose start reads as no day (`soon`) shows its name in red, its row saying why, and is not moved: its text would be lost. A property not changed by hand (Created) is not dragged. Grouped (**Group** › **Group by** in ⋯, any property, as the other views), its groups share one axis: each group's head (its value and how many items, folded by a click) over its items' rows; an item in several groups (a multiple select) has a row in each.
 
-Long text wraps, as in Notion: a table's cell is at most 24em wide (a date and a number stay on one line), a board's columns are all one width (16em), a list's line wraps. A `space-style` block sets other widths:
-
-```css
-.swd-place {
-  --swd-cell-max-width: 30em;
-  --swd-column-width: 20em;
-}
-```
+Long text wraps, as in Notion: a table's cell is at most 24em wide (a date and a number stay on one line), a board's columns are all one width (16em), a list's line wraps. Other widths are set by variables (see [[#Styling]]).
 
 ## Properties
 
@@ -102,7 +97,7 @@ The table is a basic one: with [[Library/damesene/silverware-table|Silverware Ta
 
 ## Formulas
 
-A **Formula** property (in **Properties**, the last of the types, under *Calculated*) has the values its formula gives each item. No one types them, and none is written into the items' pages: they are calculated as the database is shown, so they follow the items as they change. A formula is written as in [Silverware Table](https://github.com/damesene/silverware-libraries/blob/main/silverware-table/silverware-table.md), with the same functions (its page lists them): `=[@qty] * [@price]`.
+A **Formula** property (in **Properties**, the last of the types, under *Calculated*) has the values its formula gives each item. No one types them, and none is written into the items' pages: they are calculated as the database is shown, so they follow the items as they change. A formula is written as in [Silverware Table](https://github.com/damesene/silverware-libraries/blob/main/silverware-table/silverware-table.md), with the same functions (listed on [[Library/damesene/silverware-core#Functions|Silverware Core's page]]): `=[@qty] * [@price]`.
 
 * **What it reads**: a property of the item itself, `[@qty]` (by its key; its name works too, `[@Unit price]`), the item's name, `[@name]`, a system property's value (Created, Modified) by its key; a property over every item, `[qty]`, for a function taking them all: `=[@hours] / SUM([hours])` gives each item its share of the hours. Another formula property's values too. A formula reads only its own database for now: one reading another database, a table of a page or a source of the space is not saved, said why.
 * **Writing it**: the field offers the properties and functions a name typed starts (a property found by its name, `Est` for Estimate), and shows the syntax of the function you are in. Under it, the result for one item as you type (a preview, nothing kept: pick the item by its name; opened from an item's panel, that item), and every property with its value for that item: a press puts it in for this item, **Σ** for every item (for `SUM`, `COUNT`, `AVERAGE`…). A new formula shows an example of your database's own properties. A formula that does not read is said under its field and not saved.
@@ -111,6 +106,7 @@ A **Formula** property (in **Properties**, the last of the types, under *Calcula
 * An empty value counts as 0 where a number is expected (`[@qty] * 2` of an item without a qty is 0), as in a spreadsheet.
 * One value an item: a formula giving several is `#SPILL!` (`=[qty]`, `=UPPER([name])`). A function given a whole property where it takes one value is calculated for each item's, for a function taking them: `=TEXTJOIN(", ", TRUE, UPPER([name]))`.
 * A property turned into a formula keeps the values its items have in their pages, unseen; turned back into another type, they show again.
+* **Functions of your own**: those given by `silverware.formulas.defineFunctions` (Silverware Core's: see its page, *Your own functions and sources*) work here as in a table, the same function for both.
 * `TODAY()`, `NOW()` and functions of your own are calculated anew each time the database is shown again (a change, the page opened again), not kept from one minute to the next.
 
 ### Options by a formula
@@ -166,66 +162,235 @@ silverware.database.defineTypes(js.importFromSpace("Library/me/types.js"))
 silverware.database.defineConverters(js.importFromSpace("Library/me/converters.js"))
 ```
 
-A module gives a list of definitions, or a function that is given `HELPERS` and gives the list. A definition with a mistake is shown in a notification and left out; the others are defined. When Space Lua loads again (a script changed), the definitions it makes replace those of before. A view of a built-in one's name replaces it; a type needs a name of its own (the views draw and edit the built-in types, a list of options or a checkbox, by their names).
+A module gives a function that is given `HELPERS` and gives the list of definitions (types and converters may also be a plain list). A definition with a mistake is shown in a notification until you close it, with the pages whose `space-lua` blocks call the function and a button opening each, and left out; the others are defined. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A view of a built-in one's name replaces it; a type needs a name of its own (the views draw and edit the built-in types, a list of options or a checkbox, by their names).
 
 ### Views
 
+A view is a [Preact](https://preactjs.com) component: Silverware Database draws it in its block as it draws its own views, and draws it again as what it reads changes. Your module's function is given Preact and the built-in views' own parts (`HELPERS`), so your view draws values, pills, editors and **Load more** exactly as the built-in views do. There is no build in a space, so a view is written with `h(tag, props, ...children)` rather than JSX (a module may bring its own [htm](https://github.com/developit/htm), bound to `HELPERS.h`: `htm.bind(h)`; never a Preact or React of its own, whose hooks fail in Silverware Database's tree).
+
 ```js
-// Library/me/views.js: a view listing the items' names and their status, the status edited in place
-export default (HELPERS) => [
-  {
-    name: "names",
-    label: "Names",
-    icon: "•",
-    render(host, element) {
-      const draw = () =>
-        element.replaceChildren(
-          ...host.items.map((item) => {
-            const line = document.createElement("div");
-            const status = document.createElement("span");
-            const show = () => (status.textContent = host.text(item, "status") || "–");
-            show();
-            status.addEventListener("click", () => HELPERS.editValue(host, status, item, "status", show));
-            line.append(item.name, " ", status);
-            return line;
-          }),
-        );
-      draw();
-      return { update: draw };
-    },
-  },
-];
+// Library/me/views.js: the items' names, their status edited in place
+export default ({ h, useRef, useState, memo, Value, ValueEditor, LoadMore, hasEditor, toggle }) => {
+  // A line drawn again only where its item (or another prop) changed
+  const Line = memo(function Line({ host, item, status }) {
+    const value = useRef(null);
+    const [editing, setEditing] = useState(false);
+    const turned = status && host.type(status).editor === "toggle";
+    return h("li", host.itemProps(item),
+      host.icon(item), " ", item.name, " ",
+      status && h("span", { ref: value }, h(Value, { host, item, property: status })),
+      status && turned && h("button", { type: "button", onClick: () => toggle(host, item, status.key) }, "Turn"),
+      status && !turned && hasEditor(host, item, status) && h("button", { type: "button", onClick: () => setEditing(true) }, "Edit"),
+      editing && h(ValueEditor, { host, item, property: status, anchor: value, onDone: () => setEditing(false) }));
+  });
+  function Names({ host }) {
+    const items = host.items.value;
+    const status = host.database.value.properties.find((property) => property.key === "status");
+    // Its first items and Load more under them: a view not reading the limit draws every item
+    return h("div", null,
+      h("ul", null, host.limit.shown(items).map((item) => h(Line, { key: item.key, host, item, status }))),
+      h(LoadMore, { host, items }));
+  }
+  return [{ name: "names", label: "Names", icon: "•", component: Names }];
+};
 ```
 
-A view has:
+Views are given by a function (`export default (HELPERS) => [ … ]`), never as a plain list: a view needs `HELPERS.h` to draw. A view has:
 
 | Field | What it is |
 |---|---|
-| `name` | How a block (`view: names`) and the settings name it: lower case letters, digits and `-` |
-| `label`, `icon` | How the view picker and its menu show it (the icon a character, or an icon of Silverware Icons: `"lucide:kanban"`) |
+| `name` | How a block (`view: names`) and the settings name it: lower case letters, digits and `-`; not `layout`, `id` or `view`, which a block keeps for its other lines |
+| `label`, `icon` | How the view picker and its menu show it (the icon an SVG, an icon of Silverware Icons such as `"lucide:kanban"`, or a short text such as an emoji) |
+| `component` | The component drawing the view, given `{ host }` (the same host for as long as it is mounted) |
 | `properties` | Optional: `false` where the view shows no property beside an item's name (no **Visible properties** in ⋯); `{ hiddenByDefault: true }` where none shows until the user shows it (a property added stays hidden in it) |
 | `colors` | Optional: `false` where the view draws no item's color (no **Color by** in ⋯) |
 | `groupBy` | Optional: how the view is grouped (**Group** in ⋯). By default the place draws it once per group, the view knowing nothing of it (its `host.items` are the group's items it draws, its first ones with **Load more** under them by the place, `host.total` the group's count, an item it adds gets the group's value). `false`: never grouped. `{ types, prefer, required, draws }`: the types of property it groups by (`["select"]`; left out, every type), `required: true` where it always is (no *None*; where none is picked, the first property of a type in `prefer`, else the first), `draws: true` where the view draws its groups itself, reading them as `host.grouping` (the board) |
 | `settings` | Optional: its settings, each `{ key, label, hint, control, choices, default }` (`control`: `switch`, `number`, `text` or `choice`; a number's `min`, `max` and `whole: true`, a value outside them not saved and read as its default), shown in **Settings** under the view and read with `host.setting(key)` |
-| `menu(host, menu)` | Optional: the view's own entries in ⋯, asked as it opens. `menu` makes them as values: `menu.item({ label, icon, run, checked, disabled, hint })`, `menu.submenu({ label }, () => [entries])` (shown in the menu's place, a way back), `menu.separator()`; give them back in groups, `menu.slot.view([entries])` (how the view shows its items, beside Group by) or a section of their own, `menu.slot.custom({ name, position: "primary" or "secondary" }, [entries])`. An entry chosen closes the menu |
-| `render(host, element)` | Draws the view into `element`. It may give back `{ update, destroy }`: `update()` is called when the data change (without it the view is drawn anew), `destroy()` when it goes |
+| `propertyMeta` | Optional: the keys of its own meta whose value is a property's key (`["dateBy"]`): followed as that property's key changes |
+| `menu(host, menu)` | Optional: the view's own entries in ⋯, asked as it opens. `menu` makes them as values: `menu.item({ label, icon, run, checked, disabled, hint, danger })`, `menu.submenu({ label, icon, value, disabled, hint }, () => [entries])` (shown in the menu's place, a way back; `value` shown after its label, as *Start: Due*), `menu.separator()`; give them back in groups, `menu.slot.view([entries])` (how the view shows its items, beside Group by) or a section of their own, `menu.slot.custom({ name, position: "primary" or "secondary" }, [entries])`. An entry chosen closes the menu. A menu that throws leaves its entries out, and a notification says why |
 
-`host` gives:
+A view written for Silverware Database 2 (`render(host, element)` and no `component`) is not shown, and a notification says so: see *Moving a view to 3.0* below.
 
-* `document` (draw with it rather than the global one), `database` (its name and `properties`: each `{ key, label, type, params, readonly }`), `items` (filtered and sorted as the place shows them: each `{ key, name, values }`, a value read as `item.values[property.key]`; `key` tells items apart, nothing to read in it) and `total` (every item's count);
-* `text(item, key)` a value as it shows (`"name"` the item's name), `type(property)` its type;
-* the writes: `update(item, key, value)` (`undefined` takes the value off), `create({ name, values, body }, place, { open })` (`open: true` opens the item added as **+ New** does: in the item's panel, its name selected), `rename(item, name)`, `remove(items)` (asked first), `move(item, { after, before, values })` and `undo(progress)` (`progress(done, of)` told as it writes, optional). Each is checked (a value is a text, a number, `true`/`false`, `null` or a list of texts), written only where what it changes (the value, the name, the look, the values a move sets; for a removal, its name, every value and its look, each item apart) is still as the view read it, on the item as it is now (what else of it changed meanwhile kept; a move's place reckoned from its neighbours as they are now), and undoable. One not done gives back `{ problem, cause }`: `invalid` (refused, said to the user) or `left` (the item changed since, said), `declined` (the user said no) or `unchanged` (nothing to do);
-* `open(item)`: the item in the peek (or its page); `current(item)`: the item as it is kept now (another block's write this view has not been drawn with yet), what a change made a while after the view showed it starts from;
-* `listing`: the place's filter, sort and grouping (`filter`, `sort`, `group`: the key picked under Group by, or none; `groupArrangement`: `{ order, hidden, hideEmpty }`, the groups' keys in the order given them and those hidden; `setFilter(key, condition)`, `setSort([{ key, direction }])`, `setGroup(key)`, `setGroupArrangement({ … })`, `validateCondition(condition)`);
-* `look`: how the view shows its items: `shownProperties` (the properties it shows, in the schema's order: draw these, not `database.properties`), `hiddenProperties` (the keys of those it hides) and `setHiddenProperties([keys])`, `colorBy` (the key of the property its items are colored by, or none) and `setColorBy(key)`; `icon(item)` an item's icon drawn (an element, as large as the text around it: your CSS sizes it, `.swd-item-icon`), none where it has none; `ownIcon(value, className)` an icon of the user's (a property's own: an emoji, `lucide:house`) drawn so, in a span of your class; `item(item, element)` its color (its own, else its value's of the property the view is colored by) put on the element that draws it (`data-swd-item-color` and `--swd-item`, its `r, g, b`: `background: rgb(var(--swd-item))`), taken off where it has none;
-* `limit`: how many items it draws, its first ones (**Items shown at first** in the settings) and **Load more** for more: draw `limit.shown(items, group)` (`group` a group's key, none for the view's one list) and put `limit.more(items, group)`'s parts (a button and how many are shown; none where all are) in a row under them. A view not reading it draws every item; one drawn by the place once per group gets its group's items cut already;
-* `grouping`: where the view draws its groups itself (`draws: true`), `{ property, groups }`, the groups as shown (arranged, the hidden ones left out), each `{ key, label, value, known, items }` (`value`: what an item put there gets, a multiple select's a list of it; none for the group of none); else none;
-* `media`, where the files a value of **Files & media** names can be drawn (none: show their names): `draw(target, { width, height, min })` a file drawn in a box of that size (an image as itself, cropped to `min` where it is too narrow or too low; another file its preview where one can be drawn, else its icon and name), `open(target)` the file opened, `files()` the space's files, `upload(database, given)` files uploaded into the database's folder (where Silverware Assets is installed: its dialog; `given` the files of a paste or a drop, none to pick them), their targets once written, and `remove(paths)` files deleted, those not deleted given back. A target is what the value names: a path from the space's top, or an address of the web;
-* `getMeta(key)` and `setMeta({ key: value })`: what the view keeps in its block, under its name (`mine.size`; `filter`, `sort`, `groupBy`, `colorBy`, `hiddenProperties`, `shownProperties` and `folded` are the place's own, not to be used for anything else), `setting(key)` its settings, `refresh()`, `notify(message)`.
+#### The host
 
-Write only from what the user does (a click, a key), never while `render` or `update` draws: a write draws the view again, which would write again.
+What a view reads are signals: read `.value` while drawing (the view draws again as it changes), `.peek()` where it must not subscribe (a handler, a drag's snapshot). Those two members are what a view uses of a signal (`.subscribe()` is there but not supported: a subscription left would hold the view after it ended; use `useSignalEffect`). Each signal takes a new value only where what it gives changed: an item edited changes `items`, not `database`, `look` or `meta`.
 
-`HELPERS` are the built-in views' own editors: `editValue(host, cell, item, key, show)` edits a value in `cell` by its type (a date field, a list of options…) and writes it as you leave it, nothing written you did not change, then calls `show` to draw the cell again; `toggle(host, item, key)` turns a checkbox; `shownValue(host, item, property)` a value as a card's line shows it, as text; `valueNodes(host, item, property)` a value drawn as the built-in views draw it (options as pills, a link to open…) where a header names it, as a table's cell; `fieldNodes(host, item, property)` the same where the value stands alone, as a card's line, its property's name before it where **Name in views** is on (each takes `{ files: "small" }` or `{ files: "large" }` last, to draw a **Files & media** value's files themselves, each opened by a press, as a table's cell or the item's panel draws them; without it, their names); `NAME`, the key that renames (`editValue(host, cell, item, HELPERS.NAME, show)`).
+* `database` (its name and `properties`: each `{ key, label, type, params, readonly }`), `items` (filtered and sorted as the place shows them: each `{ key, name, values }`, a value read as `item.values[property.key]`; `key` tells items apart, nothing to read in it) and `total` (every item's count);
+* `grouping`: where the view draws its groups itself (`draws: true`), `{ property, groups }`, the groups as shown (arranged, the hidden ones left out), each `{ key, label, value, known, items }` (`value`: what an item put there gets, a multiple select's a list of it; none for the group of none); else none (but in `menu`'s host, the whole view's: there the place's groups where the place draws them);
+* `listing`: the place's filter, sort and grouping as kept: `{ filter, sort, group, groupArrangement }` (`group` the key picked under Group by, or none; `groupArrangement` `{ order, hidden, hideEmpty }`);
+* `look`: how the view shows its items: `{ shownProperties, hiddenProperties, colorBy }` (`shownProperties` the properties it shows, in the schema's order: draw these, not `database.properties`);
+* `meta`: what the view keeps in its block under its name (`mine.size`), as an object;
+* `type(property)` a property's type, `text(item, key)` a value as it shows (`"name"` the item's name), `setting(key)` one of its settings, `validateCondition(condition)` why a filter's condition does not read (none where it does);
+* `icon(item)` an item's icon, to put among an element's children (none where it has none), `ownIcon(value, { class })` an icon of the user's (a property's own: an emoji, `lucide:house`) drawn so;
+* `itemProps(item, own)`: the attributes of the element drawing an item, to spread on it: its color (its own, else its value's of the property the view is colored by: the variable `--swd-item` on it, a color, for your CSS: `background: color-mix(in srgb, var(--swd-item) 15%, transparent)`) and how the place finds the item again to give it back the focus. Spread them; but for `--swd-item`, what they are may change in any release. `own` are your attributes, `class` and `style` joined to the item's; `group` the group the element draws the item in, where the view draws its groups itself;
+* `limit`: how many items it draws, its first ones (**Items shown at first** in the settings) and **Load more** for more: draw `limit.shown(items, group)` (`group` a group's key, none for the view's one list) and `h(LoadMore, { host, items, group })` under them. A view not reading it draws every item; one drawn by the place once per group gets its group's items cut already;
+* the writes: `update(item, key, value)` (`undefined` takes the value off), `create({ name, values, body }, place, { open })` (`open: true` opens the item added as **+ New** does: in the item's panel, its name selected), `rename(item, name)`, `remove(items)` (asked first), `move(item, { after, before, values })`, `open(item)` (the item in the peek, or its page). Each is checked (a value is a text, a number, `true`/`false`, `null` or a list of texts), written only where what it changes is still as the view read it, on the item as it is now, and undoable;
+* the block's writes: `setMeta({ key: value })` (its own meta; the place's keys `filter`, `sort`, `groupBy`, `groupOrder`, `groupHidden`, `groupHideEmpty`, `colorBy`, `hiddenProperties` and `shownProperties` refused, each written by its own method), `setFilter(key, condition)`, `setSort([{ key, direction }])`, `setGroup(key)`, `setGroupArrangement({ … })`, `setHiddenProperties([keys])`, `setColorBy(key)`;
+* `notify(message)`: an error notification to the user.
+
+Every write resolves once the view's signals show it, or with why not: `HELPERS.isRefused(result)` (nothing written, the user told already; `result.problem` says why, `result.cause` is `invalid`, `left` (the item changed since), `declined` (the user said no) or `unchanged`). None rejects. Write only from what the user does (a click, a key), never while drawing: a write draws the view again, which would write again. Where Silverware Database draws a view's groups, it keeps those folded under `folded` in the view's meta; a view drawing its groups itself may keep its own there or under a key of its own.
+
+**Pass the host you were given, or a spread of it** (`{ ...host, items: some }`) to `HELPERS`' parts: they read through it what a view is not given (files, pages, mentions). Given a host built otherwise (by hand, a `Proxy`, a class wrapping it), `Value` and `Field` draw the value as text, `ValueEditor` ends at once, and the console says so once. A spread made while drawing is a new object each time: lines given it (memoized) are then drawn again every time, so spread it once (`useMemo`) or pass the host itself.
+
+**What a view keeps.** A component's state (`useState`, `useRef`) lasts at least through any change of the items, a write of an item (here or anywhere), the filter typed, a read failing and Load more. After a write of the block (`setMeta`, `setFilter` and the others), another view picked and back, or SilverBullet drawing the page again, it may be lost: keep what must survive with `setMeta`. A module's own variables are shared by every block showing the view; a component's state is its block's own.
+
+**Loading, failure and errors.** A view is drawn only with data: until the first read the place shows its own loading, and a database that is not there is the place's message. A view that throws while it draws shows `The view "Names" failed: …` in its block (logged in the console), the rest of the block and the page working on; it is drawn again as its data or its block's state change. A failure in an effect or a handler is not caught so: report it yourself, `try { … } catch (error) { console.error(error); host.notify(\`Could not move "${item.name}": ${error.message}\`); }`.
+
+#### HELPERS
+
+Preact, the one a view draws with: `h`, `Fragment`, `createContext`; the hooks `useState`, `useReducer`, `useRef`, `useEffect`, `useLayoutEffect`, `useMemo`, `useCallback`, `useId`, `useContext`; the signals `signal`, `computed`, `batch`, `untracked`, `useSignal`, `useComputed`, `useSignalEffect`.
+
+The built-in views' parts, each given `host` as a prop (pass a component only its props listed here; what another does may change in any release):
+
+| Component | Props | What it draws |
+|---|---|---|
+| `Value` | `host, item, property, files` | A value as a table's cell draws it: options as pills, a share's bar, a link, links to pages, labels; files where `files` says how large (`"small"` or `"large"`), else their names |
+| `Field` | `host, item, property, files` | A value standing alone (a card's line): its property's name before it where **Name in views** is on, a required one missing said so; nothing where it has no value |
+| `Pill` | `text, color, title` | A pill as an option's (`color` a color of the palette by name, `"blue"`, or `"#rrggbb"`) |
+| `ValueEditor` | `host, item, property, anchor, onDone` | The editor of a value's type in a panel over `anchor` (a ref, or an element): a date field, the options, files…; written as it is left, nothing written that was not changed. `property: HELPERS.NAME` renames. `onDone({ written, result })` is called once, as the edit ends: saved, `written` the item as saved (to show at once) and `result` the write's promise (`isRefused(await result)`: not written, show the data again); put aside (Esc) or unchanged, `{}`. Where the property has no editor (a checkbox, one read only, a formula's) it draws nothing and calls `onDone({})` at once. It edits the item and property it opened on: to open another, key it (`key: item.key + ":" + property.key`) |
+| `LoadMore` | `host, items, group` | **Load N more** and how many are shown, nothing where all are; pressed, the focus goes to the first item it draws |
+
+`Value`, `Field` and `Pill` may also be called as functions (`Value({ host, item, property })`), the built-in views' way in a long list. And:
+
+| Name | What it is |
+|---|---|
+| `NAME` | The built-in property every item has, its name |
+| `shownValue(host, item, property)` | A value as text (a checkbox ticked its property's name) |
+| `toggle(host, item, key)` | A checkbox turned, written at once |
+| `fieldShown(host, item, property, { files })` | Whether `Field` draws anything (a card's line left out) |
+| `hasEditor(host, item, property)` | Whether `ValueEditor` opens an editor for it |
+| `isRefused(result)` | Whether a write was refused |
+| `memo(Component, same)` | A component drawn again only where its props changed (`same(before, now)`, by default each prop the same object) or a signal or state it read changed: a line per item, so an edit draws its line alone (an item unchanged is the same object from one read to the next). One `useMemo` per item in a loop is no substitute: hooks are not called in a loop |
+| `OWN_SCROLL` | Props for a box whose scroll the view keeps itself (`h("div", { ...OWN_SCROLL, class: "lanes" })`); every other box it scrolls is kept by the place as the view is drawn again |
+| `applyItemProps(element, props)` | `itemProps`' attributes put on an element you draw yourself, those it put there before taken off (what the element had of its own left) |
+| `VERSION` | Silverware Database's version |
+
+What a view of yours cannot yet do as a built-in one does: take files dropped or pasted on an element of its own, draw a group's head, order rows by hand. Each comes in a later release once a view asks. There is no test host for a view: try it in a space.
+
+**How this contract changes.** Members may be added to `host`, `HELPERS`, a menu's builder and a component's props in a minor release: a view written for a later one checks a member before it uses it (`if (HELPERS.Something)`). Changing or removing a member, a prop or a behaviour stated here is a major release, and so is a major release of the Preact (11) or the signals (2) given. A definition's fields Silverware Database does not know are ignored.
+
+#### Moving a view to 3.0
+
+Silverware Database 3.0 draws a view of yours as a Preact component, the way it draws its own. A view gives `component` in place of `render`.
+
+| 2.x | 3.0 |
+|---|---|
+| `render(host, element)` | `component: ({ host }) => …`, drawn with `HELPERS.h` |
+| `update()` | Nothing: read `host.items.value` (and the rest) while drawing, and the view draws again as they change |
+| `destroy()` | The cleanup of a `useEffect` |
+| `host.items`, `total`, `database`, `grouping` | `host.items.value`, … (`.peek()` in a handler) |
+| `host.listing.filter`, `sort`, `group` | `host.listing.value.filter`, …; `host.listing.setFilter(…)` is `host.setFilter(…)` (and `setSort`, `setGroup`, `setGroupArrangement`, `validateCondition`) |
+| `host.look.shownProperties`, `colorBy` | `host.look.value.shownProperties`, …; `setHiddenProperties`, `setColorBy` on `host` |
+| `host.look.icon(item)`, `ownIcon(value, className)` | `host.icon(item)`, `host.ownIcon(value, { class })`: put among an element's children |
+| `host.look.item(item, element)` | `h("li", host.itemProps(item), …)`; on an element you draw yourself, `HELPERS.applyItemProps(element, host.itemProps(item))` |
+| `host.limit.more(items, group)`'s parts | `h(HELPERS.LoadMore, { host, items, group })` |
+| `host.getMeta(key)`, `refresh()` | `host.meta.value[key]`; `setMeta` draws the view again itself |
+| `host.document` | `document`, or the element of a `ref` |
+| `host.media.draw(…)` | `h(HELPERS.Value, { host, item, property, files: "large" })` |
+| `host.media`, `current`, `undo`, `documents`, `openByName`, `openMention` | Not given to a view: `Value` and `ValueEditor` open files, links and mentions themselves |
+| `HELPERS.editValue(host, cell, item, key, show)` | `h(HELPERS.ValueEditor, { host, item, property, anchor: cellRef, onDone })` |
+| `HELPERS.valueNodes(…)`, `fieldNodes(…)` | `h(HELPERS.Value, …)`, `h(HELPERS.Field, …)` |
+
+`HELPERS.editValue`, `valueNodes` and `fieldNodes` throw as they are read, saying so: a module naming one is told in a notification before any view is drawn.
+
+**The shortest port: your 2.x view kept as it is.** Your `render(host, element)` and the `update` and `destroy` it gives stay unchanged. A component gives an empty `div`, calls your `render` into it once, your `update` as the data change, your `destroy` as it goes; Preact never touches what is inside the `div`. Your view is given a host of 2.x's shape, made of 3.0's. What it cannot give, and what to use in 3.0 instead:
+
+* `limit`: every item is drawn (`limit.shown` gives them all, `limit.more` nothing); for Load more, draw `HELPERS.LoadMore` in 3.0's way;
+* `look.icon` gives no icon and `look.ownIcon` the value as text; for icons, `host.icon(item)` and `host.ownIcon(value)` in 3.0's way;
+* `media` (files), `current`, `undo`, `documents`, `openByName`, `openMention`: not given; values with files, links and mentions are drawn and opened by `HELPERS.Value` and `HELPERS.ValueEditor`;
+* `destroy` runs as the next drawing of the block is mounted (a write of the block, another view picked), not the moment the view ends.
+
+A failure of your `render` or `update` is told in a notification (`host.notify`, in the words a view of 3.0's failing shows in its block) and logged in the console: an effect's error is caught by no one else.
+
+```js
+// Library/me/old-views.js: your 2.x view, unchanged, drawn by a 3.0 component
+function render(host, element) {
+  const list = element.appendChild(document.createElement("ul"));
+  const draw = () => list.replaceChildren(...host.items.map((item) => {
+    const line = document.createElement("li");
+    line.textContent = item.name;
+    host.look.item(item, line);
+    return line;
+  }));
+  draw();
+  return { update: draw, destroy: () => list.remove() };
+}
+
+export default ({ h, useLayoutEffect, useRef, applyItemProps }) => {
+  // 2.x's host, its members read as they are now, as 2.x's were
+  const oldHost = (host) => ({
+    get database() { return host.database.peek(); },
+    get items() { return host.items.peek(); },
+    get total() { return host.total.peek(); },
+    get grouping() { return host.grouping.peek(); },
+    get listing() { return { ...host.listing.peek(), setFilter: host.setFilter, setSort: host.setSort, setGroup: host.setGroup, setGroupArrangement: host.setGroupArrangement, validateCondition: host.validateCondition }; },
+    get look() {
+      return {
+        ...host.look.peek(), setHiddenProperties: host.setHiddenProperties, setColorBy: host.setColorBy,
+        item: (item, element) => applyItemProps(element, host.itemProps(item)),
+        // No icons as elements in 3.0: none, and an icon of yours as its text
+        icon: () => undefined,
+        ownIcon: (value, className) => Object.assign(document.createElement("span"), { className, textContent: value }),
+      };
+    },
+    // No Load more as elements in 3.0: every item drawn
+    limit: { shown: (items) => items, more: () => undefined },
+    getMeta: (key) => host.meta.peek()[key],
+    refresh: async () => {},
+    document,
+    type: host.type, text: host.text, setting: host.setting, notify: host.notify,
+    update: host.update, create: host.create, rename: host.rename, remove: host.remove, move: host.move, open: host.open, setMeta: host.setMeta,
+  });
+
+  // Your render or update run, a failure told in the words 3.0 shows a view's in (an effect's error is not caught otherwise)
+  const run = (host, what) => {
+    try {
+      what();
+    } catch (error) {
+      console.error(error);
+      host.notify(`The view "Old names" failed: ${error.message}`);
+    }
+  };
+
+  function Old({ host }) {
+    const box = useRef(null);
+    const instance = useRef(undefined);
+    const started = useRef(false);
+    // Read while drawing: the component draws again, and the second effect runs, as any of them changes
+    const seen = [host.database.value, host.items.value, host.total.value, host.grouping.value, host.listing.value, host.look.value, host.meta.value];
+    // Your render once, your destroy as the view goes (as the block's next drawing is mounted)
+    useLayoutEffect(() => {
+      const element = box.current;
+      run(host, () => { instance.current = render(oldHost(host), element) || undefined; });
+      return () => {
+        run(host, () => instance.current?.destroy?.());
+        element.replaceChildren();
+      };
+    }, []);
+    // Your update as the data change (a view giving no update drawn anew, as 2.x did)
+    useLayoutEffect(() => {
+      if (!started.current) {
+        started.current = true;
+        return;
+      }
+      const element = box.current;
+      run(host, () => {
+        if (instance.current?.update) instance.current.update();
+        else {
+          instance.current?.destroy?.();
+          element.replaceChildren();
+          instance.current = render(oldHost(host), element) || undefined;
+        }
+      });
+    }, seen);
+    return h("div", { ref: box });
+  }
+
+  return [{ name: "old-names", label: "Old names", icon: "•", component: Old }];
+};
+```
+
+Later, move part by part to `h` and the built-in parts (`HELPERS.Value`, `Field`, `ValueEditor`, `LoadMore`), so your view looks and behaves as the built-in ones.
 
 ### Types
 
@@ -328,3 +493,31 @@ A module of converters may be a function: it is given `HELPERS`, what the built-
 ## Settings
 
 The command **Silverware Database: Settings** shows every view and module (Properties, Peek) with a switch, and under it the settings it has; saved, they apply at once. They are kept in your configuration page (`Library/Config`), in a block of their own, where you can set them too: `silverware.database.views.<view>.enabled`, and a view's own `silverware.database.views.<view>.<setting>`, e.g. `config.set("silverware.database.views.count.enabled", false)`; a module's likewise, `silverware.database.modules.<module>.enabled` (`silverware.database.modules.properties.enabled`). **General** holds what applies to every database: **Items shown at first**, how many items a view (each group of it) shows before **Load more** (`silverware.database.pageSize`, 50 by default, 10 to 10,000; a value outside that range is read as 50).
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Database by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style its views, the peek, its menus, dialogs and settings; any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swd-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swd-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swd-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swd-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swd-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swd-font` | The font of its controls | SilverBullet's `--ui-font` |
+| `--swd-palette-<name>` | The colors of a select's options and of an item colored by them, by name: `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`; each a CSS color | `rgb(120, 120, 130)`, `rgb(51, 126, 169)`, … |
+| `--swd-cell-max-width` | A table view's cell at most this wide (longer text wraps) | `24em` |
+| `--swd-column-width` | A board's columns | `16em` |
+| `--swd-peek-properties-max-height` | The peek's properties, scrolled in a box at most this tall | `45vh` |
+
+Its classes (`swd-…`) and attributes (`data-swd-…`) are internal: they may change in any release. Style by the variables above. A view of your own reads one more, never set: `--swd-item`, an item's color (a CSS color) on the element its `itemProps` are spread on (*The host*).
+
+```css
+:root {
+  --swd-accent: #0f766e;
+  --swd-palette-blue: #2563eb;
+  --swd-cell-max-width: 30em;
+  --swd-column-width: 20em;
+}
+```

@@ -267,7 +267,7 @@ describe("Rules as stored", () => {
 describe("Styles as looks", () => {
   it("are marks and Silverware Table's custom properties, a palette's color by its use, both looks", () => {
     expect(styleLook({ fill: "red", color: { light: "#111", dark: "#eee" }, bold: true, strike: true, bar: { share: 0.25 }, icon: "▲", iconColor: "green" })).toEqual({
-      marks: ["cf", "cf-fill", "cf-color", "cf-text", "cf-bar", "cf-icon"],
+      marks: ["cf", "cf-fill", "cf-color", "cf-text", "cf-bold", "cf-bar", "cf-icon"],
       vars: {
         "--swt-cf-fill": "var(--swt-cf-red-fill)",
         "--swt-cf-fill-dark": "var(--swt-cf-red-fill)",

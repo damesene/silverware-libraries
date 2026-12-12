@@ -1,6 +1,8 @@
 # Look compare tests: one markdown, every surface alike
 
-Status: steps 1 to 3 built (2026-11-17, `silverware-editor/ui-tests/look/surfaces.spec.ts`, see *What it found*), more blocks 2026-11-18 (see *Known differences*); step 4
+Status: reference
+
+Steps 1 to 3 built (2026-11-17, `silverware-editor/ui-tests/look/surfaces.spec.ts`, see *What it found*), more blocks 2026-11-18 (see *Known differences*); step 4
 and kind 2 not. The user's question: screenshot tests, a few, that catch what was
 found by hand again and again (a task's box in the peek, a number's colour and room in a grid's field, a table not a
 card while edited), without going red for what does not matter (the peek's padding moving it a few pixels) and without
@@ -19,7 +21,7 @@ The same markdown is drawn by five surfaces, by three plugins and SilverBullet:
 | A database's peek edited | the same field, the caret in it |
 
 Each follows the page by other means (rules of ours with the theme's variables, a sample of the page's rendering
-read: `shared/editorlook.ts`), and SilverBullet's look changes between versions (2.12.1, edge). The UI tests check
+read: Silverware Core's host's `look`), and SilverBullet's look changes between versions (2.12.1, edge). The UI tests check
 behaviour, and a few properties one by one (`grid.spec.ts`' lists and look tests); nothing compares the surfaces
 as a whole.
 
@@ -30,7 +32,7 @@ as a whole.
    changes the page and what follows it alike, and the test stays green; it goes red only where a surface parts from
    the page. Run against both SilverBullets (the release, edge) as every UI test is, nothing kept per version.
 2. **Before and after against stored screenshots** (later, if wanted): a few scenes, against the release alone
-   (2.12.1 does not change; edge changes weekly and would be red all the time), made and compared in one environment
+   (a release does not change; edge changes weekly and would be red all the time), made and compared in one environment
    only (CI's Linux in Docker: Windows draws fonts otherwise), refreshed only by an explicit command
    (`--update-snapshots`), never by a run. Not before 1 has run a while.
 
@@ -79,10 +81,13 @@ steady: half a pixel of a text's place differs between surfaces and may light up
 ### Where it lives
 
 A spec of its own, `silverware-editor/ui-tests/look/surfaces.spec.ts` (Silverware Editor is what the grid's field and
-the peek share; the folder makes it a CI job of its own by `scripts/ui-test-groups.mjs`), its helpers beside it
-(`look/helpers.ts`: the fixture, find a block on a surface, measure it, crop it). It needs Layout, Database and Assets
+the peek share; the folder makes it a CI job of its own by `scripts/ui-test-groups.mjs`): the fixture, finding a block on
+a surface, measuring it and cropping it in the spec itself; the space, the grid's and the peek's fields and their
+readiness in Silverware Editor's helpers (`silverware-editor/ui-tests/helpers.ts`). It needs Layout, Database and Assets
 in the space, as the test servers have (every plugin deployed). Mouse project only; a phone's layout is another
-question.
+question. Each surface is a test of its own, the page read again in each (and each again with the font zoomed): the four
+surfaces in one test took 25 to 36 s alone and ran out of a test's 60 s beside other workers (the user's decision,
+2026-12-01: lighter tests, no time of their own).
 
 ### What it found (2026-11-17), and what was done
 
@@ -142,11 +147,11 @@ SilverBullet renders, `${…}`, queries, code widgets, and add an editor per cel
 
 | Plugin | Surfaces | What differs |
 | --- | --- | --- |
-| Silverware Editor | grid edited, peek | ~~a strong text's weight, code's font, inline code's ground, a code block's inset, headings' sizes, the space round headings~~ (read from the page, docs/silverware-look-fixes.md, 2026-11-18); a rule's line 1 px on edge (its editor's, not its rules': the field keeps 2.12.1's) |
-| Silverware Assets | grid, grid edited, peek, peek edited | ~~a preview 6 px higher; in a field a preview not zoomed with the text, a link's icon in the text's colour~~ (2026-11-18, docs/silverware-look-fixes.md) |
-| Silverware Layout | grid | ~~headings' colour; a quote's colour, ground and indent; code's font and inset, no highlighting; bold; the space round headings~~ (2026-11-18, docs/silverware-look-fixes.md); a rule's line 1 px on edge, as in the fields |
+| Silverware Editor | grid edited, peek | ~~a strong text's weight, code's font, inline code's ground, a code block's inset, headings' sizes, the space round headings~~ (read from the page, docs/archive/silverware-look-fixes.md, 2026-11-18); a rule's line 1 px on edge (its editor's, not its rules': the field keeps 2.12.1's) |
+| Silverware Assets | grid, grid edited, peek, peek edited | ~~a preview 6 px higher; in a field a preview not zoomed with the text, a link's icon in the text's colour~~ (2026-11-18, docs/archive/silverware-look-fixes.md) |
+| Silverware Layout | grid | ~~headings' colour; a quote's colour, ground and indent; code's font and inset, no highlighting; bold; the space round headings~~ (2026-11-18, docs/archive/silverware-look-fixes.md); a rule's line 1 px on edge, as in the fields |
 
-Silverware Editor's are read from the page as its look already is (`shared/editorlook.ts`, `EditorLook`): what differs
+Silverware Editor's are read from the page as its look already is (Silverware Core's host's `look`, `EditorLook`): what differs
 between SilverBullet's versions is the page's to tell, not a number of ours.
 
 ### Steps
@@ -168,29 +173,29 @@ About a day for steps 1 and 2, half a day for 3. A run: five surfaces of one pag
 Read first: the root `CLAUDE.md` (*Working rules*: interaction tests run in parallel, no pause nor retry of a test's
 own, a lock only with the user's permission; *Commands*), `silverware-editor/CLAUDE.md` (the field, its look),
 `silverware-layout/CLAUDE.md` (*Grids*, *What a cell renders looks as the theme draws the page*),
-`silverware-database/CLAUDE.md` (*The peek's content field*), docs/silverware-sb-edge.md (what differs on edge).
+`silverware-database/CLAUDE.md` (*The peek's content field*), docs/archive/silverware-sb-edge.md (what differs on edge).
 
 **Decided with the user (2026-11-17)**: surfaces against each other first, the page the reference; separate runs for
 the release and edge (as every UI test: `npm run test:ui:sb`, `npm run test:ui:sb:edge`); few tests; pixels
 informative until steady; stored screenshots (kind 2) only after the user approves them, for the release alone.
 
-**Where the tests' helpers are**: no plugin's `ui-tests/` imports another's; each has its own `helpers.ts`.
-Silverware Editor has no `ui-tests/` yet: the new folder gets a `helpers.ts` of its own, made as
-`silverware-layout/ui-tests/helpers.ts` is (its `test` fixture with `space.open(pages, open, files)`: pages written
-into the worker's space under a folder of the test, the page opened, `loaded(page)` and `watchReloads(page)` of
-`scripts/silverbullet-loaded.ts` waited for, CONFIG put back after; `silverbulletServer`, `configFile` of
-`scripts/silverbullet-servers.ts`). Take over what it needs, no import across plugins:
+**Where the tests' helpers are**: no plugin's `ui-tests/` imports another's; each has its own `helpers.ts`, built on
+what every folder shares (`scripts/ui-test-helpers.ts`: `gridsDrawn`, `editorLoaded`, `fieldReady`, `boxOf`).
+Silverware Editor's is `silverware-editor/ui-tests/helpers.ts` (its `test` fixture with `space.open(pages, open, files)`:
+pages written into the worker's space under a folder of the test, the page opened, `loaded(page)` and
+`watchReloads(page)` of `scripts/silverbullet-loaded.ts` waited for, `Library/Config` put back after; `cellField`,
+`peekField`, `root`, `item`). What the tests read, elements found by test id:
 
 - a grid drawn: Layout's `gridsDrawn(page)` (SilverBullet's custom syntax becomes active a moment after the page
   loads: the page loaded again until the grid stays)
-- a grid's cell edited: a click on its text in `#sb-main .swl-grid-cell`, the field `#sb-main .swl-grid-editor`
-  (Layout's `cellField`), Silverware Editor's CodeMirror in its `shadowRoot` (`.cm-content`, its state
+- a grid's cell edited: a click on its text in `#sb-main` `getByTestId("swl-grid-cell")`, the field
+  `getByTestId("swl-grid-editor")` (`cellField`), Silverware Editor's CodeMirror in its `shadowRoot` (`.cm-content`, its state
   `cmTile.view.state`: Layout's `fieldState`)
 - a database: its root page `<page>/db-<id>` and items under it (Database's `root(id, name)`, `item(status, rank)`;
   `TASKS` in `silverware-database/ui-tests/database.spec.ts` is an example), shown by a block
   ```` ```silverware-database ```` with `id:` and `view: list`
-- its peek: a click on the item's name (`.swd-list-name`); the field `.swd-peek .swd-peek-body`, read only until its
-  content is read (Database's `fieldReady`). Silverware Editor is loaded when the browser is idle: a peek opened
+- its peek: a click on the item's name (`getByTestId("swd-list-name")`); the field `swd-peek`'s `swd-peek-body`
+  (`peekField`), read only until its content is read (`fieldReady`). Silverware Editor is loaded when the browser is idle: a peek opened
   before has a plain `<textarea>`; Database's tests close and open it again until `.cm-content` shows
   (`expect(…).toPass`, see *in the peek's editor an item's images are drawn…*)
 - the peek edited: a click in its field, the caret then put on a line outside every block (the fixture's last line)
@@ -203,13 +208,14 @@ computed styles, never by SilverBullet's class names alone. A field's nodes are 
 on `root.shadowRoot`). `silverware-layout/ui-tests/grid.spec.ts`' *a cell's lists drawn and in its field alike* does
 this for two surfaces: start from it.
 
-**Known differences of the environments**: the release in the test servers draws in a monospace font (a number's
-"1." and its space wider than its room), edge in a proportional one; edge draws tables as a card (`--ui-radius-xl`), the release
+**Known differences of the environments** (2026-11-17, the release then 2.12.1; the test servers run 3.0.0 since): the
+release in the test servers drew in a monospace font (a number's
+"1." and its space wider than its room), edge in a proportional one; edge drew tables as a card (`--ui-radius-xl`), the release
 not; sizes in em round differently by surface (13.33 against 13.31 px). The test servers start at port 3010
 (`SW_SB_FIRST_PORT=3050` where a SilverBullet of your own is there).
 
 **Running**: `npm run test:ui:sb -- silverware-editor/ui-tests/look` and the same with `:edge`; both before a
-commit, and `npm run verify` (run from `D:\` on this machine: vitest finds no tests from `d:\`). A test that fails
+commit, and `npm run verify`. A test that fails
 beside others is a race: `--repeat-each 10` brings it out.
 
 ## Open

@@ -12,7 +12,7 @@ export class CellPopup implements AdapterFeature {
   private target: { readonly widget: HTMLElement; readonly info: WidgetInfo; readonly cell: HTMLTableCellElement } | undefined;
 
   constructor(private readonly host: TableHost) {
-    this.button = host.floating("button", "swt-expand");
+    this.button = host.floating("button", "swt-expand", "swt-expand");
     this.button.type = "button";
     this.button.tabIndex = -1;
     this.button.title = "Show the whole text (F2 while editing)";

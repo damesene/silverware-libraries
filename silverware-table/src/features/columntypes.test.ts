@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
 import { cellText } from "../dom.ts";
 import { typeNamed } from "../columntypes/index.ts";
 import { clearCustomTypes } from "../columntypes/registry.ts";
@@ -359,7 +360,7 @@ describe("Column types", () => {
         window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
         const item = (text: string) => Array.from(document.querySelectorAll<HTMLElement>(".swt-menu-item")).find((b) => b.textContent?.startsWith(text))!;
         document.querySelector<HTMLElement>('.swt-menu .swt-segments[aria-label^="Type"] .swt-segment')!.click();
-        item(label).click();
+        (await drawnUntil(() => item(label) ?? null)).click();
         await flush();
         await controller.scan();
       };
@@ -390,10 +391,10 @@ describe("Column types", () => {
     expect(remove().getAttribute("aria-disabled")).toBe("true");
     // The types show in the same dropdown; Back shows the column's menu again
     types().click();
-    expect(title()).toBe("Column type");
+    await drawnUntil(() => expect(title()).toBe("Column type"));
     // A type's detail shows in a bubble beside the menu while it is hovered
     item("Unit").dispatchEvent(new MouseEvent("mouseenter"));
-    const bubble = document.querySelector<HTMLElement>(".swt-menu-detail")!;
+    const bubble = await drawnUntil(() => document.querySelector<HTMLElement>(".swt-menu-detail"));
     expect(bubble.hidden).toBe(false);
     expect(bubble.querySelector(".swt-menu-detail-title")!.textContent).toBe("Unit");
     expect(Array.from(bubble.querySelectorAll("code"), (c) => c.textContent)).toEqual(["#unit-kg"]);
@@ -401,14 +402,14 @@ describe("Column types", () => {
     expect(bubble.querySelector(".swt-menu-detail-note")!.textContent).toBe("Also written as #kg, #km, #watt");
     expect(item("Unit").title).toBe("");
     item("Unit").dispatchEvent(new MouseEvent("mouseleave"));
-    expect(bubble.hidden).toBe(true);
+    await drawnUntil(() => expect(bubble.hidden).toBe(true));
     // Each type with its icon
     expect(item("Stars").querySelector(".swt-icon")!.innerHTML).toBe(iconHtml("stars"));
     // The arrow before the title goes back
     document.querySelector<HTMLElement>(".swt-menu-title .swt-menu-back")!.click();
-    expect(title()).toBe("Column: Rating #todo");
+    await drawnUntil(() => expect(title()).toBe("Column: Rating #todo"));
     types().click();
-    item("Stars").click();
+    (await drawnUntil(() => item("Stars") ?? null)).click();
     await flush();
     await controller.scan();
     expect(text).toBe("| Item | Rating #todo #stars |\n|---|---|\n| Pear | 4 |\n");
@@ -429,12 +430,12 @@ describe("Column types", () => {
     await controller.scan();
     openColumnMenu();
     types().click();
-    item("Stars").click();
+    (await drawnUntil(() => item("Stars") ?? null)).click();
     await flush();
     await controller.scan();
     openColumnMenu();
     types().click();
-    item("No type").click();
+    (await drawnUntil(() => item("No type") ?? null)).click();
     await flush();
     expect(text).toBe("| Item | Rating #todo |\n|---|---|\n| Pear | 4 |\n");
   });

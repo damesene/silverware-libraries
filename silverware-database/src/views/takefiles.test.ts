@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ViewHost } from "../core/view.ts";
+import { HOST_TOOLS } from "./hosttools.ts";
 import type { Item, ItemKey } from "../model/database.ts";
 import { givenFiles, takeFiles, uploadInto } from "./takefiles.ts";
 
@@ -57,11 +58,13 @@ describe("files taken on a value of files", () => {
     let item: Item = { key: "a" as ItemKey, name: "Holiday", values: { photos: ["[[a.png]]"] }, rank: "a0", revision: "1" };
     const host = (upload?: () => Promise<readonly { target: string; title?: string }[] | undefined>) =>
       ({
-        database: { id: "trips" },
+        database: { value: { id: "trips" }, peek: () => ({ id: "trips" }) },
         update: async (one: Item, key: string, value: unknown) => (writes.push([one.revision, key, value]), { problem: "", cause: "unchanged" }),
         notify: (message: string) => void told.push(message),
-        current: async () => item,
-        ...(upload ? { media: { upload: async (database: string) => (database === "trips" ? upload() : undefined) } } : {}),
+        [HOST_TOOLS]: {
+          current: async () => item,
+          ...(upload ? { media: { upload: async (database: string) => (database === "trips" ? upload() : undefined) } } : {}),
+        },
       }) as unknown as ViewHost;
     let answer!: (targets: readonly { target: string; title?: string }[]) => void;
     uploadInto(host(() => new Promise((resolve) => (answer = resolve))), item, "photos", "Photos");

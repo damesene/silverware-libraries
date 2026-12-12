@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { STICKY_GAP } from "./core/layout.ts";
-import { bridge, PAGE, bodyTexts, cell, clickOn, controller, cursorMoves, editor, edits, flashes, flush, inInsertBand, key, pointInsert, press, renderPage, setText, setup, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "./testing/page.ts";
+import { api, PAGE, bodyTexts, cell, clickOn, controller, cursorMoves, editor, edits, flashes, flush, inInsertBand, key, pointInsert, press, renderPage, setText, setup, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "./testing/page.ts";
 import { insertRowWith, pinRowAt } from "./core/structure.ts";
 import { moveColumn } from "../../shared/table/ops.ts";
+// (The core's page geometry handed SilverBullet's panels, as its binding does as it loads: none without it)
+import { overlays } from "silverware-core";
+import { providePage } from "../../silverware-core/src/page.ts";
+import { navPanelsOf } from "../../silverware-core/src/host/silverbullet/navpanels.ts";
 
 describe("Controller", () => {
   useTablePage();
@@ -24,6 +28,11 @@ describe("Controller", () => {
     expect(moved).toBe("failed");
     expect(text).toContain("| 3 | x |");
     expect(controller.viewOf(info!).sort?.column).toBe(1);
+  });
+
+  it("marks a table drawn before it started a widget of ours (Silverware Core keeps it from SilverBullet's widget menu and from its editor's focus)", async () => {
+    await setup("| A |\n|---|\n| 1 |\n");
+    expect(cell(1, 0).closest("[data-silverware-widget]")).not.toBeNull();
   });
 
   it("takes a table Silverware Table drew itself for the page's table of its key while it is shown", async () => {
@@ -125,27 +134,99 @@ describe("Controller", () => {
   });
 
   it("hides the toolbar where a panel of SilverBullet's over the page leaves the table none of the view, not otherwise", async () => {
+    providePage({ panels: navPanelsOf(document) });
+    try {
+      await setup(`| A |\n|---|\n| 1 |\n`);
+      const bar = () => document.querySelector(".swt-bar")!;
+      // (jsdom lays nothing out: the table placed, the toolbar some width; the view the window's, 1024 px)
+      const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
+      const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
+      at(widget, 20, 392);
+      at(widget.querySelector("table")!, 20, 392);
+      Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
+      cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      expect(bar().classList.contains("swt-visible")).toBe(true);
+      expect(bar().classList.contains("swt-out-of-view")).toBe(false);
+      // The space tree over the table: none of it in view
+      const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+      at(tree, 0, 1000);
+      document.body.append(tree);
+      controller.toolbarChanged();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
+      // Gone again: the toolbar back
+      tree.remove();
+      controller.toolbarChanged();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    } finally {
+      providePage({});
+    }
+  });
+
+  it("takes no panel of SilverBullet's out of the view of a table in what is laid over the window (the sheet's board lies over the space tree)", async () => {
+    providePage({ panels: navPanelsOf(document) });
+    try {
+      await setup(`| A |\n|---|\n| 1 |\n`);
+      const bar = () => document.querySelector<HTMLElement>(".swt-bar")!;
+      const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
+      // (A plugin's element over the window holding the table, as the sheet's board holds the tables it draws)
+      const board = document.createElement("div");
+      board.setAttribute("data-silverware-over-window", "");
+      widget.parentElement!.append(board);
+      board.append(widget);
+      const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
+      at(widget, 20, 392);
+      at(widget.querySelector("table")!, 20, 392);
+      Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
+      // The space tree docked at the window's left, under the board, over the table's left part
+      const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+      at(tree, 0, 260);
+      document.body.append(tree);
+      cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      expect(controller.viewBounds(widget).left).toBe(0);
+      expect(bar().classList.contains("swt-out-of-view")).toBe(false);
+    } finally {
+      providePage({});
+    }
+  });
+
+  it("places its controls again as the core's page tells a panel over the page came or went, nothing else told", async () => {
+    providePage({ panels: navPanelsOf(document) });
+    try {
+      await setup(`| A |\n|---|\n| 1 |\n`);
+      const bar = () => document.querySelector(".swt-bar")!;
+      const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
+      const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
+      at(widget, 20, 392);
+      at(widget.querySelector("table")!, 20, 392);
+      Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
+      cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      expect(bar().classList.contains("swt-out-of-view")).toBe(false);
+      // The space tree opened over the table (it scrolls and resizes nothing): the controller follows `page.panels.changed`
+      const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
+      at(tree, 0, 1000);
+      document.body.append(tree);
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
+      tree.remove();
+      await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    } finally {
+      providePage({});
+    }
+  });
+
+  it("follows the core's panels while it runs, and no more once stopped", async () => {
     await setup(`| A |\n|---|\n| 1 |\n`);
-    const bar = () => document.querySelector(".swt-bar")!;
-    // (jsdom lays nothing out: the table placed, the toolbar some width; the view the window's, 1024 px)
-    const widget = document.querySelector<HTMLElement>(".sb-table-widget")!;
-    const at = (element: Element, left: number, right: number) => (element.getBoundingClientRect = () => new DOMRect(left, 60, right - left, 100));
-    at(widget, 20, 392);
-    at(widget.querySelector("table")!, 20, 392);
-    Object.defineProperty(bar(), "offsetWidth", { configurable: true, get: () => 114 });
-    cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    expect(bar().classList.contains("swt-visible")).toBe(true);
-    expect(bar().classList.contains("swt-out-of-view")).toBe(false);
-    // The space tree over the table: none of it in view
-    const tree = Object.assign(document.createElement("div"), { className: "sb-nav-root sb-nav-root-lhs" });
-    at(tree, 0, 1000);
-    document.body.append(tree);
-    controller.toolbarChanged();
-    await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(true), { timeout: 5_000 });
-    // Gone again: the toolbar back
-    tree.remove();
-    controller.toolbarChanged();
-    await vi.waitFor(() => expect(bar().classList.contains("swt-out-of-view")).toBe(false), { timeout: 5_000 });
+    const watch = vi.fn<(listener: () => void) => () => void>();
+    const end = vi.fn();
+    watch.mockReturnValue(end);
+    // (Handed while the controller watches: the core's page watches the new panels at once)
+    providePage({ panels: { beside: (view) => view, overPage: () => false, watch } });
+    try {
+      expect(watch).toHaveBeenCalledTimes(1);
+      controller.stop();
+      expect(end).toHaveBeenCalledTimes(1);
+    } finally {
+      providePage({});
+    }
   });
 
   it("keeps the toolbar to icons, the rest in its ⋯ menu, destructive last", async () => {
@@ -185,6 +266,8 @@ describe("Controller", () => {
     key(menu, "Escape");
     expect(document.querySelector(".swt-menu")).toBeNull();
     tableMenuItem(/^Edit markdown$/);
+    // (A press begins as a pointer's: Silverware Core's menu closes beside it then)
+    editor.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
     press(editor, "mousedown");
     expect(document.querySelector(".swt-menu")).toBeNull();
   });
@@ -624,7 +707,7 @@ describe("Controller", () => {
   it("applies the sorting to the markdown, once confirmed, and ends the sorting view", async () => {
     await setup(PAGE);
     let agree = false;
-    bridge.confirm = () => agree;
+    api.confirm = () => agree;
     const sortQty = () => clickOn(cell(0, 1).querySelector(".swt-sort")!);
     sortQty();
     sortQty(); // Qty descending
@@ -855,7 +938,7 @@ describe("Controller", () => {
     const top = () => editor.querySelector<HTMLElement>(".sb-table-widget")!.getBoundingClientRect().top;
     // What SilverBullet's editor does while it measures a table rendered anew: the page jumps
     const jumpAfterWrite = () => {
-      const watched = bridge as unknown as { replaceRange: (from: number, to: number, insert: string) => unknown };
+      const watched = api as unknown as { replaceRange: (from: number, to: number, insert: string) => unknown };
       const replace = watched.replaceRange.bind(watched);
       watched.replaceRange = async (from, to, insert) => {
         await replace(from, to, insert);
@@ -1087,15 +1170,19 @@ describe("Controller", () => {
       }
     });
 
-    it("keeps the toolbar above a header held at the top while the page scrolls, not over a column's name", async () => {
+    it("holds a header at the view's top while the page scrolls (no room above it), the toolbar over its right end", async () => {
       await setup(PAGE);
       layOut(5000);
       // The table scrolled up past the top of the view: Sticky holds its header there
       scroller.scrollTop = 1100;
+      const widget = editor.querySelector<HTMLElement>(".sb-table-widget")!;
+      Object.defineProperty(widget, "clientWidth", { configurable: true, value: 800 });
+      Object.defineProperty(widget.querySelector("table")!, "offsetWidth", { configurable: true, value: 800 });
       const bar = document.querySelector<HTMLElement>(".swt-bar")!;
       Object.defineProperty(bar, "offsetHeight", { configurable: true, value: 26 });
       const header = cell(0, 0).parentElement!;
-      const held = SCROLLER_TOP + STICKY_GAP;
+      // (The user's decision, 2026-12-07: at the view's top, no empty band above it in the table's card)
+      const held = SCROLLER_TOP;
       // Its own (a spy on the element would replace the prototype's mock for every element)
       Object.defineProperty(header, "getBoundingClientRect", {
         configurable: true,
@@ -1105,9 +1192,10 @@ describe("Controller", () => {
       scroller.dispatchEvent(new Event("scroll"));
       await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(document.querySelector("thead")!.classList.contains("swt-stuck")).toBe(true);
+      expect(widget.style.getPropertyValue("--swt-sticky-top")).toBe("0px");
       const top = parseFloat(bar.style.top);
-      expect(top).toBeGreaterThanOrEqual(SCROLLER_TOP);
-      expect(top + 26).toBeLessThanOrEqual(held);
+      expect(top).toBeGreaterThanOrEqual(held);
+      expect(top + 26).toBeLessThanOrEqual(held + 30);
     });
 
     it("keeps the toolbar below the top bar on a page too short to scroll", async () => {
@@ -1119,8 +1207,18 @@ describe("Controller", () => {
       expect(parseFloat(bar.style.top)).toBeGreaterThanOrEqual(SCROLLER_TOP);
     });
 
-    // A workaround, not a feature: what SilverBullet and the browser do on a phone, countered
-    describe("on a touch screen, against SilverBullet and the on-screen keyboard (core/touch-keyboard.ts)", () => {
+    // SilverBullet's scroll to its cursor as a cell's field takes the focus is Silverware Core's binding's (focuskept.ts)
+    describe("on a touch screen, the focus and the on-screen keyboard (core/touch-keyboard.ts)", () => {
+      // The window as an on-screen keyboard of `px` resizes it over http (Silverware Core's `keyboard.onRising` measures
+      // the window, not the page's layout); put back after each test
+      const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+      const fullHeight = window.innerHeight;
+      const keyboardUp = (px: number) => Object.defineProperty(window, "innerHeight", { configurable: true, value: fullHeight - px });
+      afterEach(() => {
+        if (innerHeight) Object.defineProperty(window, "innerHeight", innerHeight);
+        else Reflect.deleteProperty(window, "innerHeight");
+      });
+
       it("hands the focus back to the editor when a cell editor closes, but not on a touch screen (its keyboard would scroll the page to the editor's cursor)", async () => {
         await setup(PAGE, { "silverware.table.editor.enterKey": "save" });
         // Left unchanged with Enter: the table is not rendered anew
@@ -1147,6 +1245,29 @@ describe("Controller", () => {
         editor.focus();
         cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
         expect(document.activeElement).toBe(editor);
+        // Another plugin's field focused in a widget of the page (a database's, a grid's cell): a touch on the table takes
+        // its focus too
+        const widget = editor.appendChild(document.createElement("div"));
+        widget.contentEditable = "false";
+        const field = widget.appendChild(document.createElement("input"));
+        field.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(document.body);
+        widget.remove();
+        // A field outside the page's editor (SilverBullet's own, by its page's name): taken too
+        const outside = document.body.appendChild(document.createElement("input"));
+        outside.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(document.body);
+        outside.remove();
+        // A field over the page (an overlay of Silverware Core's: a dialog's, a side panel's) keeps it
+        const over = document.createElement("input");
+        // (One a press beside leaves open, as a dialog over the page may)
+        const overlay = overlays.open(over, { kind: "dialog", beside: "none" });
+        over.focus();
+        cell(2, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        expect(document.activeElement).toBe(over);
+        overlay.close();
       });
 
       it("scrolls the cell being edited back into view when an on-screen keyboard shrinks the view", async () => {
@@ -1157,11 +1278,34 @@ describe("Controller", () => {
         clickOn(cell(3, 1));
         const field = editor.querySelector<HTMLElement>(".swt-cell-editor")!;
         expect(field.closest("td")!.getBoundingClientRect().bottom).toBe(SCROLLER_TOP + 500);
-        // The keyboard shows: SilverBullet shrinks its layout to what is above it
+        // The keyboard shows (over http): the window resized, and SilverBullet shrinks its layout to what is above it
+        keyboardUp(250);
         viewHeight = 250;
         window.dispatchEvent(new Event("resize"));
         expect(field.closest("td")!.getBoundingClientRect().bottom).toBe(SCROLLER_TOP + 250);
         expect(editor.querySelector(".swt-cell-editor")).toBe(field);
+      });
+
+      it("leaves the page where it is as the window resizes otherwise (a phone's address bar), and where the user scrolled it as the keyboard shows", async () => {
+        await setup(PAGE, { "silverware.table.editor.enterKey": "save" });
+        layOut(5000);
+        scroller.scrollTop = 1000 + 3 * 30 + 30 - 500;
+        clickOn(cell(3, 1));
+        expect(editor.querySelector(".swt-cell-editor")).not.toBeNull();
+        // An address bar showing: a shrink under a keyboard's
+        keyboardUp(56);
+        viewHeight = 444;
+        window.dispatchEvent(new Event("resize"));
+        expect(scroller.scrollTop).toBe(1000 + 3 * 30 + 30 - 500);
+        // Gone again, the page then scrolled away by the user: the keyboard showing leaves it there
+        keyboardUp(0);
+        viewHeight = 500;
+        window.dispatchEvent(new Event("resize"));
+        scroller.scrollTop = 3000;
+        keyboardUp(250);
+        viewHeight = 250;
+        window.dispatchEvent(new Event("resize"));
+        expect(scroller.scrollTop).toBe(3000);
       });
 
       it("shows the cell Enter moved to above a keyboard that shows after the write, though the table written is kept in its place", async () => {
@@ -1178,32 +1322,12 @@ describe("Controller", () => {
         const td = editor.querySelector(".swt-cell-editor")!.closest("td")!;
         expect(td).toBe(cell(3, 1));
         // The keyboard shows for the new field, and the page scrolls to show it: the table written is not held against that
+        keyboardUp(250);
         viewHeight = 250;
         window.dispatchEvent(new Event("resize"));
         scroller.dispatchEvent(new Event("scroll"));
         await flush();
         expect(td.getBoundingClientRect().bottom).toBeLessThanOrEqual(SCROLLER_TOP + 250);
-      });
-
-      it("brings the cell being edited back when SilverBullet scrolls to its own cursor as the field takes the focus", async () => {
-        await setup(PAGE);
-        layOut(5000);
-        scroller.scrollTop = 900;
-        clickOn(cell(3, 1));
-        const td = editor.querySelector(".swt-cell-editor")!.closest("td")!;
-        const shown = td.getBoundingClientRect().top;
-        // SilverBullet: its editor's content has the focus (the field is in it), so it scrolls to its cursor, at the page's start
-        scroller.scrollTop = 0;
-        scroller.dispatchEvent(new Event("scroll"));
-        expect(td.getBoundingClientRect().top).toBeLessThanOrEqual(SCROLLER_TOP + 500);
-        expect(td.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(SCROLLER_TOP);
-        expect(scroller.scrollTop).toBeGreaterThan(0);
-        // The user scrolls: theirs
-        window.dispatchEvent(new Event("touchstart"));
-        scroller.scrollTop = 0;
-        scroller.dispatchEvent(new Event("scroll"));
-        expect(scroller.scrollTop).toBe(0);
-        expect(shown).toBeGreaterThan(SCROLLER_TOP);
       });
 
       it("scrolls the cell being edited above a keyboard that only shrinks the visual viewport", async () => {
@@ -1232,7 +1356,7 @@ describe("Delete table", () => {
 
   const answer = (yes: boolean) => {
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return yes;
     };

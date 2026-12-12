@@ -3,6 +3,7 @@
 // picked), the modules' views beside it (by pages: the pages module's), their
 // parts of the tag picked (its name to rename it, its actions), and runs the
 // operations they make through a review in that window.
+import type { ComponentChildren } from "preact";
 import type { Notifier, Space } from "../space/space.ts";
 import type { Catalog } from "./catalog.ts";
 import type { PanelRow } from "./offers.ts";
@@ -31,20 +32,29 @@ export type WorkspaceHost = {
   navigate(page: string): void;
 };
 
-/** A view of the window beside the tags' (a tab above it): what a module shows, made anew each time it is shown */
+/**
+ * A view of the window beside the tags' (a tab above it): what a module shows, made anew each time it is shown (`open`:
+ * its state from then on its own, in signals), drawn by Preact by the function `open` gives, called as the window's
+ * body is drawn: the signals it reads there draw it again as they change (docs/silverware-preact.md, *State in an
+ * island*)
+ */
 export type View = {
   readonly id: string;
   readonly label: string;
-  readonly render: (host: WorkspaceHost, state: unknown) => HTMLElement;
+  readonly open: (host: WorkspaceHost, state: unknown) => () => ComponentChildren;
   // What it starts from once a change from it is applied (else what it was at)
   readonly applied?: (state: unknown) => unknown;
 };
 
 /** A module's parts of the tag picked, in the tags' view: UI of its own, where data would not do */
 export type TagParts = {
-  // In place of the tag's name (a field renaming it); the first module's that gives one
-  readonly name?: HTMLElement;
+  // In place of the tag's name (a field renaming it); the first module's that gives one, its root element given `mark`'s
+  // attributes, its field `mark`'s ref (what the window focuses as it is asked to focus the name)
+  readonly name?: (mark: NameMark) => ComponentChildren;
 };
+
+/** What the element in the place of a tag's name carries: its attributes, and its field's ref */
+export type NameMark = { readonly attrs: { readonly "data-swg-name": "" }; readonly field: (element: HTMLInputElement | null) => void };
 
 /**
  * Something done with a tag, as data: the core shows it (a button of the tag

@@ -12,7 +12,7 @@ test("a widget's handle shown by a tap: the space tree opened over the page, it 
   const table = page.locator("#sb-main .sb-table-widget table");
   await expect(table).toBeVisible();
   await table.locator("td", { hasText: "Pear" }).tap();
-  const handle = page.locator(".swl-handle:not([hidden])");
+  const handle = page.locator("[data-testid='swl-handle']:not([hidden])");
   await expect(handle).toBeVisible();
   const shownAt = (await handle.boundingBox())!.x;
   expect(await runSilverBulletCommand(page, "Navigate: Tree")).toBe(true);
@@ -23,7 +23,7 @@ test("a widget's handle shown by a tap: the space tree opened over the page, it 
   // (Read in the page: a locator's box waits for an element the handle hidden no longer is)
   const overTree = () =>
     page.evaluate(() => {
-      const box = document.querySelector<HTMLElement>(".swl-handle");
+      const box = document.querySelector<HTMLElement>("[data-testid='swl-handle']");
       const panel = document.querySelector(".sb-nav-root")!.getBoundingClientRect();
       if (!box || box.hidden) return false;
       const bar = box.getBoundingClientRect();

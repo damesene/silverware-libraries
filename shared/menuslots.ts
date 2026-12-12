@@ -7,7 +7,7 @@
 // Generic: no slot named here, no plugin's names. Bundled into each plugin
 // apart, and of no state of its own (a builder is made for a menu, its groups
 // asked as that menu opens): nothing one plugin adds can reach another's menus.
-import { type MenuEntry, menuActions, menuItem, menuSegmented, menuSeparator } from "./menu.ts";
+import { type MenuEntry, menuActions, menuItem, menuSegmented, menuSeparator } from "./menu.tsx";
 
 /**
  * A section of its own in a menu, by its name: the blocks of one name are one

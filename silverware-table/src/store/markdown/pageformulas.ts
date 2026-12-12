@@ -1,5 +1,5 @@
 // Formulas written in a page's text, not as a table's formula cells
-// (docs/silverware-table-store-plan.md, *Decided (2026-11-20)* 7): found where
+// (docs/archive/silverware-table-store-plan.md, *Decided (2026-11-20)* 7): found where
 // the binding's finder says they are (a formula given to
 // silverware.table.evaluate in the page's Space Lua, a table cell's text among
 // them: host/silverbullet/lua.ts), each kept by the markdown store as a page formula

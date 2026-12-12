@@ -70,7 +70,7 @@ export class Sheets implements Feature {
     const title = sheet
       ? `This table is on the sheet ${sheet}: click to move it to another sheet (type its name: a new one, or one of the page's), or off it (empty)`
       : missing
-        ? "This table is shown as a sheet but is on none: click to put it on one (type its name: a new one, or one of the page's); then tables can be made, moved and grown beside it"
+        ? "This table is shown as a sheet but is on none: click to put it on a sheet of your choice (type its name: a new one, or one of the page's); moving it puts it on a new sheet"
         : "This table is on no sheet: click to put it on one (type its name: a new one, or one of the page's), to show it with other tables as a spreadsheet's sheet";
     return [
       {

@@ -2,6 +2,11 @@
 
 Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` now; Obsidian Charts' planned), drawn in SilverBullet by Chart.js; data from the block or from a markdown table, followed live. Prefix `swc-`, settings and API under `silverware.chart`. The plan, decisions, the proof of concept and what is next: [docs/silverware-chart.md](../docs/silverware-chart.md) (*Status and next*). User docs: `silverware-chart.md`; code pages `-init.md`, `-api.md` (`defineFormats`), `-style.md`.
 
+## The host
+
+- **`ChartHost`** (src/host.ts) is `Pick<Host, "platform" | "writer" | "positionOf" | "look">` of Silverware Core's host: the page open, the pages read, notifications and the picker (`platform`), the open page's edit (`writer`), a widget's place (`positionOf`), the look followed (`look`). **`Own`** is what is its own: Silverware Table's and Layout's APIs, taken from the core's services by `start` (shared/entry.ts `startPlugin`, its `wants`: `TABLE`, `LAYOUT`), each where it is installed. `init(host, own)` reads the settings (src/config.ts: the modules, `PATHS`, `readSettings` of `host.platform.settings`) and starts the controller (`Controller(doc, host, own)`). Nothing of SilverBullet's is the plugin's own: it has no binding (`host/`).
+- Unit tests run on the core's test host (`silverware-core/testing`'s `testHost()`, its API's members replaced where a test reads them: `getText`, `replaceRange` kept as `writes`, `posAtDOM`, `filterBox`); there is no playground page.
+
 ## Mental model
 
 - **A format** (core/format.ts) reads a block into a `ChartModel` (core/model.ts) and writes one back; `read` gives `undefined` for a block that is not its chart (handed on) or `Unreadable` (a problem said). What a format read and the model has no field for goes in `extra` and is written back.
@@ -12,10 +17,10 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 
 ## Invariants
 
-- Isolation (`src/isolation.test.ts`): formats, types and `sources/` import only the core's shapes (model, format, type, blocks) and their own folder; the core imports no module, format, type, source, nor `bridge.ts` / `modules.ts`; modules import no other module nor the bridge.
-- **Charts do not need Silverware Table.** The `tables` module reads markdown tables itself (`above`, `below`, `#Heading`, `[[Page#Heading]]`, sources/markdown.ts). Silverware Table is used only through its public API, by the `silverwareTable` module (`silverware.table.tables(text)` for named tables, `silverware.table.onWrite(fn)` to write the charts' data in the same edit as the table); nothing where it is not installed. Silverware Table knows nothing of charts.
+- Isolation (`src/isolation.test.ts`): formats, types and `sources/` import only the core's shapes (model, format, type, blocks) and their own folder; the core imports no module, format, type, source, nor `config.ts` / `modules.ts`; modules import no other module nor `host.ts` (they reach the host through the core's `ModuleHost`).
+- **Charts do not need Silverware Table.** The `tables` module reads markdown tables itself (`above`, `below`, `#Heading`, `[[Page#Heading]]`, sources/markdown.ts). Silverware Table is used only through its public API, by the `silverwareTable` module, its API taken from Silverware Core's services (`TABLE`, shared/tables.ts: `tables(text)` for named tables, `onWrite(fn)` to write the charts' data in the same edit as the table, each listener taken off as the chart starts again); nothing where it is not installed. Silverware Table knows nothing of charts.
 - The one place the plugin assumes SilverBullet's DOM: the style page hides SilverBullet's widget menu and the block's Copy button on a chart's widget (`.swc-widget`), as the chart's own toolbar has them.
-- Every write is one edit (settings applied in the settings' order, so a column is drawn before its color is set).
+- Every write is one edit (settings applied in the settings' order, so a column is drawn before its color is set), made by the page writer's codeBlocks part (shared/pages/): the block found by its language and text, which of those alike by the page writer's count (`writeBlock`), a new one put where the page was read (`insertBlock`); a block changed since it was read, or indented in a list item, is left alone and said (*nothing was written*); the open page edited between the plan and the write is planned anew. The host's `writer` goes to the controller's page writer alone, which writes the page open only (another page is refused).
 
 ## Mermaid format (formats/mermaid.ts, pure)
 
@@ -25,7 +30,7 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 
 ## Silverware Layout
 
-- The charts are Silverware Layout's widgets where its API is handed over (`bridge.layout`, `layoutOf`): the controller's `layoutProvider`, selector `.swc-widget` (the widget the init page makes). Its entries are the model's `layout` (`ChartModel.layout`), written by the chart's format as it can: Mermaid `%% layout.<key>: <value>` (formats/mermaid.ts, after the `chart.*` comments, never doubled among the other comments). A format that drops them: the write is refused, said (`the <format> format keeps no layout`), nothing written. Never read their meaning.
+- The charts are Silverware Layout's widgets where its API is offered (`Own.layout`, `layoutOf`): the controller's `layoutProvider`, selector `.swc-widget` (the widget the init page makes). Its entries are the model's `layout` (`ChartModel.layout`), written by the chart's format as it can: Mermaid `%% layout.<key>: <value>` (formats/mermaid.ts, after the `chart.*` comments, never doubled among the other comments). A format that drops them: the write is refused, said (`the <format> format keeps no layout`), nothing written. Never read their meaning.
 
 ## Gotchas
 
@@ -35,11 +40,11 @@ Charts written in a format other tools draw (Mermaid's `xychart-beta` and `pie` 
 
 ## Verified in SilverBullet (local 2.12.1 of main, 2026-11-01, unless said)
 
-- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the init page hands the page's text to `pageModified`).
+- A code widget is not rendered anew when what it read changes (unlike `${…}`): charts follow their tables through `editor:pageModified` (the core's host's `onModified`, the page's text and name read together, `pageModified`; SilverBullet's API is the core's host's, Silverware Table's and Layout's APIs taken from Silverware Core's services by `start`).
 - SilverBullet renders each code widget twice, one element never attached.
 - A click on a chart does not open its markdown; SilverBullet's widget menu shows at its top right (`.sb-widget-menu-bar`).
 - A page's cursor starts at its first line, so a block there shows its markdown (the UI tests start pages with a heading).
-- A JS function handed to Lua and back to JS (`onWrite` through the bridge) is called as it was; a table's edit with the charts' blocks written in it is one Ctrl+Z.
+- A JS function handed to Lua and back to JS (`onWrite`, Silverware Table's API through the core's services) is called as it was; a table's edit with the charts' blocks written in it is one Ctrl+Z.
 
 ## Tests
 

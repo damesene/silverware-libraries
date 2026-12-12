@@ -1,5 +1,7 @@
 # Silverware Table: drawing tables ourselves (an idea, measured)
 
+Status: planned
+
 Status (2026-11-22): an idea with a prototype of SilverBullet's side, measured; nothing of Silverware Table built.
 Whether it goes on depends on SilverBullet's maintainers taking a hook for it (*Next*).
 
@@ -14,7 +16,7 @@ rows out of view. Drawing the table ourselves would mean:
 - **An edit as a change in place**: a write updates the cells it changed; the table, its selection, menus, cell editor
   and scroll stay. Most UI bugs were in surviving a table drawn anew (silverware-table/CLAUDE.md, *Gotchas*).
 - **No pairing with SilverBullet's DOM**: the table drawn from the model, no `data-pos` (which may be stale), no
-  finding a rendered table by its shape, no SilverBullet DOM assumptions in `dom.ts` for tables.
+  finding a rendered table by its shape, no SilverBullet DOM assumptions in `host/silverbullet/dom.ts` for tables.
 
 ## Where a save's time goes (measured 2026-11-21)
 
@@ -49,12 +51,12 @@ with SilverBullet's table. The rest of those 126 to 150 ms is SilverBullet's own
 ## Open
 
 - **SilverBullet's maintainers**: a hook for built-in blocks is a design change of theirs; an issue with these numbers
-  first, after #2257 (the hidden source lines) is decided.
+  first; #2257 (the hidden source lines) is merged (2026-11-24, in 3.0.1).
 - **A cell's content**: links, hashtags, images, tasks and `${…}` in cells are SilverBullet's rendering today; drawn by
   us, each cell's inline markdown through SilverBullet's renderer (only the rows in view, kept by the cell's text),
-  and links followed as `shared/links.ts` follows them. Tasks and live expressions in cells to be checked.
+  and links followed as `shared/silverbullet/links.ts` follows them. Tasks and live expressions in cells to be checked.
 - **SilverBullet without the hook** (2.12.1 and any release before it): the decorating kept as a second path (code
-  kept for the old versions, as docs/silverware-sb-edge.md marks such code) or the renderer required; to decide.
+  kept for the old versions, as docs/archive/silverware-sb-edge.md marks such code) or the renderer required; to decide.
 - **Virtualizing against the page's scroll** (no box): rejected for decorating (estimated heights moved the page);
   as the renderer we would give the table's height (measured rows kept by their text, the others estimated), with a
   risk of small jumps where rows wrap. A box first.
@@ -62,6 +64,6 @@ with SilverBullet's table. The rest of those 126 to 150 ms is SilverBullet's own
 
 ## Next
 
-1. silverbulletmd/silverbullet#2257 merged or answered.
+1. ~~silverbulletmd/silverbullet#2257 merged or answered.~~ Merged 2026-11-24, in 3.0.1.
 2. An issue in SilverBullet proposing the hook, with the numbers above.
 3. Only then a plan of Silverware Table's side, ordered by the code (a minimal renderer measured before the rest).

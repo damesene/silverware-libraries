@@ -1,15 +1,17 @@
-// A store whose items are calculated (docs/silverware-database-formulas.md, decided 5): a database's formula
+// A store whose items are calculated (docs/archive/silverware-database-formulas.md, decided 5): a database's formula
 // properties' values given to everything that shows or reads its items (the places, the modules' hosts), over the store
 // as it is, so after the system's values (a formula reads Created and Modified). The core keeps the store itself for
 // every read a write is made from (a schema edit converts and writes the values it read), so a calculated value can
 // never be written. Its `database` is the schema a view shows: a property whose options are a formula's given that
-// formula's list as its options (decided 7), the revision the store's (a write against it is the schema as kept).
+// formula's list as its options (decided 7), its revision moving with those options (nothing writes against it: the
+// core reads the store itself).
 // Every other member is the store's own.
 import { changesByItself, type FormulaValues, withFormulaValues } from "../domain/formulas/calculate.ts";
 import { withFormulaOptions } from "../domain/formulas/options.ts";
 import type { Database, Item, Revised } from "../model/database.ts";
 import type { TypeRegistry } from "../domain/types/registry.ts";
 import type { DatabaseStore } from "./store.ts";
+import { functionsVersion } from "silverware-core/formulas";
 
 /** A formula's errors among a database's items, by item and property key */
 export type FormulaProblems = FormulaValues["problems"];
@@ -44,8 +46,9 @@ export function calculatingStore(store: DatabaseStore, types?: Pick<TypeRegistry
       return { key: "", items, problems: new Map(), database: undefined };
     }
     // (A formula giving another value as time goes, TODAY(), NOW(), or as functions defined from Space Lua change: kept
-    // for its minute only, its values and their errors one calculation)
-    const moment = changesByItself(database.value) ? new Date().toISOString().slice(0, 16) : "";
+    // for its minute only, and while the functions are those it was calculated with; its values and their errors one
+    // calculation)
+    const moment = changesByItself(database.value) ? `${new Date().toISOString().slice(0, 16)}#${functionsVersion()}` : "";
     const key = JSON.stringify([database.revision, items.revision, moment]);
     const last = kept.get(id);
     if (last?.key === key) return last;
@@ -55,8 +58,27 @@ export function calculatingStore(store: DatabaseStore, types?: Pick<TypeRegistry
     // (Options by a formula read the items with their formulas' values: a formula property's values may be them)
     const shown = withFormulaOptions(database.value, values, readOption);
     // (A formula's options failing: its why in the property's params shown, `optionsProblem`, which its values say)
-    const made = { key, items: { value: values, revision }, problems, database: shown.database === database.value ? database : { value: shown.database, revision: database.revision } };
+    // (The schema shown kept while what it shows is the same: its revision the stored schema's where no formula gave it
+    // options, else moving with the options they gave, so a view draws again only where they changed; nothing writes
+    // against it, the core reading the store itself)
+    const made = { key, items: { value: values, revision }, problems, database: shownDatabase(id, database, shown.database) };
     kept.set(id, made);
+    return made;
+  }
+
+  // The schema last shown of each database with options by a formula, by its revision
+  const shownKept = new Map<string, Revised<Database>>();
+  function shownDatabase(id: string, stored: Revised<Database>, shown: Database): Revised<Database> {
+    if (shown === stored.value) {
+      shownKept.delete(id);
+      return stored;
+    }
+    const options = shown.properties.filter((property, at) => property !== stored.value.properties[at]).map((property) => [property.key, property.params.options, property.params.optionsProblem]);
+    const revision = `${stored.revision}:${JSON.stringify(options)}`;
+    const last = shownKept.get(id);
+    if (last?.revision === revision) return last;
+    const made = { value: shown, revision };
+    shownKept.set(id, made);
     return made;
   }
 

@@ -1,8 +1,8 @@
-// Files inserted through Silverware Assets' dialog (docs/silverware-assets-insert.md), against SilverBullet: a paste,
+// Files inserted through Silverware Assets' dialog (docs/archive/silverware-assets-insert.md), against SilverBullet: a paste,
 // a drop, File: Upload, a name taken, Cancel, a paste left to SilverBullet (text, a fenced block), the setting off, a
 // grid's cell's field.
 import type { Locator, Page } from "@playwright/test";
-import { expect, gridsDrawn, PIXEL_PNG, runCommand, test } from "./helpers.ts";
+import { cursorAfter, insertDialog as dialog, insertRows as rows, expect, gridsDrawn, PIXEL_PNG, runCommand, test, uploadReplaced } from "./helpers.ts";
 
 const PNG = PIXEL_PNG.toString("base64");
 type Given = { readonly name: string; readonly type: string };
@@ -33,27 +33,7 @@ async function drop(page: Page, x: number, y: number, files: readonly Given[]): 
   );
 }
 
-const dialog = (page: Page) => page.locator(".swa-dialog.swa-insert-window");
-const rows = (page: Page) => dialog(page).locator(".swa-insert-row");
 const pageText = (page: Page) => page.locator("#sb-main .cm-content");
-
-/** File: Upload as Silverware Assets replaces it: a command of Space Lua, once its init page ran (before: SilverBullet's own) */
-async function uploadReplaced(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    // (As SilverBullet runs a command by its name: the commands its UI was told of last, a moment after Space Lua loads)
-    const client = (window as unknown as { client?: { ui?: { viewState?: { commands?: Map<string, { run?: unknown }> } } } }).client;
-    const command = client?.ui?.viewState?.commands?.get("File: Upload");
-    // (SilverBullet's own invokes its plug)
-    return !!command && !/\binvoke\(/.test(String(command.run));
-  });
-}
-
-/** The cursor at the end of a line of the page's text */
-async function cursorAfter(page: Page, text: string): Promise<void> {
-  const line = page.locator("#sb-main .cm-line", { hasText: text });
-  await line.click();
-  await page.keyboard.press("End");
-}
 
 test("an image pasted: the dialog, its name the time's in the page's folder, inserted as chosen, written into the space", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nBefore\n\nAfter\n" }, "Page");
@@ -62,11 +42,11 @@ test("an image pasted: the dialog, its name the time's in the page's folder, ins
   await page.keyboard.press("Enter");
   await paste(pageText(page), [{ name: "image.png", type: "image/png" }]);
   await expect(dialog(page)).toBeVisible();
-  const path = await rows(page).first().locator(".swa-insert-path").inputValue();
+  const path = await rows(page).first().getByTestId("swa-insert-path").inputValue();
   expect(path).toMatch(new RegExp(`^${space.folder}/\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.png$`));
   // (The image drawn as it will be: its preview's frame)
-  await expect(rows(page).first().locator(".swa-insert-sample .swa-frame")).toHaveCount(1);
-  await rows(page).first().locator(".swa-insert-choice", { hasText: "Card" }).click();
+  await expect(rows(page).first().locator("[data-testid='swa-insert-sample'] [data-testid='swa-frame']")).toHaveCount(1);
+  await rows(page).first().getByTestId("swa-insert-choice").filter({ hasText: "Card" }).click();
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect.poll(() => space.saved("Page")).toContain(`![[${path}|||{ view: card }]]`);
@@ -88,10 +68,10 @@ test("a large photo shown full, fitted whole in the dialog, not drawn at its own
     element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
   });
   await expect(dialog(page)).toBeVisible();
-  await rows(page).first().locator(".swa-insert-choice", { hasText: "Full" }).click();
-  const image = rows(page).first().locator(".swa-insert-sample img");
+  await rows(page).first().getByTestId("swa-insert-choice").filter({ hasText: "Full" }).click();
+  const image = rows(page).first().locator("[data-testid='swa-insert-sample'] img");
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(3000);
-  const sample = (await rows(page).first().locator(".swa-insert-sample").boundingBox())!;
+  const sample = (await rows(page).first().getByTestId("swa-insert-sample").boundingBox())!;
   const box = (await image.boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(sample.width + 0.5);
   expect(box.height).toBeLessThanOrEqual(320.5);
@@ -115,16 +95,16 @@ test("files being uploaded: told in a panel at the bottom right, a row each with
     { name: "b.png", type: "image/png" },
   ]);
   await expect(dialog(page)).toBeVisible();
-  const paths = await rows(page).locator(".swa-insert-path").evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value));
+  const paths = await rows(page).getByTestId("swa-insert-path").evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value));
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  const progress = page.locator(".swa-upload-progress");
+  const progress = page.getByRole("group", { name: "Files being uploaded" });
   await expect(progress).toBeVisible();
-  const uploads = progress.locator(".swa-upload-progress-row");
+  const uploads = progress.getByTestId("swa-upload-progress-row");
   await expect(uploads).toHaveCount(2);
   await expect(uploads.first()).toHaveAttribute("data-swa-upload", "uploading");
   await expect(uploads.nth(1)).toHaveAttribute("data-swa-upload", "waiting");
-  await expect(progress.locator(".swa-upload-progress-head")).toHaveText("Uploading 1 of 2…");
+  await expect(progress.getByTestId("swa-upload-progress-head")).toHaveText("Uploading 1 of 2…");
   // At the window's bottom right, in the theme's colour (SilverBullet's root sets it, not the browser's)
   const box = (await progress.boundingBox())!;
   const window = page.viewportSize()!;
@@ -137,7 +117,7 @@ test("files being uploaded: told in a panel at the bottom right, a row each with
   await cursorAfter(page, "After");
   await page.keyboard.type(" typed");
   release();
-  await expect(progress.locator(".swa-upload-progress-head")).toHaveText("All 2 uploaded");
+  await expect(progress.getByTestId("swa-upload-progress-head")).toHaveText("All 2 uploaded");
   await expect.poll(() => space.saved("Page")).toContain(`![[${paths[1]}`);
   const saved = (await space.saved("Page")) ?? "";
   expect(saved).toContain("After typed");
@@ -157,15 +137,15 @@ test("an image copied from a web page: linked at its address on the web instead 
   await paste(pageText(page), [{ name: "image.png", type: "image/png" }], { "text/html": `<meta charset="utf-8"><img src="${url}" alt="">` });
   await expect(dialog(page)).toBeVisible();
   // (The name it would have had in the space: no file of it written)
-  const path = await rows(page).first().locator(".swa-insert-path").inputValue();
+  const path = await rows(page).first().getByTestId("swa-insert-path").inputValue();
   expect(path).toMatch(/\.png$/);
   // (Linked by default: its address in place of its name)
-  await expect(rows(page).first().locator('.swa-insert-kept [aria-checked="true"]')).toHaveText("Link");
-  await expect(rows(page).first().locator(".swa-insert-name")).toHaveAttribute("title", url);
+  await expect(rows(page).first().locator('[data-testid="swa-insert-kept"] [aria-checked="true"]')).toHaveText("Link");
+  await expect(rows(page).first().getByTestId("swa-insert-name")).toHaveAttribute("title", url);
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   await expect.poll(() => space.saved("Page")).toContain(`![](${url})`);
   // (Nothing uploaded: no panel, no file of the space)
-  await expect(page.locator(".swa-upload-progress")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Files being uploaded" })).toHaveCount(0);
   expect(space.hasFile(path.slice(space.folder.length + 1))).toBe(false);
   // (Drawn once the caret is off its line)
   await cursorAfter(page, "After");
@@ -180,10 +160,10 @@ test("files dropped on a line: inserted where dropped, a batch's names apart, a 
     { name: "photo.png", type: "image/png" },
   ]);
   await expect(rows(page)).toHaveCount(2);
-  await expect(rows(page).first().locator(".swa-insert-row-note")).toContainText(`inserted as “${space.folder}/photo-1.png”`);
-  await expect(rows(page).nth(1).locator(".swa-insert-row-note")).toContainText(`inserted as “${space.folder}/photo-2.png”`);
-  // All full, written as none: Show as gives images full by default
-  await dialog(page).locator(".swa-insert-all .swa-insert-choice", { hasText: "Full" }).click();
+  await expect(rows(page).first().getByTestId("swa-insert-row-note")).toContainText(`inserted as “${space.folder}/photo-1.png”`);
+  await expect(rows(page).nth(1).getByTestId("swa-insert-row-note")).toContainText(`inserted as “${space.folder}/photo-2.png”`);
+  // All previews, written as none: Show as gives files a preview by default
+  await dialog(page).locator("[data-testid='swa-insert-all'] [data-testid='swa-insert-choice']", { hasText: "Preview" }).click();
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   await expect.poll(() => space.saved("Page")).toContain(`Last line ![[${space.folder}/photo-1.png]] ![[${space.folder}/photo-2.png]]`);
   expect(space.hasFile("photo-1.png") && space.hasFile("photo-2.png")).toBe(true);
@@ -192,7 +172,7 @@ test("files dropped on a line: inserted where dropped, a batch's names apart, a 
 test("a file dropped on the lower half of a widget (a grid): a line of its own under it, the grid's markdown whole", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\n<grid>\n<cell>\n\nLeft\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n\nAfter\n" }, "Page");
   await gridsDrawn(page);
-  const grid = (await page.locator("#sb-main .swl-grid").boundingBox())!;
+  const grid = (await page.locator("#sb-main [data-testid='swl-grid']").boundingBox())!;
   await drop(page, grid.x + grid.width / 2, grid.y + grid.height - 2, [{ name: "photo.png", type: "image/png" }]);
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole("button", { name: "Insert" }).click();
@@ -203,7 +183,7 @@ test("a drop or a paste on another plugin's element that takes files itself (mar
   const text = "# Page\n\n<grid>\n<cell>\n\nLeft\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n\nAfter\n";
   await space.open({ Page: text }, "Page");
   await gridsDrawn(page);
-  const grid = page.locator("#sb-main .swl-grid");
+  const grid = page.locator("#sb-main [data-testid='swl-grid']");
   // (The element marked as a database marks its cell of files, and taking what reaches it, as that cell will)
   await grid.evaluate((element) => {
     element.setAttribute("data-silverware-takes-files", "");
@@ -231,7 +211,7 @@ test("Cancel writes nothing; a part of a page pasted (HTML with text), or a past
   await cursorAfter(page, "Text");
   await paste(pageText(page), [{ name: "image.png", type: "image/png" }]);
   await expect(dialog(page)).toBeVisible();
-  const path = await rows(page).first().locator(".swa-insert-path").inputValue();
+  const path = await rows(page).first().getByTestId("swa-insert-path").inputValue();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await page.waitForTimeout(300);
@@ -259,18 +239,66 @@ test("File: Upload opens the dialog empty, the files picked in it inserted at th
   await dialog(page).getByRole("button", { name: "Browse…" }).click();
   await (await chooser).setFiles([{ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") }]);
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first().locator(".swa-insert-path")).toHaveValue(`${space.folder}/notes.txt`);
-  await rows(page).first().locator(".swa-insert-choice", { hasText: "Link" }).click();
+  await expect(rows(page).first().getByTestId("swa-insert-path")).toHaveValue(`${space.folder}/notes.txt`);
+  await rows(page).first().getByTestId("swa-insert-choice").filter({ hasText: "Link" }).click();
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   await expect.poll(() => space.saved("Page")).toContain(`Here\n[[${space.folder}/notes.txt]]`);
   expect(space.hasFile("notes.txt")).toBe(true);
 });
 
+// The dialog closes as another page opens (the user's decision, 2026-12-10): its files never go into a page it was
+// not opened for; before, Insert put them into the page opened meanwhile
+test("File: Upload's dialog open as another page is opened (history forward): closed, nothing written into either page", async ({ page, space }) => {
+  await space.open({ Page: `# Page\n\nHere [[${space.folder}/Other]]\n`, Other: "# Other\n\nText\n" }, "Page");
+  // (Another page first and back, so history forward leaves this one)
+  await page.locator("#sb-main .sb-wiki-link", { hasText: "Other" }).first().click();
+  await expect(page.locator("#sb-main .cm-line", { hasText: "Text" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#sb-main .cm-line", { hasText: "Here" })).toBeVisible();
+  await cursorAfter(page, "Here");
+  await uploadReplaced(page);
+  await runCommand(page, "File: Upload");
+  await expect(dialog(page)).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await dialog(page).getByRole("button", { name: "Browse…" }).click();
+  await (await chooser).setFiles([{ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") }]);
+  await expect(rows(page)).toHaveCount(1);
+  await page.goForward();
+  await expect(page.locator("#sb-main .cm-line", { hasText: "Text" })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await space.saved("Other")).toBe("# Other\n\nText\n");
+  expect(await space.saved("Page")).toBe(`# Page\n\nHere [[${space.folder}/Other]]\n`);
+  expect(space.hasFile("notes.txt")).toBe(false);
+});
+
+test("a file of the space found by words typed in the dialog: the words kept as they are offered, the file linked at the cursor", async ({ page, space }) => {
+  await space.open({ Page: "# Page\n\nHere\n" }, "Page", { "addfield-sunset.png": PIXEL_PNG });
+  await cursorAfter(page, "Here");
+  await page.keyboard.press("Enter");
+  await uploadReplaced(page);
+  await runCommand(page, "File: Upload");
+  await expect(dialog(page)).toBeVisible();
+  const field = dialog(page).getByTestId("swa-insert-add-field");
+  await field.click();
+  await page.keyboard.type("addfield sunset");
+  const offered = dialog(page).locator("[data-testid='swa-insert-add'] > [role='listbox'] [role='option']");
+  await expect(offered).toHaveCount(1);
+  await expect(offered.first()).toContainText("addfield-sunset.png");
+  // (Typed, as typed: the list drawn under it takes nothing of it)
+  await expect(field).toHaveValue("addfield sunset");
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(field).toHaveValue("");
+  await rows(page).first().getByTestId("swa-insert-choice").filter({ hasText: "Link" }).click();
+  await dialog(page).getByRole("button", { name: "Insert" }).click();
+  await expect.poll(() => space.saved("Page")).toContain(`Here\n[[${space.folder}/addfield-sunset.png]]`);
+});
+
 test("turned off in the settings: a paste is SilverBullet's own (its prompt), File: Upload its own", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nText\n" }, "Page");
   await runCommand(page, "Silverware Assets: Settings");
-  const settings = page.locator(".swa-dialog.swa-settings-window");
-  await settings.locator(".swa-settings-check", { hasText: "Use the insert dialog" }).locator("input").uncheck();
+  const settings = page.getByRole("dialog", { name: "Silverware Assets", exact: true });
+  await settings.getByTestId("swa-settings-check").filter({ hasText: "Use the insert dialog" }).locator("input").uncheck();
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
   await expect.poll(() => space.config()).toContain("enabled = false");
@@ -286,13 +314,13 @@ test("turned off in the settings: a paste is SilverBullet's own (its prompt), Fi
 test("a file pasted into a grid's cell's field: inserted into the cell", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\n<grid>\n<cell>\n\nLeft\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n\nAfter\n" }, "Page");
   await gridsDrawn(page);
-  await page.locator("#sb-main .swl-grid-cell").first().getByText("Left").click();
-  const field = page.locator("#sb-main .swl-grid-editor");
+  await page.locator("#sb-main [data-testid='swl-grid-cell']").first().getByText("Left").click();
+  const field = page.locator("#sb-main [data-testid='swl-grid-editor']");
   await expect(field).toBeVisible();
   await page.keyboard.press("End");
   await paste(field, [{ name: "image.png", type: "image/png" }]);
   await expect(dialog(page)).toBeVisible();
-  const path = await rows(page).first().locator(".swa-insert-path").inputValue();
+  const path = await rows(page).first().getByTestId("swa-insert-path").inputValue();
   await dialog(page).getByRole("button", { name: "Insert" }).click();
   // (Uploaded, then put into the field: its link there before the field is left, else it is left without it; the caret
   // after it, its markdown shown)

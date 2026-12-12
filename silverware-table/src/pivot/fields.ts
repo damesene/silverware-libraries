@@ -127,7 +127,7 @@ export function fieldsOf(definition: PivotDefinition): Fields {
     const read = parts.map(readCondition);
     if (read.every((c): c is Condition => c !== undefined)) {
       conditions = read;
-      any = both?.[1]!.toUpperCase() === "OR";
+      any = both?.[1]?.toUpperCase() === "OR";
     } else kept = where;
   }
   return {

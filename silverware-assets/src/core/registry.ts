@@ -2,7 +2,7 @@
 // name registered again replacing the one before; Silverware Assets' own registered only where their name is free
 // (Space Lua loaded again runs Layout's init again: a user's or another plugin's override survives). The core knows no
 // type or action by name.
-import { ASSETS_VERSION, type AssetAction, type Assets, type AssetType } from "../../../shared/assets.ts";
+import type { AssetAction, Assets, AssetType } from "../../../shared/assets.ts";
 
 /** Metadata keys Silverware Assets' own: a type declaring one in its validation is told so */
 export const RESERVED_KEYS: readonly string[] = ["view"];
@@ -89,10 +89,9 @@ export class AssetRegistry {
     return () => void this.listeners.delete(listener);
   }
 
-  /** The API a plugin registers with (`silverware.assets.api`) */
+  /** The API a plugin registers with (offered through Silverware Core's services by the binding) */
   api(): Assets {
     return {
-      version: ASSETS_VERSION,
       types: { register: (type) => this.types.register(type) },
       actions: { register: (action) => this.actions.register(action) },
     };

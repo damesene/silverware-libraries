@@ -12,13 +12,13 @@
 // keep their values.
 import type { Feature, ModelHost, PageCommand, TableBadge, TableInfo, ToolbarButton } from "../core/feature.ts";
 import { type Calculated, calculatedTable, readRenames, renamedColumns, renamedIn, renamedViewIds, sameCells, storedRenames, viewCalculated } from "../calculated/index.ts";
-import { type CalculatedBy, followFormula, FormulaError, type Grid, referredTableNames, tokenize, viewGrid, withEquals } from "../../../shared/formulas/index.ts";
+import { type CalculatedBy, followFormula, FormulaError, type Grid, tableReads, tokenize, viewGrid, withEquals } from "silverware-core/formulas";
 import { type CalculatedOffer, type FormulasOffer } from "../formulas/offers.ts";
 import { ICONS } from "../icons.ts";
 import { EMPTY_TABLE } from "../../../shared/table/ops.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import { freeTableName, sameTableName, validateTableName } from "../../../shared/table/namerules.ts";
-import { openViewDialog } from "./viewdialog.ts";
+import { openViewDialog } from "./viewdialog.tsx";
 
 // What the dialog says first while the formulas module, which calculates views, is off
 const FORMULAS_OFF = "A view is calculated by the formulas module, which is off: turn it on in Silverware Table's settings (the Silverware Table: Settings command), then reload.";
@@ -103,7 +103,7 @@ export class Views implements Feature {
       const cells = this.formulas()?.cells;
       if (!name || !cells) return;
       for (const other of this.host.shownTables()) {
-        if (other.key !== info.key && referredTableNames(cells, other.model).has(name)) this.check(other);
+        if (other.key !== info.key && tableReads(cells, other.model).tables.has(name)) this.check(other);
       }
     }
     this.host.toolbarChanged();
@@ -161,7 +161,7 @@ export class Views implements Feature {
 
   /** Insert view, the command (and /view): the dialog for a view of the page's first named table (none: an empty formula), inserted at the cursor */
   commands(): PageCommand[] {
-    return [{ name: "Silverware Table: Insert view", slash: "view", description: "A view at the cursor: a table made by a formula (FILTER, SORT, UNIQUE…)", run: () => this.insertAtCursor() }];
+    return [{ name: "Silverware Table: Insert view", slash: "view", description: "A view at the cursor: a table made by a formula (FILTER, SORT, UNIQUE…)", run: () => this.insertAtTheCursor() }];
   }
 
   /** The table to insert: its formula and its name, its body the result */
@@ -242,7 +242,7 @@ export class Views implements Feature {
   }
 
   /** Insert view at the cursor: the page's first named table's body to start from, else an empty formula */
-  private insertAtCursor(): void {
+  private insertAtTheCursor(): void {
     const first = this.host
       .documentTables()
       .map(({ model }) => this.host.tableName(model)?.trim())

@@ -5,7 +5,7 @@ test.describe("Slash commands", () => {
   test("run from the list of every action: / after the selection (a space before it after a word), the slash commands offered; Esc closes them", async ({ page }) => {
     await select(page, "some text");
     await barButton(page, "actions.more").click();
-    await popup(page).locator(".swb-search-field").fill("slash");
+    await popup(page).getByRole("combobox", { name: "Search actions" }).fill("slash");
     await page.keyboard.press("Enter");
     await expect.poll(() => text(page)).toContain("Select some text / in this page");
     const completion = page.locator(".cm-tooltip-autocomplete");

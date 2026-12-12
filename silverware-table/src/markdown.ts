@@ -28,7 +28,7 @@ export type Table = {
   readonly padded: boolean;
   readonly delimiterSource?: string;
   readonly alignSource?: readonly Align[];
-  // The table's own attributes, by owner and key (docs/silverware-table-store-plan.md, *The model*); none: it has none
+  // The table's own attributes, by owner and key (docs/archive/silverware-table-store-plan.md, *The model*); none: it has none
   readonly attributes?: Attributes;
   // Its columns' attributes as the metadata row names them (`core.-c-qty.sort`, meta.ts), until they move onto the
   // columns; undefined: the table has no metadata row
@@ -308,6 +308,7 @@ function metaRowAsRead(table: Table): boolean {
 
 const META_TAG_RE = new RegExp(String.raw`^<meta\b(${TAG_BODY}?)\/?>$`, "i");
 // An attribute's name may name a column: core.-c-qty.sort, filters.-c-qty:2.condition (meta.ts)
+// old-form: table-meta-double-quotes (docs/silverware-migrations.md)
 const META_ATTRIBUTE_RE = /([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 // The mark, an attribute without a value
 const MARKER_RE = new RegExp(String.raw`(?:^|\s)${escapedForRegExp(TABLE_MARKER)}(?=\s|\/|$)`, "i");
@@ -471,19 +472,6 @@ function tableLines(table: Table, maxWidth: number): string[] {
 
   const [header, ...body] = table.rows;
   return [header ? rowText(header) : "", delimiterText, ...body.map(rowText)];
-}
-
-/** Whether a table is written as it was: the same object, or the same cells, alignment and metadata */
-export function sameTable(a: Table, b: Table): boolean {
-  if (a === b) return true;
-  return (
-    a.meta === b.meta &&
-    a.attributes === b.attributes &&
-    a.align.length === b.align.length &&
-    a.align.every((align, i) => align === b.align[i]) &&
-    a.rows.length === b.rows.length &&
-    a.rows.every((row, r) => row.cells.length === b.rows[r]!.cells.length && row.cells.every((cell, c) => cell === b.rows[r]!.cells[c]))
-  );
 }
 
 /** Text typed into a cell editor, as markdown cell content */

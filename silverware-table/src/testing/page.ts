@@ -1,11 +1,13 @@
 // A page for testing Silverware Table in jsdom: tables rendered the way SilverBullet
-// renders them, a bridge over the page's text, and helpers to click and type.
+// renders them, the core's test host over the page's text, and helpers to click and type.
 // Test files call useTablePage() inside their describe; the page's state is
 // exported as live bindings, so `text` is always the page's current text.
 import type { SourceProvider } from "../sources.ts";
 import { afterEach, beforeEach, vi } from "vitest";
-import type { Bridge } from "../bridge.ts";
-import { tablePlatform } from "../host/silverbullet/platform.ts";
+import { type SilverBulletApi, testHost } from "silverware-core/testing";
+import type { Layout } from "../../../shared/layout.ts";
+import type { TablePlatform } from "../core/platform.ts";
+import { tablePageWriter } from "../host/silverbullet/platform.ts";
 import { silverBulletBinding } from "../host/silverbullet/binding.ts";
 import { Controller } from "../controller.ts";
 import type { InsertControls, InsertTarget } from "../core/insert.ts";
@@ -20,8 +22,38 @@ export let flashes: string[];
 // The edits written (each one replaceRange, one undo step)
 export let edits: number;
 export let controller: Controller;
-/** The bridge the page's platform is made of: a test replaces a member to watch an edit or answer a question */
-export let bridge: { -readonly [K in keyof Bridge]: Bridge[K] };
+/** A function of SilverBullet's API as a test replaces it: answering at once or later */
+type Answering<F> = F extends (...args: infer A) => unknown ? (...args: A) => unknown : F;
+/**
+ * The core's test host's API in memory, which the page's platform calls as SilverBullet's (each call the member it has
+ * then): a test replaces a member to watch an edit or answer a question
+ */
+export let api: { [K in keyof SilverBulletApi]: Answering<SilverBulletApi[K]> };
+
+/**
+ * What a test gives beside the page, as SilverBullet would hand it over: each of the editor's and the space's members
+ * given makes the platform's member (one not given is not the platform's: the core's test host's memory has them all),
+ * the settings saved by the test's own store, the table's own (`markdownToHtml`, `evalExpression`) and Silverware
+ * Layout's API
+ */
+export type PageExtras = {
+  readonly getCurrentPage?: () => string | Promise<string>;
+  readonly writePage?: (name: string, text: string) => unknown;
+  readonly replaceRange?: (from: number, to: number, text: string) => unknown;
+  readonly getCursor?: () => number | Promise<number>;
+  readonly setSelection?: (from: number, to: number) => unknown;
+  readonly undo?: () => unknown;
+  readonly redo?: () => unknown;
+  readonly navigate?: (ref: string) => unknown;
+  readonly readPage?: (name: string) => string | Promise<string>;
+  readonly listPages?: () => unknown;
+  readonly confirm?: (message: string, options?: { readonly destructive?: boolean }) => boolean | Promise<boolean>;
+  readonly saveSettings?: (values: Readonly<Record<string, unknown>>) => unknown;
+  readonly reloadUI?: () => unknown;
+  readonly markdownToHtml?: (markdown: string) => string | Promise<string>;
+  readonly evalExpression?: (expression: string) => unknown;
+  readonly layout?: Layout;
+};
 
 export const PAGE = "Intro\n\n| Name | Qty |\n|---|---|\n| Pear | 3 |\n| apple | 10 |\n| Fig | 2 |\n";
 
@@ -96,7 +128,7 @@ export function renderPage(page: string, into: HTMLElement, moves: number[]): vo
 // Most tests check the markdown byte for byte as written, so formatting is off
 // unless a test turns it on; so is storing metadata (on by default): what a
 // test stores it says so, and a view (a sort, a width) writes nothing
-export async function setup(page: string, settings: Record<string, unknown> = {}, bridgeExtras: Partial<Bridge> = {}, sources?: SourceProvider): Promise<void> {
+export async function setup(page: string, settings: Record<string, unknown> = {}, extras: PageExtras = {}, sources?: SourceProvider): Promise<void> {
   const config: Record<string, unknown> = { "silverware.table.autoFormat": false, "silverware.table.metadata": false, ...settings };
   // A test setting up twice, or without useTablePage: the controller before goes (else it watched the next pages too)
   controller?.stop();
@@ -109,21 +141,64 @@ export async function setup(page: string, settings: Record<string, unknown> = {}
   flashes = [];
   edits = 0;
   renderPage(text, editor, cursorMoves);
-  bridge = {
-    getText: () => text,
-    replaceRange: (from, to, insert) => {
-      text = text.slice(0, from) + insert + text.slice(to);
-      edits++;
-      renderPage(text, editor, cursorMoves);
+  // (SilverBullet's API in memory over the page's text; a member a test gives in its place)
+  const given = <F extends (...args: never[]) => unknown>(f: F | undefined) => f && (async (...args: Parameters<F>) => await f(...args));
+  const made = testHost({
+    open: "Test",
+    overrides: {
+      getText: async () => text,
+      getCurrentPage: async () => (extras.getCurrentPage ? await extras.getCurrentPage() : "Test"),
+      // (No page but the open one is written where the test writes none)
+      writePage: async (name, content) => {
+        if (!extras.writePage) throw new Error("pages are not written here");
+        await extras.writePage(name, content);
+      },
+      replaceRange: async (from, to, insert) => {
+        if (extras.replaceRange) return void (await extras.replaceRange(from, to, insert));
+        text = text.slice(0, from) + insert + text.slice(to);
+        edits++;
+        renderPage(text, editor, cursorMoves);
+      },
+      moveCursor: async (pos) => void cursorMoves.push(pos),
+      flash: (message) => void flashes.push(message),
+      getConfig: async (path, defaultValue) => (path in config ? config[path] : defaultValue),
+      // (The browser's, as a page without SilverBullet's dialog asks)
+      confirm: async (message, options) => (extras.confirm ? Boolean(await extras.confirm(message, options)) : Boolean(window.confirm(message))),
+      ...(extras.getCursor ? { getCursor: given(extras.getCursor) as () => Promise<number> } : {}),
+      ...(extras.setSelection ? { setSelection: given(extras.setSelection) as (from: number, to: number) => Promise<void> } : {}),
+      ...(extras.undo ? { undo: given(extras.undo) as () => Promise<void> } : {}),
+      ...(extras.redo ? { redo: given(extras.redo) as () => Promise<void> } : {}),
+      ...(extras.navigate ? { navigate: given(extras.navigate) as (ref: string) => Promise<void> } : {}),
+      ...(extras.readPage ? { readPage: given(extras.readPage) as (name: string) => Promise<string> } : {}),
+      ...(extras.listPages ? { listPages: given(extras.listPages) } : {}),
+      ...(extras.reloadUI ? { reloadUI: given(extras.reloadUI) as () => Promise<void> } : {}),
     },
-    moveCursor: (pos) => cursorMoves.push(pos),
-    getCurrentPage: () => "Test",
-    flash: (message) => flashes.push(message),
-    getConfig: (path, defaultValue) => (path in config ? config[path] : defaultValue),
-    ...bridgeExtras,
+  });
+  api = made.api as typeof api;
+  // (Made of the core's test host as SilverBullet's platform is of its host: a test replaces a member of `api` to watch
+  // or answer it; a member SilverBullet would not hand over here is not the platform's)
+  const { editor: pageEditor, space, ui, settings: configured } = made.host.platform;
+  const platform: TablePlatform = {
+    editor: {
+      documentName: pageEditor.documentName,
+      text: pageEditor.text,
+      moveCursor: pageEditor.moveCursor,
+      ...(extras.getCursor ? { cursor: pageEditor.cursor } : {}),
+      ...(extras.setSelection ? { select: pageEditor.select } : {}),
+      ...(extras.undo ? { undo: pageEditor.undo } : {}),
+      ...(extras.redo ? { redo: pageEditor.redo } : {}),
+      ...(extras.navigate ? { open: pageEditor.open } : {}),
+    },
+    ...(extras.readPage ? { space: { read: space.read, list: extras.listPages ? space.list : () => [], folderSeparator: "/", noun: { one: "page", many: "pages" } } } : {}),
+    ui: { notify: ui.notify, ask: ui.ask, ...(extras.reloadUI ? { reload: ui.reload } : {}) },
+    settings: { get: configured.get, ...(extras.saveSettings ? { save: async (values: Readonly<Record<string, unknown>>) => void (await extras.saveSettings!(values)) } : {}) },
+    renderer: {
+      ...(extras.markdownToHtml ? { markdownToHtml: (markdown: string) => extras.markdownToHtml!(markdown) } : {}),
+      ...(extras.evalExpression ? { evaluate: (expression: string) => extras.evalExpression!(expression) } : {}),
+    },
+    ...(extras.layout === undefined ? {} : { layout: extras.layout }),
   };
-  // (Made of the bridge as SilverBullet's is: a test replaces a member of the bridge to watch or answer it)
-  controller = new Controller(document, tablePlatform(bridge, document), silverBulletBinding, sources);
+  controller = new Controller(document, platform, tablePageWriter(platform, made.host.writer), silverBulletBinding, sources);
   controller.start();
   await controller.scan();
   // The settings are read asynchronously: tests start once they are
@@ -158,6 +233,12 @@ export const clickOn = (target: Element) => {
   press(target, "click");
 };
 
+/** The open menu closed by Esc, as a user's Esc reaches it (the menu has the focus) */
+export function closeMenu(): void {
+  const open = document.querySelector(".swt-menu [role=menu]");
+  if (open) key(open, "Escape");
+}
+
 export const key = (target: Element, k: string, init: KeyboardEventInit = {}) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 
@@ -178,7 +259,7 @@ export function tableMenuItem(label: RegExp, table = 0): HTMLElement | undefined
  * its field open
  */
 export function toolbarName(slot: "table" | "container", table = 0): HTMLElement {
-  if (document.querySelector(".swt-menu")) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  closeMenu();
   editor.querySelectorAll("table")[table]!.rows[1]!.cells[0]!.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
   let name = document.querySelector<HTMLElement>(`.swt-bar .swt-bar-name-${slot} .swt-bar-name`);
   if (!name) {
@@ -191,7 +272,7 @@ export function toolbarName(slot: "table" | "container", table = 0): HTMLElement
 
 /** An item of the menu of a cell (or of the cells selected), by its label, the menu opened with a right click on it */
 export function cellMenuItem(target: Element, label: RegExp): HTMLElement | undefined {
-  if (document.querySelector(".swt-menu")) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  closeMenu();
   target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
   return Array.from(document.querySelectorAll<HTMLElement>(".swt-menu .swt-menu-item, .swt-menu .swt-action, .swt-menu .swt-segment")).find((b) =>
     label.test(b.getAttribute("aria-label") ?? b.textContent!),
@@ -204,18 +285,36 @@ export function cellMenuItem(target: Element, label: RegExp): HTMLElement | unde
  */
 export async function nameInMenu(name: string): Promise<string | undefined> {
   const menu = document.querySelector<HTMLElement>(".swt-menu")!;
-  // A name refused leaves the field open for another
+  // (What the menu shows drawn first, and its field once the pencil is pressed: Preact draws them in microtasks, waited
+  // for by microtasks alone, as the refusal below)
+  await microtasksUntil(() => !!menu.querySelector(".swt-menu-name, .swt-menu-rename"));
+  // A name refused leaves the field open for another; one shown with its field started (startNaming) has it a moment after
+  await microtasksUntil(() => !!menu.querySelector(".swt-menu-name"));
   if (!menu.querySelector(".swt-menu-name")) menu.querySelector<HTMLElement>(".swt-menu-rename")!.click();
+  await microtasksUntil(() => !!menu.querySelector(".swt-menu-name"));
   const field = menu.querySelector<HTMLInputElement>(".swt-menu-name")!;
   field.value = name;
   field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-  // A refusal comes back in microtasks, before jsdom's next frame (no layout: it would close the menu, seen out of view)
-  for (let i = 0; i < 10; i++) await Promise.resolve();
+  // (A refusal before taken off as the save starts: drawn in the first microtask, before any answer can come)
+  await Promise.resolve();
+  // A refusal comes back in microtasks, before jsdom's next frame (no layout: it would close the menu, seen out of view):
+  // waited for until it shows or the name is taken (the field gone), the page read through the core's host meanwhile.
+  // Microtasks alone, not `vi.waitFor`: a wait by timers lets that frame come first, and the menu closes under the test.
+  const shown = () => menu.querySelector<HTMLElement>(".swt-menu-name-problem:not([hidden])") ?? (menu.querySelector(".swt-menu-name") === field ? undefined : field);
+  await microtasksUntil(() => !!shown());
   const problem = menu.querySelector<HTMLElement>(".swt-menu-name-problem");
   if (problem && !problem.hidden) return problem.textContent!;
   await flush();
   await flush();
   return undefined;
+}
+
+/**
+ * Microtasks gone through until `ready` holds (at most 100: what Preact draws, and a refusal, come back in a few), never
+ * a timer: a wait by timers lets jsdom's next frame come first, which closes a menu seen out of view
+ */
+export async function microtasksUntil(ready: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !ready(); i++) await Promise.resolve();
 }
 
 /** A menu's buttons: its items, and the buttons of its rows and bars of icons (Move up, Copy 3 rows) */

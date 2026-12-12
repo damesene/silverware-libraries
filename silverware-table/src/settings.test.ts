@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { FEATURE_NAMES, SETTINGS } from "./bridge.ts";
-import { MANAGED_MARKER } from "../../shared/configpage.ts";
-import { dialogKeys, moduleTabs } from "./settings.ts";
+import { FEATURE_NAMES, SETTINGS } from "./config.ts";
+import { dialogKeys, moduleTabs } from "./settings.tsx";
 import { cell, controller, editor, flashes, flush, key, PAGE, setup, useTablePage } from "./testing/page.ts";
 
 describe("The settings dialog", () => {
@@ -13,9 +12,11 @@ describe("The settings dialog", () => {
   const box = (path: string) => setting(path).querySelector<HTMLInputElement>("input")!;
   const module = (name: string) => dialog()!.querySelector<HTMLInputElement>(`input[data-swt-module="${name}"]`)!;
   const button = (cls: string) => dialog()!.querySelector<HTMLButtonElement>(`.${cls}`)!;
-  const tick = (input: HTMLInputElement, checked: boolean) => {
+  // (What a change draws is drawn a moment later: waited for)
+  const tick = async (input: HTMLInputElement, checked: boolean) => {
     input.checked = checked;
     input.dispatchEvent(new Event("change"));
+    await flush();
   };
 
   it("says it sets every table, not the one it was opened from", async () => {
@@ -33,7 +34,7 @@ describe("The settings dialog", () => {
     expect(box("silverware.table.maxHeight").value).toBe("300");
     // Nothing changed: nothing to save
     expect(button("swt-settings-save").disabled).toBe(true);
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     expect(button("swt-settings-save").disabled).toBe(false);
     expect(button("swt-settings-save").textContent).toBe("Save");
     // Cancel: closed, nothing saved
@@ -42,16 +43,17 @@ describe("The settings dialog", () => {
     expect(saved).toEqual([]);
     // Esc too
     await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await flush();
     expect(dialog()).toBeNull();
     expect(saved).toEqual([]);
     // Saved: what changed
     await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     box("silverware.table.maxHeight").value = "0";
     box("silverware.table.maxHeight").dispatchEvent(new Event("input"));
+    await flush();
     button("swt-settings-save").click();
     await flush();
     // Written as it is, the default too: the value shown may come from elsewhere, which the managed block overrides
@@ -70,6 +72,7 @@ describe("The settings dialog", () => {
     expect(under("silverware.table.formatLineWidth").hidden).toBe(true);
     long.value = "compact";
     long.dispatchEvent(new Event("change"));
+    await flush();
     expect(under("silverware.table.formatCellWidth").hidden).toBe(true);
     expect(under("silverware.table.formatLineWidth").hidden).toBe(false);
   });
@@ -100,7 +103,7 @@ describe("The settings dialog", () => {
     const own = longText.querySelector<HTMLElement>(".swt-settings-module-settings")!;
     expect(own.hidden).toBe(false);
     expect(own.querySelector('[data-swt-setting="silverware.table.modules.longText.maxWidth"]')).not.toBeNull();
-    tick(module("longText"), false);
+    await tick(module("longText"), false);
     expect(own.hidden).toBe(true);
     expect(button("swt-settings-save").textContent).toBe("Save and reload");
     button("swt-settings-save").click();
@@ -109,50 +112,18 @@ describe("The settings dialog", () => {
     expect(reloaded).toBe(1);
   });
 
-  it("writes nothing where the configuration page cannot be read (it would replace it)", async () => {
-    const pages: string[] = [];
+  it("says why a save failed and keeps the dialog open (the configuration page's own checks: the core's host)", async () => {
     await setup(PAGE, {}, {
-      readPage: () => {
-        throw new Error("network error");
+      saveSettings: () => {
+        throw new Error("the configuration page has a sync conflict: resolve it there first");
       },
-      saveConfigPage: (text) => void pages.push(text),
     });
     await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     button("swt-settings-save").click();
     for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual([]);
-    expect(dialog()).not.toBeNull();
-  });
-
-  it("writes nothing over a sync conflict left in the configuration page", async () => {
-    const pages: string[] = [];
-    const conflicted = ["```space-lua", MANAGED_MARKER, "<<<<<<< SB sha256:1", 'config.set("silverware.table.metadata", true)', "=======", 'config.set("silverware.table.metadata", false)', ">>>>>>> SB sha256:2", "```", ""].join("\n");
-    await setup(PAGE, {}, { readPage: () => conflicted, saveConfigPage: (text) => void pages.push(text) });
-    await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
-    button("swt-settings-save").click();
-    for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual([]);
     expect(flashes.at(-1)).toContain("sync conflict");
     expect(dialog()).not.toBeNull();
-  });
-
-  it("saves in SilverBullet's configuration page, in the Configuration Manager's block, other lines kept", async () => {
-    let page = "# Configuration\n\n```space-lua\n" + MANAGED_MARKER + '\nconfig.set("theme", "dark")\n```\n';
-    const pages: string[] = [];
-    await setup(PAGE, {}, {
-      readPage: (name) => (name === "Library/Config" ? page : ""),
-      saveConfigPage: (text) => {
-        pages.push(text);
-        page = text;
-      },
-    });
-    await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
-    button("swt-settings-save").click();
-    for (let i = 0; i < 3; i++) await flush();
-    expect(pages).toEqual(["# Configuration\n\n```space-lua\n" + MANAGED_MARKER + '\nconfig.set("theme", "dark")\nconfig.set("silverware.table.metadata", true)\n```\n']);
   });
 
   it("shows every setting, each with what it does", async () => {
@@ -173,10 +144,12 @@ describe("The settings dialog", () => {
     const height = box("silverware.table.maxHeight");
     height.value = "-5";
     height.dispatchEvent(new Event("input"));
+    await flush();
     expect(button("swt-settings-save").disabled).toBe(true);
     expect(dialog()!.querySelector(".swt-settings-note")!.textContent).toContain("not valid");
     height.value = "120";
     height.dispatchEvent(new Event("input"));
+    await flush();
     expect(button("swt-settings-save").disabled).toBe(false);
     // Esc with a change: asked; no: it stays open
     dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -198,7 +171,7 @@ describe("The settings dialog", () => {
     cell(1, 0).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
     expect(cell(1, 0).classList.contains("swt-selected")).toBe(true);
     await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     key(button("swt-settings-save"), "Enter");
     key(button("swt-settings-save"), "x");
     expect(editor.querySelector(".swt-cell-editor")).toBeNull();
@@ -207,8 +180,14 @@ describe("The settings dialog", () => {
   it("only shows the settings where they cannot be saved", async () => {
     await setup(PAGE);
     await controller.openSettings();
-    tick(box("silverware.table.metadata"), true);
+    await tick(box("silverware.table.metadata"), true);
     expect(button("swt-settings-save").disabled).toBe(true);
     expect(dialog()!.querySelector(".swt-settings-note")!.textContent).toContain("cannot be saved");
+  });
+});
+
+describe("A length in the settings", () => {
+  it("is a number of px or text in px, as every plugin's lengths read (the table's greatest height)", () => {
+    expect([300, "300", "300px", " 300PX ", "tall", -1].map((value) => SETTINGS.maxHeight.parse(value))).toEqual([300, 300, 300, 300, undefined, undefined]);
   });
 });

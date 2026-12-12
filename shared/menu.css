@@ -1,9 +1,14 @@
-/* The look of shared/menu.ts's menus: one template for every plugin drawing them, its classes those renderMenu gives
+/* The look of the menus (shared/menu.tsx' entries): one template for every plugin drawing them, its classes those MenuView gives
    (`<base>-menu-item`…) with a placeholder for the base; scripts/sharedstyles.mjs writes it, the plugin's base (`swt`,
    `swc`, `swd`) in place, into each plugin's style page (between its marks; npm run build), and check-build fails where
    one differs.
    The menu's box (where it shows, its size, its font, its background) is the plugin's own, `.<base>-menu`. */
 
+/* No browser's tap highlight in a menu (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.__base__-menu {
+  -webkit-tap-highlight-color: transparent;
+}
 /* The menu's entries one under another */
 [role="menu"].__base__-menu,
 .__base__-menu > [role="menu"] {
@@ -251,6 +256,7 @@
   margin-bottom: 6px;
 }
 .__base__-menu-detail-code code {
+  font-family: var(--editor-monospace-font, monospace);
   padding: 1px 5px;
   font-size: 11px;
   background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);

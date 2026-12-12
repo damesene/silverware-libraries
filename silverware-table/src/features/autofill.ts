@@ -73,9 +73,9 @@ export class AutoFill implements Feature {
   private stopTap: (() => void) | undefined;
 
   constructor(private readonly host: ModelHost) {
-    this.edges = host.outlineLayer("fill", (sides) => [`swt-fill-edge ${sides.map((side) => `swt-fill-${side}`).join(" ")}`]);
+    this.edges = host.outlineLayer("fill", (sides) => [{ className: `swt-fill-edge ${sides.map((side) => `swt-fill-${side}`).join(" ")}`, testId: "swt-fill-edge", sides }]);
     this.handle = host.handleLayer(HANDLE_LAYER);
-    this.tip = host.panel("swt-fill-tip");
+    this.tip = host.panel("swt-fill-tip", "swt-fill-tip");
   }
 
   start(): void {
@@ -312,7 +312,7 @@ export class AutoFill implements Feature {
 
   /** The handle in a cell, on its corner (inside it on the table's last row or column: the core's) */
   private handleAt(selected: Selected, shown: number, column: number): void {
-    this.handle.place(selected.info.key, [{ className: HANDLE_CLASS, row: selected.rows[shown]!, column, title: HANDLE_TITLE }]);
+    this.handle.place(selected.info.key, [{ className: HANDLE_CLASS, testId: HANDLE_CLASS, row: selected.rows[shown]!, column, title: HANDLE_TITLE }]);
   }
 
   /** The selection with the cells a drag fills */

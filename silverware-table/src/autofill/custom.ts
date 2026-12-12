@@ -5,9 +5,12 @@
 // Definitions are checked here; what a series gives is checked as it is
 // called, and a series that throws or gives something else fills nothing of
 // its own, so a mistake never breaks a fill.
-import { formatDate, parseDate } from "../../../shared/formulas/dates.ts";
+import { definitionsOf } from "../../../shared/definitions.ts";
+import { formatDate, parseDate } from "silverware-core/formulas";
 import { key, listSeries } from "./builtin/lists.ts";
 import type { Generator, Series } from "./series.ts";
+import { isObject } from "../../../shared/objects.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** What custom series may use (a definitions function gets them) */
 export const HELPERS = {
@@ -23,24 +26,13 @@ export const HELPERS = {
 const NAME_RE = /^[a-z][a-z0-9_ ]*$/i;
 
 /**
- * The definitions given: a list of series and lists, or a function that gets
- * HELPERS and returns that list (a module whose default export is one of
- * them). The series, and what is wrong with the others.
+ * The definitions given (shared/definitions.ts: one, a list, a module, a function given HELPERS). The series, and what
+ * is wrong with the others.
  */
 export function customSeries(definitions: unknown): { series: Series[]; problems: string[] } {
-  let list = definitions;
-  if (isObject(list) && !Array.isArray(list) && "default" in list) list = list.default;
-  if (typeof list === "function") {
-    try {
-      list = (list as (helpers: typeof HELPERS) => unknown)(HELPERS);
-    } catch (e) {
-      return { series: [], problems: [`the definitions failed: ${message(e)}`] };
-    }
-  }
-  if (!Array.isArray(list)) return { series: [], problems: ["the definitions are not a list of series (or a function returning one)"] };
   const series: Series[] = [];
   const problems: string[] = [];
-  list.forEach((definition: unknown, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const one = customOne(definition);
     if (typeof one === "string") problems.push(`series ${i + 1}: ${one}`);
     else series.push(one);
@@ -80,7 +72,7 @@ function checkedGenerator(name: string, values: readonly string[], match: (value
   try {
     next = match(values);
   } catch (e) {
-    warn(`the series ${name} failed: ${message(e)}`);
+    warn(`the series ${name} failed: ${errorText(e)}`);
     return undefined;
   }
   if (next === undefined || next === null) return undefined;
@@ -97,7 +89,7 @@ function checkedGenerator(name: string, values: readonly string[], match: (value
       if (typeof text === "string") return text;
       throw new Error(`it gave ${kindOf(text)}: a text or a number`);
     } catch (e) {
-      warn(`the series ${name}: ${message(e)}`);
+      warn(`the series ${name}: ${errorText(e)}`);
       return values[((i % k) + k) % k] ?? "";
     }
   };
@@ -114,12 +106,4 @@ function warn(text: string): void {
 function kindOf(value: unknown): string {
   if (isObject(value) && typeof value.then === "function") return "a promise";
   return value === null ? "null" : Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : `a ${typeof value}`;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

@@ -1,4 +1,4 @@
-// The hashtags in a page's grids, where they are in the page (docs/silverware-layout-grid.md, *Indexing*): SilverBullet's
+// The hashtags in a page's grids, where they are in the page (docs/archive/silverware-layout-grid.md, *Indexing*): SilverBullet's
 // index does not see into a grid, so what it would find there is found here, for the host to index as it indexes a
 // hashtag (its tags known, completed, queried). Each cell's markdown read as SilverBullet reads a page's
 // (shared/pages/tags/scan.ts: a task's, an item's, a table's, a heading's, a paragraph's), and its paragraphs holding

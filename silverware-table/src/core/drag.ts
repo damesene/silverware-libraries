@@ -31,6 +31,10 @@ export function followDrag(context: DragContext, start: MouseEvent | PointerEven
   let over: EventTarget | null = byEvents ? start.target : null;
   let moved = false;
   let ended = false;
+  // A drag by pointer events follows the pointer that pressed: a second finger touching down meanwhile (a pinch, a
+  // palm) moves, lifts and is cancelled on its own, never taking the drag where it is (a width jumped to it)
+  const pointer = options.events !== "mouse" && "pointerId" in start ? start.pointerId : undefined;
+  const another = (e: Event) => pointer !== undefined && "pointerId" in e && (e as PointerEvent).pointerId !== pointer;
 
   const point = (): DragPoint => {
     const target = over ? context.targetOf(over) : context.targetAt(at.x, at.y);
@@ -53,6 +57,7 @@ export function followDrag(context: DragContext, start: MouseEvent | PointerEven
   };
 
   const onMove = (e: MouseEvent) => {
+    if (another(e)) return;
     // A mouse let go outside the window: no mouseup (pointerup) came
     if (e.buttons === 0 && (options.events === "mouse" || (e as PointerEvent).pointerType === "mouse")) {
       finish(false);
@@ -62,11 +67,14 @@ export function followDrag(context: DragContext, start: MouseEvent | PointerEven
     moveTo(e.clientX, e.clientY, e.ctrlKey || e.metaKey);
   };
   const onUp = (e: MouseEvent) => {
+    if (another(e)) return;
     at = { x: e.clientX, y: e.clientY, ctrl: e.ctrlKey || e.metaKey };
     if (byEvents) over = e.target;
     finish(false);
   };
-  const onCancel = () => finish(true);
+  const onCancel = (e: Event) => {
+    if (!another(e)) finish(true);
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && options.escape) {
       if (e.type !== "keydown") return;

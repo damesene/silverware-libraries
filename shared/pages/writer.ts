@@ -15,12 +15,13 @@
 // page removed made again only where its name is still free: its text kept
 // by the writer, so nothing removed is lost while its report is. The texts stay here, out of what the plugin is given
 // (`texts`): a plan's pages show themselves (`preview`) and nothing more.
-import type { Editor, Platform, Space } from "../platform.ts";
+import type { DocumentWriter, Editor, Platform, Space } from "../platform.ts";
 import { inBatches, type Progress } from "./batch.ts";
 import type { Changes, PageChange, PageEntry } from "./changes.ts";
 import { type DiffRun, diffLines, minimalEdit } from "./diff.ts";
 import { type WriterOptions, written } from "./parts.ts";
 import { type EditResult, type TagUse, tagUses } from "./tags/edit.ts";
+import { errorText } from "../errors.ts";
 
 export type { Progress } from "./batch.ts";
 import type { Skip } from "../store.ts";
@@ -115,8 +116,6 @@ function planned(texts: WeakMap<PlannedPage, Texts>, page: string, changes: numb
   return one;
 }
 
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 /** Why a page changed meanwhile is left: since it was read, or (an undo) since it was written */
 const changedReason = (plan: PagePlan) => (plan.undoes ? "changed since it was written: left as it is" : "changed since it was read: left alone");
 
@@ -132,8 +131,11 @@ async function changedPage(text: string, changes: readonly PageChange[], options
 }
 
 /** The writer over the platform's editor (the page open in it) and space (every other page) */
-export function pageWriter(platform: Pick<Platform, "editor" | "space">, options: WriterOptions = {}): PageWriter {
-  const { editor, space } = platform;
+/** What the page writer reads through (the platform's editor and space) and writes through (the binding's `DocumentWriter`, handed to it alone) */
+export type WritingPlatform = Pick<Platform, "editor" | "space"> & { readonly writer: DocumentWriter };
+
+export function pageWriter(platform: WritingPlatform, options: WriterOptions = {}): PageWriter {
+  const { editor, space, writer } = platform;
   const texts = new WeakMap<PlannedPage, Texts>();
   const isOpen = async (page: string) => {
     try {
@@ -149,7 +151,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
     let listed: Promise<ReadonlySet<string>> | undefined;
     return async (page: string) => (await (listed ??= Promise.resolve(space.list()).then((all) => new Set(all.map((one) => one.toLowerCase()))))).has(page.toLowerCase());
   };
-  const writeText = (page: string, before: string, after: string) => writeIfAsRead(editor, space, isOpen, page, before, after);
+  const writeText = (page: string, before: string, after: string) => writeIfAsRead(editor, space, writer, isOpen, page, before, after);
 
   const plan = async (changes: Changes, planOptions: PlanOptions = {}): Promise<PagePlan> => {
     const exists = names();
@@ -164,7 +166,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
           try {
             result = await changedPage("", entry.changes, options);
           } catch (e) {
-            return { page, cause: "refused", reason: `its edit failed (${reasonOf(e)})` };
+            return { page, cause: "refused", reason: `its edit failed (${errorText(e)})` };
           }
           if (result.problem) return { page, cause: "refused", reason: result.problem };
           return planned(texts, page, result.changes + 1, { before: undefined, after: result.text });
@@ -173,7 +175,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
         try {
           before = await read(page);
         } catch (e) {
-          return { page, cause: "missing", reason: `could not be read (${reasonOf(e)})` };
+          return { page, cause: "missing", reason: `could not be read (${errorText(e)})` };
         }
         if (entry.remove) {
           if (entry.changes.length || entry.renameTo !== undefined) return { page, cause: "refused", reason: "a page removed is changed no further in the same changes" };
@@ -189,7 +191,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
         try {
           result = await changedPage(before, entry.changes, options);
         } catch (e) {
-          return { page, cause: "refused", reason: `its edit failed (${reasonOf(e)}): left alone` };
+          return { page, cause: "refused", reason: `its edit failed (${errorText(e)}): left alone` };
         }
         if (result.problem) return { page, cause: "refused", reason: result.problem };
         const renamed = entry.renameTo !== undefined && entry.renameTo !== page;
@@ -214,7 +216,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
     try {
       result = await changedPage(now, own.changes, options);
     } catch (e) {
-      return { page, cause: "refused", reason: `its edit failed (${reasonOf(e)}): left alone` };
+      return { page, cause: "refused", reason: `its edit failed (${errorText(e)}): left alone` };
     }
     // (Its changes not made on the page as it changed since: changed, as a page that was not planned anew)
     if (result.problem) return { page, cause: "changed", reason: result.problem };
@@ -241,7 +243,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
             const name = one.page.toLowerCase();
             if (made.has(name) || (await exists(one.page))) return { page: one.page, cause: "refused", reason: toApply.undoes ? "its name was taken since it was removed: left as it is" : "exists already: left alone" };
             made.add(name);
-            await space.write(one.page, own.after!);
+            await writer.write(one.page, own.after!);
             return one;
           }
           if (own.after === undefined) {
@@ -270,7 +272,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
           const now = await read(page);
           return planned(texts, one.page, 1, { before: now, after: now }, one.renamedTo);
         } catch (e) {
-          return { page: one.page, cause: "refused", reason: `could not be written (${reasonOf(e)})` };
+          return { page: one.page, cause: "refused", reason: `could not be written (${errorText(e)})` };
         }
       },
       applyOptions.progress,
@@ -296,7 +298,7 @@ export function pageWriter(platform: Pick<Platform, "editor" | "space">, options
         try {
           now = await read(page);
         } catch (e) {
-          return { page, cause: "missing", reason: `could not be read (${reasonOf(e)})` };
+          return { page, cause: "missing", reason: `could not be read (${errorText(e)})` };
         }
         if (now !== own.after) return { page, cause: "changed", reason: "changed since it was written: left as it is" };
         return planned(texts, page, one.changes, { before: own.after, after: own.before }, one.renamedTo === undefined ? undefined : one.page);
@@ -328,12 +330,12 @@ const isSkipped = (outcome: PlannedPage | Skipped | undefined): outcome is Skipp
  * file, which the platform would take for a change made elsewhere: in
  * SilverBullet a sync conflict), another through the space
  */
-async function writeIfAsRead(editor: Editor, space: Space, isOpen: (page: string) => Promise<boolean>, page: string, before: string, after: string): Promise<"written" | "changed"> {
+async function writeIfAsRead(editor: Editor, space: Space, writer: DocumentWriter, isOpen: (page: string) => Promise<boolean>, page: string, before: string, after: string): Promise<"written" | "changed"> {
   if (await isOpen(page)) {
     const now = String(await editor.text());
     if (now !== before) return "changed";
     const edit = minimalEdit(now, after);
-    if (edit) await editor.replace(edit.from, edit.to, edit.insert);
+    if (edit) await writer.replace(edit.from, edit.to, edit.insert);
     return "written";
   }
   let now: string;
@@ -343,6 +345,6 @@ async function writeIfAsRead(editor: Editor, space: Space, isOpen: (page: string
     return "changed";
   }
   if (now !== before) return "changed";
-  await space.write(page, after);
+  await writer.write(page, after);
   return "written";
 }

@@ -8,6 +8,7 @@
 import { isEmpty, isValue, type Params, type Value } from "../../model/database.ts";
 import { BUILT_IN_TYPES } from "./builtin/index.ts";
 import { keptText, type Parsed, type PropertyType } from "./type.ts";
+import { errorText } from "../../../../shared/errors.ts";
 
 // The built-in types' names: a property names its type by it, so a type of one's name would stand for two: refused, its own
 // name asked for. How a type is edited and shown it says itself (`editor`, `look`), a type of the user's as a built-in one
@@ -76,7 +77,7 @@ export function guardedType(type: PropertyType, told: (problem: string) => void)
       const answer = run();
       return valid(answer) ? answer : fallback(failed(method, `it gave ${describe(answer)}`));
     } catch (error) {
-      return fallback(failed(method, error instanceof Error ? error.message : String(error)));
+      return fallback(failed(method, errorText(error)));
     }
   };
   // (A problem says why: an empty one is no answer, read one way only)

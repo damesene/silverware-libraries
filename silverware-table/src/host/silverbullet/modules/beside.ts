@@ -6,7 +6,8 @@
 // Presses on the widget are the controller's, left of it the +'s band; with a
 // modifier (Shift extending the selection, Alt showing the markdown) SilverBullet's.
 import type { AdapterFeature, TableHost } from "../../../core/feature.ts";
-import { EDITOR_SELECTOR, SCROLLER_SELECTOR, WIDGET_SELECTOR, widgetOfLineBelow } from "../../../dom.ts";
+import { EDITOR_SELECTOR, SCROLLER_SELECTOR, widgetOfLineBelow } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
 import type { TableKey } from "../../../core/tables.ts";
 import type { MarkdownStore } from "../../../store/markdown/store.ts";
 

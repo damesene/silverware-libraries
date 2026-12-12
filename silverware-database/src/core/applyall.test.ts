@@ -3,7 +3,7 @@ import type { Property } from "../model/database.ts";
 import { appliedToViews, type LookOf } from "./applyall.ts";
 import type { ViewDefinition } from "./view.ts";
 
-const view = (name: string, more: Partial<ViewDefinition> = {}): ViewDefinition => ({ name, label: name[0]!.toUpperCase() + name.slice(1), icon: "x", render: () => {}, ...more });
+const view = (name: string, more: Partial<ViewDefinition> = {}): ViewDefinition => ({ name, label: name[0]!.toUpperCase() + name.slice(1), icon: "x", component: () => null, ...more });
 const TABLE = view("table");
 const LIST = view("list");
 const CALENDAR = view("calendar", { properties: { hiddenByDefault: true }, groupBy: { types: ["select"] } });

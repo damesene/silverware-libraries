@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { editorsOf } from "../../../../shared/editor.ts";
-import { iconsOf } from "../../../../shared/icons.ts";
+import { iconsOf } from "../../../../shared/icons.tsx";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCore } from "../../core/core.ts";
 import { Modules } from "../../core/module.ts";
@@ -13,7 +13,11 @@ import { MemoryViewState } from "../../store/viewstate.ts";
 import { BUILT_IN_VIEWS } from "../../views/builtin/index.ts";
 import { PROPERTIES_MODULE } from "../properties/index.ts";
 import { PEEK_MODULE } from "./index.ts";
-import { CLICK_WAIT_MS } from "./panel.ts";
+import { CLICK_WAIT_MS } from "./panel.tsx";
+import { drawnUntil } from "../../../../shared/testing/drawn.ts";
+import { providePage } from "../../../../silverware-core/src/page.ts";
+import { editorAreaOf } from "../../../../silverware-core/src/host/silverbullet/editorarea.ts";
+import { stack } from "../../../../silverware-core/src/ui/stack.ts";
 
 const TASKS: Database = {
   id: "tasks",
@@ -66,7 +70,6 @@ async function setup(answer = true, withProperties = false, configured: Record<s
       openByName: async (name) => void opened.push(name),
       validateDocumentName: () => undefined,
       noun: { one: "page", many: "pages" },
-      editorArea: () => undefined,
       onChanged: (listener) => store.onChanged((one) => listener(one.database)),
       onDocumentOpened: (listener) => {
         openedListeners.add(listener);
@@ -126,8 +129,10 @@ describe("the peek's width", () => {
     expect(saved.at(-1)).toEqual({ "silverware.database.modules.peek.width": 700 });
     handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(saved.at(-1)).toEqual({ "silverware.database.modules.peek.width": undefined });
-    expect(q(".swd-peek").style.width).toBe("600px");
+    // (Its style page's width, 600px: Silverware Core's side panel sets none)
+    expect(q(".swd-peek").style.width).toBe("");
     // Its keys: ← wider
+    width(600);
     key(handle, "ArrowLeft");
     expect(q(".swd-peek").style.width).toBe("640px");
     // Drawn anew (the item changed), the edge stays
@@ -144,6 +149,8 @@ describe("the peek's width", () => {
 const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 afterEach(() => {
   vi.useRealTimers();
+  // (A peek left open closed: Silverware Core's side panel, in its stack, follows the editor's area while it is)
+  while (stack.top.peek()) stack.top.peek()!.close();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   Object.defineProperty(window, "innerWidth", { value: 1024, configurable: true });
@@ -161,7 +168,8 @@ describe("the peek", () => {
       ["done", false],
     ]);
     expect(q('.swd-peek-row[data-property="estimate"] .swd-peek-hidden-mark').getAttribute("title")).toBe("Hidden in List");
-    expect(q('.swd-peek-row[data-property="estimate"] .swd-peek-label').getAttribute("aria-label")).toBe("Estimate, hidden in List");
+    // (Its name read as its label's text and the mark's: "Estimate", "hidden in List")
+    expect(q('.swd-peek-row[data-property="estimate"] .swd-peek-hidden-mark').getAttribute("aria-label")).toBe("hidden in List");
     expect(document.querySelector('.swd-peek-row[data-property="status"] .swd-peek-hidden-mark')).toBeNull();
     // Visible properties changed in the view: marked anew, the panel open
     await state.set({ "list.hiddenProperties": ["status", "done"] });
@@ -237,7 +245,7 @@ describe("the peek", () => {
     // (Not a control of its own: the value is the button the keys edit)
     expect(value.querySelector(".swd-peek-edit")?.getAttribute("aria-hidden")).toBe("true");
     q(`.swd-peek-value[data-key="${key}"] .swd-peek-edit`).click();
-    expect(value.querySelector(".swd-editor-link")).not.toBeNull();
+    await drawnUntil(() => value.querySelector(".swd-editor-link"));
     // (No link, no pencil: an empty value, a value of another type)
     await peek("Write docs");
     expect(q(`.swd-peek-value[data-key="${key}"]`).querySelector(".swd-peek-edit")).toBeNull();
@@ -249,7 +257,7 @@ describe("the peek", () => {
     await peek("Fix login");
     const body = q<HTMLTextAreaElement>(".swd-peek-body");
     q('.swd-peek-value[data-key="estimate"]').click();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     input.value = "8";
     // (Left for the content: the press in it blurs the editor, which saves)
     body.focus();
@@ -306,7 +314,7 @@ describe("the peek", () => {
     const { q, peek, named, store } = await setup();
     await peek("Fix login");
     q('.swd-peek-value[data-key="estimate"]').click();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     input.value = "8";
     key(input, "Enter");
     await settle();
@@ -329,6 +337,42 @@ describe("the peek", () => {
     expect((await named("Fix the login")).values.estimate).toBe(8);
   });
 
+  it("sets a name typed and not written back on Esc, the panel kept open, nothing renamed; the next Esc closes it", async () => {
+    const { q, peek, named } = await setup();
+    await peek("Fix login");
+    const name = q<HTMLInputElement>(".swd-peek-name");
+    name.focus();
+    name.value = "Fix the login";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(key(name, "Escape")).toBe(false);
+    await settle();
+    expect(document.querySelector(".swd-peek")).not.toBeNull();
+    expect(name.value).toBe("Fix login");
+    // (Left: nothing to write, the name as it was)
+    name.blur();
+    await settle();
+    expect(await named("Fix login")).toBeDefined();
+    expect(await named("Fix the login")).toBeUndefined();
+    key(q(".swd-peek-name"), "Escape");
+    await vi.waitFor(() => expect(document.querySelector(".swd-peek")).toBeNull(), { timeout: 5_000 });
+  });
+
+  it("sets a name back on Esc to the one last written, not the one it was drawn with", async () => {
+    const { q, peek, named } = await setup();
+    await peek("Fix login");
+    const name = q<HTMLInputElement>(".swd-peek-name");
+    name.focus();
+    name.value = "Fix the login";
+    name.dispatchEvent(new Event("change"));
+    await vi.waitFor(async () => expect(await named("Fix the login")).toBeDefined(), { timeout: 5_000 });
+    const field = q<HTMLInputElement>(".swd-peek-name");
+    field.value = "Fix it";
+    field.dispatchEvent(new Event("input"));
+    key(field, "Escape");
+    await drawnUntil(() => expect(field.value).toBe("Fix the login"));
+    expect(document.querySelector(".swd-peek")).not.toBeNull();
+  });
+
   it("writes a value picked as the name is still written, the panel not drawn anew meanwhile (its editor open)", async () => {
     const { q, peek, named, told } = await setup();
     await peek("Fix login");
@@ -339,7 +383,7 @@ describe("the peek", () => {
     // A value's editor opened at once and its value given before the rename is written: the panel's drawing put off while
     // the editor is open, the value's write waiting for the rename's
     q('.swd-peek-value[data-key="estimate"]').click();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     input.value = "8";
     key(input, "Enter");
     await settle();
@@ -364,7 +408,7 @@ describe("the peek", () => {
     // The same value twice, its editor opened again each time from the panel as it shows it
     for (const estimate of ["8", "9"]) {
       if (!document.querySelector('.swd-peek-value[data-key="estimate"] input')) q('.swd-peek-value[data-key="estimate"]').click();
-      const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+      const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
       input.value = estimate;
       key(input, "Enter");
       await settle();
@@ -383,7 +427,7 @@ describe("the peek", () => {
     await settle();
     store.changeOutside("tasks", (await named("Fix the login")).key, { values: { estimate: 5 } });
     await settle();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     input.value = "8";
     key(input, "Enter");
     await settle();
@@ -425,7 +469,7 @@ describe("the peek", () => {
     const { q, peek, store, core, named } = await setup();
     await peek("Fix login");
     q('.swd-peek-value[data-key="estimate"]').click();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     input.value = "8";
     q<HTMLButtonElement>(".swd-peek-remove").click();
     await settle();
@@ -525,6 +569,7 @@ describe("the peek", () => {
     // (Not under a name being typed: once it is left, written)
     q<HTMLInputElement>(".swd-peek-name").focus();
     q<HTMLInputElement>(".swd-peek-name").value = "Fix login now";
+    q<HTMLInputElement>(".swd-peek-name").dispatchEvent(new Event("input"));
     await core.addProperty("tasks", { label: "Owner", type: "text" });
     modules.placeDrawn({ document, database: TASKS, overWindow: false, setOverWindow: () => {} });
     await settle();
@@ -576,7 +621,7 @@ describe("the peek", () => {
     expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("5");
     expect(q('.swd-peek-value[data-key="done"] .swd-peek-check').getAttribute("aria-label")).toBe("Yes");
     // (The panel has the focus as it opens, not its name: a phone's keyboard stays down)
-    expect(document.activeElement).toBe(q(".swd-peek"));
+    expect(document.activeElement).toBe(q(".swd-peek-scroll"));
     q('.swd-peek-value[data-key="done"]').click();
     await settle();
     expect((await named("Fix login")).values.done).toBe(false);
@@ -586,7 +631,7 @@ describe("the peek", () => {
     const { q, peek, named, store } = await setup();
     await peek("Fix login");
     q('.swd-peek-value[data-key="estimate"]').click();
-    const input = q<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input');
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
     store.changeOutside("tasks", (await named("Fix login")).key, { values: { estimate: 5 } });
     await settle();
     input.value = "8";
@@ -737,6 +782,28 @@ describe("the peek", () => {
     expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("9");
   });
 
+  // (A value's edit ended as the drag began, its write finishing during the drag, drew the rows anew: the row moved by hand
+  // put back under the pointer)
+  it("holds the rows as the drag leaves them while it is dragged, a value's edit ended meanwhile drawn once it is let go", async () => {
+    const { q, peek, named } = await setup();
+    await peek("Fix login");
+    const list = q(".swd-peek-properties");
+    q('.swd-peek-value[data-key="estimate"]').click();
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
+    input.value = "8";
+    const row = q('.swd-peek-row[data-property="status"]');
+    q('.swd-peek-row[data-property="status"] .swd-peek-grip').dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 10, clientY: 10, bubbles: true, cancelable: true }));
+    // (The press on the grip leaves the editor, which saves; the drag's own move of the row: to the list's end, as the shared
+    // reorder moves it under the pointer)
+    input.dispatchEvent(new FocusEvent("blur"));
+    list.append(row);
+    await settle();
+    expect([(await named("Fix login")).values.estimate, list.lastElementChild === row]).toEqual([8, true]);
+    window.dispatchEvent(new MouseEvent("pointerup", { button: 0, clientX: 10, clientY: 10, bubbles: true }));
+    await settle();
+    expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("8");
+  });
+
   it("offers no editing of properties where the properties module is off: names are no buttons, no + Add a property", async () => {
     const { q, peek } = await setup();
     await peek("Fix login");
@@ -829,25 +896,88 @@ describe("the peek", () => {
   });
 });
 
+describe("the peek's place", () => {
+  /** SilverBullet's editor, its box on screen (jsdom measures nothing), padded at its bottom as a toolbar docked there pads it */
+  function editor(box: DOMRect): { moved(to: DOMRect): void } {
+    const element = Object.assign(document.createElement("div"), { id: "sb-editor" });
+    element.style.paddingBottom = "40px";
+    element.getBoundingClientRect = () => box;
+    document.body.append(element);
+    return { moved: (to) => void (box = to) };
+  }
+  const placed = () => {
+    const panel = document.querySelector<HTMLElement>(".swd-peek")!;
+    return [panel.style.top, panel.style.right, panel.style.height, panel.style.width, panel.style.maxWidth];
+  };
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  afterEach(() => {
+    providePage({});
+    document.documentElement.style.removeProperty("--swd-test");
+  });
+
+  it("is over the right of the editor's area as SilverBullet's binding gives it (Silverware Core's page geometry), placed again as it changes, watched no more once closed", async () => {
+    Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true });
+    // (SilverBullet's side as the core's binding hands it, its watch's end seen)
+    const side = editorAreaOf(document);
+    const ended = vi.fn();
+    const watch = (listener: () => void) => {
+      const stop = side.watch(listener);
+      return () => {
+        ended();
+        stop();
+      };
+    };
+    providePage({ editorArea: { rect: side.rect, watch } });
+    const box = editor(new DOMRect(200, 50, 1000, 700));
+    const { q, peek } = await setup();
+    await peek("Fix login");
+    // (Inside the editor's padding: its bottom 40px left out)
+    expect(placed()).toEqual(["50px", "400px", "660px", "600px", "1000px"]);
+    // Narrowed and moved down (a sidebar opened, a toolbar docked at its top): told as the root's style changes; no wider
+    // than the area
+    box.moved(new DOMRect(400, 90, 500, 660));
+    document.documentElement.style.setProperty("--swd-test", "1");
+    await vi.waitFor(() => expect(placed()).toEqual(["90px", "700px", "620px", "600px", "500px"]), { timeout: 5_000 });
+    expect(ended).not.toHaveBeenCalled();
+    key(q(".swd-peek-name"), "Escape");
+    await settle();
+    expect(document.querySelector(".swd-peek")).toBeNull();
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("is over the window's right without the core's binding (a test, the playground), the editor there or not", async () => {
+    Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true });
+    editor(new DOMRect(200, 50, 1000, 700));
+    const { peek } = await setup();
+    await peek("Fix login");
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", "1600px"]);
+    document.documentElement.style.setProperty("--swd-test", "1");
+    await frame();
+    await frame();
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, "600px", "1600px"]);
+  });
+});
+
 describe("the peek's look of an item", () => {
   it("sets its color from the palette, its swatch and the list's line showing it; Esc closes the picker alone", async () => {
     const { q, peek, named, place } = await setup();
     await peek("Fix login");
     q<HTMLButtonElement>(".swd-peek-color").click();
-    expect(q(".swd-pop")).not.toBeNull();
+    await drawnUntil(() => document.querySelector(".swd-pop"));
     // Esc: the picker closed, the panel kept, the button focused again
     q(".swd-pop").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    expect([document.querySelector(".swd-pop"), document.querySelector(".swd-peek") !== null, document.activeElement?.className]).toEqual([null, true, "swd-peek-color swd-peek-color-none"]);
+    await drawnUntil(() => expect([document.querySelector(".swd-pop"), document.querySelector(".swd-peek") !== null, document.activeElement?.className]).toEqual([null, true, "swd-peek-color swd-peek-color-none"]));
     q<HTMLButtonElement>(".swd-peek-color").click();
-    q<HTMLButtonElement>('.swd-peek-pop-color[aria-label="Green"]').click();
+    (await drawnUntil(() => document.querySelector<HTMLButtonElement>('.swd-peek-pop-color[aria-label="Green"]'))).click();
     await settle();
     expect((await named("Fix login")).look).toEqual({ color: "green" });
-    expect([q(".swd-peek-color-name").textContent, q(".swd-peek-color .swd-peek-swatch").dataset.swdItemColor, document.activeElement?.classList.contains("swd-peek-color")]).toEqual(["Green", "2", true]);
+    expect([q(".swd-peek-color-name").textContent, q(".swd-peek-color .swd-peek-swatch").dataset.swdItemColor, document.activeElement?.classList.contains("swd-peek-color")]).toEqual(["Green", "green", true]);
     await place.refresh();
-    expect(document.querySelector<HTMLElement>('.swd-list-item[data-item] .swd-list-name')!.closest("li")!.dataset.swdItemColor).toBe("2");
+    expect(document.querySelector<HTMLElement>('.swd-list-item[data-item] .swd-list-name')!.closest("li")!.dataset.swdItemColor).toBe("green");
     // None: taken off
     q<HTMLButtonElement>(".swd-peek-color").click();
-    q<HTMLButtonElement>('.swd-peek-pop-color[aria-label="None"]').click();
+    (await drawnUntil(() => document.querySelector<HTMLButtonElement>('.swd-peek-pop-color[aria-label="None"]'))).click();
     await settle();
     expect((await named("Fix login")).look).toBeUndefined();
   });
@@ -860,10 +990,78 @@ describe("the peek's look of an item", () => {
     await peek("Fix login");
     expect(q(".swd-peek-icon .swd-item-icon").textContent).toBe("🚀");
     q<HTMLButtonElement>(".swd-peek-icon").click();
-    q<HTMLButtonElement>(".swd-pop-remove").click();
+    (await drawnUntil(() => document.querySelector<HTMLButtonElement>(".swd-pop-remove"))).click();
     await settle();
     // (The color kept)
     expect((await named("Fix login")).look).toEqual({ color: "blue" });
     expect([document.querySelector(".swd-peek-icon .swd-item-icon"), q(".swd-peek-icon").classList.contains("swd-peek-icon-none")]).toEqual([null, true]);
+  });
+});
+
+describe("the peek's state", () => {
+  it("keeps the focus on a property's grip as Alt+↑ moves its row, the list in the schema's new order", async () => {
+    const { q, peek, store } = await setup(true, true);
+    await peek("Fix login");
+    const grip = q<HTMLButtonElement>('.swd-peek-row[data-property="estimate"] .swd-peek-grip');
+    grip.focus();
+    key(grip, "ArrowUp");
+    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true }));
+    await vi.waitFor(async () => expect((await store.database("tasks"))!.value.properties.map((one) => one.key)).toEqual(["estimate", "status", "done"]), { timeout: 5_000 });
+    await settle();
+    expect([...document.querySelectorAll<HTMLElement>(".swd-peek-row")].map((one) => one.dataset.property)).toEqual(["estimate", "status", "done"]);
+    expect(document.activeElement).toBe(q('.swd-peek-row[data-property="estimate"] .swd-peek-grip'));
+  });
+
+  it("keeps what the keys scroll into view clear of its top from the first item shown", async () => {
+    const { q, peek } = await setup();
+    await peek("Fix login");
+    expect(q<HTMLElement>(".swd-peek-scroll").style.scrollPaddingTop).toMatch(/px$/);
+  });
+
+  it("writes a value edited by the keys once, its editor gone and the focus back on the value", async () => {
+    const { q, peek, named, core } = await setup();
+    await peek("Fix login");
+    const written = vi.spyOn(core, "update");
+    const value = q<HTMLElement>('.swd-peek-value[data-key="estimate"]');
+    value.focus();
+    key(value, "Enter");
+    await settle();
+    const input = await drawnUntil(() => document.querySelector<HTMLInputElement>('.swd-peek-value[data-key="estimate"] input'));
+    expect(document.activeElement).toBe(input);
+    input.value = "13";
+    key(input, "Enter");
+    await settle();
+    expect((await named("Fix login")).values.estimate).toBe(13);
+    expect(written).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.swd-peek-value[data-key="estimate"] input')).toBeNull();
+    expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("13");
+    expect(document.activeElement).toBe(q('.swd-peek-value[data-key="estimate"]'));
+  });
+
+  it("closes the look's picker open as a change made elsewhere is drawn, the value shown as changed", async () => {
+    const { q, peek, named, store } = await setup();
+    await peek("Fix login");
+    q<HTMLButtonElement>(".swd-peek-color").click();
+    await settle();
+    expect(document.querySelector(".swd-pop")).not.toBeNull();
+    store.changeOutside("tasks", (await named("Fix login")).key, { values: { estimate: 21 } });
+    await settle();
+    expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("21");
+    expect(document.querySelector(".swd-pop")).toBeNull();
+    expect(q(".swd-peek-color").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows the next item pressed in the view in the same panel, its name, values and body, the item before's body written first", async () => {
+    const { q, peek, named, store } = await setup();
+    await peek("Fix login");
+    const body = q<HTMLTextAreaElement>(".swd-peek-body");
+    body.focus();
+    body.value = "Steps, then tests";
+    await peek("Write docs");
+    expect(await store.body("tasks", (await named("Fix login")).key)).toBe("Steps, then tests");
+    expect(q<HTMLInputElement>(".swd-peek-name").value).toBe("Write docs");
+    expect(q<HTMLTextAreaElement>(".swd-peek-body").value).toBe("");
+    expect(q('.swd-peek-value[data-key="estimate"]').textContent).toBe("Empty");
+    expect(document.querySelectorAll(".swd-peek-body")).toHaveLength(1);
   });
 });

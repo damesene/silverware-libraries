@@ -1,4 +1,4 @@
-// A database as a table of the model, for formulas (docs/silverware-database-formulas.md, *How it fits*), and its
+// A database as a table of the model, for formulas (docs/archive/silverware-database-formulas.md, *How it fits*), and its
 // values to the cells formulas read and back: the one place that knows both ways.
 //
 // A column per property, the item's name first: a column's header is its property's label and its fixed name (the
@@ -9,8 +9,8 @@
 // checkbox a logical value; its text is only what a cell would show.
 import { attributeIn, CORE, type ModelCell, type ModelColumn, NO_ATTRIBUTES, type TableModel, withAttributeIn } from "../../../../shared/table/model.ts";
 import { LINE_NAME_KEY, modelCellNames, modelRowNames } from "../../../../shared/table/names.ts";
-import { type FormulaCells, FormulaError, type Scalar, scalarText } from "../../../../shared/formulas/index.ts";
-import { formatLuaNumber } from "../../../../shared/formulas/format.ts";
+import { type FormulaCells, FormulaError, type Scalar, scalarText } from "silverware-core/formulas";
+import { formatLuaNumber } from "silverware-core/formulas";
 import { type Database, type Item, NAME_KEY, type Params, type Property, type Value } from "../../model/database.ts";
 import { FORMULA_TYPE } from "../types/builtin/formula.ts";
 import { outsideReading } from "./validate.ts";
@@ -31,9 +31,12 @@ const FORMULA_CELLS: FormulaCells = {
   cellNames: modelCellNames,
 };
 
-/** The formula a formula property's params give, none where it has none yet */
+/**
+ * The formula a formula property's params give, none where it has none yet; read without the spaces round it, as its
+ * check reads it (the formulas' `validateFormula`), so a formula that passes it is calculated
+ */
 export function formulaOf(params: Params): string | undefined {
-  return typeof params.formula === "string" && params.formula.trim() !== "" ? params.formula : undefined;
+  return typeof params.formula === "string" && params.formula.trim() !== "" ? params.formula.trim() : undefined;
 }
 
 /** Whether a property's values are its formula's */

@@ -21,12 +21,13 @@
 // the same room right of the table (`numbersRight`: full screen), numbered too,
 // so the + of a new column and its line are in view, clear of the toolbar.
 import { markOverWindow } from "../../../shared/overwindow.ts";
-import { OUT_OF_LINE_CLASS, UI_CLASS, WIDGET_SELECTOR } from "../dom.ts";
-import { columnLetters } from "../../../shared/formulas/index.ts";
+import { OUT_OF_LINE_CLASS, UI_CLASS } from "../dom.ts";
+import { widgetSelector } from "./page.ts";
+import { columnLetters } from "silverware-core/formulas";
 import type { TableHost, TableKey, WidgetInfo } from "./feature.ts";
 import { oncePerFrame } from "./frame.ts";
 import { firstRowBelow } from "./geometry.ts";
-import { STICKY_GAP } from "./layout.ts";
+import { OVER_WINDOW_GAP } from "./layout.ts";
 
 export const OVER_WINDOW_CLASS = "swt-over-window";
 const LETTER_CLASS = "swt-col-letter";
@@ -115,8 +116,10 @@ export class OverWindow {
   ) {
     this.queueNumbers = oncePerFrame(host.doc, () => this.placeNumbers());
     this.queueGoneCheck = oncePerFrame(host.doc, () => void this.missing());
-    this.numbers = [host.floating("div", "swt-over-window-rows"), ...(options.numbersRight ? [host.floating("div", "swt-over-window-rows swt-at-right")] : [])];
+    this.numbers = [host.floating("div", "swt-over-window-rows", "swt-over-window-rows"), ...(options.numbersRight ? [host.floating("div", "swt-over-window-rows swt-at-right", "swt-over-window-rows")] : [])];
     for (const layer of this.numbers) layer.setAttribute("aria-hidden", "true");
+    // (The layer at the table's right, as tests tell it)
+    this.numbers[1]?.setAttribute("data-swt-at-right", "");
   }
 
   /** The key of the table shown over the window, if any */
@@ -236,11 +239,13 @@ export class OverWindow {
   private markWidget(widget: HTMLElement, on: boolean): void {
     widget.classList.toggle(OVER_WINDOW_CLASS, on);
     widget.classList.toggle(this.options.className, on);
+    // (Which module's, as tests read it: `data-swt-fullscreen`)
+    widget.toggleAttribute(`data-${this.options.className}`, on);
     markOverWindow(widget, on);
   }
 
   private widgets(): HTMLElement[] {
-    return Array.from(this.host.doc.querySelectorAll<HTMLElement>(WIDGET_SELECTOR));
+    return Array.from(this.host.doc.querySelectorAll<HTMLElement>(widgetSelector()));
   }
 
   // Rendered anew (an edit): the replacement of the table shown over the window shows so at once, before it is laid
@@ -307,7 +312,7 @@ export class OverWindow {
     if (!widget || !info) return;
     const box = this.host.innerBox(widget);
     // Below the header, or below the room above it where the box scrolled past the table (the rows past it shown)
-    const top = Math.max(info.table.rows[0]!.getBoundingClientRect().bottom, box.top + STICKY_GAP);
+    const top = Math.max(info.table.rows[0]!.getBoundingClientRect().bottom, box.top + OVER_WINDOW_GAP);
     const bottom = box.bottom;
     // The rows as shown (in their order, their tops going down), from the first in view
     const rows = this.host.shownRows(info).filter((tr) => this.host.rowOf(info, tr) > 0 && tr.isConnected);

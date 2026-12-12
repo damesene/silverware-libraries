@@ -7,9 +7,10 @@
 // modules have pages read through its offer (readPages: a pivot's source),
 // read again as they change too.
 // Turned off, no page is read, and formulas referring to one keep their
-// results (formula/page.ts: pages not read are `unread`).
+// results (formulas/page.ts: pages not read are `unread`).
 import type { Feature, ModelHost, OtherPages, StoredTable, TableTarget, TableInfo, WriteDocument } from "../core/feature.ts";
-import { type FormulaCells, formulaPages, referredPages, tablesWritten } from "../../../shared/formulas/index.ts";
+import { type FormulaCells, formulaReads, tableReads } from "silverware-core/formulas";
+import { tablesWritten } from "../formulas/page.ts";
 import { type FormulasOffer, type PageLinksOffer } from "../formulas/offers.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 
@@ -31,7 +32,7 @@ export class PageLinks implements Feature {
   /** The pages these formulas and tables refer to (and theirs, in turn), read anew: a formula calculated in no table */
   private async readFor(formulas: readonly string[], tables: readonly TableModel[]): Promise<readonly string[]> {
     const visited = new Set<string>();
-    await this.load(tables, true, formulas.flatMap(formulaPages), visited);
+    await this.load(tables, true, formulas.flatMap((formula) => formulaReads(formula).pages), visited);
     return [...visited];
   }
 
@@ -95,7 +96,7 @@ export class PageLinks implements Feature {
     const cells = this.cells();
     if (!this.host.readsOtherPages || !cells) return false;
     const queue = new Set<string>(pages);
-    for (const table of tables) for (const page of referredPages(cells, table)) queue.add(page);
+    for (const table of tables) for (const page of tableReads(cells, table).pages) queue.add(page);
     const done = new Set<string>();
     let read = false;
     for (const page of queue) {
@@ -107,7 +108,7 @@ export class PageLinks implements Feature {
         await this.read(page);
         read = true;
       }
-      for (const { model } of this.pages.get(page) ?? []) for (const next of referredPages(cells, model)) queue.add(next);
+      for (const { model } of this.pages.get(page) ?? []) for (const next of tableReads(cells, model).pages) queue.add(next);
     }
     return read;
   }

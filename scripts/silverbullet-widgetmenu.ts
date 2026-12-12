@@ -1,5 +1,5 @@
 // SilverBullet's ⋮ beside a widget (client/codemirror/line_handle.ts), as the interaction tests check it is kept from
-// our widgets and shown beside the others (shared/silverbullet/widgetmenu.ts): each plugin's tests check their own
+// our widgets and shown beside the others (silverware-core/src/host/silverbullet/widgetmenu.ts): each plugin's tests check their own
 // widgets with it, so a SilverBullet that changes how it finds a widget's card fails there, by name.
 import { expect, type Locator, type Page } from "@playwright/test";
 

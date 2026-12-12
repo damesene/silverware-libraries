@@ -1,4 +1,4 @@
-// A grid's lines (docs/silverware-layout-grid.md, *Borders*): its `border` attribute, as HTML's table has it
+// A grid's lines (docs/archive/silverware-layout-grid.md, *Borders*): its `border` attribute, as HTML's table has it
 // (`border="1"`: lines round it and between its cells), or `border="inner"`: the lines between its cells alone (its
 // columns and its rows), no ring round it. Pure.
 

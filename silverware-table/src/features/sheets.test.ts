@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
 import { insertRow } from "../../../shared/table/ops.ts";
-import { bridge, controller, edits, flashes, flush, nameInMenu, setup, tableMenuItem, text, toolbarName, useTablePage } from "../testing/page.ts";
+import { api, controller, edits, flashes, flush, nameInMenu, setup, tableMenuItem, text, toolbarName, useTablePage } from "../testing/page.ts";
 
 const PAGE = [
   "| Item | Qty |",
@@ -42,9 +43,10 @@ describe("Sheets: a table put on a sheet, moved and taken off it by its sheet's 
   it("takes a table off its sheet by Remove from sheet under the field, its name kept; none on a table on no sheet", async () => {
     await setup(PAGE, { "silverware.table.metadata": true });
     toolbarName("container", 1);
+    await drawnUntil(() => document.querySelector(".swt-menu-name"));
     expect(document.querySelector(".swt-menu-name-clear")).toBeNull();
     toolbarName("container", 0);
-    const clear = document.querySelector<HTMLElement>(".swt-menu-name-clear")!;
+    const clear = await drawnUntil(() => document.querySelector<HTMLElement>(".swt-menu-name-clear"));
     expect(clear.textContent).toBe("Remove from sheet");
     clear.click();
     await flush();
@@ -204,7 +206,7 @@ describe("Sheets: a table of a sheet deleted (Delete table)", () => {
 
   const answer = () => {
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };

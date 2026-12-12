@@ -8,7 +8,7 @@
 // only through what one offers (`offer`, `offered`), as Silverware Table's and
 // Silverware Tags' do. Modules import only types from here.
 import { settingValue } from "./general.ts";
-import type { Icons } from "../../../shared/icons.ts";
+import type { Icons } from "../../../shared/icons.tsx";
 import type { EditorLook, Editors, FieldDrawing, LinkOpening } from "../../../shared/editor.ts";
 import type { DocumentsHost } from "./documents.ts";
 import type { MediaHost } from "./media.ts";
@@ -17,9 +17,10 @@ import type { Settings, UserInterface } from "../../../shared/platform.ts";
 import type { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database, Item, Revised } from "../model/database.ts";
 import type { DatabaseCore, ItemConflict } from "./core.ts";
-import { itemIcon, itemLook, ownIconElement } from "./look.ts";
+import { itemIconChild, itemPropsOf, ownIconChild } from "./look.ts";
 import type { PlaceMenuBuilder, PlaceMenuGroup } from "./placemenu.ts";
 import type { ItemLooks, ViewSetting } from "./view.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** A module's setting: as a view's (`silverware.database.modules.<module>.<key>`) */
 export type ModuleSetting = ViewSetting;
@@ -88,7 +89,7 @@ export type ModuleInstance = {
 /** What a module gets: the core's writes, the store's reads, the types, the user, its own settings, the others' offers */
 export type ModuleHost = DocumentsHost & MentionsHost & MediaHost & {
   readonly document: Document;
-  /** What draws and picks icons (Silverware Icons, or its stand-in saying it is needed: shared/icons.ts) */
+  /** What draws and picks icons (Silverware Icons, or its stand-in saying it is needed: shared/icons.tsx) */
   readonly icons: Icons;
   /** What an item's content is edited in (Silverware Editor, or a `<textarea>`: shared/editor.ts `editorsOf`, in the binding) */
   readonly editors: Editors;
@@ -111,14 +112,10 @@ export type ModuleHost = DocumentsHost & MentionsHost & MediaHost & {
   documentHref?(item: Item): string | undefined;
   /** A conflict the core gave back shown in its dialog (each document's lines, Write mine, Keep theirs); `done` told once the dialog is done with it, written or not (its `written()`) */
   showConflict?(conflict: ItemConflict, done: () => void): void;
-  /** The editor's area on screen, where a panel beside the document goes (undefined: the window); what the host keeps in it for its own (a toolbar docked at its top) left out */
-  editorArea(): DOMRect | undefined;
-  /** `listener` told as the editor's area changes (a toolbar docked over it or gone, a sidebar opened); its end given back. None: the window's resize alone */
-  onEditorAreaChanged?(listener: () => void): () => void;
   /** How the page's text looks (CSS properties: its font, size, line height, color), for what a module shows beside it; none: the style page's */
   editorLook?(): Readonly<Record<string, string>> | undefined;
-  /** A key a panel of a module's kept from the page (it stops every key), told where it is a shortcut of the host's that does nothing there (none: nothing told) */
-  keyKept?(event: KeyboardEvent): void;
+  /** `listener` told as the page's look may have changed (a theme switched): what was read of it read again; the function given back stops it */
+  onLookChanged?(listener: () => void): () => void;
   /** What an item's content field draws as the page draws it (shared/editor.ts `FieldDrawing`: an embed, a file's link's icon and its menu's arrow; targets resolved against the item's document); none: its markdown shown */
   fieldDrawing?(item: Item): FieldDrawing;
   /** How what an item's content field draws looks where the page's look is known (shared/editor.ts `EditorLook`: a task's box, a hashtag), read as an item is shown; none: the editor's own */
@@ -157,17 +154,6 @@ export type ModuleDefinition = {
   readonly settings?: readonly ModuleSetting[];
   start(host: ModuleHost): ModuleInstance | void;
 };
-
-// A module's name as its settings name it
-const MODULE_NAME_RE = /^[a-z][a-z0-9-]*$/;
-
-/** Why a module cannot be one, undefined where it can */
-export function validateModule(module: ModuleDefinition): string | undefined {
-  if (typeof module?.name !== "string" || !MODULE_NAME_RE.test(module.name)) return `"${String(module?.name)}" is no module's name: lower case letters, digits and -, starting with a letter`;
-  if (typeof module.label !== "string" || !module.label.trim()) return `the module "${module.name}" has no label`;
-  if (typeof module.start !== "function") return `the module "${module.name}" has no start`;
-  return undefined;
-}
 
 /** The settings' path of a module's setting */
 export const moduleSettingPath = (module: string, key: string) => `silverware.database.modules.${module}.${key}`;
@@ -213,15 +199,15 @@ export class Modules {
         offer: (api) => void this.offers.set(definition.name, api),
         offered: <T>(module: string) => this.offers.get(module) as T | undefined,
         look: {
-          icon: (item) => itemIcon(this.host.document, item, this.host.icons),
-          ownIcon: (value, className) => ownIconElement(this.host.document, value, this.host.icons, className),
-          item: (item, element) => itemLook(item, element),
+          icon: (item) => itemIconChild(item, this.host.icons),
+          ownIcon: (value, own) => ownIconChild(value, this.host.icons, own),
+          itemProps: (item, own) => itemPropsOf(item, undefined, own),
         },
       };
       try {
         this.started.push({ definition, instance: definition.start(host) ?? {} });
       } catch (error) {
-        this.host.ui.notify(`Silverware Database: the module ${definition.label} failed to start (${error instanceof Error ? error.message : String(error)})`, { type: "error" });
+        this.host.ui.notify(`Silverware Database: the module ${definition.label} failed to start (${errorText(error)})`, { type: "error" });
       }
     }
   }
@@ -245,7 +231,7 @@ export class Modules {
       try {
         if (instance.openItem?.(item, database, from, how)) return true;
       } catch (error) {
-        this.host.ui.notify(`Silverware Database: the module ${definition.label} failed to open "${item.name}" (${error instanceof Error ? error.message : String(error)})`, { type: "error" });
+        this.host.ui.notify(`Silverware Database: the module ${definition.label} failed to open "${item.name}" (${errorText(error)})`, { type: "error" });
       }
     }
     return false;

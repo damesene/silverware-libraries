@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BUILT_IN_TYPES } from "./builtin/index.ts";
 import { customTypes, HELPERS } from "./custom.ts";
 import { allTypes, columnTypeOf, typeNamed, typeOfTag, typeTagPatterns } from "./index.ts";
-import { clearCustomTypes, customTypesAnew, defineCustomTypes } from "./registry.ts";
+import { clearCustomTypes, customTypesAnew, customTypesDone, defineCustomTypes } from "./registry.ts";
 import type { ColumnType } from "./type.ts";
 
 const only = (definitions: unknown): ColumnType => {
@@ -141,17 +141,21 @@ describe("custom column types", () => {
     expect(typeOfTag("range--5")).toBeUndefined();
   });
 
-  it("keeps the types of before until Space Lua defines its own again", () => {
+  it("keeps the types of before until Space Lua has loaded again, those it did not define again taken off then", () => {
     defineCustomTypes([only([{ name: "old" }])]);
     customTypesAnew();
     expect(typeNamed("old")).toBeDefined();
     defineCustomTypes([only([{ name: "new" }])]);
     defineCustomTypes([only([{ name: "more" }])]);
+    expect(typeNamed("old")).toBeDefined();
+    customTypesDone();
     expect(typeNamed("old")).toBeUndefined();
     expect([typeNamed("new"), typeNamed("more")].every(Boolean)).toBe(true);
-    // Loaded again, every definition failing: none of before stays
+    // Loaded again, every definition failing: none of before stays once it has loaded
     customTypesAnew();
     defineCustomTypes(customTypes([{ name: "bad-name" }]).types);
+    expect(typeNamed("new")).toBeDefined();
+    customTypesDone();
     expect(typeNamed("new")).toBeUndefined();
   });
 });

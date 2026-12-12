@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { settingChoices } from "../bridge.ts";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
+import { settingChoices } from "../config.ts";
 import { PAGE, controller, editor, flush, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
 import { allThemes, themeLabel, themeName } from "../themes.ts";
 
@@ -122,13 +123,13 @@ describe("Themes", () => {
     await setup(PAGE, { "silverware.table.metadata": true, "silverware.table.modules.themes.theme": "grid" });
     await flush();
     tableMenuItem(/^Theme/)!.click();
-    const menu = document.querySelector<HTMLElement>(".swt-menu")!;
+    const menu = document.querySelector<HTMLElement>(".swt-menu [role=menu]")!;
     const current = document.activeElement as HTMLElement;
     expect(current.textContent).toBe("Global theme: Grid");
     expect(current.classList.contains("swt-menu-current")).toBe(true);
     expect(menu.classList.contains("swt-menu-still")).toBe(true);
     menu.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
-    expect(menu.classList.contains("swt-menu-still")).toBe(false);
+    await drawnUntil(() => expect(menu.classList.contains("swt-menu-still")).toBe(false));
   });
 
   it("previews a theme beside the item hovered, one table for the list, not taken for one of the page's", async () => {
@@ -140,13 +141,14 @@ describe("Themes", () => {
     // Opened at the table's choice, Global theme: no bubble there (its theme is listed, marked default)
     expect(preview()).toBeNull();
     items().find((b) => b.textContent === "Slate (default)")!.dispatchEvent(new MouseEvent("mouseenter"));
+    await drawnUntil(() => preview());
     expect(preview()!.dataset.swtTheme).toBe("slate");
     expect(preview()!.dataset.swtStripes).toBe("columns");
     const first = preview();
     items().find((b) => b.textContent === "Ocean")!.dispatchEvent(new MouseEvent("mouseenter"));
-    expect(preview()!.dataset.swtTheme).toBe("ocean");
+    await drawnUntil(() => expect(preview()!.dataset.swtTheme).toBe("ocean"));
     items().find((b) => b.textContent === "Native")!.dispatchEvent(new MouseEvent("mouseenter"));
-    expect(preview()!.dataset.swtTheme).toBeUndefined();
+    await drawnUntil(() => expect(preview()!.dataset.swtTheme).toBeUndefined());
     expect(preview()).toBe(first);
     expect(preview()!.querySelectorAll("tbody tr").length).toBe(4);
     // Silverware Table's own: not enhanced as a table of the page

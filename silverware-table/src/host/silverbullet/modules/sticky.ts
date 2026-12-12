@@ -26,9 +26,10 @@
 // past the header there, and the CSS makes it clear until the box's top is in view again (its width kept: the table
 // does not move).
 import { type AdapterFeature, type TableHost, type TableInfo, tablePartsOf } from "../../../core/feature.ts";
-import { STICKY_GAP } from "../../../core/layout.ts";
+import { OVER_WINDOW_GAP, STICKY_GAP } from "../../../core/layout.ts";
 import type { TableKey } from "../../../core/tables.ts";
-import { DRAWN_CLASS, renderedTable, WIDGET_SELECTOR } from "../../../dom.ts";
+import { DRAWN_CLASS, renderedTable } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
 
 // A box's table whose header the page holds, above the box's top: its scrollbar hidden (the CSS)
 const HELD_BY_PAGE = "swt-held-by-page";
@@ -48,6 +49,18 @@ const VARIABLES = ["--swt-sticky-top", "--swt-sticky-bottom", "--swt-box-top", "
 
 /** What the module set on a table's widget, its header and its bottom rows, as it last laid it out */
 type Held = { readonly classes: readonly string[]; readonly variables: readonly (readonly [string, string])[]; readonly headStuck: boolean; readonly footStuck: boolean; readonly headTransform: string };
+
+/** How a table's widget is held (its look, the class; `data-<class>` its state, as tests read it) */
+function holding(widget: HTMLElement, name: string, on: boolean): void {
+  widget.classList.toggle(name, on);
+  widget.toggleAttribute(`data-${name}`, on);
+}
+
+/** A header or bottom rows held (their look, the class; `data-swt-stuck` their state, as tests read it) */
+function stuck(rows: HTMLTableSectionElement, on: boolean): void {
+  rows.classList.toggle("swt-stuck", on);
+  rows.toggleAttribute("data-swt-stuck", on);
+}
 
 /** What a table keeps across its renderings (the module's part for it, core/parts.ts): how it was held */
 class StickyTable {
@@ -71,14 +84,14 @@ export class Sticky implements AdapterFeature {
     if (!held || !widget || !this.ownsKept(widget) || HOW_HELD.some((name) => widget.classList.contains(name))) return;
     const table = this.host.infoOf(widget)?.table;
     if (!table || renderedTable(widget) !== table) return;
-    for (const name of held.classes) widget.classList.add(name);
+    for (const name of held.classes) holding(widget, name, true);
     for (const [name, value] of held.variables) widget.style.setProperty(name, value);
     const head = table.tHead;
     if (head) {
-      head.classList.toggle("swt-stuck", held.headStuck);
+      stuck(head, held.headStuck);
       head.style.transform = held.headTransform;
     }
-    table.tFoot?.classList.toggle("swt-stuck", held.footStuck);
+    if (table.tFoot) stuck(table.tFoot, held.footStuck);
   }
 
   /** What a table keeps across its renderings */
@@ -129,12 +142,12 @@ export class Sticky implements AdapterFeature {
     const overWindow = doc.defaultView!.getComputedStyle(widget).position === "fixed";
     // Not laid out (in tests): by script
     const native = !overWindow && !inside && widget.clientWidth > 0 && table.offsetWidth <= widget.clientWidth + 1;
-    widget.classList.toggle("swt-sticky-native", native);
-    widget.classList.toggle("swt-sticky-box", overWindow);
-    if (native || overWindow) widget.classList.remove(HELD_BY_PAGE, STICKY_INSIDE);
-    // Held below the view's top by the room for the toolbar (STICKY_GAP), but never lower than the table lies in the
-    // page: a table nearer the page's top had its header pushed down over its first rows, the page not even scrolled
-    const gap = overWindow ? STICKY_GAP : this.gapFor(widget, table, scroller.top);
+    holding(widget, STICKY_NATIVE, native);
+    holding(widget, "swt-sticky-box", overWindow);
+    if (native || overWindow) for (const name of [HELD_BY_PAGE, STICKY_INSIDE]) holding(widget, name, false);
+    // Held at the view's top (STICKY_GAP: none, so never lower than a table near the page's top lies); laid over the
+    // window, below the room for the columns' letters and the toolbar (OVER_WINDOW_GAP)
+    const gap = overWindow ? OVER_WINDOW_GAP : STICKY_GAP;
     if (native) {
       const top = `${gap}px`;
       if (widget.style.getPropertyValue("--swt-sticky-top") !== top) widget.style.setProperty("--swt-sticky-top", top);
@@ -148,11 +161,11 @@ export class Sticky implements AdapterFeature {
       const bounds = table.getBoundingClientRect();
       head.style.transform = "";
       const held = head.getBoundingClientRect();
-      head.classList.toggle("swt-stuck", held.top > bounds.top + 0.5);
+      stuck(head, held.top > bounds.top + 0.5);
       if (foot) {
         foot.style.transform = "";
         const rows = foot.getBoundingClientRect();
-        foot.classList.toggle("swt-stuck", foot.rows.length > 0 && rows.bottom < bounds.bottom - 0.5);
+        stuck(foot, foot.rows.length > 0 && rows.bottom < bounds.bottom - 0.5);
         // The browser keeps each within the table, not one off the other: the table's end going up past the view's
         // top takes the bottom rows over the header held there. The header gives way to them, as it does when moved
         // by script (never past the bottom rows)
@@ -170,18 +183,18 @@ export class Sticky implements AdapterFeature {
     // (Never past the box's other edge: the box gone up past the view's top takes its header with it)
     const top = `${Math.max(0, Math.round(Math.min(scroller.top - box.top, box.bottom - box.top - head.offsetHeight)))}px`;
     const bottom = `${Math.max(0, Math.round(Math.min(box.bottom - scroller.bottom, box.bottom - box.top - (foot?.offsetHeight ?? 0))))}px`;
-    widget.classList.add(STICKY_INSIDE);
+    holding(widget, STICKY_INSIDE, true);
     if (widget.style.getPropertyValue("--swt-box-top") !== top) widget.style.setProperty("--swt-box-top", top);
     if (widget.style.getPropertyValue("--swt-box-bottom") !== bottom) widget.style.setProperty("--swt-box-bottom", bottom);
     head.style.transform = "";
     const bounds = table.getBoundingClientRect();
     const held = head.getBoundingClientRect().top > bounds.top + 0.5;
-    head.classList.toggle("swt-stuck", held);
+    stuck(head, held);
     if (foot) {
       foot.style.transform = "";
-      foot.classList.toggle("swt-stuck", foot.rows.length > 0 && foot.getBoundingClientRect().bottom < bounds.bottom - 0.5);
+      stuck(foot, foot.rows.length > 0 && foot.getBoundingClientRect().bottom < bounds.bottom - 0.5);
     }
-    widget.classList.toggle(HELD_BY_PAGE, held && scroller.top > box.top + 0.5);
+    holding(widget, HELD_BY_PAGE, held && scroller.top > box.top + 0.5);
   }
 
   /** The bottom padding of the box the table's sticky rows keep within: its nearest scrolling ancestor */
@@ -192,16 +205,5 @@ export class Sticky implements AdapterFeature {
       if (/(auto|scroll|overlay)/.test(style.overflowY)) return parseFloat(style.paddingBottom) || 0;
     }
     return 0;
-  }
-
-  /**
-   * STICKY_GAP, or how far below its page's top the table lies, where that is
-   * less: from the view's top (`viewTop`), the page's scroll added (none while
-   * it is too short to scroll: no scrolling element then, the case it shows in)
-   */
-  private gapFor(widget: HTMLElement, table: HTMLTableElement, viewTop: number): number {
-    const scrolled = this.host.scrollParentOf(widget)?.scrollTop ?? 0;
-    const lies = table.getBoundingClientRect().top - viewTop + scrolled;
-    return Math.max(0, Math.min(STICKY_GAP, Math.floor(lies)));
   }
 }

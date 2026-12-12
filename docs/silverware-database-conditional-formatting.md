@@ -1,11 +1,20 @@
 # Silverware Database: conditional formatting, the plan
 
+Status: planned
+
 Asked by the user on 2026-11-07, to be built in a later session: an item, or one of its values, colored by rules over its
 properties, as Notion has it (a date within 7 days red, a tag Done green, a number over 1000 purple), alike in every view,
-without a second implementation of what Silverware Table has (its `conditions/`, docs/silverware-table-conditional-formatting.md).
+without a second implementation of what Silverware Table has (its `conditions/`, docs/archive/silverware-table-conditional-formatting.md).
 
 Nothing of it is built yet. What follows is agreed in outline with the user (2026-11-07: it makes sense, reuse the table's
 logic, no two implementations); the details marked *to decide* are asked of the user as their step comes.
+
+**Redesign on step V's contract before building** (2026-12-11): step 2's *The layers* and *The views, alike* were
+written on the view contract before step V (docs/archive/silverware-database-views-preact.md). Since V a view draws
+its items by Preact and spreads `host.itemProps(item, own)` on an item's element (core/view.ts, `ItemLooks`; made by
+core/look.ts `itemPropsOf`, which gives the item's own color and Color by today); `host.look` is a signal of the view's
+look (`ViewLook`: the properties shown, Color by), so a `look(item)` of the host would collide with it; values are
+drawn by views/values.tsx. The names below are V's where they only moved.
 
 ## What there is to reuse
 
@@ -31,7 +40,8 @@ built-in definitions), and the table's parts around it:
     `builtin/formats/` (16: arrows, bluefill, bold, bypattern, byrange, colorscale, custom, databar, dots, greenfill,
     heatmap, levels, redfill, redtext, traffic, yellowfill).
 * **Its ties to the table**, the only ones (checked 2026-11-07):
-  * `scope.ts` and `helpers.ts` import `parseDate` and `now` from `../formulas/dates.ts`;
+  * `scope.ts` and `helpers.ts` import `parseDate` and `now` from `../formulas/dates.ts` (since the formulas became
+    Silverware Core's: from `silverware-core/formulas`, which any plugin may import);
   * `helpers.ts` imports `filterExcelFormula` from `../filter.ts` (a filter's pattern as an Excel formula: the Excel file's);
   * the condition `formula` needs the table's formulas (`Context.formula`; undefined where there are none: it then picks no
     cell, as with the formulas module off);
@@ -79,9 +89,10 @@ Each step its branch's worth or less, reviewed, tested, committed apart; the fir
 
 Move `silverware-table/src/conditions/` to `shared/conditions/`, Silverware Table onto it, nothing changed for its users:
 
-* `parseDate` and `now` (or what they need of `formulas/dates.ts`) to a small `shared/dates.ts`, the table's formulas
+* ~~`parseDate` and `now` (or what they need of `formulas/dates.ts`) to a small `shared/dates.ts`, the table's formulas
   importing it from there too, or handed to the domain as HELPERS where that is cleaner (*to decide on reading the code*:
-  the domain should not import a plugin's formulas);
+  the domain should not import a plugin's formulas);~~ not needed since (2026-12-11): the domain reads them from
+  Silverware Core's formulas (`silverware-core/formulas`), no plugin's;
 * `filterExcelFormula` to `shared/filter.ts`, beside the filter syntax it reads;
 * the Excel forms stay on the definitions, optional in the API (they are: `excel?`), the table's Excel export reading them
   as now; the database ignores them;
@@ -109,12 +120,13 @@ Done when: `npm run verify` passes, the table's conditional formatting looks and
   cached by the database's and items' revisions.
 * **The layers** (*Rules and the colors the database has*): the item's own color a line among the rules (stored in the order
   with them, first by default); the view's Color by evaluated as the last layer by the format *option colors*, `colorBy`
-  staying where the block keeps it; what `host.look.item` draws today (own color, Color by) made of the same evaluation, so
-  there is one way an item gets its look.
+  staying where the block keeps it; what `host.look.item` draws today (own color, Color by; since V `host.itemProps`,
+  core/look.ts `itemPropsOf`) made of the same evaluation, so there is one way an item gets its look.
 * **The views, alike**: the place's host gives `look(item)` (the item's style, from its `item` rules) and
-  `look(item, key)` (a value's, from its `property` rules); one helper of the views, `applyLook(element, style)` in
-  `views/values.ts`, sets it on an element as CSS variables (`--swd-cf-fill`, `--swd-cf-color`…) and marks (`swd-cf`),
-  one rule of the style page reads them (as the table's `--swt-cf-*`). The table (its row, its cells), the list (its line,
+  `look(item, key)` (a value's, from its `property` rules; since V a name of its own: `host.look` is the view's look's
+  signal); one helper of the views, `applyLook(element, style)` in `views/values.ts` (since V `views/values.tsx`, an
+  element's attributes given as `itemProps` gives them rather than set on it), sets it on an element as CSS variables
+  (`--swd-cf-fill`, `--swd-cf-color`…) and marks (`swd-cf`), one rule of the style page reads them (as the table's `--swt-cf-*`). The table (its row, its cells), the list (its line,
   its values), the board (its card, its values) and the peek (its values) each call it where they draw: a line or two each,
   nothing of the rules. A view of the user's gets `look` from its host too.
 * Values a type marks invalid (a select's none of the options, a required one missing) keep their marks over a rule's

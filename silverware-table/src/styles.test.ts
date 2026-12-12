@@ -26,3 +26,11 @@ describe("The style page's CSS", () => {
     expect(rule?.[1]).toMatch(/text-decoration:\s*underline dotted/);
   });
 });
+
+describe("A table's variables (Table 4.0.0)", () => {
+  it("are named for a table, not as the controls' variables of the other plugins: the names of before read nowhere", () => {
+    const css = /```space-style\r?\n([\s\S]*?)```/.exec(stylePage)![1]!;
+    expect(css.match(/--swt-(color|font|border|line|invalid)(?![-\w])/g)).toBeNull();
+    for (const name of ["--swt-cell-color", "--swt-cell-font", "--swt-line-color", "--swt-sheet-handle-line", "--swt-sheet-invalid"]) expect(css, name).toContain(`var(${name}`);
+  });
+});

@@ -3,7 +3,7 @@ tags: meta
 ---
 # Silverware Chart init
 
-What starts [Silverware Chart](silverware-chart.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's editor and space API, a code widget for each language charts are written in, its commands and the events it follows. It is installed with the library; its Space Lua API is [silverware-chart-api](silverware-chart-api.md).
+What starts [Silverware Chart](silverware-chart.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), a code widget for each language charts are written in and its commands. It is installed with the library; its Space Lua API is [silverware-chart-api](silverware-chart-api.md).
 
 ```space-lua
 -- priority: -10
@@ -22,53 +22,29 @@ config.define("silverware.chart", {
     height = {
       type = "string",
       default = "300px",
-      description = "A chart's height where its block says none (CSS: 300px, 20em).",
-      ui = { category = "Silverware Chart", label = "Chart height", priority = 1 },
+      description = "For a chart whose block sets no height: a number is pixels, or CSS such as 20em.",
+      ui = { category = "Silverware Chart", label = "Default height", priority = 1 },
     },
     modules = {
       type = "object",
       additionalProperties = false,
       properties = {
-        mermaid = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "Charts written as Mermaid (```mermaid blocks of xychart-beta and pie), which other Mermaid renderers can draw too.", ui = { category = "Silverware Chart", label = "Mermaid", priority = 0.9 } } } },
-        types = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "The built-in types of charts: bar, line, area, scatter, pie, doughnut, polar area, radar.", ui = { category = "Silverware Chart", label = "Chart types", priority = 0.8 } } } },
-        settings = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "The settings every chart has, in its settings dialog: title, height, legend, stacked, smooth lines, the axes, each series' name, color and how it is drawn.", ui = { category = "Silverware Chart", label = "Chart settings", priority = 0.75 } } } },
-        tables = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "A markdown table as a chart's data, found by its place (above or below the chart, under a heading), followed as it is edited.", ui = { category = "Silverware Chart", label = "Tables as sources", priority = 0.7 } } } },
-        silverwareTable = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "Where Silverware Table is installed: a table it named as a chart's data, and the chart's data written into its block with each edit of the table.", ui = { category = "Silverware Chart", label = "Silverware Table", priority = 0.6 } } } },
-        insert = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "The command Silverware Chart: Insert chart (a chart under a table of the page) and the slash command /chart (a chart at the cursor), the table picked from a list.", ui = { category = "Silverware Chart", label = "Insert a chart", priority = 0.5 } } } },
+        mermaid = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "Draws ```mermaid blocks of xychart-beta and pie as charts.", ui = { category = "Silverware Chart", label = "Mermaid charts", priority = 0.9 } } } },
+        types = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "Bar, line, area, scatter, pie, doughnut, polar area and radar.", ui = { category = "Silverware Chart", label = "Built-in chart types", priority = 0.8 } } } },
+        settings = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "What a chart's own Settings… dialog offers: its title, height, legend and axes, the rows of its table, each series' name, color and look.", ui = { category = "Silverware Chart", label = "Each chart's Settings…", priority = 0.75 } } } },
+        tables = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "A markdown table as a chart's data (above or below the chart, or under a heading, on this page or another), followed as you edit it.", ui = { category = "Silverware Chart", label = "Tables as data", priority = 0.7 } } } },
+        silverwareTable = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "Where Silverware Table is installed: a table it names as a chart's data, the chart's data written with each edit of the table.", ui = { category = "Silverware Chart", label = "Silverware Table's tables", priority = 0.6 } } } },
+        insert = { type = "object", additionalProperties = false, properties = { enabled = { type = "boolean", default = true, description = "The command Silverware Chart: Insert chart and the slash command /chart.", ui = { category = "Silverware Chart", label = "Insert a chart", priority = 0.5 } } } },
       },
     },
   },
 })
 
--- Silverware Chart only uses the public editor, space and config API (and Silverware Table's), handed over here
-if js and js.window then
+-- Silverware Chart takes SilverBullet's API from Silverware Core, and Silverware Table's and Silverware Layout's from the
+-- core's services, where they are installed
+if js and js.window and not silverware_internal.chart.refused then
   local silverwareChartJs = js.importFromSpace("Library/damesene/silverware-chart.js")
-  local bridge = {
-    getText = editor.getText,
-    getCurrentPage = editor.getCurrentPage,
-    readPage = space.readPage,
-    replaceRange = editor.replaceRange,
-    getCursor = editor.getCursor,
-    moveCursor = editor.moveCursor,
-    flash = function(message, type)
-      editor.flashNotification(message, type)
-    end,
-    filterBox = function(label, options)
-      return editor.filterBox(label, options, "", "Type to find a table")
-    end,
-    getConfig = config.get,
-    -- Where an element of the editor is in the page's text: which of two charts written alike a widget shows
-    posAtDOM = editor.posAtDOM,
-  }
-  -- Silverware Table's API, where it is installed (its API page has priority 50: defined before this block)
-  if silverware.table and silverware.table.tables and silverware.table.onWrite then
-    bridge.tables = silverware.table.tables
-    bridge.onWrite = silverware.table.onWrite
-  end
-  -- Silverware Layout, where it is installed (its API page has priority 50): the charts laid out at the width their
-  -- blocks keep
-  bridge.layout = silverware.layout and silverware.layout.api
-  silverwareChartJs.init(bridge)
+  silverwareChartJs.start()
   -- The commands and slash commands of the modules turned on
   for _, name in ipairs(silverwareChartJs.commandNames()) do
     command.define {
@@ -78,6 +54,13 @@ if js and js.window then
       end,
     }
   end
+  -- Its settings dialog, as every plugin's Settings (the same settings are in the Configuration Manager too)
+  command.define {
+    name = "Silverware Chart: Settings",
+    run = function()
+      silverwareChartJs.openSettings()
+    end,
+  }
   for _, slash in ipairs(silverwareChartJs.slashCommandNames()) do
     local name = slash.name
     slashCommand.define {
@@ -106,13 +89,5 @@ if js and js.window then
       end,
     }
   end
-  -- SilverBullet renders a code widget anew only when its text changes, not when what it read does: the charts shown
-  -- follow their sources as the page is edited
-  event.listen {
-    name = "editor:pageModified",
-    run = function()
-      silverwareChartJs.pageModified(editor.getText(), editor.getCurrentPage())
-    end,
-  }
 end
 ```

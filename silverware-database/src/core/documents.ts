@@ -4,6 +4,7 @@
 // modules' alike.
 import type { Awaitable, Platform, UserInterface } from "../../../shared/platform.ts";
 import type { Noun } from "../domain/noun.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** What the host gives of its documents for references: those a reference may name; why a new one cannot have a name; one opened */
 export type DocumentsSource = {
@@ -14,7 +15,7 @@ export type DocumentsSource = {
   readonly folderSeparator?: string;
 };
 
-/** What a host offers of the documents (`ViewHost`, `ModuleHost`) */
+/** What a host offers of the documents (the kit's part of a host, `ModuleHost`) */
 export type DocumentsHost = {
   /** What the place the items are kept in calls its documents, for what is said to the user (SilverBullet: page) */
   readonly noun: Noun;
@@ -50,7 +51,7 @@ export function documentsHost(source: DocumentsSource | undefined, noun: Noun, u
       try {
         await source.open(name);
       } catch (error) {
-        ui.notify(`"${name}" could not be opened: ${error instanceof Error ? error.message : String(error)}`, { type: "error" });
+        ui.notify(`"${name}" could not be opened: ${errorText(error)}`, { type: "error" });
       }
     },
   };

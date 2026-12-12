@@ -19,7 +19,7 @@
 // left out of the toolbar; a test keeps the defaults equal to the library
 // page's config.define.
 
-import { isReference } from "../../../shared/icons.ts";
+import { isReference } from "../../../shared/icons.tsx";
 import type { ActionArgs } from "./action.ts";
 
 export type Show = "icon" | "label";
@@ -39,7 +39,7 @@ export const MAX_WIDTH = 30;
 export const MAX_ICON = 3;
 
 /**
- * An own icon as configured or typed: an icon of a set of Silverware Icons whole (`lucide:house`, shared/icons.ts),
+ * An own icon as configured or typed: an icon of a set of Silverware Icons whole (`lucide:house`, shared/icons.tsx),
  * else its first MAX_ICON characters (graphemes), its spaces at the ends left out; undefined: none (empty)
  */
 export function iconOf(text: string): string | undefined {

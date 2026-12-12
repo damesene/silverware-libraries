@@ -1,6 +1,6 @@
 // The markdown codec: a markdown table (markdown.ts' `Table`) read into the
 // model (shared/table/model.ts) and the model written back
-// (docs/silverware-table-store-plan.md, step 3). The one place that knows
+// (docs/archive/silverware-table-store-plan.md, step 3). The one place that knows
 // where the model's parts are in markdown:
 // - a column's header is its header cell's text without its hidden tags and
 //   hashtags, unescaped; its hashtags are its attribute `core.hashtags`, its

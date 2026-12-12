@@ -3,12 +3,14 @@
 // left), so which table is which reads at a glance, in the page and on the
 // sheet; before it, what the features say the table is (TableHost.tableBadges:
 // a pivot's "Pivot of orders"; its data out of date, "Out of date" asking for
-// attention: seen without the toolbar's Refresh), a table with no name shown so too. Not while the table is hovered: its toolbar then shows, and its ⋯
-// menu has the name. The tab sits above the table's header, held or not, so
-// it goes along with the header held at the view's top (on the sheet, for a
-// table on its first row, over the columns' letters: rather them than the
-// header), or, where the view leaves no room there (a table at the page's
-// top), in the header's corner. It takes no presses.
+// attention: seen without the toolbar's Refresh), a table with no name shown so too. Not while the table is hovered,
+// nor while its toolbar is seen over it, folded to its ⋯ or not, hovered or not (the hover ended as the page or the
+// sheet's board scrolls under a still pointer, the bar staying): the toolbar's ⋯ menu has the name (the user's
+// decision, 2026-12-08: the menu seen, no tab). The tab sits above the table's header, held or not, so
+// it goes along with the header held (on the sheet, for a table on its first
+// row, over the columns' letters: rather them than the header), or, where the
+// view leaves no room there (a table at the page's top, a header held at the
+// page's view's top), in the header's corner. It takes no presses.
 import { el } from "../../../../../shared/elements.ts";
 import type { AdapterFeature, TableBadge, TableHost, WidgetInfo } from "../../../core/feature.ts";
 import type { Rect } from "../../../core/geometry.ts";
@@ -22,6 +24,8 @@ export class TableLabels implements AdapterFeature {
   private readonly tabs = new Map<HTMLElement, HTMLElement>();
   // The table hovered: its toolbar shows instead
   private underPointer: HTMLElement | undefined;
+  // The table the toolbar is seen over: its ⋯ menu has the name
+  private barOver: HTMLElement | undefined;
 
   constructor(private readonly host: TableHost) {}
 
@@ -42,13 +46,21 @@ export class TableLabels implements AdapterFeature {
     this.layoutChanged();
   }
 
+  /** The toolbar seen over another table, or none: the tab of the one it was over back, of the one it is over gone */
+  toolbarPlaced(widget: HTMLElement | undefined): void {
+    if (this.barOver === widget) return;
+    this.barOver = widget;
+    this.layoutChanged();
+  }
+
   /** Each table in view that is named or said what it is gets its tab, placed by where its top is now; the others' go */
   layoutChanged(): void {
     const kept = new Set<HTMLElement>();
     for (const info of this.host.shownTables()) {
       const widget = this.host.widgetOf(info);
-      // (Under what is over the window, a full screen table or the sheet's board: out of sight)
-      if (widget === this.underPointer || !widget.isConnected || underWindow(widget)) continue;
+      // (Hovered, or its toolbar seen over it: the toolbar shows instead. Under what is over the window, a full screen
+      // table or the sheet's board: out of sight)
+      if (widget === this.underPointer || widget === this.barOver || !widget.isConnected || underWindow(widget)) continue;
       const name = this.host.tableName(info.model);
       const badges = this.host.tableBadges(info);
       if (!name && !badges.length) continue;
@@ -76,7 +88,7 @@ export class TableLabels implements AdapterFeature {
     if (table.top < view.top - 0.5 || table.top >= view.bottom || left >= right) return false;
     let tab = this.tabs.get(widget);
     if (!tab) {
-      tab = this.host.floating("div", "swt-table-label");
+      tab = this.host.floating("div", "swt-table-label", "swt-table-label");
       tab.setAttribute("aria-hidden", "true");
       this.tabs.set(widget, tab);
     }
@@ -85,6 +97,7 @@ export class TableLabels implements AdapterFeature {
     const height = TAB_HEIGHT;
     const above = table.top - height >= room;
     tab.classList.toggle("swt-inside", !above);
+    tab.toggleAttribute("data-swt-inside", !above);
     // Its width measured shown, at the window's left edge (further right, a box of no set width is as narrow as the room)
     tab.classList.add("swt-visible");
     tab.style.left = "0px";
@@ -101,7 +114,7 @@ export class TableLabels implements AdapterFeature {
     // (One badge of a text: two features saying a table is out of date say it once)
     const shown = badges.filter((badge, i) => badges.findIndex((b) => b.text === badge.text) === i);
     const parts = shown.map((badge) =>
-      el(doc, "span", badge.attention ? "swt-table-badge swt-attention" : "swt-table-badge", badge.icon ? el(doc, "span", { class: "swt-table-badge-icon", html: badge.icon }) : null, badge.text),
+      el(doc, "span", { class: badge.attention ? "swt-table-badge swt-attention" : "swt-table-badge", attrs: { "data-testid": "swt-table-badge", "data-swt-attention": badge.attention ? "" : undefined } }, badge.icon ? el(doc, "span", { class: "swt-table-badge-icon", html: badge.icon }) : null, badge.text),
     );
     tab.replaceChildren(...parts.flatMap((part, i) => (i ? [" · ", part] : [part])), ...(name ? [parts.length ? " · " : "", name] : []));
   }

@@ -2,18 +2,17 @@
 // agree on: an embed's asset as a union by kind, a type's match, icon and renderers, a renderer's context, an action.
 // A type provides renderers; Silverware Assets decides what is rendered (the view, the size, the host's own drawing,
 // the card). A type and an action use only what they are handed, and import nothing of Silverware Assets. As
-// shared/layout.ts: Silverware Assets' API as a plugin's init page hands it over, or a stand-in without it (`assetsOf`).
+// shared/layout.ts: Silverware Assets' API, offered through Silverware Core's services by its key (`ASSETS`), or a
+// stand-in without it (`assetsOf`).
 import type { FieldDrawing } from "./editor.ts";
+import type { ServiceKey } from "./services.ts";
 import type { SheetArea } from "./sheetarea.ts";
-
-/** The version of the assets' API this file is written for: another is taken as none (updated apart) */
-export const ASSETS_VERSION = 1;
 
 /**
  * The attribute a renderer marks its element with where it is as wide as the line it is in (a document's reader, read
  * at any width), not as what it draws; in a panel it fills the panel, its height too (`RenderContext.fills`)
  */
-export const ASSET_WIDE_ATTRIBUTE = "data-asset-wide";
+export const ASSET_WIDE_ATTRIBUTE = "data-swa-wide";
 
 /** What an embed shows: a file of the space, a file of the web; later a page. Each kind its own required properties */
 export type Asset = { readonly alt?: string } & (
@@ -46,7 +45,7 @@ export type AssetMetadata = {
 };
 
 /**
- * A file's preview kept in the space (docs/silverware-assets-stored-previews.md): what its type made of it once (an
+ * A file's preview kept in the space (docs/archive/silverware-assets-stored-previews.md): what its type made of it once (an
  * image, its HTML), read back in place of making it again while it is newer than the file. Its type decides what it
  * keeps and draws it itself; Silverware Assets keeps it, by its kind (`image/webp`, `image/png`, `text/html`)
  */
@@ -93,7 +92,8 @@ export type AssetType = {
   // Excel: no height of its own), its height set per type; none: its files have their own size (an image, a video)
   readonly document?: boolean;
   readonly match: AssetMatch;
-  // A plain image: a URL (drawn as <img>) or SVG text (inlined: currentColor follows the theme)
+  // SVG text (inlined: currentColor follows the theme), an icon of a set (`lucide:file`), a text, or an image
+  // (`url:<address>`, `data:…`, `file:<path>` from the space's root: drawn as <img>)
   readonly icon: string;
   // A view left out is drawn by the host where it can (Silverware Assets draws the card for every type)
   readonly views?: { readonly preview?: Renderer; readonly full?: Renderer };
@@ -115,7 +115,8 @@ export type ActionContext = {
   readonly asset: Asset;
   /**
    * The asset rendered in a container of the action's (a panel, a popover), as Silverware Assets renders it; what the
-   * rendering started ends with `signal` (the action's: its panel closed), else as the file is drawn anew in the page
+   * rendering started ends with `signal` alone (the action's: its panel closed, or another file shown in it), not as the
+   * embed or link it was opened from is drawn anew or goes; where none is given, as that embed or link is drawn anew
    */
   render(view: Exclude<AssetView, "card">, container: HTMLElement, signal?: AbortSignal): Promise<void>;
   /** A URL opened in a new tab of the browser */
@@ -134,7 +135,7 @@ export type AssetAction = {
   readonly label?: string;
   // false: in an asset's menu alone, no gesture's (not offered for a click in the settings): a copy of the file
   readonly gesture?: boolean;
-  // Where it goes in an asset's menu (docs/silverware-assets-menu.md): with the ways of opening the file ("open"), or
+  // Where it goes in an asset's menu (docs/archive/silverware-assets-menu.md): with the ways of opening the file ("open"), or
   // with what is done with the file itself, a copy, a download ("file"). None: "open"
   readonly group?: "open" | "file";
   fits(asset: Asset, can: Capabilities): boolean;
@@ -167,7 +168,6 @@ export type FilesPlace = { readonly folder: string };
 
 /** What a plugin registers types and actions with */
 export type Assets = {
-  readonly version: number;
   readonly types: { register(type: AssetType): () => void };
   readonly actions: { register(action: AssetAction): () => void };
   /**
@@ -202,17 +202,15 @@ export type Assets = {
   readonly deleteFiles?: (paths: readonly string[]) => Promise<readonly string[]>;
 };
 
-/** Silverware Assets' API as handed over, where it is of this version; else the stand-in, registering nothing */
-export function assetsOf(given: unknown): Assets {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Assets>;
-    if (api.version === ASSETS_VERSION && api.types && api.actions) return api as Assets;
-  }
-  return STAND_IN;
+/** Silverware Assets' API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const ASSETS: ServiceKey<Assets> = { name: "assets", version: "1.0", title: "Silverware Assets" };
+
+/** Silverware Assets' API as taken from Silverware Core's services (`ASSETS`), where it is there; else the stand-in, registering nothing */
+export function assetsOf(given: Assets | undefined): Assets {
+  return given ?? STAND_IN;
 }
 
 const STAND_IN: Assets = {
-  version: ASSETS_VERSION,
   types: { register: () => () => undefined },
   actions: { register: () => () => undefined },
 };

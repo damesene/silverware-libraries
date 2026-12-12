@@ -1,11 +1,11 @@
-// Tables kept as markdown in pages (docs/silverware-table-store-plan.md,
+// Tables kept as markdown in pages (docs/archive/silverware-table-store-plan.md,
 // *Stores*): a page's tables read from its text, keyed by the register
 // (core/tables.ts, which matches a page's tables to keys as its text
 // changes), each model parsed by markdown.ts (its cache by text makes a read
 // of the same text free); written through the page writer (shared/pages/),
-// by the parts of tableparts.ts (step 4b).
+// by the parts of tableparts.ts.
 import { findTables, minimalEdit, parseTable, serializeTable, type Table, type TableRange } from "../../markdown.ts";
-import { formatRule, type SETTINGS, type SettingValue } from "../../bridge.ts";
+import { formatRule, type SETTINGS, type SettingValue } from "../../config.ts";
 import { decode, decodedFrom, encode, encodeOver, plainMarkdown } from "./codec.ts";
 import { metadataOf, withoutMetadata } from "./metadata.ts";
 import type { TablePlatform } from "../../core/platform.ts";
@@ -33,8 +33,7 @@ import { written as textWritten } from "../../../../shared/pages/parts.ts";
 import type { EditResult } from "../../../../shared/pages/tags/edit.ts";
 import type { TableModel } from "../../../../shared/table/model.ts";
 import { type PageBuilder, pageChanges } from "../../../../shared/pages/changes.ts";
-import { type ApplyReport, type PagePlan, type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
-import type { Space } from "../../../../shared/platform.ts";
+import type { ApplyReport, PagePlan, PageWriter } from "../../../../shared/pages/writer.ts";
 import type { TableKey, TableRegister } from "../../core/tables.ts";
 
 /** A table's revision in a page: its markdown, which is all its model is made of (the same text, the same model) */
@@ -52,17 +51,6 @@ async function textOf(platform: Pick<TablePlatform, "editor" | "space">, documen
     return undefined;
   }
 }
-
-// A platform with no space: only the page open is there
-const NO_SPACE: Space = {
-  read: (name) => {
-    throw new Error(`no page ${name} but the one open`);
-  },
-  write: (name) => {
-    throw new Error(`no page ${name} but the one open`);
-  },
-  list: () => [],
-};
 
 /**
  * Before a write of the open page, once it is planned: the text as read, the
@@ -127,8 +115,6 @@ export async function serializerOf(setting: <K extends keyof typeof SETTINGS>(na
 }
 
 export class MarkdownStore implements TableStore, PageFormulaStore {
-  // The writer over the platform as it is (a writer keeps what it planned and wrote, for apply and undo)
-  private writing: { readonly platform: Pick<TablePlatform, "editor" | "space">; readonly writer: PageWriter } | undefined;
   private readonly plans = new WeakMap<TablePlan, PlanOwn>();
   private readonly reports = new WeakMap<TableReport, ApplyReport>();
   // The tables the store made of a table read (withoutMetadata): written as they are, over the one they were made of
@@ -174,18 +160,15 @@ export class MarkdownStore implements TableStore, PageFormulaStore {
 
   constructor(
     private readonly platform: () => Pick<TablePlatform, "editor" | "space">,
+    // The page writer the binding made over the platform as it is (a writer keeps what it planned and wrote, for apply
+    // and undo): the one place a page's text is written
+    private readonly writer: () => PageWriter,
     private readonly register: TableRegister,
     // How a table is written (the formatting setting's: autoFormat)
     private readonly serializer: () => Promise<(table: Table) => string>,
     // Before a write of the open page (the binding's: the history marker)
     private readonly beforeWrite?: BeforeWrite,
   ) {}
-
-  private writer(): PageWriter {
-    const platform = this.platform();
-    if (this.writing?.platform !== platform) this.writing = { platform, writer: pageWriter({ editor: platform.editor, space: platform.space ?? NO_SPACE }) };
-    return this.writing.writer;
-  }
 
   async tables(document: string): Promise<readonly StoredTable[] | null> {
     const text = await textOf(this.platform(), document);
@@ -472,7 +455,7 @@ export class MarkdownStore implements TableStore, PageFormulaStore {
   }
 
   /** Where a new table goes in the open page: where its cursor is (insert's `at`); undefined: not open, or no cursor */
-  async insertAtCursor(document: string): Promise<InsertAt | undefined> {
+  async placeAtCursor(document: string): Promise<InsertAt | undefined> {
     const { editor } = this.platform();
     if ((await editor.documentName()) !== document || !editor.cursor) return undefined;
     // The cursor as it is with the text (the editor moved it with any edit made meanwhile)

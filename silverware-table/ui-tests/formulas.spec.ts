@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { waitForIndex } from "../../scripts/ui-test-helpers.ts";
 import { cell, cursorLine, expect, header, markdown, openPage, pickerOfCommand, reload, rendersAnew, setOtherPage, setPage, startingOn, target, test } from "./helpers.ts";
 
 test.describe("Formulas", () => {
@@ -24,7 +25,7 @@ test.describe("Formulas", () => {
     // The page's table rendered
     await expect(cell(page, 2, 0)).toHaveText("a");
     await cell(page, 1, 1).dblclick();
-    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await expect(page.getByTestId("swt-cell-editor")).toBeFocused();
     await page.keyboard.type("=SORT(UNIQUE([tag]))");
     await rendersAnew(page, () => page.keyboard.press("Enter"));
     await page.keyboard.press("Escape");
@@ -33,15 +34,15 @@ test.describe("Formulas", () => {
     expect(await markdown(page)).toContain("\\#SPILL! <meta formulas.f='=SORT(UNIQUE([tag]))'>");
     const written = await markdown(page);
     // The icon at the corner of the cell hovered, none on another
-    const button = page.locator(".swt-result-button");
+    const button = page.getByTestId("swt-result-button");
     await cell(page, 2, 0).hover();
     await expect(button).toBeHidden();
     await cell(page, 1, 1).hover();
     await expect(button).toBeVisible();
     await button.click();
-    const dialog = page.locator(".swt-result-dialog");
+    const dialog = page.getByRole("dialog", { name: "Result", exact: true });
     await expect(dialog.locator("tr")).toHaveText(["Tag", "a", "b"]);
-    await expect(dialog.locator(".swt-result-size")).toHaveText("2 × 1");
+    await expect(dialog.getByTestId("swt-result-size")).toHaveText("2 × 1");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     // The cell selected alone: Ctrl+Shift+Enter shows it too
@@ -52,15 +53,15 @@ test.describe("Formulas", () => {
     await expect(dialog).toHaveCount(0);
     // Not over the cell's editor: gone while the cell is edited
     await cell(page, 1, 1).dblclick();
-    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await expect(page.getByTestId("swt-cell-editor")).toBeFocused();
     await expect(button).toBeHidden();
     await page.keyboard.press("Escape");
     expect(await markdown(page)).toBe(written);
   });
 
   test("the table's columns offered after [@ by their names, put in by their keys; none once the caret is moved into a reference", async ({ page }) => {
-    const field = page.locator(".swt-cell-editor");
-    const choices = page.locator(".swt-formula-choice code");
+    const field = page.getByTestId("swt-cell-editor");
+    const choices = page.locator("[data-testid='swt-formula-choice'] code");
     await cell(page, 1, 3).dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("=[@p");
@@ -79,8 +80,8 @@ test.describe("Formulas", () => {
   });
 
   test("a column's name selected in a reference and deleted: what is typed there offers the columns, the one picked closing it", async ({ page }) => {
-    const field = page.locator(".swt-cell-editor");
-    const choices = page.locator(".swt-formula-choice code");
+    const field = page.getByTestId("swt-cell-editor");
+    const choices = page.locator("[data-testid='swt-formula-choice'] code");
     await cell(page, 1, 3).dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("=[@price]*2");
@@ -94,8 +95,8 @@ test.describe("Formulas", () => {
   });
 
   test("the list of names typed: Tab inserts the one picked, Enter saves the formula as typed", async ({ page }) => {
-    const field = page.locator(".swt-cell-editor");
-    const choices = page.locator(".swt-formula-choice code");
+    const field = page.getByTestId("swt-cell-editor");
+    const choices = page.locator("[data-testid='swt-formula-choice'] code");
     await cell(page, 1, 3).dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("=su");
@@ -114,18 +115,18 @@ test.describe("Formulas", () => {
   });
 
   test("pointing at a header's sort button gives its column and sorts nothing", async ({ page }) => {
-    const field = page.locator(".swt-cell-editor");
+    const field = page.getByTestId("swt-cell-editor");
     await cell(page, 1, 3).dblclick();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("=SUM(");
     const before = await cell(page, 1, 0).textContent();
     await header(page, 1).hover();
-    await header(page, 1).locator(".swt-sort").click();
+    await header(page, 1).getByTestId("swt-sort").click();
     await expect(field).toHaveValue("=SUM([qty]");
     await expect(field).toBeFocused();
     // Not sorted: the first row is the one before
     await expect(cell(page, 1, 0)).toHaveText(before ?? "");
-    await expect(header(page, 1).locator(".swt-sort.swt-active")).toHaveCount(0);
+    await expect(header(page, 1)).not.toHaveAttribute("aria-sort");
   });
 });
 
@@ -232,5 +233,25 @@ test.describe("Formulas from Space Lua", () => {
     await setPage(page, records);
     await expect(line(page, "Found:")).toContainText("Found: 1 B1 in recs");
     await expect(line(page, "Clean:")).toContainText("Clean: No formula errors");
+  });
+
+  // Its rows tagged by a hashtag of its own: a cell counting them reads the page's index
+  const COUNTED = ["# Counted", "", "| Item | Count |", "|---|---|", '| Pear #uiexprcount | ${#index.queryLuaObjects("uiexprcount", {})} |', "| Plum | |", ""].join("\n");
+
+  test("a ${…} cell reading the index shows its new value once the table's write is indexed", startingOn(COUNTED), async ({ page }) => {
+    // This test's page indexed first (its objects name it), its count shown; a page of a run before may still be in
+    // the index, so the count is compared with the index's own
+    await waitForIndex(page, "uiexprcount", test.info().testId);
+    const before = await page.evaluate(async () => {
+      const found = await (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem.localSyscall("index.queryLuaObjects", ["uiexprcount", {}]);
+      return Array.isArray(found) ? found.length : -1;
+    });
+    await expect(cell(page, 1, 1)).toHaveText(String(before));
+    await cell(page, 2, 0).dblclick();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" #uiexprcount");
+    await rendersAnew(page, () => page.keyboard.press("Enter"));
+    expect(await markdown(page)).toContain("| Plum #uiexprcount |");
+    await expect(cell(page, 1, 1)).toHaveText(String(before + 1));
   });
 });

@@ -8,6 +8,8 @@
 import type { ChartFormat } from "./core/format.ts";
 import { type ChartModel, isUnreadable, type Unreadable } from "./core/model.ts";
 import { listItems, readMermaid, writeMermaid } from "./formats/mermaid.ts";
+import { isObject } from "../../shared/objects.ts";
+import { definitionsOf, LoadDefinitions } from "../../shared/definitions.ts";
 
 /** What a custom format may build on: the built-in formats' functions (one format read as another's) */
 export const HELPERS = { readMermaid, writeMermaid, listItems };
@@ -17,46 +19,28 @@ const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 // A code block's language
 const LANGUAGE_RE = /^[\w+#.-]+$/;
 
-let custom: ChartFormat[] = [];
+// The custom formats over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it gives
+// them again or ends, calls in one load adding up)
+const custom = new LoadDefinitions<ChartFormat>({ key: (format) => format.name });
 
-/** The custom formats as last defined */
+/** The custom formats as defined now */
 export function customFormats(): readonly ChartFormat[] {
-  return custom;
+  return custom.values();
 }
 
-/** Space Lua loads (again): the definitions made anew, those of before kept until the first of them */
-let fresh = true;
+/** Space Lua loads (again): those of before kept until this load gives them again or ends */
 export function customFormatsAnew(): void {
-  fresh = true;
+  custom.anew();
 }
 
-/** Formats defined (replacing those of before on the first definition after a load); the names defined again */
+/** Space Lua has loaded: the formats of before it did not give again taken off */
+export function customFormatsDone(): void {
+  custom.done();
+}
+
+/** Formats defined (one of a name defined before replacing it); the names this load defined already */
 export function defineCustomFormats(formats: readonly ChartFormat[]): string[] {
-  if (fresh) {
-    custom = [];
-    fresh = false;
-  }
-  const again = formats.filter((format) => custom.some((c) => c.name === format.name)).map((format) => format.name);
-  custom = [...custom.filter((c) => !formats.some((format) => format.name === c.name)), ...formats];
-  return again;
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** The definitions given as a flat list of objects, or what failed making them */
-function definitionsOf(value: unknown, problems: string[]): unknown[] {
-  if (isObject(value) && !Array.isArray(value) && "default" in value) return definitionsOf(value.default, problems);
-  if (typeof value === "function") {
-    try {
-      return definitionsOf((value as (helpers: typeof HELPERS) => unknown)(HELPERS), problems);
-    } catch (e) {
-      problems.push(`the definitions failed: ${message(e)}`);
-      return [];
-    }
-  }
-  if (Array.isArray(value)) return value.flatMap((item) => definitionsOf(item, problems));
-  return [value];
+  return custom.define(formats);
 }
 
 /** What a format's read gave, checked: a model (labels and series as the model has them), Unreadable, or nothing */
@@ -98,7 +82,7 @@ function formatOf(definition: unknown): ChartFormat | string {
 export function formatsOf(definitions: unknown): { formats: ChartFormat[]; problems: string[] } {
   const problems: string[] = [];
   const formats: ChartFormat[] = [];
-  definitionsOf(definitions, problems).forEach((definition, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const format = formatOf(definition);
     if (typeof format === "string") problems.push(`format ${isObject(definition) && typeof definition.name === "string" ? definition.name : i + 1}: ${format}`);
     else formats.push(format);

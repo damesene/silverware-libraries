@@ -1,6 +1,6 @@
 // The place's own icons, 16 × 16, drawn in the text's color (`currentColor`):
 // the plugin's markup, never a page's text; made as the views' are.
-import { svg, VIEW_ICONS } from "../views/icons.ts";
+import { svg, VIEW_ICONS } from "../views/icons.tsx";
 
 export const ICONS = {
   filter: svg('<path d="M2.5 3.5h11l-4.25 5v4l-2.5 1v-5z"/>'),

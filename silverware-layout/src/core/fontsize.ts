@@ -1,4 +1,4 @@
-// The editor's font size (docs/silverware-layout-font-size.md): which applies (this device's zoom, else the setting,
+// The editor's font size (docs/archive/silverware-layout-font-size.md): which applies (this device's zoom, else the setting,
 // else none: the theme's), a zoom's step, and a wheel's turns counted in steps. Pure.
 import { FONT_SIZE_LIMITS } from "../model/settings.ts";
 

@@ -1,4 +1,4 @@
-// Where the page's text stands (docs/silverware-layout-text-align.md): the page's own alignment, else the default
+// Where the page's text stands (docs/archive/silverware-layout-text-align.md): the page's own alignment, else the default
 // setting's, else centred; `left-with-panel` at the left only while a side panel is open; none of Silverware Layout's
 // in a pane narrower than the setting's least (a phone: the text is the pane's width anyway). Pure.
 import type { TextAlign } from "../model/settings.ts";

@@ -72,8 +72,8 @@ function ownUrl(state: EditorState, node: SyntaxNode): boolean {
   return true;
 }
 
-/** A table's cell's content as drawn: its text, and its inline parts in elements of their own */
-export type Inline = string | { readonly tag: string; readonly class?: string; readonly parts: readonly Inline[] };
+/** A table's cell's content as drawn: its text, and its inline parts in elements of their own (with a class, a test id) */
+export type Inline = string | { readonly tag: string; readonly class?: string; readonly testId?: string; readonly parts: readonly Inline[] };
 /** A table as drawn: each column's alignment, its rows (the header's first), each cell's content and its start in the table's text */
 export type TableShape = {
   readonly align: readonly ("left" | "right" | "center" | undefined)[];
@@ -81,15 +81,15 @@ export type TableShape = {
 };
 
 // Inline nodes drawn in an element of their own, and the parts of a link left out of its text
-const INLINE_TAGS: Readonly<Record<string, { tag: string; class?: string }>> = {
+const INLINE_TAGS: Readonly<Record<string, { tag: string; class?: string; testId?: string }>> = {
   Emphasis: { tag: "em" },
   StrongEmphasis: { tag: "strong" },
   Strikethrough: { tag: "s" },
   InlineCode: { tag: "code" },
-  Link: { tag: "span", class: "swe-link" },
-  Highlight: { tag: "span", class: "swe-highlight" },
-  Superscript: { tag: "span", class: "swe-sup" },
-  Subscript: { tag: "span", class: "swe-sub" },
+  Link: { tag: "span", class: "swe-link", testId: "swe-link" },
+  Highlight: { tag: "span", class: "swe-highlight", testId: "swe-highlight" },
+  Superscript: { tag: "span", class: "swe-sup", testId: "swe-sup" },
+  Subscript: { tag: "span", class: "swe-sub", testId: "swe-sub" },
 };
 const LEFT_OUT = new Set(["EmphasisMark", "StrikethroughMark", "CodeMark", "HighlightMark", "SuperscriptMark", "SubscriptMark", "LinkMark", "URL", "LinkTitle", "LinkLabel"]);
 
@@ -104,7 +104,7 @@ function inlineOf(state: EditorState, node: SyntaxNode, from: number, to: number
     at = child.to;
     // (A URL of its own a link: a link's or an image's left out)
     if (ownUrl(state, child)) {
-      parts.push({ tag: "span", class: "swe-link", parts: [state.sliceDoc(child.from, child.to)] });
+      parts.push({ tag: "span", class: "swe-link", testId: "swe-link", parts: [state.sliceDoc(child.from, child.to)] });
       continue;
     }
     if (LEFT_OUT.has(child.name)) continue;
@@ -112,7 +112,7 @@ function inlineOf(state: EditorState, node: SyntaxNode, from: number, to: number
     else if (child.name === "WikiLink") {
       // (Its alias where it has one, else the page's name)
       const inner = state.sliceDoc(child.from + 2, child.to - 2);
-      parts.push({ tag: "span", class: "swe-wiki-link", parts: [inner.slice(inner.indexOf("|") + 1)] });
+      parts.push({ tag: "span", class: "swe-wiki-link", testId: "swe-wiki-link", parts: [inner.slice(inner.indexOf("|") + 1)] });
     } else if (INLINE_TAGS[child.name]) parts.push({ ...INLINE_TAGS[child.name]!, parts: inlineOf(state, child, child.from, child.to) });
     else parts.push(...inlineOf(state, child, child.from, child.to));
   }
@@ -199,10 +199,24 @@ export const COLUMN = "var(--editor-column, 1ch)";
 export const LIST_COLUMNS = { bullet: 2, task: 4 } as const;
 
 /**
+ * Whether a press on a line holding files drawn alone (none of their markdown shown, no text beside them), past what
+ * they draw, leaves the caret and the selection where they were, as the page's editor leaves them beside a widget drawn
+ * on its line (the user's decision, 2026-12-11: a caret put beside a picture in a grid's cell showed its markdown at once,
+ * or stood as tall as the picture). Its own press (what it draws: a picture's click), one above or under it (another
+ * line's) and an Alt+press are as they were
+ */
+function besideDrawnAlone(event: MouseEvent, line: Element): boolean {
+  if (event.altKey || event.button !== 0 || !line.classList.contains("cm-line")) return false;
+  const nodes = [...line.childNodes];
+  const file = (node: ChildNode) => node instanceof Element && node.matches(".swe-embed:not(.swe-link-lead)");
+  return nodes.some(file) && nodes.every((node) => file(node) || (node instanceof Element ? node.matches(".cm-widgetBuffer, br") : !node.textContent?.trim()));
+}
+
+/**
  * The live preview: decorations of the text, made again on each change of it or of the selection; `drawing` what a
  * plugin draws in it, `openLink` what follows a link pressed
  */
-export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (markdown: string, how: LinkOpening) => void): Extension {
+export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (markdown: string, how: LinkOpening) => void, keptAt?: number): Extension {
   class Checkbox extends cm.WidgetType {
     constructor(
       readonly checked: boolean,
@@ -217,6 +231,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
       const box = view.dom.ownerDocument.createElement("input");
       box.type = "checkbox";
       box.className = "swe-checkbox";
+      box.dataset.testid = "swe-checkbox";
       box.checked = this.checked;
       box.disabled = this.readOnly;
       box.tabIndex = -1;
@@ -244,6 +259,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     toDOM(view: EditorView): HTMLElement {
       const bullet = view.dom.ownerDocument.createElement("span");
       bullet.className = "swe-bullet";
+      bullet.dataset.testid = "swe-bullet";
       bullet.textContent = "•";
       return bullet;
     }
@@ -291,6 +307,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
       const container = view.dom.ownerDocument.createElement("span");
       // (One before a link's text in its link's colour, a wiki link's or a markdown link's, as the page draws it)
       container.className = this.lead ? `swe-embed swe-link-lead${this.markdown.startsWith("[[") ? " swe-link-lead-wiki" : ""}` : "swe-embed";
+      container.dataset.testid = "swe-embed";
       const control = new AbortController();
       Embed.ends.set(container, control);
       // (Its height known as it is drawn, perhaps later: the editor measures its lines again)
@@ -327,6 +344,17 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
           },
         };
         this.drawn.draw(container, control.signal, edit);
+        // (A press on its container past what it draws, beside it on a line of its own: nothing, `besideDrawnAlone`; the
+        // editor never sees it, the widget's events left to the browser, which would put the caret beside it)
+        container.addEventListener(
+          "mousedown",
+          (event) => {
+            if (event.composedPath()[0] !== container || !container.parentElement || !besideDrawnAlone(event, container.parentElement)) return;
+            event.preventDefault();
+            if (!view.hasFocus) view.focus();
+          },
+          { capture: true, signal: control.signal },
+        );
         // (One that takes its own presses: an Alt+press puts the caret at its start, its markdown shown)
         if (this.drawn.interactive)
           container.addEventListener(
@@ -378,6 +406,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
           else {
             const element = doc.createElement(part.tag);
             if (part.class) element.className = part.class;
+            if (part.testId) element.dataset.testid = part.testId;
             draw(part.parts, element);
             into.append(element);
           }
@@ -404,6 +433,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
       table.append(head, rows);
       const frame = doc.createElement("div");
       frame.className = "swe-table";
+      frame.dataset.testid = "swe-table";
       frame.append(table);
       frame.addEventListener("mousedown", (event) => {
         if (this.readOnly || event.button !== 0) return;
@@ -430,19 +460,19 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
   const taskMark = cm.Decoration.mark({ class: "swe-task-mark" });
   // (A number's and an indent's room by their columns: as many as the source has)
   const slots = new Map<string, ReturnType<typeof cm.Decoration.mark>>();
-  const slot = (className: string, columns: number) => {
+  const slot = (className: string, columns: number, testId?: string) => {
     const key = `${className}/${columns}`;
     let mark = slots.get(key);
-    if (!mark) slots.set(key, (mark = cm.Decoration.mark({ class: className, attributes: { style: `min-width: calc(${columns} * ${COLUMN})` } })));
+    if (!mark) slots.set(key, (mark = cm.Decoration.mark({ class: className, attributes: { style: `min-width: calc(${columns} * ${COLUMN})`, ...(testId ? { "data-testid": testId } : {}) } })));
     return mark;
   };
-  const done = cm.Decoration.mark({ class: "swe-task-done" });
+  const done = cm.Decoration.mark({ class: "swe-task-done", attributes: { "data-testid": "swe-task-done" } });
   // A list's line by the columns before its text (its indent, its marks): its next lines hang that far in
   // (`--swe-list-hang`)
   const listLines = new Map<number, ReturnType<typeof cm.Decoration.line>>();
   const listLine = (columns: number) => {
     let line = listLines.get(columns);
-    if (!line) listLines.set(columns, (line = cm.Decoration.line({ class: "swe-list-line", attributes: { style: `--swe-list-hang: calc(${columns} * ${COLUMN})` } })));
+    if (!line) listLines.set(columns, (line = cm.Decoration.line({ class: "swe-list-line", attributes: { "data-testid": "swe-list-line", style: `--swe-list-hang: calc(${columns} * ${COLUMN})` } })));
     return line;
   };
   // (A line's columns before a place, a tab to its stop)
@@ -451,9 +481,9 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     for (const char of state.sliceDoc(from, at)) columns = char === "\t" ? columns + state.tabSize - (columns % state.tabSize) : columns + 1;
     return columns;
   };
-  const link = cm.Decoration.mark({ class: "swe-link" });
-  const wikiLink = cm.Decoration.mark({ class: "swe-wiki-link" });
-  const hashtag = cm.Decoration.mark({ class: "swe-hashtag" });
+  const link = cm.Decoration.mark({ class: "swe-link", attributes: { "data-testid": "swe-link" } });
+  const wikiLink = cm.Decoration.mark({ class: "swe-wiki-link", attributes: { "data-testid": "swe-wiki-link" } });
+  const hashtag = cm.Decoration.mark({ class: "swe-hashtag", attributes: { "data-testid": "swe-hashtag" } });
   // A fenced code block's lines as the page draws them: one card, its first and last line its corners; its fences'
   // lines (their backticks, its language) shown as written only where the selection touches the block, else its
   // language alone, at the line's end
@@ -464,7 +494,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     if (!line) codeLines.set(className, (line = cm.Decoration.line({ class: className })));
     return line;
   };
-  const codeInfo = cm.Decoration.mark({ class: "swe-code-info" });
+  const codeInfo = cm.Decoration.mark({ class: "swe-code-info", attributes: { "data-testid": "swe-code-info" } });
   // A quote's lines: its bar, its colours
   const quoteLine = cm.Decoration.line({ class: "swe-quote" });
   // A heading's line by its level (its weight and colour; the first three's size and spaces the page's editor's,
@@ -481,6 +511,11 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     const out: Range<Decoration>[] = [];
     // (Shown where the selection touches it, its ends too: a caret beside a mark shows it, as it is about to be typed in)
     const shown = (from: number, to: number) => !state.readOnly && state.selection.ranges.some((range) => range.from <= to && from <= range.to);
+    // (What is drawn in place of its markdown, a file or a table: kept drawn while the caret is still where a press
+    // beside it put it, `keepsDrawn`, as the page keeps it drawn that a press lands beside)
+    const at = state.field(kept, false);
+    // (Only at its edge: a caret inside its markdown shows it, whatever put it there)
+    const drawnShown = (from: number, to: number) => shown(from, to) && !(at !== undefined && at !== null && (at === from || at === to) && state.selection.ranges.every((range) => range.empty && range.head === at));
     const hide = (from: number, to: number) => from < to && out.push(hidden.range(from, to));
     // What the plugin draws before a link's text and after it, where it draws something (a file's icon, its menu's
     // arrow), its markdown the link's
@@ -547,7 +582,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
           out.push(listLine(indent + mark + (task ? LIST_COLUMNS.task : 0)).range(line.from));
           // (An indent of spaces alone in its columns, as the page's: a nested item's mark where the page has it)
           if (indent && /^[ \t]+$/.test(state.sliceDoc(line.from, from))) out.push(slot("swe-list-indent", indent).range(line.from, from));
-          if (ordered) out.push(slot("swe-list-mark swe-list-number", mark).range(from, end));
+          if (ordered) out.push(slot("swe-list-mark swe-list-number", mark, "swe-list-number").range(from, end));
           else out.push((shown(from, to) ? bulletMark : bullet).range(from, end));
         } else if (name === "TaskMarker") {
           const checked = /x/i.test(state.sliceDoc(from, to));
@@ -577,12 +612,12 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
           // touches it; its inline nodes not decorated again within it
           const start = state.doc.lineAt(from).from;
           const end = state.doc.lineAt(to).to;
-          if (state.sliceDoc(start, from).trim() || shown(start, end)) return;
+          if (state.sliceDoc(start, from).trim() || drawnShown(start, end)) return;
           out.push(cm.Decoration.replace({ widget: new Table(tableShape(state, node, start), state.readOnly), block: true }).range(start, end));
           return false;
         } else if (name === "Image") {
           // `![Alt](url)`: drawn where the plugin draws it
-          const drawn = shown(from, to) ? undefined : drawing?.embed?.(state.sliceDoc(from, to));
+          const drawn = drawnShown(from, to) ? undefined : drawing?.embed?.(state.sliceDoc(from, to));
           if (drawn) out.push(cm.Decoration.replace({ widget: new Embed(drawn, state.sliceDoc(from, to)) }).range(from, to));
         } else if (name === "Link") {
           // An inline link with text alone, `[text](url)`: its text shown, the rest hidden (a reference link left as written)
@@ -596,7 +631,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
         } else if (name === "WikiLink") {
           // `![[…]]`: an embed, drawn where the plugin draws it, else its markdown as written (not a link's)
           if (from > 0 && state.sliceDoc(from - 1, from) === "!") {
-            const drawn = shown(from - 1, to) ? undefined : drawing?.embed?.(state.sliceDoc(from - 1, to));
+            const drawn = drawnShown(from - 1, to) ? undefined : drawing?.embed?.(state.sliceDoc(from - 1, to));
             if (drawn) out.push(cm.Decoration.replace({ widget: new Embed(drawn, state.sliceDoc(from - 1, to)) }).range(from - 1, to));
             return;
           }
@@ -629,6 +664,15 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     return cm.Decoration.set(out, true);
   }
 
+  // Where a press beside what is drawn put the caret (`keepsDrawn`), until the caret moves, the text changes or a key
+  // beside a table kept drawn lets it go (`release`)
+  const release = cm.StateEffect.define<null>();
+  const kept = cm.StateField.define<number | null>({
+    create: () => keptAt ?? null,
+    // (A selection set again where it is, as a field focused sets it, is no move)
+    update: (value, transaction) =>
+      value === null || transaction.docChanged || transaction.effects.some((effect) => effect.is(release)) || !transaction.state.selection.ranges.every((range) => range.empty && range.head === value) ? null : value,
+  });
   const field = cm.StateField.define<DecorationSet>({
     create: decorations,
     // (Made again on every transaction: the text, the selection, read-only and the tree's parse all change it; the
@@ -636,7 +680,38 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
     update: (_value, transaction) => decorations(transaction.state),
     provide: (field) => cm.EditorView.decorations.from(field),
   });
-  if (!openLink) return field;
+  /** A file or a table drawn in place of its markdown beside the kept caret (none: nothing kept) */
+  const keptDrawn = (state: EditorState, of: "file" | "table"): Range<Decoration>[] => {
+    const at = state.field(kept, false);
+    if (at === null || at === undefined) return [];
+    const found: Range<Decoration>[] = [];
+    state.field(field).between(at, at, (from, to, value) => void ((from === at || to === at) && value.spec.widget instanceof (of === "file" ? Embed : Table) && found.push(value.range(from, to))));
+    return found;
+  };
+  // A file kept drawn is whole to the caret beside it: a Backspace or a Delete takes it all, as the page's editor takes a
+  // widget, never a character of the markdown it hides (its `]]`); the arrows step over it
+  const whole = cm.EditorView.atomicRanges.of((view) => cm.Decoration.set(keptDrawn(view.state, "file"), true));
+  // A table kept drawn: whatever deletes into it (Backspace, Delete, a word's or a line's, a phone's) shows its markdown
+  // instead, nothing taken (its rows are many lines, too much for one key; a `|` of it, broken markup unseen)
+  const tableKept = cm.EditorState.transactionFilter.of((transaction) => {
+    if (!transaction.docChanged || !transaction.isUserEvent("delete")) return transaction;
+    const tables = keptDrawn(transaction.startState, "table");
+    let touches = false;
+    transaction.changes.iterChangedRanges((from, to) => void (touches ||= tables.some((table) => from < table.to && to > table.from)));
+    return touches ? { effects: release.of(null) } : transaction;
+  });
+  // A press beside a file drawn on a line of its own (on its line, past what it draws), CodeMirror's to take: on the line
+  // itself (`besideDrawnAlone` the rule, the container's own press its widget's, above)
+  const besideDrawn = cm.EditorView.domEventHandlers({
+    mousedown: (event, view) => {
+      const target = event.composedPath()[0];
+      if (!(target instanceof Element) || !target.classList.contains("cm-line") || !view.contentDOM.contains(target) || !besideDrawnAlone(event, target)) return false;
+      event.preventDefault();
+      if (!view.hasFocus) view.focus();
+      return true;
+    },
+  });
+  if (!openLink) return [kept, field, whole, tableKept, besideDrawn];
   // A link drawn as a link (its markdown not shown) pressed: followed by the editor's user, the caret not moved; in a
   // new tab by the middle button, Ctrl (Cmd on a Mac, where Ctrl+press is the context menu's); an Alt+press the
   // editor's (the caret there, its markdown shown). Followed once: a double press's second press none
@@ -653,7 +728,7 @@ export function livePreview(cm: CodeMirror, drawing?: FieldDrawing, openLink?: (
       return true;
     },
   });
-  return [field, follow];
+  return [kept, field, whole, tableKept, besideDrawn, follow];
 }
 
 /** What the live preview's elements look like: SilverBullet's CSS variables where it has them */

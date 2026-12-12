@@ -23,10 +23,32 @@ import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { LONG_PRESS_MS } from "../src/core/press.ts";
 
-import { boxOf, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
+import {
+  boxOf,
+  expectNoPageErrorsYet,
+  followPageScroll,
+  gatherPageErrors,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  listedByServer,
+  ON_TOP,
+  onPhone,
+  onTopAt,
+  press,
+  reloadSpaceLua,
+  runSilverBulletCommand,
+  scrollPage,
+  laidAboveWindowBottom,
+  scrollPageBy,
+  standInVirtualKeyboard,
+  swipe,
+  windowResizedBy,
+} from "../../scripts/ui-test-helpers.ts";
+import { answerConfirm as answerConfirmOn } from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, runSilverBulletCommand };
+export { boxOf, expectNoPageErrorsYet, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, laidAboveWindowBottom, runSilverBulletCommand, scrollPage, scrollPageBy, standInVirtualKeyboard, swipe, windowResizedBy };
 
 export { expect };
 
@@ -42,13 +64,13 @@ const server = () => silverbulletServer(test.info().parallelIndex, process.env.S
 /** Where the test pages are in the space, each a page of its own */
 const TEST_FOLDER = "UiTests";
 
-/** A page in the space holding the settings a test gives with `setSettings` */
+/** A page in the space holding the settings a test starts with (`withSettings`) */
 // Under Library/: SilverBullet after 2.12.1 runs space-lua only there
 const SETTINGS_PAGE = `Library/${TEST_FOLDER}/Settings`;
 
+/** The page of the space's sources, as `defineSources` and `withSources` write them */
+const SOURCES_PAGE = `Library/${TEST_FOLDER}/SourcesScript`;
 
-/** The settings a test gave, by its page: a later `setSettings` adds to them */
-const settingsOf = new WeakMap<Page, Record<string, Setting>>();
 
 type Setting = string | number | boolean;
 
@@ -70,6 +92,7 @@ const startPages = new Map<string, string>();
 // The playground's page as it keeps it, its first load in a test told apart from a reload (sessionStorage stays across one)
 const PLAYGROUND_TEXT = "silverwarePlayground.text";
 const PLAYGROUND_STARTED = "silverwareUiTests.started";
+const PLAYGROUND_SETTINGS = "silverwarePlayground.settings";
 
 /**
  * A test (or a describe's tests) opened on a page of its own, `test("…", startingOn(PAGE), async …)`: it starts there,
@@ -87,6 +110,30 @@ export const startingOn = (text: string) => {
   startPages.set(label, text);
   return { annotation: { type: START_PAGE, description: label } };
 };
+
+// Settings and sources a test starts with (`withSettings`, `withSources`): annotations too, the sources' script kept here
+// by its label as a start page is
+const START_SETTINGS = "start-settings";
+const START_SOURCES = "start-sources";
+const startSources = new Map<string, string>();
+
+/**
+ * A test (or a describe's tests) started with Silverware Table's settings given: written before the page first loads,
+ * by `config.set` in a page of the space (a describe's given first, a test's over them). With a start page: `startsWith`
+ */
+export const withSettings = (values: Record<string, Setting>) => ({ annotation: [{ type: START_SETTINGS, description: JSON.stringify(values) }] });
+
+/** A test (or a describe's tests) started with the space's sources as `defineSources` defines them, before the page first loads */
+export const withSources = (script = SAMPLE_SOURCES) => {
+  const label = `${script.split("\n").find((line) => line.includes("defineSource"))?.trim().slice(0, 60)} (#${hashOf(script)})`;
+  startSources.set(label, script);
+  return { annotation: [{ type: START_SOURCES, description: label }] };
+};
+
+/** What a test starts with, put together: `test("…", startsWith(startingOn(PAGE), withSettings({ … })), …)` */
+export const startsWith = (...details: { annotation: { type: string; description?: string } | { type: string; description?: string }[] }[]) => ({
+  annotation: details.flatMap((one) => (Array.isArray(one.annotation) ? one.annotation : [one.annotation])),
+});
 
 /** A short hash of a text, FNV-1a's 32 bits in hex: a start page told apart in a report */
 function hashOf(text: string): string {
@@ -107,6 +154,8 @@ export const test = base.extend({
   },
   page: async ({ page }, use, testInfo) => {
     const errors: string[] = [];
+    // (Read by `expectNoPageErrorsYet` too, before a known bug's mark)
+    gatherPageErrors(page, errors);
     const log: string[] = [];
     page.on("pageerror", (e) => {
       log.push(`[pageerror] ${e.message}`);
@@ -127,23 +176,38 @@ export const test = base.extend({
     const label = testInfo.annotations.findLast((one) => one.type === START_PAGE)?.description;
     const start = label === undefined ? sample : startPages.get(label);
     if (start === undefined) throw new Error(`No start page named ${label}`);
+    // (A describe's first, a test's over them, in the order they are given)
+    const settings: Record<string, Setting> = Object.assign({}, ...testInfo.annotations.filter((one) => one.type === START_SETTINGS).map((one) => JSON.parse(one.description!)));
+    const sourcesLabel = testInfo.annotations.findLast((one) => one.type === START_SOURCES)?.description;
+    const sources = sourcesLabel === undefined ? undefined : startSources.get(sourcesLabel);
+    if (sourcesLabel !== undefined && sources === undefined) throw new Error(`No start sources named ${sourcesLabel}`);
     let failed = false;
     try {
       if (target === "silverbullet") {
         await watchReloads(page);
         await writePage(name, start);
-        // There before `setSettings` writes it: SilverBullet reads a page before writing it, a missing one a 404 in the console
-        await writePage(SETTINGS_PAGE, "");
+        const library: Record<string, string> = Object.keys(settings).length ? { [SETTINGS_PAGE]: settingsScript(settings) } : {};
+        if (sources !== undefined) {
+          library[SOURCES_PAGE] = sources;
+          otherPagesOf.set(page, [SOURCES_PAGE]);
+        }
+        for (const [one, text] of Object.entries(library)) await writePage(one, text);
+        // (Space Lua loads the Library pages the server lists as the client starts: listed first, `listedByServer`)
+        if (Object.keys(settings).length || sources !== undefined) {
+          await listedByServer(server(), Object.keys(library).map((one) => `${one}.md`));
+        }
         await page.goto(`/${name}`);
       } else {
         // The page put where the playground keeps its text before it loads, once: a reload later keeps what it holds then
+        // (The settings, where the test starts with some)
         await page.addInitScript(
-          ([key, started, text]) => {
+          ([key, started, text, settingsKey, settings]) => {
             if (sessionStorage.getItem(started)) return;
             sessionStorage.setItem(started, "1");
             localStorage.setItem(key, text);
+            if (settings) localStorage.setItem(settingsKey, JSON.stringify({ "silverware.table.metadata": true, ...JSON.parse(settings) }));
           },
-          [PLAYGROUND_TEXT, PLAYGROUND_STARTED, start] as const,
+          [PLAYGROUND_TEXT, PLAYGROUND_STARTED, start, PLAYGROUND_SETTINGS, Object.keys(settings).length ? JSON.stringify(settings) : ""] as const,
         );
         await page.goto("/");
       }
@@ -165,6 +229,7 @@ export const test = base.extend({
         await rm(join(server().space, `${name}.md`), { force: true });
         await rm(join(server().space, `${SETTINGS_PAGE}.md`), { force: true });
         for (const other of otherPagesOf.get(page) ?? []) await rm(join(server().space, `${other}.md`), { force: true });
+        for (const file of otherFilesOf.get(page) ?? []) await rm(join(server().space, file), { force: true });
       }
     }
   },
@@ -261,38 +326,10 @@ export async function reload(page: Page): Promise<void> {
   await ready(page);
 }
 
-/**
- * Sets Silverware Table's settings (`silverware.table.…` keys) and loads the
- * page anew, as a change of settings applies. Settings given earlier in the
- * test are kept. In the playground they go to its settings store, as its
- * dialog keeps them; in SilverBullet into a page of the space, by `config.set`.
- */
-export async function setSettings(page: Page, values: Record<string, Setting>): Promise<void> {
-  const settings = { ...settingsOf.get(page), ...values };
-  settingsOf.set(page, settings);
-  if (target === "silverbullet") {
-    const lines = Object.entries(settings).map(([key, value]) => `config.set(${JSON.stringify(key)}, ${JSON.stringify(value)})`);
-    // Written and indexed as SilverBullet's Configuration Manager saves Library/Config, so the page loaded anew has
-    // them (a file written beside SilverBullet is indexed after the page has loaded its Space Lua)
-    await page.evaluate(
-      async ({ name, text }) => {
-        const { client } = window as unknown as { client: Client };
-        const syscall = (call: string, ...args: unknown[]) => client.clientSystem.localSyscall(call, args);
-        // (No sync: without the service worker a write goes to the server)
-        await syscall("space.writePage", name, text);
-        await syscall("mq.send", "indexQueue", `${name}.md`);
-        await syscall("mq.awaitEmptyQueue", "indexQueue");
-      },
-      { name: SETTINGS_PAGE, text: `\`\`\`space-lua\n${lines.join("\n")}\n\`\`\`\n` },
-    );
-  } else {
-    await page.evaluate((settings) => {
-      const store = JSON.parse(localStorage.getItem("silverwarePlayground.settings") ?? "{}");
-      // Metadata on, as the playground starts with it
-      localStorage.setItem("silverwarePlayground.settings", JSON.stringify({ "silverware.table.metadata": true, ...store, ...settings }));
-    }, settings);
-  }
-  await reload(page);
+/** The settings' page's text: a space-lua block setting each (`config.set`) */
+function settingsScript(settings: Record<string, Setting>): string {
+  const lines = Object.entries(settings).map(([key, value]) => `config.set(${JSON.stringify(key)}, ${JSON.stringify(value)})`);
+  return `\`\`\`space-lua\n${lines.join("\n")}\n\`\`\`\n`;
 }
 
 // The playground's sources (playground/playground.ts: kept in step with it), as a script defines them in SilverBullet
@@ -307,20 +344,20 @@ export const SAMPLE_SOURCES = [
   '    { name = "Send the invoice", page = "Projects/Comet", due = "2025-11-08", done = true, tags = { "money" } },',
   "  }",
   "end",
-  'silverware.table.defineSource({ name = "tasks", columns = { "name", "page", "due", "done", "tags" }, data = tasks })',
-  'silverware.table.defineSource({ name = "projects", data = function() return { "Atlas", "Beacon", "Comet" } end })',
+  'silverware.formulas.defineSource({ name = "tasks", columns = { "name", "page", "due", "done", "tags" }, data = tasks })',
+  'silverware.formulas.defineSource({ name = "projects", data = function() return { "Atlas", "Beacon", "Comet" } end })',
   "```",
   "",
 ].join("\n");
 
 /**
- * The sources of the space the tests read (silverware.table.defineSource): the
+ * The sources of the space the tests read (silverware.formulas.defineSource): the
  * playground's are fixed in its code (tasks, projects), SilverBullet's defined
  * by `script` (a page's space-lua block; by default the playground's, alike), written and loaded
  */
 export async function defineSources(page: Page, script = SAMPLE_SOURCES): Promise<void> {
   if (target !== "silverbullet") return;
-  await setOtherPage(page, "Library/UiTests/SourcesScript", script);
+  await setOtherPage(page, SOURCES_PAGE, script);
   await reload(page);
 }
 
@@ -356,8 +393,21 @@ export async function setOtherPage(page: Page, name: string, text: string): Prom
 }
 const otherPagesOf = new WeakMap<Page, string[]>();
 
+/**
+ * Writes a file of the space that is no page (a script's JS module, `Library/…/functions.js`), gone after the test:
+ * SilverBullet only, before a page's block imports it (a file new to it, read as imported)
+ */
+export async function setOtherFile(page: Page, path: string, text: string): Promise<void> {
+  if (target !== "silverbullet") return;
+  otherFilesOf.set(page, [...(otherFilesOf.get(page) ?? []), path]);
+  const at = join(server().space, path);
+  await mkdir(dirname(at), { recursive: true });
+  await writeFile(at, text);
+}
+const otherFilesOf = new WeakMap<Page, string[]>();
+
 /** A table enhanced by Silverware Table, by its place on the page (0: Fruit) */
-export const table = (page: Page, index = 0): Locator => page.locator(".sb-table-widget.swt-table").nth(index);
+export const table = (page: Page, index = 0): Locator => page.locator('.sb-table-widget[data-testid="swt-table"]').nth(index);
 
 /** A body cell by its row in the markdown (1 the first under the header) and its column */
 export const cell = (page: Page, row: number, column: number, index = 0): Locator =>
@@ -373,6 +423,9 @@ export const bodyRows = (page: Page, index = 0): Locator => table(page, index).l
 export const columnCells = (page: Page, column: number, index = 0): Locator => bodyRows(page, index).locator(`> td:nth-child(${column + 1})`);
 
 /** The page's markdown, as its editor has it (SilverBullet's, or the playground's) */
+/** Each cell's marks as its looks give them (`data-swt-look`: `cf-fill type-invalid`; none, ""), in order */
+export const looksOf = (cells: Locator): Promise<string[]> => cells.evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.swtLook ?? ""));
+
 export const markdown = (page: Page): Promise<string> =>
   target === "silverbullet"
     ? page.evaluate(() => (window as unknown as { client: Client }).client.editorView.state.doc.toString())
@@ -403,29 +456,8 @@ export async function closeNotification(note: Locator): Promise<void> {
   await (target === "silverbullet" ? note.locator(".sb-notification-dismiss") : note).click();
 }
 
-/**
- * Runs `action`, which asks a question to confirm, answers it (`yes`: OK) and
- * gives the question: the browser's confirm in the playground, SilverBullet's
- * own dialog there (`editor.confirm`, which the browser's dialog event misses)
- */
-export async function answerConfirm(page: Page, yes: boolean, action: () => Promise<void>): Promise<string> {
-  if (target === "silverbullet") {
-    await action();
-    const prompt = page.locator("dialog.sb-modal-box .sb-prompt");
-    const question = (await prompt.locator("label").textContent()) ?? "";
-    await prompt.locator(".sb-prompt-buttons button", { hasText: yes ? "Ok" : "Cancel" }).click();
-    await expect(prompt).toHaveCount(0);
-    return question;
-  }
-  const asked = new Promise<string>((resolve) =>
-    page.once("dialog", (dialog) => {
-      resolve(dialog.message());
-      void (yes ? dialog.accept() : dialog.dismiss());
-    }),
-  );
-  await action();
-  return asked;
-}
+/** Runs `action`, which asks a question to confirm, answers it (`yes`: OK) and gives the question (scripts/ui-test-helpers.ts) */
+export const answerConfirm = (page: Page, yes: boolean, action: () => Promise<void>): Promise<string> => answerConfirmOn(page, target === "silverbullet", yes, action);
 
 /** Opens another page of the space as following a link does, from the page open (SilverBullet only: the playground has one page) */
 export async function openPage(page: Page, name: string): Promise<void> {
@@ -457,9 +489,9 @@ export async function expectNavigatedTo(page: Page, name: string): Promise<void>
 }
 
 /** The open menu (Silverware Table's own: the toolbar's, a cell's, a grip's) */
-export const menu = (page: Page): Locator => page.locator(".swt-menu");
+export const menu = (page: Page): Locator => page.getByTestId("swt-popup");
 
-export const menuTitle = (page: Page): Locator => menu(page).locator(".swt-menu-title");
+export const menuTitle = (page: Page): Locator => menu(page).getByTestId("swt-menu-title");
 
 /**
  * Runs `action`, which writes the table, and waits until the table is
@@ -534,20 +566,42 @@ export async function drag(page: Page, from: Locator, to: Locator | { x: number;
  * menu (the table's before its title, the sheet's in its first row), opened for it
  */
 export async function tableIcon(page: Page, label: string): Promise<Locator> {
-  const inBar = page.locator(`.swt-bar.swt-visible button[aria-label="${label}"]`);
-  if (await inBar.count()) return inBar;
-  if (!(await page.locator(".swt-menu").count())) await page.locator(".swt-bar.swt-visible .swt-bar-more").click();
-  return page.locator(".swt-menu .swt-menu-item").filter({ hasText: new RegExp(`^${label}$`) });
+  const inBar = shownBar(page).locator(`button[aria-label="${label}"]`);
+  if (await inBar.count()) return barButton(page, label);
+  if (!(await page.getByTestId("swt-popup").count())) await shownBar(page).locator("button[aria-label='More']").click();
+  return page.locator("[data-testid='swt-popup'] [data-testid='swt-menu-item']").filter({ hasText: new RegExp(`^${label}$`) });
+}
+
+/** The table's toolbar shown: its ⋯ there to reach (folded over a header, the rest of it hidden till then) */
+export const shownBar = (page: Page): Locator => page.getByTestId("swt-bar").filter({ has: page.getByRole("button", { name: "More", exact: true }) });
+
+/**
+ * A button of the table's toolbar shown, as a user reaches it: where the toolbar is folded to its ⋯ over a header with
+ * no room above it (held at the view's top, a table at the page's top), unfolded first by the ⋯ hovered, or tapped on a
+ * phone
+ */
+export async function barButton(page: Page, label: string): Promise<Locator> {
+  const bar = shownBar(page);
+  const more = bar.getByRole("button", { name: "More", exact: true });
+  await expect(more).toBeVisible();
+  if (await bar.evaluate((b) => b.hasAttribute("data-swt-folded") && !b.hasAttribute("data-swt-unfolded"))) {
+    if (await onPhone(page)) await tap(page, more);
+    else await more.hover();
+  }
+  const button = bar.locator(`button[aria-label="${label}"]`);
+  await expect(button).toBeVisible();
+  return button;
 }
 
 export async function hoverCell(page: Page, target: Locator): Promise<void> {
   await target.hover();
-  await expect(page.locator(".swt-grip.swt-visible").first()).toBeVisible();
+  await expect(page.getByTestId("swt-grip").or(page.getByTestId("swt-grip-column")).filter({ visible: true }).first()).toBeVisible();
 }
 
 /** A touch held still on an element past the core's long press, through Chrome's touch events */
-export async function longPress(page: Page, target: Locator): Promise<void> {
-  const { x, y } = await center(target);
+export async function longPress(page: Page, target: Locator, at?: { readonly x: number; readonly y: number }): Promise<void> {
+  // (At its centre, or at a point of it: `at` from its top left)
+  const { x, y } = at ? await boxOf(target).then((box) => ({ x: box.x + at.x, y: box.y + at.y })) : await center(target);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   // Time is what a long press is: held a little past the threshold
@@ -556,8 +610,78 @@ export async function longPress(page: Page, target: Locator): Promise<void> {
   await cdp.detach();
 }
 
+/**
+ * A touch held still at a point past the core's long press, then moved sideways by `by` px and lifted, through
+ * Chrome's touch events (a drag started late: what a long press would open must not come)
+ */
+export async function heldThenSwiped(page: Page, x: number, y: number, by: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  // Time is what a long press is: held a little past the threshold
+  await page.waitForTimeout(LONG_PRESS_MS + 250);
+  for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (by * i) / 10, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
 /** A tap on an element */
 export async function tap(page: Page, target: Locator): Promise<void> {
   const { x, y } = await center(target);
   await page.touchscreen.tap(x, y);
+}
+
+// As a user on each device presses (the baselines open their parts so: a desktop hovers, right-clicks and clicks, a
+// phone taps and long-presses; `onPhone` and `press` shared, scripts/ui-test-helpers.ts)
+
+/** The table's toolbar shown on a cell: by a hover, by a tap on a phone */
+export async function barOn(page: Page, target: Locator): Promise<Locator> {
+  if (await onPhone(page)) await tap(page, target);
+  else await hoverCell(page, target);
+  const bar = shownBar(page);
+  await expect(bar).toBeVisible();
+  return bar;
+}
+
+/** An action of the toolbar: its icon where it is there, else its entry in the ⋯ menu */
+export async function barAction(page: Page, label: string): Promise<void> {
+  const bar = await barOn(page, cell(page, 1, 0));
+  const icon = bar.locator(`button[aria-label="${label}"]`);
+  if (await icon.count()) return press(page, icon);
+  await press(page, bar.getByRole("button", { name: "More", exact: true }));
+  await press(page, menu(page).getByTestId("swt-menu-item").filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }).first());
+}
+
+/** A column's or a cell's menu, as a user opens it: a right click, a long press on a phone */
+export async function menuOf(page: Page, target: Locator): Promise<void> {
+  // (Pressed at a point near its top left: a menu opens at the press, so its place against the element holds whatever
+  // the element's size)
+  if (await onPhone(page)) await longPress(page, target, PRESS_AT);
+  else await target.click({ button: "right", position: PRESS_AT });
+  await expect(menu(page)).toBeVisible();
+}
+
+/** Where `menuOf` presses an element: near its top left, clear of a cell's grips at its edges */
+const PRESS_AT = { x: 24, y: 12 } as const;
+
+/** A cell edited as a user starts it: selected by a press, then Enter; on a phone, which has no Enter to press, a second tap */
+export async function editCell(page: Page, target: Locator): Promise<void> {
+  await press(page, target);
+  if (await onPhone(page)) await press(page, target);
+  else await page.keyboard.press("Enter");
+  await expect(page.getByTestId("swt-cell-editor")).toBeFocused();
+}
+
+/** The color painted at a point of the page, as the screen shows it (what a rule of more weight hid is not there) */
+export async function paintedAt(page: Page, x: number, y: number): Promise<string> {
+  const shot = (await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)).join(",");
+  }, shot);
 }

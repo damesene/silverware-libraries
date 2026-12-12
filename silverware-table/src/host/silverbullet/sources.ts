@@ -1,16 +1,18 @@
 // The host's side of the sources of the space, apart from the rest of
-// Silverware Table, which knows nothing of Lua: `silverware.table.defineSource`
-// (the API page) gives a Space Lua function by a name; it is called (a Lua
+// Silverware Table, which knows nothing of Lua: `silverware.formulas.defineSource`
+// (Silverware Core's API page, kept there and handed here: `readSources`) gives a Space Lua
+// function by a name; it is called (a Lua
 // function called from JS gives a Promise: it may await SilverBullet) as it is
 // defined, and again REFRESH_MS after the last page SilverBullet indexed (the
 // index it reads may have changed), all side by side. What it gives, a Lua
 // table of records or of values, is made plain data here (`sourceData`), and
 // the rest reads it through `SourceProvider` (src/sources.ts).
-import { listOf } from "../../bridge.ts";
+import { listOf } from "../../../../shared/objects.ts";
 import { validateTableName } from "../../../../shared/table/namerules.ts";
 import type { SourceData, SourceProvider } from "../../sources.ts";
+import { errorText } from "../../../../shared/errors.ts";
 
-/** How long after the last page indexed the sources are read again; after Space Lua loaded, how long its definitions of before stay */
+/** How long after the last page indexed the sources are read again */
 export const REFRESH_MS = 1000;
 
 type Definition = { readonly name: string; readonly fn: () => unknown; readonly columns?: readonly string[] };
@@ -21,7 +23,7 @@ function cellText(value: unknown): string {
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   if (typeof value === "number" || typeof value === "string") return String(value);
   if (typeof value === "object") {
-    const items = listOf(value);
+    const items = listOf(value) ?? [];
     // A list (tags, people): its values; an object (no form a cell could show) or a list of them: empty
     return items
       .filter((item) => item !== null && item !== undefined && typeof item !== "object")
@@ -34,7 +36,7 @@ function cellText(value: unknown): string {
 
 /** Whether a value is a record: a Lua table of keys (an empty one too), not a list */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value) && listOf(value).length === 0;
+  return !!value && typeof value === "object" && !Array.isArray(value) && (listOf(value) ?? []).length === 0;
 }
 
 /**
@@ -47,7 +49,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function sourceData(given: unknown, columns?: readonly string[]): SourceData | { readonly problem: string } {
   const notList = { problem: "gave no list (return a query's result, or a list of values)" };
   if (!Array.isArray(given) && (!given || typeof given !== "object")) return notList;
-  const items = listOf(given).filter((item) => item !== null && item !== undefined);
+  const items = (listOf(given) ?? []).filter((item) => item !== null && item !== undefined);
   if (!items.length && Object.keys(given as object).length) return notList;
   const records = items.filter(isRecord);
   if (records.length && records.length < items.length) return { problem: "gave a list of both records and values (select { … } for every row, or one field)" };
@@ -80,13 +82,10 @@ export class LuaSources implements SourceProvider {
   // The problem last said for each source: said again only when it changes
   private readonly said = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
-  // Space Lua loaded again and no script has defined a source since: the definitions of before still read
-  // (else a reading meanwhile dropped every source and the formulas reading them showed errors for a moment)
-  private stale = false;
-  // Once a script of the new load defines one: the names of before not defined again yet, unread (not gone) until
-  // they are or REFRESH_MS has passed since the load, so a table reading one keeps its results meanwhile
-  private previous = new Map<string, string>();
-  private staleTimer: ReturnType<typeof setTimeout> | undefined;
+  // Space Lua loading again: the names of the load before not defined again yet, still read until this load defines them
+  // again or ends (shared/definitions.ts' rule: else a reading meanwhile dropped a source and the formulas reading it
+  // showed errors for a moment)
+  private before = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private reading: Promise<void> | undefined;
   private again = false;
@@ -100,8 +99,7 @@ export class LuaSources implements SourceProvider {
   }
 
   names(): readonly string[] {
-    const names = new Map([...this.previous, ...[...this.definitions].map(([key, d]): [string, string] => [key, d.name])]);
-    return [...names.values()];
+    return [...this.definitions.values()].map((d) => d.name);
   }
 
   read(name: string): SourceData | undefined {
@@ -114,7 +112,7 @@ export class LuaSources implements SourceProvider {
   }
 
   /**
-   * `silverware.table.defineSource({ name, data, columns })`: a source by its
+   * `silverware.formulas.defineSource({ name, data, columns })`: a source by its
    * name, its rows what the function `data` gives, `columns` (optional) its
    * columns; why not, else undefined (`query` would not do: Space Lua reads
    * `query = …` as its query syntax, a syntax error)
@@ -131,20 +129,15 @@ export class LuaSources implements SourceProvider {
     if (typeof data !== "function") return `Silverware Table: source ${given} not defined: its data is a function that returns its rows.`;
     let columns: string[] | undefined;
     if (list !== undefined && list !== null) {
-      const items = listOf(list);
+      const items = listOf(list) ?? [];
       if (!items.length || items.some((item) => typeof item !== "string" || !item.trim())) {
         return `Silverware Table: source ${given} not defined: its columns are their names in their order, { "name", "due" }.`;
       }
       columns = (items as string[]).map((c) => c.trim());
     }
     const fn = data;
-    // The first definition of a new load of Space Lua: those of before go (their names unread meanwhile)
-    if (this.stale) {
-      this.previous = new Map([...this.definitions].map(([key, d]) => [key, d.name]));
-      this.stale = false;
-      this.definitions.clear();
-    }
-    this.previous.delete(given.toLowerCase());
+    // (Defined again in this load: one of before replaced, kept as the load ends)
+    this.before.delete(given.toLowerCase());
     this.definitions.set(given.toLowerCase(), { name: given, fn: fn as () => unknown, ...(columns ? { columns } : {}) });
     this.tell();
     this.schedule(0);
@@ -152,21 +145,23 @@ export class LuaSources implements SourceProvider {
   }
 
   /**
-   * Space Lua is loaded again: its scripts define the sources anew. The
-   * definitions of before read until the first of them, or for REFRESH_MS
-   * where no script defines one any more (then the sources go)
+   * Space Lua is loaded again: its scripts define the sources anew. Those of before are read until this load defines
+   * them again or ends (`done`)
    */
   anew(): void {
-    this.stale = true;
-    if (this.staleTimer !== undefined) clearTimeout(this.staleTimer);
-    this.staleTimer = setTimeout(() => {
-      this.staleTimer = undefined;
-      // No script defined one: those of before go; else the names of before not defined again
-      if (this.stale) this.endStale();
-      this.previous.clear();
-      for (const key of [...this.lastRead.keys()]) if (!this.definitions.has(key)) this.lastRead.delete(key);
-      this.tell();
-    }, REFRESH_MS);
+    this.done();
+    this.before = new Set(this.definitions.keys());
+  }
+
+  /** Space Lua has loaded: the sources of before it did not define again go */
+  done(): void {
+    if (!this.before.size) return;
+    for (const key of this.before) {
+      this.definitions.delete(key);
+      this.lastRead.delete(key);
+    }
+    this.before.clear();
+    this.tell();
   }
 
   /** SilverBullet indexed a page: the sources are read again, a while after the last one */
@@ -195,19 +190,12 @@ export class LuaSources implements SourceProvider {
     this.timer = undefined;
     this.reading = undefined;
     this.again = false;
-    this.endStale();
-    this.previous.clear();
+    this.definitions.clear();
+    this.before.clear();
     this.lastRead.clear();
     this.said.clear();
     this.listeners.clear();
     this.problem = undefined;
-  }
-
-  private endStale(): void {
-    this.stale = false;
-    if (this.staleTimer !== undefined) clearTimeout(this.staleTimer);
-    this.staleTimer = undefined;
-    this.definitions.clear();
   }
 
   private tell(): void {
@@ -228,7 +216,7 @@ export class LuaSources implements SourceProvider {
       const read = sourceData(await fn(), columns);
       return "problem" in read ? { problem: `Silverware Table: the source ${name} ${read.problem}.` } : read;
     } catch (e) {
-      return { problem: `Silverware Table: the source ${name} failed: ${e instanceof Error ? e.message : String(e)}` };
+      return { problem: `Silverware Table: the source ${name} failed: ${errorText(e)}` };
     }
   }
 

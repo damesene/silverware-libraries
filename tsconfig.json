@@ -11,7 +11,10 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "paths": { "silverware-core": ["./silverware-core/src/api.ts"], "silverware-core/formulas": ["./silverware-core/src/formulas.ts"], "silverware-core/formulas/testing": ["./silverware-core/src/formulas/testing.ts"], "silverware-core/testing": ["./silverware-core/src/testing.ts"] },
     "types": []
   },
-  "include": ["*/src/**/*.ts", "*/ui-tests/**/*.ts", "shared/**/*.ts", "scripts/**/*.ts"]
+  "include": ["*/src/**/*.ts", "*/src/**/*.tsx", "*/ui-tests/**/*.ts", "*/ui-tests/**/*.tsx", "shared/**/*.ts", "shared/**/*.tsx", "scripts/**/*.ts"]
 }

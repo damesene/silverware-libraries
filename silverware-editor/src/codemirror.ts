@@ -1,7 +1,7 @@
 // A `TextEditor` (shared/editor.ts) drawn by CodeMirror (docs/silverware-editor.md): markdown, highlighted in the
 // theme's colours and shown as SilverBullet shows it (src/livepreview.ts), a list continued on Enter, brackets closed, its own history, `[[links]]` completed from the space's
 // pages; the plugin's keys first. Built over the CodeMirror module loaded beside the bundle (src/vendor.ts: its types
-// alone here), never shown to the plugin. Its presses and keys its own (the page's editor takes none, src/index.ts
+// alone here), never shown to the plugin. Its presses and keys its own (the page's editor takes none, the entry
 // takes its undo and redo at the window, where SilverBullet holds them back). Drawn in a shadow root of its own: the
 // page's rules for SilverBullet's editor (`#sb-main .cm-editor .cm-scroller` and the like) reached ours and stretched
 // it by 360 px (2026-11-14); what it inherits (the font, the colours, the theme's variables) still reaches it.
@@ -9,7 +9,7 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import type { Extension } from "@codemirror/state";
 import type { Tag } from "@lezer/highlight";
 import type { EditorView as View, KeyBinding } from "@codemirror/view";
-import { type CodePart, companionBlur, type EditorOptions, type LookProperties, type TextEditor } from "../../shared/editor.ts";
+import { type CodePart, companionBlur, type EditorOptions, inCompanion, type LookProperties, type TextEditor } from "../../shared/editor.ts";
 import { highlights, livePreview, PREVIEW_THEME, wikiLinks } from "./livepreview.ts";
 import { listEnter } from "./listenter.ts";
 import { lookRules } from "./look.ts";
@@ -21,9 +21,12 @@ export type CodeMirror = typeof import("./vendor.ts");
 export type CodeMirrorHost = {
   // The space's pages, for `[[links]]` (none: nothing completed)
   readonly pages?: () => Promise<readonly string[]>;
-  // Told of an editor made and taken off (the surfaces Silverware Toolbar finds)
+  // Told of an editor made and taken off (the editing surfaces, registered with Silverware Core)
   readonly made: (editor: TextEditor, view: View) => void;
   readonly gone: (editor: TextEditor) => void;
+  // Whether the focus at a node is no editor left (a companion, the host's command palette: Silverware Core's
+  // `surfaces.keeps`; none: a companion alone)
+  readonly keeps?: (node: EventTarget | null) => boolean;
 };
 
 /** The look: the page's font, colours and selection (SilverBullet's CSS variables where it has them), no frame of its own */
@@ -40,7 +43,13 @@ function theme(cm: CodeMirror): Extension {
       backgroundColor: "var(--editor-selection-background-color, color-mix(in srgb, var(--ui-accent-color, #464cfc) 25%, transparent)) !important",
     },
     ".cm-placeholder": { opacity: "0.5" },
-    ".cm-tooltip": { color: "var(--root-color)", backgroundColor: "var(--root-background-color)", border: "1px solid color-mix(in srgb, var(--root-color) 20%, transparent)" },
+    // (A control of ours: the styling variables every plugin reads, silverware-core.md's Styling; the text's own look,
+    // its selection and a task's box, stays the page's)
+    ".cm-tooltip": {
+      color: "var(--sw-color, var(--root-color))",
+      backgroundColor: "var(--sw-background, var(--root-background-color))",
+      border: "1px solid color-mix(in srgb, var(--sw-color, var(--root-color)) 20%, transparent)",
+    },
     ...PREVIEW_THEME,
   });
 }
@@ -121,8 +130,9 @@ export function codeMirrorEditor(cm: CodeMirror, doc: Document, options: EditorO
   const look = options.look ? lookRules(doc, options.look) : "";
   if (look) shadow.append(Object.assign(doc.createElement("style"), { textContent: look }));
   const control = new AbortController();
-  // (Left where the focus goes out of it and of what acts on it from outside: Silverware Toolbar's popup is not)
-  const blurred = companionBlur(doc, (node) => node instanceof Node && (element.contains(node) || shadow.contains(node)), () => options.onBlur?.(), control.signal);
+  // (Left where the focus goes out of it and of what keeps it focused: Silverware Toolbar's popup is not, nor the host's
+  // command palette)
+  const blurred = companionBlur(doc, (node) => node instanceof Node && (element.contains(node) || shadow.contains(node)), () => options.onBlur?.(), control.signal, host.keeps);
   const readOnly = new cm.Compartment();
   const shownEmpty = new cm.Compartment();
   // The plugin's keys first, then a list continued on Enter, the history, the rest of the usual keys (Ctrl+/ toggling a
@@ -135,6 +145,8 @@ export function codeMirrorEditor(cm: CodeMirror, doc: Document, options: EditorO
   const noEscape = (binding: KeyBinding) => binding.key !== "Escape";
   const escape: KeyBinding = { key: "Escape", run: (view) => cm.completionStatus(view.state) === "active" && cm.closeCompletion(view) };
   const usual = cm.defaultKeymap.filter((binding) => binding.key !== "Mod-/" && binding.key !== "Alt-A" && noEscape(binding));
+  // (The caret a press beside what is drawn put: what is drawn there kept so until it moves, `keepsDrawn`)
+  const keptAt = options.keepsDrawn && (options.selection === undefined || typeof options.selection === "number") ? Math.max(0, Math.min(options.text.length, options.selection ?? options.text.length)) : undefined;
   const extensions: Extension[] = [
     // (Esc closing the completion shown before the plugin's Esc: a grid's cell left with `[[Pro` typed, else)
     cm.Prec.highest(cm.keymap.of([escape, ...own])),
@@ -144,7 +156,7 @@ export function codeMirrorEditor(cm: CodeMirror, doc: Document, options: EditorO
     // (Its keys ours below, Enter as listenter.ts has it: its own keymap, of a higher precedence, left out)
     // (A fenced code block highlighted in its language, by the names SilverBullet's editor knows, src/vendor.ts)
     cm.markdown({ base: cm.markdownLanguage, codeLanguages: cm.codeLanguage, extensions: [wikiLinks, highlights], addKeymap: false }),
-    livePreview(cm, options.drawing, options.openLink),
+    livePreview(cm, options.drawing, options.openLink, keptAt),
     cm.closeBrackets(),
     // (Enter continuing a list as SilverBullet's page does: no blank line put in a loose list, listenter.ts)
     cm.keymap.of([...cm.closeBracketsKeymap, { key: "Enter", run: listEnter(cm) }, ...cm.markdownKeymap.filter((binding) => binding.key !== "Enter"), ...cm.historyKeymap, ...cm.completionKeymap.filter(noEscape), cm.indentWithTab, ...usual]),
@@ -178,6 +190,24 @@ export function codeMirrorEditor(cm: CodeMirror, doc: Document, options: EditorO
   // (The page's editor takes no press or key of ours: its shortcuts, its cursor put in the widget, its markdown shown.
   // Keys it does not take go on to its user's elements where they say they keep them themselves, `passKeys`)
   for (const type of ["mousedown", "pointerdown", "click"]) element.addEventListener(type, (event) => event.stopPropagation(), { signal: control.signal });
+  // On Android CodeMirror takes what is typed through an EditContext (Chromium's): a press moving the focus out of the
+  // shadow root leaves that context the keyboard's target, what is typed then going into this editor though another
+  // field has the focus and the caret, or nowhere once the editor is gone; a blur of the content ends it, a press then
+  // moving the focus as ever (2026-12-07). So a press outside the editor with the focus in it blurs it first, at the
+  // window as the press has gone through the page (before its default moves the focus): not one held back on the way,
+  // which keeps the focus where it is (a button keeping it in the field: a peek's "Load the content as it is now"), nor
+  // one where what is pressed keeps the editor focused (a companion: Silverware Toolbar's bar)
+  const content = shown.contentDOM;
+  doc.defaultView?.addEventListener(
+    "mousedown",
+    (event) => {
+      if (event.defaultPrevented || !("editContext" in content && content.editContext) || !shown.hasFocus) return;
+      const path = event.composedPath();
+      if (path.includes(element) || (host.keeps ?? inCompanion)(path[0] ?? null)) return;
+      content.blur();
+    },
+    { signal: control.signal },
+  );
   element.addEventListener("keydown", (event) => !(options.passKeys && !event.defaultPrevented) && event.stopPropagation(), { signal: control.signal });
   const editor: TextEditor = {
     element,

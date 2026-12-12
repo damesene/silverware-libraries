@@ -6,17 +6,18 @@
 // definition that throws, or gives what is no group of entries, gives none,
 // said once (until it is defined anew); an entry whose run throws or rejects
 // is said so too, the menu going on.
+import { definedIcon } from "../definedicons.ts";
 import type { Feature, LineMenuBuilder, LineMenuGroup, LineMenuTarget, ModelHost, TableInfo } from "../core/feature.ts";
 import { type MenuEntry, wrapRuns } from "../menu.ts";
 import { type MenuEntriesContext, type MenuEntriesDefinition, menuEntriesDefinitions } from "../menus/custom.ts";
+import { isObject } from "../../../shared/objects.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 const SLOTS = new Set(["clipboard", "edit", "insert", "columnType", "view", "look", "remove"]);
 // (No element of a definition's own: the builder makes none, and one that is no node would break the whole menu)
 const KINDS = new Set(["item", "separator", "segmented", "actions", "tiles"]);
 const POSITIONS = new Set(["primary", "secondary"]);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const isThenable = (v: unknown): v is PromiseLike<unknown> => isObject(v) && typeof v.then === "function";
 
 /** Why an entry is none a menu can show; undefined: it is one (the builder's are) */
@@ -74,7 +75,7 @@ export class CustomMenus implements Feature {
             try {
               made = entries();
             } catch (e) {
-              this.failed(definition, message(e), true);
+              this.failed(definition, errorText(e), true);
               return [];
             }
             const problem = Array.isArray(made) ? made.map(validateEntry).find((p) => p) : "a submenu gave no list of entries";
@@ -89,7 +90,7 @@ export class CustomMenus implements Feature {
       try {
         groups = definition.lineMenu(contextOf(), own);
       } catch (e) {
-        this.failed(definition, message(e));
+        this.failed(definition, errorText(e));
         return [];
       }
       if (isThenable(groups)) {
@@ -108,14 +109,14 @@ export class CustomMenus implements Feature {
 
   /** The entries with every run guarded: a throw or a rejection said, the menu going on */
   private guarded(definition: MenuEntriesDefinition, entries: readonly MenuEntry[]): MenuEntry[] {
-    return wrapRuns(entries, (run) => () => {
+    return withDefinedIcons(wrapRuns(entries, (run) => () => {
       try {
         const result: unknown = run();
-        if (isThenable(result)) Promise.resolve(result).catch((e: unknown) => this.failed(definition, message(e), true));
+        if (isThenable(result)) Promise.resolve(result).catch((e: unknown) => this.failed(definition, errorText(e), true));
       } catch (e) {
-        this.failed(definition, message(e), true);
+        this.failed(definition, errorText(e), true);
       }
-    });
+    }));
   }
 
   /** A definition failed: said once (an entry run: each time, as it was the user's doing) */
@@ -125,4 +126,14 @@ export class CustomMenus implements Feature {
     console.error(`Silverware Table: menu entries ${definition.name}: ${problem}`);
     this.host.notify(`Silverware Table: the menu entries ${definition.name} ${ran ? "failed" : "are not shown"}: ${problem}`, "error");
   }
+}
+
+/** The entries' icons drawn as every plugin draws a definition's (SVG's text, an icon of a set, an emoji) */
+function withDefinedIcons(entries: readonly MenuEntry[]): MenuEntry[] {
+  const drawn = (icon: string | undefined) => (icon ? definedIcon(icon) : icon);
+  return entries.map((entry): MenuEntry => {
+    if (entry.kind === "item") return { ...entry, icon: drawn(entry.icon), ...(entry.value ? { value: { ...entry.value, icon: drawn(entry.value.icon) } } : {}) };
+    if (entry.kind === "segmented" || entry.kind === "actions" || entry.kind === "tiles") return { ...entry, options: entry.options.map((option) => ({ ...option, icon: drawn(option.icon) ?? option.icon })) } as MenuEntry;
+    return entry;
+  });
 }

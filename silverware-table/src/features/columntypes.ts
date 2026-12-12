@@ -5,6 +5,7 @@
 // choice list made by a formula (`columntypes.choice.projects='=@projects'`)
 // is calculated by the formulas module (its offer `list`) as the column shows,
 // never written.
+import { definedIcon } from "../definedicons.ts";
 import { type CellEditor, type CellLook, type CellRef, type Feature, HEADER_ICON_ORDER, type HeaderLook, type Panel, type ModelHost, type TableLooks, type TableInfo } from "../core/feature.ts";
 import type { LineMenuBuilder, LineMenuGroup, LineMenuTarget, StoredTable } from "../core/feature.ts";
 import { ICONS } from "../icons.ts";
@@ -30,14 +31,15 @@ import {
   type TypeTable,
   withColumnType,
 } from "../columntypes/index.ts";
-import { FormulaError, formulaSources, formulaTableNames, type HeldFormulas } from "../../../shared/formulas/index.ts";
+import { FormulaError, formulaReads, type HeldFormulas } from "silverware-core/formulas";
 import { type FormulasOffer, type HeldFormulasOffer } from "../formulas/offers.ts";
 import { sameTableName } from "../../../shared/table/namerules.ts";
-import { ChoicesDialog } from "./choicesdialog.ts";
+import { ChoicesDialog } from "./choicesdialog.tsx";
+import { errorText } from "../../../shared/errors.ts";
 
 /** A type's icon, or a tag for a type without one */
 function iconOf(type: ColumnType): string {
-  return type.icon ?? ICONS.columnType;
+  return type.icon ? definedIcon(type.icon) : ICONS.columnType;
 }
 
 /** A column's icon: its type's for its parameters (a choice of a list), else its type's */
@@ -74,7 +76,7 @@ function attempt<T>(typed: TypedColumn, call: () => T): T | string {
   try {
     return call();
   } catch (e) {
-    return `#${typed.tag} failed: ${e instanceof Error ? e.message : String(e)}`;
+    return `#${typed.tag} failed: ${errorText(e)}`;
   }
 }
 
@@ -104,7 +106,7 @@ export class ColumnTypes implements Feature {
     );
     // The type hashtags of headers hidden from the start (a table shows before its looks apply)
     host.hideHeaderTags("types", typeTagPatterns());
-    this.picker = host.panel("swt-choices");
+    this.picker = host.panel("swt-choices", "swt-choices");
     this.picker.element.setAttribute("role", "listbox");
     host.offer({ valueOf: (table, column, text) => this.typedValueOf(table, column, text), held: (table) => this.held(table) } satisfies ColumnTypesOffer & HeldFormulasOffer);
   }
@@ -180,7 +182,7 @@ export class ColumnTypes implements Feature {
     if (problem) return { problem: `does not read: ${problem}` };
     const result = formulas.list(table, formula);
     if (result === undefined) {
-      const off = !this.host.offered("sources") && formulaSources(formula).length;
+      const off = !this.host.offered("sources") && formulaReads(formula).sources.length;
       return { problem: off ? "reads a source of the space, and the sources module is off" : "reads a page or a source not read yet" };
     }
     if (result instanceof FormulaError) return { problem: `gives ${result.code} ${result.detail}` };
@@ -229,7 +231,7 @@ export class ColumnTypes implements Feature {
     if (!name) return;
     for (const other of this.host.shownTables()) {
       if (other.key === info.key) continue;
-      const reads = this.listFormulas(other.model).some((formula) => formulaTableNames(formula).some((read) => sameTableName(read, name)));
+      const reads = this.listFormulas(other.model).some((formula) => formulaReads(formula).tables.some((read) => sameTableName(read, name)));
       if (reads) this.host.looksChanged(other);
     }
   }
@@ -275,6 +277,8 @@ export class ColumnTypes implements Feature {
               icon: current ? columnIcon(current) : ICONS.columnType,
               title: current ? `Change the column's type (${typeLabel(current.type.name)})` : "Choose how the column's cells show",
               run: () => menu.open("Column type", choices),
+              // (The list of types in the menu's place: the menu kept open)
+              keepsOpen: true,
             },
             // A choice column's values: its own list or the column's (the Choices dialog)
             ...(isChoice(current) ? [{ icon: ICONS.rename, title: "Edit the column's choices", run: () => this.choicesDialog.open(info, column) }] : []),
@@ -436,6 +440,7 @@ export class ColumnTypes implements Feature {
       ...picking.shown.map((choice, index) => {
         const option = this.host.doc.createElement("div");
         option.className = "swt-choice";
+        option.dataset.testid = "swt-choice";
         option.setAttribute("role", "option");
         option.textContent = choice.label;
         option.classList.toggle("swt-current", choice.value.toLowerCase() === typed);

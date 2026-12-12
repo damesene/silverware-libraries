@@ -1,28 +1,29 @@
 // A host's mode showing the page's markdown as written (SilverBullet's "Editor: Toggle Markdown Syntax Rendering"),
 // followed for a plugin: while it is on, the root marked as the plugin's settings say (its style page hides what it
 // draws or decorates there, SilverBullet drawing an embed's and a custom syntax's widget in that mode still), and,
-// where the plugin asks, a plain click in the text placing the cursor alone. The mode is asked of the host (`shown`,
-// SilverBullet's UI option) as the host draws its widgets anew (switching the mode rebuilds the editor) once a burst
-// of them is still, and as a press in the text comes. The host's elements are given (`page`): this file names none.
+// where the plugin asks, a plain click in the text placing the cursor alone. Whether the mode is on is Silverware
+// Core's (`page.syntaxMode`, one watcher of the document per window, its binding asking the host as it draws its
+// widgets anew and as a press in the text comes); the plugin's settings are read again as it changes. The host's
+// elements are given (`page`): this file names none.
 //
-// A click held back: the host follows a link, a hashtag, any `page:click` on its `click` in the editor (SilverBullet
-// 2.12.1, `client/codemirror/editor_state.ts`), on all of a wiki link's text, `![[` too, which left no way to put the
-// cursor before an embed. Its click is held back as it comes (the cursor is placed by the press before it, the
-// editor's); Ctrl or Cmd held, it follows as before; a click in a widget (a query's buttons) is the widget's.
+// A click held back: the host follows a link, a hashtag, any `page:click` on its `click` in the editor (SilverBullet's
+// `client/codemirror/editor_state.ts`, read in its main of 2026-12-08), on all of a wiki link's text, `![[` too, which
+// left no way to put the cursor before an embed. Its click is held back as it comes (the cursor is placed by the press
+// before it, the editor's); Ctrl or Cmd held, it follows as before; a click in a widget (a query's buttons) is the widget's.
 
 /** The host's elements, as its own part of a plugin names them */
 export type SyntaxModePage = {
-  // Its widgets, drawn anew as the mode changes (the mode asked again then)
-  readonly widgets: string;
   // The editor's text, and what in it is no text of the page (a widget)
   readonly text: string;
   readonly notText: string;
 };
 
+/** Whether the host shows the markdown as written, told now and at each change (Silverware Core's `page.syntaxMode`) */
+export type SyntaxModeSource = { subscribe(listener: (on: boolean) => void): () => void };
+
 export type SyntaxModeOptions<S> = {
   readonly page: SyntaxModePage;
-  // Whether the host shows the markdown as written now (anything but true: not; a failure: not)
-  readonly shown: () => unknown;
+  readonly mode: SyntaxModeSource;
   // The plugin's settings, as configured
   readonly read: () => Promise<S> | S;
   readonly same: (a: S, b: S) => boolean;
@@ -30,28 +31,25 @@ export type SyntaxModeOptions<S> = {
   readonly marks: (settings: S) => Readonly<Record<string, boolean>>;
   // Whether a plain click in the text places the cursor alone while the mode is on (none: the host's as ever)
   readonly placesCursor?: (settings: S) => boolean;
-  // An attribute put on the editor's text as the mode is asked (the style page then tells the text by it, naming none of
-  // the host's elements: the text's pointer over a link where a click places the cursor alone)
-  readonly textMark?: string;
   // Before any read: the defaults
   readonly initial: S;
 };
 
 export type SyntaxModeWatcher<S> = {
   readonly stop: () => void;
+  // The settings read again (the plugin started again as Space Lua loads: its configuration may have changed)
+  readonly readAgain: () => void;
   // The settings just saved: shown at once, held until the configuration read gives them (a while at most)
   readonly settingsChanged: (settings: S) => void;
 };
 
-const STILL_MS = 80;
 const SAVED_HELD_MS = 10_000;
 
-/** The host's markdown shown as written followed from now on, as the plugin's settings say (asked each time; told when they change) */
+/** The host's markdown shown as written followed from now on, as the plugin's settings say (read as the mode changes and as asked again; told when they change) */
 export function watchSyntaxMode<S>(doc: Document, options: SyntaxModeOptions<S>): SyntaxModeWatcher<S> {
   const { page } = options;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  // Whether the host shows the markdown as written now, and the settings, as last asked (both again with each check:
-  // the configuration read as the plugin starts again after a save may be the one before it)
+  // Whether the host shows the markdown as written now, and the settings, as last read (again with each change of the
+  // mode: the configuration read as the plugin starts again after a save may be the one before it)
   let on = false;
   let settings = options.initial;
   // The settings just saved, held until the configuration read gives them (SilverBullet loads it again a moment after
@@ -60,39 +58,29 @@ export function watchSyntaxMode<S>(doc: Document, options: SyntaxModeOptions<S>)
   // Every attribute this plugin may set, to take off what no longer holds
   const names = Object.keys(options.marks(options.initial));
   const mark = () => {
-    if (options.textMark) {
-      const text = doc.querySelector(page.text);
-      if (text && !text.hasAttribute(options.textMark)) text.setAttribute(options.textMark, "");
-    }
     const wanted = options.marks(settings);
     for (const name of new Set([...names, ...Object.keys(wanted)])) {
       const set = on && wanted[name] === true;
       if (doc.documentElement.hasAttribute(name) !== set) doc.documentElement.toggleAttribute(name, set);
     }
   };
-  const check = async () => {
-    const [mode, given] = await Promise.allSettled([options.shown(), options.read()]);
-    // (Not known: as the host draws it)
-    on = mode.status === "fulfilled" && mode.value === true;
+  // (Reads in turn: the last one's settings count)
+  let reads = 0;
+  const readSettings = async () => {
+    const turn = ++reads;
+    const [given] = await Promise.allSettled([options.read()]);
+    if (turn !== reads) return;
     if (given.status === "fulfilled") {
       if (saved && (options.same(given.value, saved.settings) || Date.now() > saved.until)) saved = undefined;
       settings = saved ? saved.settings : given.value;
     }
     mark();
   };
-  const soon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => void check(), STILL_MS);
-  };
-  void check();
-  const observer = new (doc.defaultView ?? window).MutationObserver((records) => {
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (node instanceof Element && (node.matches(page.widgets) || node.querySelector(page.widgets))) return soon();
-      }
-    }
+  const stopMode = options.mode.subscribe((now) => {
+    on = now;
+    mark();
+    void readSettings();
   });
-  observer.observe(doc.body, { childList: true, subtree: true });
   const targetOf = (event: Event) => (event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement);
   // A plain click in the text while the markdown is shown as written: the cursor's alone
   const click = (event: MouseEvent) => {
@@ -102,19 +90,12 @@ export function watchSyntaxMode<S>(doc: Document, options: SyntaxModeOptions<S>)
     event.stopPropagation();
   };
   if (options.placesCursor) doc.addEventListener("click", click, true);
-  // The mode asked again as a press in the text comes, before its click (a page with no widget to draw anew as the
-  // mode changes kept the mark it had)
-  const press = (event: MouseEvent) => {
-    if (targetOf(event)?.closest(page.text)) void check();
-  };
-  doc.addEventListener("mousedown", press, true);
   return {
     stop: () => {
-      observer.disconnect();
-      clearTimeout(timer);
+      stopMode();
       doc.removeEventListener("click", click, true);
-      doc.removeEventListener("mousedown", press, true);
     },
+    readAgain: () => void readSettings(),
     settingsChanged: (given) => {
       settings = given;
       saved = { settings: given, until: Date.now() + SAVED_HELD_MS };

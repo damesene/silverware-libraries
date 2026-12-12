@@ -6,6 +6,12 @@ tags: meta
 The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document's preview and its reader. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on a document's preview (a phone's grey or blue box over what a finger taps): what a tap
+   does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited, so set on the
+   plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep theirs) */
+.swa-docx-preview {
+  -webkit-tap-highlight-color: transparent;
+}
 /* A document's preview (src/preview.ts): a box of the preview's room with the type's icon and the file's name while
    its first page is drawn (and where it cannot be); then the page drawn smaller, cut to its own size, white as paper */
 .swa-docx-preview {
@@ -21,8 +27,8 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
   box-sizing: border-box;
   padding: 8px;
   overflow: hidden;
-  color: var(--root-color);
-  background: color-mix(in srgb, var(--root-color, #000) 6%, transparent);
+  color: var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color))));
+  background: color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 6%, transparent);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -74,10 +80,10 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
   /* (What it shows, kept in the space, drawn within it alone: a fixed position held to it, nothing painted outside) */
   contain: paint;
   background: #fff;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--root-color, #000) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 14%, transparent);
 }
 /* <shared-reader> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A document's reader (shared/docreader.ts): a box of the embed's height in the page (filling a side panel or the
+/* A document's reader (shared/docreader.tsx): a box of the embed's height in the page (filling a side panel or the
    enlarged view), a bar on top (a label at its left, the zoom at its right, clear of a file frame's "…" at its top
    right, Silverware Assets', which lay over it), the document on a quiet ground under it, scrolled inside it */
 .swa-docx-reader {
@@ -86,12 +92,17 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--root-color, #000) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 14%, transparent);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--root-color, #000) 5%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 5%, var(--swa-docx-background, var(--swa-background, var(--sw-background, var(--root-background-color, #fff)))));
 }
 .swa-docx-reader.swa-docx-reader-fills {
   height: 100%;
+}
+/* No browser's tap highlight in a reader (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swa-docx-reader {
+  -webkit-tap-highlight-color: transparent;
 }
 .swa-docx-reader-bar {
   display: flex;
@@ -99,10 +110,10 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
   align-items: center;
   gap: 8px;
   padding: 4px 40px 4px 8px;
-  font: 13px var(--ui-font, system-ui, sans-serif);
-  color: var(--root-color);
-  background: var(--root-background-color, #fff);
-  border-bottom: 1px solid color-mix(in srgb, var(--root-color, #000) 12%, transparent);
+  font: 13px var(--swa-docx-font, var(--swa-font, var(--sw-font, var(--ui-font, system-ui, sans-serif))));
+  color: var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color))));
+  background: var(--swa-docx-background, var(--swa-background, var(--sw-background, var(--root-background-color, #fff))));
+  border-bottom: 1px solid color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 12%, transparent);
 }
 .swa-docx-reader-label {
   flex: none;
@@ -134,10 +145,10 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
 }
 .swa-docx-reader-button:hover,
 .swa-docx-reader-button:focus-visible {
-  border-color: color-mix(in srgb, var(--root-color, #000) 25%, transparent);
+  border-color: color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 25%, transparent);
 }
 .swa-docx-reader-button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--root-color, #000) 10%, transparent);
+  background: color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 10%, transparent);
 }
 .swa-docx-reader-fit {
   min-width: 48px;
@@ -162,7 +173,7 @@ The look of [Silverware Assets DOCX](silverware-assets-docx.md): a Word document
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swa-docx-reader-scroll) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swa-docx-color, var(--swa-color, var(--sw-color, var(--root-color, #333)))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

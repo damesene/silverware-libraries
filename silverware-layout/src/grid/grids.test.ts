@@ -522,13 +522,37 @@ describe("what a grid draws, told", () => {
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(told).toEqual([]);
     document.body.append(grid);
-    await vi.waitFor(() => expect(told).toHaveLength(1));
-    expect(told[0]).toEqual([`embed:cat.png:${text.indexOf("![[cat")}:0`, `link:a.pdf:${text.indexOf("[[a.pdf")}:0`]);
+    // (Told at once as it is put in, its place sure, and again once its places are read)
+    await vi.waitFor(() => expect(told).toHaveLength(2));
+    for (const one of told) expect(one).toEqual([`embed:cat.png:${text.indexOf("![[cat")}:0`, `link:a.pdf:${text.indexOf("[[a.pdf")}:0`]);
     // (The ranges of a text: every grid's lines, drawn or not)
     expect(grids.rendered.ranges(text)).toEqual(readGrids(text).map((one) => ({ from: one.from, to: one.to })));
     // Drawn again as the page is edited, nothing moved: nothing told
     await grids.refresh();
-    expect(told).toHaveLength(1);
+    expect(told).toHaveLength(2);
+  });
+
+  it("tells them as it is put in, before any timer (the page not painted yet), where its body is the one grid of it; not then of two alike (only once found)", async () => {
+    const cellBody = "<cell>\n\n![[cat.png]]\n\n</cell>";
+    const one = `<grid>\n${cellBody}\n</grid>\n`;
+    for (const [text, early] of [[one, true], [`${one}\n${one}`, false]] as const) {
+      const { gridHost } = host(text);
+      const grids = new Grids(document, { ...gridHost, renderMarkdown: async () => `<img src=".fs/cat.png" data-pos="0">` });
+      const told: number[] = [];
+      grids.rendered.onChange((items) => told.push(items.length));
+      const grid = await grids.render(cellBody);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        document.body.append(grid);
+        // (The watch of the document told in a microtask, as a browser's before it paints)
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
+        expect(told).toEqual(early ? [1] : []);
+      } finally {
+        vi.useRealTimers();
+      }
+      grid.remove();
+    }
   });
 
   it("tells them however long after it is drawn it is put in the page (scrolled to), and again as it is put in again", async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { openConflict } from "./conflictdialog.ts";
+import { openConflict } from "./conflictdialog.tsx";
 import type { ItemConflict, Result } from "./core.ts";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

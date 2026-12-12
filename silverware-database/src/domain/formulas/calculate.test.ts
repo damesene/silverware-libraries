@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { defineFunctions, formulasAnew } from "silverware-core";
+import { clearCustomFunctions } from "silverware-core/formulas/testing";
 import type { Database, Item, ItemKey, Property } from "../../model/database.ts";
 import { formulaErrorsSaid, formulaProblemOf, withFormulaValues } from "./calculate.ts";
 import { cellText } from "./model.ts";
@@ -31,6 +33,12 @@ describe("a database's formulas", () => {
     expect(formulaErrorsSaid(calculated.slice(0, 3), "each")).toMatch(/^1 of 3 items gives an error/);
     expect(formulaErrorsSaid(calculated.slice(2, 3), "each")).toMatch(/^The item gives an error/);
     expect(formulaErrorsSaid(calculated.slice(0, 2), "each")).toBeUndefined();
+  });
+
+  it("read a formula without the spaces round it, as its check reads it: one that passes is calculated", () => {
+    expect(validateFormula("  =[@qty]*2  ")).toBeUndefined();
+    const db = database(property("qty", "Qty", "number"), formula("double", "Double", "  =[@qty]*2  "));
+    expect(valuesOf("double", db)).toEqual([6, 8]);
   });
 
   it("calculate each item's own values, and the whole database's", () => {
@@ -127,5 +135,32 @@ describe("a database's formulas", () => {
     expect(validateFormula("=SUM(")).toMatch(/^its formula: /);
     expect(validateFormula("=SUM(prices![price])")).toBe("its formula reads the table prices: a database's formulas read only its own items for now");
     expect(validateFormula("=COUNTA(@tasks[name])")).toBe("its formula reads @tasks: a database's formulas read only its own items for now");
+  });
+});
+
+// (docs/silverware-core.md, *Services* G: one registry, the core's, for every plugin's formulas)
+describe("functions of the user's (silverware.formulas.defineFunctions)", () => {
+  afterEach(() => {
+    formulasAnew();
+    clearCustomFunctions();
+  });
+
+  it("are calculated in a database's formulas, an error made by their helpers told as the engine's", () => {
+    const db = database(property("price", "Price", "number"), formula("gross", "Gross", "=VAT([@price])"), formula("odd", "Odd", "=IFERROR(NOPE([@price]), \"caught\")"));
+    expect(valuesOf("gross", db)).toEqual(["#NAME?", "#NAME?"]);
+    expect(
+      defineFunctions(({ FormulaError, toNumber }: { FormulaError: new (code: string, detail: string) => unknown; toNumber: (v: unknown) => number }) => [
+        { name: "VAT", minArgs: 1, maxArgs: 1, call: ([amount]: unknown[]) => toNumber(amount) * 2 },
+        { name: "NOPE", minArgs: 1, maxArgs: 1, call: () => new FormulaError("#N/A", "never") },
+      ]),
+    ).toBeUndefined();
+    expect(valuesOf("gross", db)).toEqual([5, 2]);
+    // (IFERROR takes the helpers' FormulaError for an error: the same class as the engine's)
+    expect(valuesOf("odd", db)).toEqual(["caught", "caught"]);
+  });
+
+  it("say what is wrong with a definition, the others defined", () => {
+    expect(defineFunctions([{ name: "FINE", call: () => 1 }, { name: "NOCALL" }])).toBe("Silverware Core: custom functions not defined: function 2: NOCALL has no call function.");
+    expect(valuesOf("one", database(formula("one", "One", "=FINE()")))).toEqual([1, 1]);
   });
 });

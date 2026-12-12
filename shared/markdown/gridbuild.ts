@@ -1,11 +1,11 @@
-// A grid built from a page's blocks and taken apart again (docs/silverware-layout-grid.md, *Building a grid from the
+// A grid built from a page's blocks and taken apart again (docs/archive/silverware-layout-grid.md, *Building a grid from the
 // page*): the blocks a selection touches (a paragraph, each item of a list, a task, a heading, a table, code, a
 // quote, an image's line), put into cells by a mode (`gallery`: a cell each, N to a row; `split`: in order, cut into N
 // columns by their number), and a grid's cells put back one under another in their order (the inverse of both). Its
 // cells moved, one added, one taken out. What the page writer's `grids` part writes; pure, on the text. Blocks are
 // read by parse.ts (lezer's parser, as SilverBullet's), so this is apart from grid.ts, which reads a line at a time.
 import { type Attributes, writeAttributes } from "./attributes.ts";
-import type { Grid } from "./grid.ts";
+import { type Grid, newGridText } from "./grid.ts";
 import { type MarkdownNode, parseBlocks } from "./parse.ts";
 
 export type GridMode = "gallery" | "split";
@@ -234,3 +234,20 @@ function outOfText(text: string, from: number, to: number, nl: string): Edit {
   return { from: kept.length, to: text.length - rest.length, insert: between };
 }
 
+/**
+ * The edit putting a new grid of `cells` cells at `at` of a text (the slash command `/grid`), and where the cursor goes:
+ * the first cell's content. Where a block may start (a grid cannot run on from a paragraph's line: SilverBullet's
+ * custom syntax would not read it), with a blank line after it so other renderers end its HTML block there
+ */
+export function gridInsertion(text: string, at: number, cells = 2): { readonly from: number; readonly to: number; readonly insert: string; readonly cursor: number } {
+  const lineStart = at === 0 ? 0 : text.lastIndexOf("\n", at - 1) + 1;
+  const before = text.slice(lineStart, at);
+  const lineAbove = lineStart === 0 ? "" : text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart - 1);
+  // Text before it on its line: a new line and a blank one; the line above a paragraph's: a blank one
+  const prefix = before.trim() ? "\n\n" : lineAbove.trim() ? "\n" : "";
+  const rest = text.slice(at);
+  // After it a blank line where text follows (none at the text's end, one where one is)
+  const suffix = rest === "" ? "\n" : rest === "\n" || rest.startsWith("\n\n") || rest.startsWith("\r\n\r\n") ? "" : /^\r?\n/.test(rest) ? "\n" : "\n\n";
+  const grid = newGridText(cells);
+  return { from: at, to: at, insert: prefix + grid.text + suffix, cursor: at + prefix.length + grid.content };
+}

@@ -74,6 +74,10 @@ function copyCommand(doc: Document, text: string, html: string | undefined): voi
     e.preventDefault();
   });
   const before = doc.activeElement;
+  // The document's selection as it was (an editor's caret in a contenteditable, SilverBullet's): put back before the
+  // focus is, else the editor focused takes the selection the browser puts at its start, its cursor lost
+  const selection = doc.getSelection();
+  const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange()) : [];
   doc.body.append(field);
   field.focus({ preventScroll: true });
   field.select();
@@ -85,6 +89,10 @@ function copyCommand(doc: Document, text: string, html: string | undefined): voi
   } finally {
     copying = false;
     field.remove();
+    if (selection && ranges.length) {
+      selection.removeAllRanges();
+      for (const range of ranges) selection.addRange(range);
+    }
     if (before instanceof HTMLElement) before.focus({ preventScroll: true });
   }
   if (!copied) throw new Error("the browser did not copy");

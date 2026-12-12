@@ -4,9 +4,9 @@
 // on the right (the editor: a write of it changes the text there); the
 // style page's space-style block is applied as SilverBullet would, and its
 // commands are the header's buttons.
-import { readSettings } from "../silverware-tags/src/bridge.ts";
-import { defineOperations, panelActionList, panelClicked, panelMove, panelPageFirst, panelRows, panelRun, start } from "../silverware-tags/src/index.ts";
-import type { SettingsStore } from "../silverware-tags/src/settings.ts";
+import { readSettings } from "../silverware-tags/src/config.ts";
+import { defineOperations, panelActionList, panelClicked, panelMove, panelPageFirst, panelRows, panelRun, startOn as start } from "../silverware-tags/src/index.ts";
+import type { SettingsStore } from "../silverware-tags/src/settings.tsx";
 import { memorySpace } from "../silverware-tags/src/space/memory.ts";
 import stylePage from "../silverware-tags/silverware-tags-style.md";
 import { flash, setUpTheme } from "./common.ts";
@@ -39,6 +39,8 @@ const text = document.getElementById("page-text") as HTMLTextAreaElement;
 let redraw = 0;
 const space = memorySpace(load() ?? SAMPLE_PAGES, {
   current: "index",
+  // SilverBullet's own pages as the core's host tells them there
+  hostPages: { is: (page) => page.startsWith("Library/"), where: "under Library/" },
   changed: (page) => {
     if (page === space.current) text.value = space.pages.get(page) ?? "";
     // Once a frame however many pages a change writes (hundreds: the lists drawn and the store written each time cost more than the change)
@@ -195,7 +197,7 @@ const readStored = (): Record<string, unknown> => {
 };
 const getConfig = (path: string, fallback: unknown) => (path in readStored() ? readStored()[path] : fallback);
 const store: SettingsStore = {
-  read: () => readSettings({ getConfig }),
+  read: () => readSettings({ get: getConfig }),
   canSave: true,
   save: async (values) => {
     try {
@@ -208,7 +210,7 @@ const store: SettingsStore = {
   confirm: async (question) => confirm(question),
   flash: (message, type) => flash(message, type),
 };
-const controller = await start(space, space.platform, { flash: (message, type, actions) => flash(message, type, { actions }) }, await readSettings({ getConfig }), store);
+const controller = await start(space, space.platform, { flash: (message, type, actions) => flash(message, type, { actions }) }, await readSettings({ get: getConfig }), store);
 // The commands as SilverBullet would list them, as buttons (the prefix left out)
 document.getElementById("commands")!.replaceChildren(
   ...controller.commands().map(({ name }) => {

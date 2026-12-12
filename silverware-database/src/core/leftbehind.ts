@@ -1,4 +1,4 @@
-// What removed items leave behind (docs/silverware-database-files.md): the documents their values name besides them
+// What removed items leave behind (docs/archive/silverware-database-files.md): the documents their values name besides them
 // (a type's `leaves`: a value of files, its files), kept in the database's own folder for them (the store's
 // `filesFolderOf`: those uploaded for it, not any document of the space a value links) and named by no item kept. What
 // they are is the types'; the core asks the user whether they go too, and has them deleted by what its caller gives

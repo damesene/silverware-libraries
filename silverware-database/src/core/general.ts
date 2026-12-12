@@ -1,5 +1,5 @@
 // Silverware Database's own settings, for every database, beside its views' and modules' (the settings dialog's
-// General tab, `silverware.database.<key>`): how many items a view shows at first (docs/silverware-database-load-more.md).
+// General tab, `silverware.database.<key>`): how many items a view shows at first (docs/archive/silverware-database-load-more.md).
 import type { Settings } from "../../../shared/platform.ts";
 import type { ViewSetting } from "./view.ts";
 

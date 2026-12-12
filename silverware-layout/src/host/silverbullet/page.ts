@@ -1,5 +1,5 @@
 // A page's own layout, its frontmatter's `_layout` map (docs/silverware-layout.md, *Where things are stored*): its text's
-// width and alignment (docs/silverware-layout-text-align.md) read from the page's text, and written through the page
+// width and alignment (docs/archive/silverware-layout-text-align.md) read from the page's text, and written through the page
 // writer (shared/pages/), which alone writes a page.
 // `_layout`, not `layout`: pages from static site generators use `layout: post`.
 import type { PageWriter } from "../../../../shared/pages/writer.ts";

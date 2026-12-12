@@ -2,7 +2,7 @@
 // beside the document instead of its page (docs/silverware-database.md,
 // *peek*); its page still one press away (*Open*). Off: items open their page.
 import type { ModuleDefinition } from "../../core/module.ts";
-import { PeekPanel } from "./panel.ts";
+import { PeekPanel } from "./panel.tsx";
 
 export const PEEK_MODULE: ModuleDefinition = {
   name: "peek",

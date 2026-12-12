@@ -6,6 +6,12 @@ tags: meta
 The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's preview and its reader. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on a workbook's preview (a phone's grey or blue box over what a finger taps): what a tap
+   does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited, so set on the
+   plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep theirs) */
+.swa-xlsx-preview {
+  -webkit-tap-highlight-color: transparent;
+}
 /* A workbook's preview (src/preview.ts): a box of the preview's room with the type's icon and the file's name while
    it is read (and where it cannot be); then the first sheet's first cells, small, cut to the room */
 .swa-xlsx-preview {
@@ -21,8 +27,8 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
   box-sizing: border-box;
   padding: 8px;
   overflow: hidden;
-  color: var(--root-color);
-  background: color-mix(in srgb, var(--root-color, #000) 6%, transparent);
+  color: var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color))));
+  background: color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 6%, transparent);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -74,61 +80,70 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
 }
 
 /* A sheet (src/table.ts) as a spreadsheet shows it: a workbook's own font where its cells name none (Calibri 11 pt,
-   black on white), Excel's grid, the columns' letters and the rows' numbers on a quiet ground, held as it scrolls. Of more weight
-   than SilverBullet's rules for a table in an embed after 2.12.1 (its card's striped rows, header, padding, an id and
-   more), less than a cell's own look (inline): `:not(#swa-xlsx-none)` twice, two ids more, matching every sheet, and no
-   ancestor named (a sheet drawn in an editor's shadow root, a grid's cell edited, has none of the page's) */
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) {
-  --swa-xlsx-font: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+   black on white), Excel's grid, the columns' letters and the rows' numbers on a quiet ground, held as it scrolls. No
+   ancestor named (a sheet drawn in an editor's shadow root, a grid's cell edited, has none of the page's). What
+   SilverBullet's rules for a table in an embed set too after 2.12.1 (its card's striped rows, header, borders, padding,
+   font size, an id and more) is !important here; a cell's own look is inline and wins over the rest, and what of it
+   would lose to an !important here (its weight, its fill, its right and bottom borders, its indent) the cell gives as variables
+   read here (`--swa-xlsx-cell-…`) */
+.swa-xlsx-sheet {
+  --swa-xlsx-sheet-font: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
   table-layout: fixed;
-  border-collapse: separate;
+  border-collapse: separate !important;
   border-spacing: 0;
-  font-family: var(--swa-xlsx-font);
-  font-size: 11pt;
+  font-family: var(--swa-xlsx-sheet-font);
+  font-size: 11pt !important;
   line-height: 1.2;
   color: #000;
   background: #fff;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) :is(td, th) {
+.swa-xlsx-sheet :is(td, th) {
   box-sizing: border-box;
-  padding: 1px 4px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: clip;
   vertical-align: bottom;
-  border-right: 1px solid #d4d4d4;
-  border-bottom: 1px solid #d4d4d4;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) td {
-  font-weight: normal;
-  background: #fff;
+/* (!important, here and below: over SilverBullet's, as said above; a cell's own weight, fill, grid and indent its variables) */
+.swa-xlsx-sheet td {
+  padding: 1px 4px 1px var(--swa-xlsx-cell-indent, 4px) !important;
+  border-right: var(--swa-xlsx-cell-border-right, 1px solid #d4d4d4) !important;
+  border-bottom: var(--swa-xlsx-cell-border-bottom, 1px solid #d4d4d4) !important;
+  font-weight: var(--swa-xlsx-cell-weight, normal) !important;
+  background: var(--swa-xlsx-cell-fill, #fff) !important;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) th {
-  font-weight: normal;
-  font-size: 9pt;
-  text-align: center;
+.swa-xlsx-sheet th {
+  padding: 1px 4px !important;
+  border-right: 1px solid #c8c8c8 !important;
+  border-bottom: 1px solid #c8c8c8 !important;
+  border-top-color: #c8c8c8 !important;
+  border-left-color: #c8c8c8 !important;
+  font-weight: normal !important;
+  font-size: 9pt !important;
+  text-align: center !important;
   vertical-align: middle;
-  color: #444;
-  background: #f3f3f3;
-  border-color: #c8c8c8;
+  color: #444 !important;
+  background: #f3f3f3 !important;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) .swa-xlsx-sheet-letters th {
+.swa-xlsx-sheet .swa-xlsx-sheet-letters th {
   position: sticky;
   top: 0;
   z-index: 4;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) .swa-xlsx-sheet-number {
+/* (A frozen row's number: its place and layer inline, src/table.ts holdFrozen) */
+.swa-xlsx-sheet .swa-xlsx-sheet-number {
   position: sticky;
   left: 0;
   z-index: 1;
 }
-.swa-xlsx-sheet:not(#swa-xlsx-none):not(#swa-xlsx-none) .swa-xlsx-sheet-corner {
+/* (The letters' row's first cell: th, as their cells' rule names them, so this one, after it, outweighs it) */
+.swa-xlsx-sheet .swa-xlsx-sheet-letters th.swa-xlsx-sheet-corner {
   left: 0;
-  z-index: 5 !important;
+  z-index: 5;
 }
 
 /* <shared-reader> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A document's reader (shared/docreader.ts): a box of the embed's height in the page (filling a side panel or the
+/* A document's reader (shared/docreader.tsx): a box of the embed's height in the page (filling a side panel or the
    enlarged view), a bar on top (a label at its left, the zoom at its right, clear of a file frame's "…" at its top
    right, Silverware Assets', which lay over it), the document on a quiet ground under it, scrolled inside it */
 .swa-xlsx-reader {
@@ -137,12 +152,17 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--root-color, #000) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 14%, transparent);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--root-color, #000) 5%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 5%, var(--swa-xlsx-background, var(--swa-background, var(--sw-background, var(--root-background-color, #fff)))));
 }
 .swa-xlsx-reader.swa-xlsx-reader-fills {
   height: 100%;
+}
+/* No browser's tap highlight in a reader (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swa-xlsx-reader {
+  -webkit-tap-highlight-color: transparent;
 }
 .swa-xlsx-reader-bar {
   display: flex;
@@ -150,10 +170,10 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
   align-items: center;
   gap: 8px;
   padding: 4px 40px 4px 8px;
-  font: 13px var(--ui-font, system-ui, sans-serif);
-  color: var(--root-color);
-  background: var(--root-background-color, #fff);
-  border-bottom: 1px solid color-mix(in srgb, var(--root-color, #000) 12%, transparent);
+  font: 13px var(--swa-xlsx-font, var(--swa-font, var(--sw-font, var(--ui-font, system-ui, sans-serif))));
+  color: var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color))));
+  background: var(--swa-xlsx-background, var(--swa-background, var(--sw-background, var(--root-background-color, #fff))));
+  border-bottom: 1px solid color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 12%, transparent);
 }
 .swa-xlsx-reader-label {
   flex: none;
@@ -185,10 +205,10 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
 }
 .swa-xlsx-reader-button:hover,
 .swa-xlsx-reader-button:focus-visible {
-  border-color: color-mix(in srgb, var(--root-color, #000) 25%, transparent);
+  border-color: color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 25%, transparent);
 }
 .swa-xlsx-reader-button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--root-color, #000) 10%, transparent);
+  background: color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #000)))) 10%, transparent);
 }
 .swa-xlsx-reader-fit {
   min-width: 48px;
@@ -211,7 +231,7 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
 .swa-xlsx-reader-empty,
 .swa-xlsx-reader-failed {
   margin: 8px 12px;
-  font: 13px var(--ui-font, system-ui, sans-serif);
+  font: 13px var(--swa-xlsx-font, var(--swa-font, var(--sw-font, var(--ui-font, system-ui, sans-serif))));
   opacity: 0.8;
 }
 /* <shared-scrollbar> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
@@ -221,7 +241,7 @@ The look of [Silverware Assets XLSX](silverware-assets-xlsx.md): a workbook's pr
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swa-xlsx-reader-scroll) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swa-xlsx-color, var(--swa-color, var(--sw-color, var(--root-color, #333)))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

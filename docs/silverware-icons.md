@@ -1,5 +1,7 @@
 # Silverware Icons: plan
 
+Status: reference
+
 A plugin of its own, **Silverware Icons** (`silverware-icons/`, prefix `swi-`,
 API `silverware.icons`): sets of icons other plugins show and offer to pick
 from, the user's icon beside an action or an item in the colors of the page
@@ -47,7 +49,7 @@ toolbar, and a set must be easy to add or replace.
 ```
 silverware-icons/
   silverware-icons.md          library page: what it is, the sets, a set of your own; `files:` the pages and files below
-  silverware-icons-api.md      `-- priority: 50`: silverware.icons (`api`: the JS API object; defineSets, resetDefinitions)
+  silverware-icons-api.md      `-- priority: 50`: silverware.icons (defineSets; the JS API offered through Silverware Core's services)
   silverware-icons-style.md    the picker's CSS (swi-), the icon box (`swi-icon`), the stand-in (`swi-missing`)
                                (no init page: nothing to set and nothing to start, the API page imports the JS)
   silverware-icons.js          the bundle: the manifest, registry, drawing, picker
@@ -56,10 +58,12 @@ silverware-icons/
   silverware-icons-emoji-search.js     emoji (moved from the toolbar's and the database's; a character needs no drawing data)
   src/
     index.ts                   the API object, one per module (js.importFromSpace gives the same module on each load of Space Lua)
+    manifest.ts                the built-in sets and their files (written by scripts/icons/index.mjs)
     set.ts                     the shape of a set and its checks (built-in and the user's alike)
     registry.ts                the manifest's sets and the user's, loaded as first needed; a reference resolved (aliases)
-    draw.ts                    an icon's markup; placeholders filled
-    picker.ts                  the picker (moved from shared/emoji.ts, over sets)
+    draw.ts                    an icon's markup
+    element.ts                 `<swi-icon>`, an icon of a set drawing itself as it comes into a page
+    picker.tsx                 the picker (Preact, moved from shared/emoji.ts, over sets)
 ```
 
 ### The sets
@@ -105,10 +109,9 @@ markup, which an element takes too:
 
 ```ts
 type Icons = {
-  readonly version: number;
   // Its markup now, in `<base>-icon` (sized 1em, on the line): an emoji as text; a set's icon its SVG where its set
-  // is loaded, else a placeholder `<span class="swi-icon" data-swi-icon="lucide:house">` of the same size, which the
-  // plugin fills once the set is (below); a reference no set has: a stand-in, its title why
+  // is loaded, else a placeholder `<swi-icon class="swi-icon" data-swi-icon="lucide:house">` of the same size, which
+  // draws itself once the set is in (below); a reference no set has: a stand-in, its title why
   markup(value: string, base: string): string;
   // As text (a tooltip, a screen reader, a native <option>): an emoji itself, an icon its label (before its set's
   // picking data is loaded: its name)
@@ -120,26 +123,30 @@ type Icons = {
 };
 ```
 
-- **Placeholders are filled by Silverware Icons**, not by the plugins: as a set
-  is loaded, the placeholders of its icons in the document are given their
-  SVG (one pass over `[data-swi-icon]`), and while any set is loading a
-  MutationObserver fills those added meanwhile, ended LINGER_MS (1 s) after the
-  last load (what is out of the document cannot be asked whether it waits:
-  `Icons.markup` says markup is put into the page as it is made, not kept).
-  So a plugin writes markup and knows nothing of loading. To check in
-  step 2: the observer's cost in SilverBullet's editor (it is on only while a
-  set loads, a moment at start).
-- **How a plugin gets it**: the API page sets `silverware.icons.api` (one
-  object per module). A plugin's init page hands it over in its bridge where
-  it exists, as Silverware Chart takes Silverware Table's
-  (silverware-chart-init.md); the API page has priority 50, the toolbar's init
-  page 0 and the database's -10, so it is there first. JS functions and plain
+- **Placeholders draw themselves** (step R1b, 2026-12-10; before it a pass over
+  the document as a set loaded and a MutationObserver of the body ended 1 s
+  after the last load, which missed markup kept out of the page longer: a
+  database's view drawn as the page loaded, shown on a scroll seconds later,
+  the user's bug): an icon of a set is an element of Silverware Icons' own,
+  `<swi-icon>` (src/element.ts), defined once per window; as it comes into a
+  page (a document's or a shadow root's) it is drawn where its set is in, and
+  the icons in a page are drawn anew as a set comes in. So markup may be kept
+  and put in any time after (`ICONS` 1.1), and a plugin writes markup and knows
+  nothing of loading. The class is a shell calling the drawing of the bundle
+  evaluated last (kept on the window by a key of its own), as
+  `customElements.define` cannot be done again.
+- **How a plugin gets it**: offered through Silverware Core's services as the
+  module is evaluated (shared/icons.tsx `ICONS`, src/host/silverbullet/index.ts), taken by a
+  plugin as it starts (`startWith`: Silverware Database's `Own`'s `icons`,
+  Silverware Toolbar's `init` argument), as Silverware Chart takes Silverware
+  Table's (its src/host.ts). JS functions and plain
   objects through Lua come back the same (verified for the table's API); an
   object whose methods JS calls is checked in step 2.
-- **`shared/icons.ts`** holds the type, `isReference(value)` (pure, by its
-  form: `^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9-]*$`) and `iconsOf(given)`: the API
-  given where its `version` is the one shared/icons.ts was written for, else
-  the stand-in below (a plugin and Silverware Icons are updated apart). A
+- **`shared/icons.tsx`** holds the type, the service's key (`ICONS`, its
+  version, which Silverware Core's services match: a plugin and Silverware
+  Icons are updated apart) and `iconsOf(given)`: the API taken from the
+  services, else the stand-in below; `isReference(value)` (pure, by its
+  form: `^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9-]*$`) is shared/iconref.ts'. A
   plugin calls `iconsOf(…)` once and uses what it gets; nothing in a plugin
   asks whether Silverware Icons is installed. The consumers' isolation tests
   refuse any other plugin's code (silverware-toolbar/src/isolation.test.ts:
@@ -159,7 +166,7 @@ type Icons = {
 
 ### Without Silverware Icons
 
-`iconsOf(undefined)`, written once in shared/icons.ts:
+`iconsOf(undefined)`, written once in shared/icons.tsx:
 - `markup`: an emoji (any text) as text: what a space shows now still shows;
   a reference a stand-in (a dotted box), its title *Needs Silverware Icons*.
 - `pick`: the picker's place says *Emoji and icons need Silverware Icons*, with
@@ -169,12 +176,17 @@ type Icons = {
 Typing a character into a field works without it. The consumers' library
 pages say what needs Silverware Icons.
 
-Done in step 4: shared/icons.ts (`referenceOf`, `isReference`, `ICONS_VERSION`,
+Done in step 4: shared/icons.tsx (`referenceOf`, `isReference`, `ICONS_VERSION`,
 `Icons`, `PickOptions`, `iconsOf` and the stand-in, `escapeMarkup`, which
 Silverware Icons' drawing uses too), shared/icons.css (the `<base>-icon` box and
 `<base>-icon-missing`, written by scripts/sharedstyles.mjs into the style pages
 of the plugins as they move onto it, `shared-icons` marks). The stand-in's
 note is styled in place: without Silverware Icons none of its CSS is there.
+
+*Since:* Steps 5 and 6 below handed the API over through the init pages' Lua
+(`silverware.icons.api`, a bridge); it is offered through Silverware Core's
+services now (`ICONS`, *How a plugin gets it* above), no Lua handing it over and
+no bridge; `ICONS_VERSION` is the key's version.
 
 Done in step 5 (Silverware Toolbar): the init page hands `icons =
 silverware.icons and silverware.icons.api` over (bridge.ts `icons`), index.ts
@@ -196,7 +208,7 @@ handing `silverware.icons.api` over); `ModuleHost.icons` for the pickers;
 module draw a property's own icon as an item's (core/look.ts `ownIconElement`,
 `swd-own-icon`); `validateIcon` takes a reference by its form (shared/iconref.ts,
 pure, which the domain may import: its isolation test allows it); the peek's
-and the properties dialog's pickers `iconChoice` (views/popover.ts) over
+and the properties dialog's pickers `iconChoice` (views/popover.tsx) over
 `Icons.pick`, every set. shared/emoji.ts, shared/emoji.css, both plugins' emoji
 files and the build's emoji loop gone.
 
@@ -220,14 +232,15 @@ files and the build's emoji loop gone.
 - The last used, of every set, first: localStorage `silverware.icons.recent`;
   the two lists of now, `silverware.toolbar.recentEmoji` (toolbar
   modules/emoji.ts) and `silverware.database.recentEmoji` (database
-  views/popover.ts), read into it once (the toolbar's first, then the
+  views/popover.tsx), read into it once (the toolbar's first, then the
   database's not in it yet) and removed.
 - A set's picking data loaded as its tab first opens (an SVG set's drawing
   data with it: its grid is drawn at once); its place shown meanwhile, `shown`
   called once it is in.
 - Lucide's *All*, its 2046 icons, drawn in about 106 ms in the playground
   (Chrome on a laptop, 2026-11-10), the emoji picker's order of cost: no
-  windowing of the grid.
+  windowing of the grid. *Since (2026-12-07):* a virtual scroll, only the rows
+  in view drawn (step 10 (k), docs/archive/silverware-icons-picker-speed.md).
 - Done in step 3: silverware-icons/src/picker.ts, its CSS in the style page,
   `api.pick`; playground/icons.html (the picker in a panel, the icon picked
   drawn as the plugins draw it) and silverware-icons/ui-tests/ (the picker on
@@ -316,7 +329,7 @@ this file) in step with the code, the local SilverBullet after each.
 3. **The picker**: shared/emoji.ts over sets into silverware-icons/src/picker.ts
    (tabs, groups' row or dropdown, the last used and the old keys read in),
    its CSS; `/icons.html` and its ui-tests/.
-4. **shared/icons.ts**: the type, `isReference`, `iconsOf` (its version) and
+4. **shared/icons.tsx**: the type, `isReference`, `iconsOf` (its version) and
    the stand-in, the icon box's CSS template; its tests.
 5. **Silverware Toolbar** onto it (`markup` for its own icons and snippets,
    the picker in the item's, the snippet's and the slot's panels, `iconOf`;
@@ -344,7 +357,9 @@ this file) in step with the code, the local SilverBullet after each.
   aliases followed (`lucide:home`); (step 5) the object handed to the toolbar
   through its bridge and called from its JS synchronously (the Emoji action's
   picker drawn, 1898 emoji). Not measured: the observer's cost while a set
-  loads.
+  loads. *Since:* the API is offered through Silverware Core's services, no
+  longer `silverware.icons.api` nor a bridge; the observer gone with step R1b
+  (`<swi-icon>` draws itself).
 - Lucide's repository at the tag of 1.71.0 (seen on `main`, 2026-11-10:
   `icons/house.json` with `categories` and `aliases`, `categories/home.json`
   with `title` and `icon`).

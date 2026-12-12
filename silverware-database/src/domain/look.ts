@@ -1,6 +1,6 @@
 // How an item looks besides its values (model/database.ts `ItemLook`): an
 // icon, one character (an emoji, as the picker gives it) or an icon of a set of
-// Silverware Icons (`lucide:house`, shared/icons.ts), and a color of the
+// Silverware Icons (`lucide:house`, shared/icons.tsx), and a color of the
 // palette (domain/colors.ts). What may be one is the domain's; where it is
 // kept, the store's; how it shows, the core's (core/look.ts).
 import { isReference } from "../../../shared/iconref.ts";

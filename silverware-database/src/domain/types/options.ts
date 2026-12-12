@@ -4,10 +4,10 @@
 // "#c0392b" }`: a color of the palette by its name, or one of the user's own as
 // `#rrggbb`; an option without one has the color of its place among the options).
 import type { Params } from "../../model/database.ts";
-import { type Color, COLORS, colorShown, isColor, type NamedColor } from "../colors.ts";
+import { type Color, COLORS, colorShown, isColor } from "../colors.ts";
 
 // (The palette is the database's, an item's look takes it too: domain/colors.ts)
-export { COLORS as OPTION_COLORS, type NamedColor };
+export { COLORS as OPTION_COLORS };
 /** A color of an option: a palette's by name, or the user's own, `#rrggbb` */
 export type OptionColor = Color;
 /** Whether something is a color an option may have */
@@ -21,17 +21,17 @@ export function colorsOf(params: Params): Readonly<Record<string, OptionColor>> 
 }
 
 /**
- * An option's color: a place among OPTION_COLORS (the one given it by name,
- * else its place among the options) or the user's own `#rrggbb`; none where
+ * An option's color: one of the palette's by name (the one given it, else the
+ * one of its place among the options) or the user's own `#rrggbb`; none where
  * it is none of the options
  */
-export function optionColor(params: Params, option: string): number | `#${string}` | undefined {
+export function optionColor(params: Params, option: string): Color | undefined {
   const colors = colorsOf(params);
   // (Its own key only: an option named "constructor" has no color of Object's)
   const given = Object.hasOwn(colors, option) ? colors[option] : undefined;
   if (given) return colorShown(given);
   const at = optionsOf(params).indexOf(option);
-  return at < 0 ? undefined : at % COLORS.length;
+  return at < 0 ? undefined : COLORS[at % COLORS.length];
 }
 
 /** A property's options as its params have them (none where they are not a list of texts) */

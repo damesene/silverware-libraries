@@ -43,3 +43,24 @@ export function watchPress(win: Window, down: PointerEvent, on: { readonly tap?:
   win.addEventListener("pointercancel", stop, true);
   return stop;
 }
+
+/** A second tap on the same thing within this long of the first is a double tap (a touch screen's double click) */
+export const DOUBLE_TAP_MS = 400;
+
+/**
+ * Tells double taps (a touch gives no double click a browser fires reliably):
+ * `tapped(what)` says whether this tap on `what` is the second of a double
+ * tap, the first one on the same thing within DOUBLE_TAP_MS. A double tap is
+ * over once told: a third tap starts again.
+ */
+export function doubleTaps(): { tapped(what: string): boolean } {
+  let last: { readonly what: string; readonly at: number } | undefined;
+  return {
+    tapped(what) {
+      const at = Date.now();
+      const double = last?.what === what && at - last.at <= DOUBLE_TAP_MS;
+      last = double ? undefined : { what, at };
+      return double;
+    },
+  };
+}

@@ -1,4 +1,4 @@
-// The contract every table store passes (docs/silverware-table-store-plan.md,
+// The contract every table store passes (docs/archive/silverware-table-store-plan.md,
 // *Contract tests*): a store's test runs it against itself, made by a
 // fixture of its own. Tables read in order with keys that stay, revisions,
 // documents; transactions (plan, apply, planUndo: the database store's

@@ -3,7 +3,7 @@
 // markdown shown). Silverware Layout's cell and Silverware Database's peek fall back on it (`withImages`).
 import type { EditorEmbed, FieldDrawing } from "../editor.ts";
 import { readEmbeds, resolvedTarget } from "../markdown/embed.ts";
-import { documentUrl } from "./platform.ts";
+import { documentUrl } from "./space.ts";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)(\?.*)?$/i;
 const WEB = /^https?:\/\//i;

@@ -6,6 +6,12 @@ tags: meta
 The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' buttons and lists, an icon that is missing, and the picker. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on the picker (a phone's grey or blue box over what a finger taps): what a tap does
+   shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited, so set on the plugin's
+   own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep theirs) */
+.swi-picker {
+  -webkit-tap-highlight-color: transparent;
+}
 /* Silverware Icons (prefix swi-): an icon drawn in a box of the text's size, in the
    text's color; the plugins size the box for their places (their <base>-icon). Text
    ("H1", an emoji) as wide as it is, an icon of a set a square */
@@ -47,7 +53,7 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   display: flex;
   gap: 2px;
   padding: 6px 6px 0;
-  border-bottom: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-bottom: 1px solid var(--swi-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
 }
 .swi-picker .swi-set {
   padding: 4px 10px;
@@ -65,7 +71,7 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .swi-picker .swi-set[aria-selected="true"] {
-  border-bottom-color: var(--ui-accent-color, #464cfc);
+  border-bottom-color: var(--swi-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   opacity: 1;
   font-weight: 600;
 }
@@ -105,15 +111,15 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .swi-picker .swi-group[aria-checked="true"] {
-  border-bottom-color: var(--ui-accent-color, #464cfc);
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 10%, transparent);
+  border-bottom-color: var(--swi-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  background: color-mix(in srgb, var(--swi-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 10%, transparent);
 }
 .swi-picker .swi-search {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-bottom: 1px solid var(--swi-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
 }
 .swi-picker .swi-search-label {
   display: flex;
@@ -146,8 +152,8 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   font: inherit;
   font-size: 13px;
   color: inherit;
-  background: var(--root-background-color, transparent);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  background: var(--swi-background, var(--sw-background, var(--root-background-color, transparent)));
+  border: 1px solid var(--swi-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
   border-radius: 6px;
 }
 .swi-picker .swi-section {
@@ -171,6 +177,16 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
 }
+/* The list's rows, those in view alone drawn, each where it would be were all drawn */
+.swi-picker .swi-rows {
+  position: relative;
+}
+.swi-picker .swi-rows > .swi-section,
+.swi-picker .swi-rows > .swi-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
 .swi-picker .swi-item {
   height: 36px;
   padding: 0;
@@ -187,12 +203,12 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
   font-size: 20px;
 }
 .swi-picker .swi-item.swi-current {
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 16%, transparent);
+  background: color-mix(in srgb, var(--swi-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 16%, transparent);
 }
 .swi-picker .swi-name {
   min-height: 1.3em;
   padding: 6px 10px;
-  border-top: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-top: 1px solid var(--swi-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
   opacity: 0.75;
   overflow: hidden;
   white-space: nowrap;
@@ -205,7 +221,7 @@ The look of [Silverware Icons](silverware-icons.md): an icon in the plugins' but
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swi-picker .swi-groups, .swi-picker .swi-list) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swi-color, var(--sw-color, var(--root-color, #333))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

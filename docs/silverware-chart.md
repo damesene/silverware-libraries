@@ -1,6 +1,8 @@
 # Silverware Chart: plan
 
-Status: decided on 2026-11-01, built on the branch `silverware-chart`. *Status and
+Status: reference
+
+Decided on 2026-11-01, built on the branch `silverware-chart`. *Status and
 next* at the end says what is done.
 
 ## The request
@@ -89,7 +91,10 @@ typed.
    moves it.
 8. **What Silverware Table adds, where it is installed**, a module of the
    chart's using only its public Space Lua API (Silverware Table knows no
-   chart):
+   chart). *Since:* the chart takes it through Silverware Core's services
+   (`TABLE`, shared/tables.ts `Tables`: `tables(text)`, `onWrite`), not
+   through Lua; the API page's `silverware.table.tables` and `onWrite` give
+   scripts the same:
    - `silverware.table.tables(text)`: the tables of a markdown text, each with
      its name, its place (`from`, `to`) and its columns (name, key). A pure
      function of the text (the caller has it: the editor's, a page read, the
@@ -134,7 +139,7 @@ typed.
     *Convert to …*, *Edit source*, *Copy as image*. (*Insert chart…* in a
     table's ⋯ menu would need Silverware Table to know charts: not so; the
     chart's own command or menu inserts one under a table instead.) A pick writes the block
-    with one `editor.replaceRange`.
+    with one edit (the page writer's codeBlocks part, from 2026-11-30).
 12. **Built as the others** (Silverware Table, Toolbar, Tags): a core that knows
     no module, no format and no type of chart, offering the modules an API (the
     chart's model, drawing, the toolbar and its menu, writing a block, reading
@@ -150,7 +155,7 @@ typed.
     | `mermaid` | the Mermaid format | nothing |
     | `types` | the built-in types of charts | nothing |
     | `tables` | markdown tables as sources: `above`, `below`, `#Heading`, other pages | nothing |
-    | `silverwareTable` | tables named by Silverware Table, the block's data written with the table's writes (`onWrite`), formulas | Silverware Table's API (the bridge has it only where `silverware.table` exists) |
+    | `silverwareTable` | tables named by Silverware Table, the block's data written with the table's writes (`onWrite`), formulas | Silverware Table's API (taken from Silverware Core's services where Silverware Table is installed: `Own`'s `table`, src/host.ts) |
 
     What the plugin assumes about SilverBullet's DOM in one file.
 13. **No raw Chart.js options** (decided 2026-11-02): no key passing Chart.js's
@@ -182,8 +187,9 @@ typed.
   alone: from its documentation before its format is built.
 - The *Data* menu's tables: the page's (by `tables` and, with Silverware
   Table, its named ones); the space's later.
-- The menu: Silverware Table's menus (core/menu.ts) are its own; the chart's
-  toolbar and menus would share them through `shared/`.
+- ~~The menu: Silverware Table's menus (core/menu.ts) are its own; the chart's
+  toolbar and menus would share them through `shared/`.~~ *Since:* both are
+  Silverware Core's menus (`overlays`, src/core/toolbar.ts).
 
 ## What the proof of concept showed (2026-11-01, local SilverBullet 2.12.1 of main)
 
@@ -248,7 +254,8 @@ format registry, the Mermaid format, the built-in types, Chart.js loaded beside
 the bundle, other Mermaid blocks handed on to what drew them before, custom
 formats), step 2 and step 3 as decided (decisions 7 to 9: the `tables` module
 reads markdown tables by place and heading; Silverware Table's
-`silverware.table.tables(text)` and `onWrite(fn)`, used by the
+`silverware.table.tables(text)` and `onWrite(fn)` (taken through Silverware
+Core's services, `TABLE`, since), used by the
 `silverwareTable` module for named tables and for writing the charts' data
 with each write of a table, one undo step; *Stale: update data*). Tested: unit
 tests (the format, the markdown reading, blocks, the core, custom formats,

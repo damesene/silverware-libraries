@@ -9,6 +9,8 @@
 // Space Lua anew starts them over, those of before kept until its first call.
 import type { LineMenuBuilder, LineMenuGroup } from "../core/feature.ts";
 import type { TableData } from "../tabledata.ts";
+import { isObject } from "../../../shared/objects.ts";
+import { definitionsOf, LoadDefinitions } from "../../../shared/definitions.ts";
 
 /** What a definition's entries are for: the menu's line and its table, as data */
 export type MenuEntriesContext = {
@@ -29,8 +31,6 @@ export type MenuEntriesDefinition = {
 
 const NAME_RE = /^[a-z][a-z0-9_-]*$/i;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-
 /** Why a definition is none; undefined: it is one */
 function validateDefinition(d: unknown): string | undefined {
   if (!isObject(d)) return "is no definition (an object with a name and a lineMenu)";
@@ -39,14 +39,11 @@ function validateDefinition(d: unknown): string | undefined {
   return undefined;
 }
 
-/** The definitions given (a module, a list), checked: those that are ones, and what is wrong with the others */
+/** The definitions given (shared/definitions.ts: one, a list, a module, a function), checked: those that are ones, and what is wrong with the others */
 export function customMenuEntries(definitions: unknown): { readonly list: MenuEntriesDefinition[]; readonly problems: string[] } {
-  let list = definitions;
-  if (isObject(list) && !Array.isArray(list) && "default" in list) list = list.default;
-  if (!Array.isArray(list)) return { list: [], problems: ["the definitions are not a list of menu entries' definitions"] };
   const out: MenuEntriesDefinition[] = [];
   const problems: string[] = [];
-  for (const d of list) {
+  for (const d of definitionsOf(definitions, problems)) {
     const problem = validateDefinition(d);
     if (problem) problems.push(problem);
     else out.push(d as MenuEntriesDefinition);
@@ -54,27 +51,31 @@ export function customMenuEntries(definitions: unknown): { readonly list: MenuEn
   return { list: out, problems };
 }
 
-let custom = new Map<string, MenuEntriesDefinition>();
-let anew = false;
+// The definitions over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it gives them
+// again or ends, calls in one load adding up)
+const custom = new LoadDefinitions<MenuEntriesDefinition>({ key: (d) => d.name });
 
 /** The definitions added (a name given again replaces its definition) */
 export function defineCustomMenuEntries(list: readonly MenuEntriesDefinition[]): void {
-  custom = new Map([...(anew ? [] : custom), ...list.map((d) => [d.name, d] as const)]);
-  anew = false;
+  custom.define(list);
 }
 
-/** Space Lua is loaded again: the definitions are made anew by its first call, those of before kept until then */
+/** Space Lua is loaded again: the definitions of before kept until this load gives them again or ends */
 export function customMenuEntriesAnew(): void {
-  anew = true;
+  custom.anew();
+}
+
+/** Space Lua has loaded: the definitions of before it did not give again taken off; whether there were any */
+export function customMenuEntriesDone(): boolean {
+  return custom.done();
 }
 
 /** Forgets every definition (tests) */
 export function clearCustomMenuEntries(): void {
-  custom = new Map();
-  anew = false;
+  custom.clear();
 }
 
 /** The definitions, as they were added */
 export function menuEntriesDefinitions(): readonly MenuEntriesDefinition[] {
-  return [...custom.values()];
+  return custom.values();
 }

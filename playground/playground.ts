@@ -1,6 +1,7 @@
 // A page without SilverBullet: markdown in a textarea, tables rendered the way
-// SilverBullet renders them, and Silverware Table on top through a mock Bridge.
-import type { Bridge } from "../silverware-table/src/bridge.ts";
+// SilverBullet renders them, and Silverware Table on top of a platform of the page's own.
+import type { TablePlatform } from "../silverware-table/src/core/platform.ts";
+import type { DocumentWriter } from "../shared/platform.ts";
 import { memorySources } from "../silverware-table/src/sources.ts";
 import { init, openSettings } from "../silverware-table/src/index.ts";
 import { findTables, parseTable } from "../silverware-table/src/markdown.ts";
@@ -363,48 +364,69 @@ function buildBenchmark(): void {
 
 // --- Silverware Table ---------------------------------------------------------------
 
-const bridge: Bridge = {
-  getText: () => text,
-  replaceRange: (from, to, insert) =>
-    measure("editor · replaceRange (the page rendered again)", () => setText(text.slice(0, from) + insert + text.slice(to), from + insert.length)),
-  moveCursor: (pos) => moveCursor(pos),
-  getCurrentPage: () => "Playground",
+// The page's platform, as SilverBullet's host gives it: its editor over the textarea, its other pages, its own settings
+const platform: TablePlatform = {
+  editor: {
+    documentName: () => "Playground",
+    text: () => text,
+    moveCursor: async (pos) => moveCursor(pos),
+    cursor: () => cursor,
+    select: async (from) => {
+      cursor = from;
+    },
+    undo: async () => step(undoStack, redoStack),
+    redo: async () => step(redoStack, undoStack),
+    // No pages to go to here: said so
+    open: async (ref) => flash(`Playground: would open ${ref}`),
+  },
   // The space's other pages, as SilverBullet reads them (a missing one throws, as space.readPage does)
-  readPage: (name) => {
-    const text = otherPages()[name];
-    if (text === undefined) throw new Error(`Not found: ${name}`);
-    return text;
+  space: {
+    read: (name) => {
+      const text = otherPages()[name];
+      if (text === undefined) throw new Error(`Not found: ${name}`);
+      return text;
+    },
+    list: () => ["Playground", ...Object.keys(otherPages())],
+    folderSeparator: "/",
+    noun: { one: "page", many: "pages" },
   },
-  listPages: () => ["Playground", ...Object.keys(otherPages())],
-  flash,
-  getConfig: (path, defaultValue) => (path in settings ? settings[path] : defaultValue),
-  setSelection: (from) => {
-    cursor = from;
+  ui: {
+    notify: (message, options) => flash(message, options?.type ?? "info", options?.timeout === undefined ? {} : { timeout: options.timeout }),
+    ask: async (message) => window.confirm(message),
+    reload: async () => location.reload(),
   },
-  getCursor: () => cursor,
-  undo: () => step(undoStack, redoStack),
-  redo: () => step(redoStack, undoStack),
-  // Silverware Table's settings dialog (Settings in the header, or a table's ⋯ menu): no configuration page here, the playground's own store
-  saveSettings: (values) => {
-    for (const [path, value] of Object.entries(values)) {
-      if (value === undefined) delete settings[path];
-      else settings[path] = value;
-    }
-    settingsChanged();
+  settings: {
+    get: (path, defaultValue) => (path in settings ? settings[path] : defaultValue),
+    // Silverware Table's settings dialog (Settings in the header, or a table's ⋯ menu): no configuration page here, the playground's own store
+    save: async (values) => {
+      for (const [path, value] of Object.entries(values)) {
+        if (value === undefined) delete settings[path];
+        else settings[path] = value;
+      }
+      settingsChanged();
+    },
   },
-  reloadUI: () => location.reload(),
-  // As SilverBullet's markdown.markdownToHtml renders a table (its cells as the page's tables show them)
-  markdownToHtml: (markdown) => {
-    const model = parseTable(markdown);
-    const row = (cells: readonly string[]) => `<tr>${cells.map((cell) => `<td>${inline(cell.trim())}</td>`).join("")}</tr>`;
-    const [header, ...body] = model.rows;
-    return `<table><thead>${header ? row(header.cells) : ""}</thead><tbody>${body.map((r) => row(r.cells)).join("")}</tbody></table>`;
+  renderer: {
+    // As SilverBullet's markdown.markdownToHtml renders a table (its cells as the page's tables show them)
+    markdownToHtml: async (markdown) => {
+      const model = parseTable(markdown);
+      const row = (cells: readonly string[]) => `<tr>${cells.map((cell) => `<td>${inline(cell.trim())}</td>`).join("")}</tr>`;
+      const [header, ...body] = model.rows;
+      return `<table><thead>${header ? row(header.cells) : ""}</thead><tbody>${body.map((r) => row(r.cells)).join("")}</tbody></table>`;
+    },
   },
-  // No pages to go to here: said so
-  navigate: (ref) => flash(`Playground: would open ${ref}`),
 };
 
-// The space's sources, fixed here as Space Lua would give them (silverware.table.defineSource): what @tasks and @projects read
+// What writes the page: the textarea's text edited (the page rendered again); no other page is written here
+const documents: DocumentWriter = {
+  replace: (from, to, insert) =>
+    measure("editor · replaceRange (the page rendered again)", () => setText(text.slice(0, from) + insert + text.slice(to), from + insert.length)),
+  write: (name) => {
+    throw new Error(`pages are not written here: ${name}`);
+  },
+};
+
+// The space's sources, fixed here as Space Lua would give them (silverware.formulas.defineSource): what @tasks and @projects read
 // (silverware-table/ui-tests/sources.spec.ts defines the same in SilverBullet: kept in step with it)
 const sources = memorySources({
   tasks: {
@@ -422,7 +444,7 @@ const sources = memorySources({
 
 source.value = text;
 render();
-init(bridge, sources);
+init(platform, documents, sources);
 // The benchmark's log: what each phase and module took, measured from outside (Silverware Table has no measuring in it)
 setProfileSink(profileLog.add);
 void profileSilverwareTable();

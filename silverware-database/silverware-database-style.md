@@ -6,6 +6,17 @@ tags: meta
 The look of [Silverware Database](silverware-database.md): a database's place (its views' switcher, its notes). Its classes start with `swd-`. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on a database's place and what opens from it (a phone's grey or blue box over what a
+   finger taps): what a tap does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's).
+   Inherited, so set on the plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and
+   images keep theirs) */
+.swd-place,
+.swd-lifted,
+.swd-floated,
+.swd-suggest,
+.swd-pop {
+  -webkit-tap-highlight-color: transparent;
+}
 /* What Silverware Database assumes about SilverBullet's DOM, all of it here: its own controls of a database's block
    (its widget menu: Reload, Copy, Edit, .sb-widget-menu-bar; the block's Copy buttons in the block's first line, .cm-line > .sb-actions) left out, as Silverware Chart leaves them
    out of a chart's: the database's own tools are its controls; .swd-widget is the class the init page gives the widget */
@@ -14,6 +25,7 @@ The look of [Silverware Database](silverware-database.md): a database's place (i
 #sb-main .cm-editor .swd-widget.sb-lua-directive-block {
   border: none;
 }
+/* (!important: SilverBullet's elements, over its rules and a theme's naming them) */
 .swd-widget .sb-widget-menu-bar,
 .cm-line:has(.swd-widget) > .sb-actions {
   display: none !important;
@@ -33,11 +45,11 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-place,
 .swd-peek,
 .swd-lifted {
-  --swd-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swd-quiet: color-mix(in srgb, var(--root-color, currentColor) 68%, transparent);
-  --swd-hover: color-mix(in srgb, var(--root-color, currentColor) 7%, transparent);
-  --swd-surface: color-mix(in srgb, var(--root-color, currentColor) 4%, var(--root-background-color, transparent));
-  --swd-accent: var(--ui-accent-color, #4a6cf7);
+  --swd-line-now: var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swd-quiet: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 68%, transparent);
+  --swd-hover: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 7%, transparent);
+  --swd-surface: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 4%, var(--swd-background, var(--sw-background, var(--root-background-color, transparent))));
+  --swd-accent-now: var(--swd-accent, var(--sw-accent, var(--ui-accent-color, #4a6cf7)));
 }
 
 /* A place: one bar, the database's name and count quietly, then the view's picker (Launch plan 10 Board),
@@ -72,7 +84,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
 }
 /* A place over the whole window (the full screen module): its box laid over the page and SilverBullet's top bar, under the
    peek (z-index 70) and the dialogs, its views scrolling in it; the page's look kept */
@@ -88,12 +100,13 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   padding: 12px 20px 20px;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--root-background-color, #fff);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
 }
 /* SilverBullet's editor scrolls in a box that is a stacking context under its top bar: lifted over it while it holds a place
    shown so (as Silverware Table lifts it for a table over the window) */
+/* (Over CodeMirror's own z-index of its scroller, a class's weight more; SilverBullet sets none) */
 .cm-scroller:has(.swd-place.swd-over-window) {
-  z-index: var(--sw-layer-lifted) !important;
+  z-index: var(--sw-layer-lifted);
 }
 /* The view shown: one button (its icon, its label, a mark of its list) opening the views in a menu; the tools at the bar's end */
 .swd-view-picker-box {
@@ -102,11 +115,6 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   flex: 0 0.00001 auto;
   min-width: 0;
   margin-right: auto;
-}
-/* (Its menu under it from its left edge: the picker is at the bar's start, the tools' menus open from their right one) */
-.swd-view-picker-box > .swd-menu {
-  right: auto;
-  left: 0;
 }
 .swd-view-picker {
   display: inline-flex;
@@ -166,7 +174,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-place-note {
   margin: 0.25em 0;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* What every view has beside its picker, as icons: the filter, the sort, Undo, ⋯ */
 .swd-tools {
@@ -201,7 +209,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 /* A tool that holds something (a filter set, a sort): in the accent's color */
 .swd-tool.swd-tool-on {
-  color: var(--swd-accent);
+  color: var(--swd-accent-now);
 }
 .swd-tool:disabled {
   opacity: 0.4;
@@ -223,55 +231,54 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   min-width: 1.4em;
   padding: 0 4px;
   border-radius: 999px;
-  color: var(--root-background-color, #fff);
-  background: var(--swd-accent);
+  color: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
+  background: var(--swd-accent-now);
   font-size: 0.75em;
   line-height: 1.5;
 }
-/* A tool's menu (the sort's, ⋯): under its tool, at the bar's right */
+/* A tool's menu (the sort's, ⋯, the view's picker): Silverware Core's, laid over the page under its tool (core/placemenu.ts) */
 .swd-tool-box {
   position: relative;
   display: inline-flex;
 }
 .swd-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
   display: flex;
   flex-direction: column;
   min-width: 12em;
   max-height: 60vh;
   overflow-y: auto;
   padding: 4px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
-  background: var(--root-background-color, #fff);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
-.swd-menu[hidden] {
-  display: none;
-}
-/* Shown, in the body (views/float.ts): over the other plugins' controls, as their menus are */
+/* In the body: over the other plugins' controls, as their menus are */
 .swd-menu.swd-lifted {
   z-index: var(--sw-layer-menu);
 }
-/* ⋯'s menu (core/placemenu.ts): the shared menu (shared/menu.ts) in Silverware Database's look, its classes swd-menu-…:
+/* ⋯'s menu (core/placemenu.ts): the shared menu (shared/menu.tsx) in Silverware Database's look, its classes swd-menu-…:
    its title (a way back in a submenu, its ×), then its entries one under another */
 .swd-menu {
   min-width: 200px;
   max-width: 320px;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swd-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   font-size: 13px;
-  color: var(--root-color);
+  color: var(--swd-color, var(--sw-color, var(--root-color)));
 }
 /* <shared-menu> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* The look of shared/menu.ts's menus: one template for every plugin drawing them, its classes those renderMenu gives
+/* The look of the menus (shared/menu.tsx' entries): one template for every plugin drawing them, its classes those MenuView gives
    (`<base>-menu-item`…) with a placeholder for the base; scripts/sharedstyles.mjs writes it, the plugin's base (`swt`,
    `swc`, `swd`) in place, into each plugin's style page (between its marks; npm run build), and check-build fails where
    one differs.
    The menu's box (where it shows, its size, its font, its background) is the plugin's own, `.<base>-menu`. */
 
+/* No browser's tap highlight in a menu (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swd-menu {
+  -webkit-tap-highlight-color: transparent;
+}
 /* The menu's entries one under another */
 [role="menu"].swd-menu,
 .swd-menu > [role="menu"] {
@@ -312,7 +319,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-menu-back:hover,
 .swd-menu-back:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swd-menu .swd-menu-back svg {
@@ -337,7 +344,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-menu-close:hover,
 .swd-menu-close:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swd-menu .swd-menu-close svg {
@@ -362,7 +369,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-menu-rename:hover,
 .swd-menu-rename:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swd-menu-rename[aria-disabled] {
@@ -385,8 +392,8 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   font: inherit;
   font-weight: 400;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--ui-accent-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 5px;
   outline: none;
 }
@@ -398,7 +405,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   font-weight: 400;
   color: inherit;
   background: none;
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
   border-radius: 5px;
   cursor: pointer;
 }
@@ -406,7 +413,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   max-width: 260px;
   padding: 0 8px 6px;
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* An item: its icon, its label (and its value), a mark where it opens a submenu or is checked */
 .swd-menu-item {
@@ -424,7 +431,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-menu-item:hover,
 .swd-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 /* A list opened in the menu's place: its choice highlighted (focusMenu), not
@@ -434,7 +441,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   background: none;
 }
 .swd-menu-item.swd-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swd-menu-item[aria-disabled="true"] {
   cursor: default;
@@ -452,10 +459,10 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-menu-item[aria-checked="true"]::after {
   content: "\2713";
-  color: var(--ui-accent-color);
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-menu-item.swd-danger {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-icon {
   display: inline-flex;
@@ -494,9 +501,9 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--swd-color, var(--sw-color, var(--root-color)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   pointer-events: none;
@@ -519,9 +526,10 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   margin-bottom: 6px;
 }
 .swd-menu-detail-code code {
+  font-family: var(--editor-monospace-font, monospace);
   padding: 1px 5px;
   font-size: 11px;
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
   border-radius: 4px;
 }
 .swd-menu-detail p {
@@ -544,7 +552,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-menu-separator {
   height: 1px;
   margin: 4px 2px;
-  background: var(--button-border-color, rgba(128, 128, 128, 0.3));
+  background: var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
 }
 /* A row of icon buttons after a label: a choice (Align) or a pair of actions (Move up, Move down). Its buttons under
    the label, at the right, where they do not fit beside it (a menu as wide as a phone lets it: a grid's columns, eight
@@ -578,7 +586,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 /* Something missing (a table shown as a sheet on none): its label in the danger color */
 .swd-menu-segmented .swd-label.swd-attention {
   font-weight: 600;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   opacity: 1;
 }
 /* (Its buttons, swd-segments and swd-segment, are shared/segments.css's) */
@@ -614,7 +622,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-action:not([aria-disabled="true"]):hover,
 .swd-action:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 15%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 15%, transparent);
   outline: none;
 }
 .swd-action-caption {
@@ -642,11 +650,11 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   cursor: pointer;
 }
 .swd-menu-tile[aria-checked="true"] {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-menu-tile[aria-checked="true"] .swd-label::after {
   content: " \2713";
-  color: var(--ui-accent-color);
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-menu-tile[aria-disabled="true"] {
   cursor: default;
@@ -655,7 +663,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-menu-tile:not([aria-disabled="true"]):hover,
 .swd-menu-tile:focus-visible,
 .swd-menu-tile.swd-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swd-menu-tile svg {
@@ -666,14 +674,14 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 /* <shared-segments> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
 /* Joined buttons side by side, one of them pressed: a choice (a menu's Align,
    a width's unit px or %) or a pair of actions (Move up, Move down). Drawn
-   by a menu's segmented entry (shared/menu.ts) and by segmentedControl
-   (shared/controls.ts) */
+   by a menu's segmented entry (shared/menu.tsx) and by Segments
+   (shared/controls.tsx) */
 .swd-segments {
   display: flex;
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--root-color) 6%, transparent);
+  background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color))) 6%, transparent);
 }
 .swd-segment {
   display: inline-flex;
@@ -689,12 +697,12 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-segment:not([aria-disabled="true"]):hover,
 .swd-segment:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swd-segment[aria-checked="true"] {
-  color: var(--ui-accent-color);
-  background: var(--root-background-color);
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 .swd-segment[aria-disabled="true"] {
@@ -709,7 +717,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 /* </shared-segments> */
 /* <shared-icons> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* An icon of the plugin's own (shared/icons.ts; Silverware Icons draws it as markup in this box): text (an emoji,
+/* An icon of the plugin's own (shared/icons.tsx; Silverware Icons draws it as markup in this box): text (an emoji,
    "H1") or an SVG, on the line and of the text's size, in its color; an icon of a set while Silverware Icons is not
    installed a dotted box, its title saying so */
 .swd-own-icon {
@@ -766,7 +774,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   height: 14px;
 }
 .swd-group-label.swd-invalid {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-group-count {
   color: var(--swd-quiet);
@@ -817,7 +825,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   width: 26px;
   height: 14px;
   border-radius: 7px;
-  background: var(--swd-line);
+  background: var(--swd-line-now);
   transition: background 0.1s;
 }
 .swd-group-switch-track::after {
@@ -828,11 +836,11 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--root-background-color, #fff);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
   transition: transform 0.1s;
 }
 .swd-group-switch[aria-checked="true"] .swd-group-switch-track {
-  background: var(--swd-accent);
+  background: var(--swd-accent-now);
 }
 .swd-group-switch[aria-checked="true"] .swd-group-switch-track::after {
   transform: translateX(12px);
@@ -875,7 +883,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   white-space: nowrap;
 }
 .swd-group-row-label.swd-invalid {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-group-off .swd-group-row-label,
 .swd-shown-off .swd-shown-label,
@@ -909,7 +917,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 
 /* A select's value: a pill in its option's color, mixed from SilverBullet's text and page so it reads in light and dark */
 .swd-pill {
-  --swd-pill: 128, 128, 128;
+  --swd-pill: rgb(128, 128, 128);
   display: inline-block;
   max-width: 100%;
   /* (Within a line of the text around it, never taller: a table's row with one as high as one without) */
@@ -917,8 +925,8 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   padding: 0 7px;
   overflow: hidden;
   border-radius: 4px;
-  color: color-mix(in srgb, rgb(var(--swd-pill)) 55%, var(--root-color, #000));
-  background: color-mix(in srgb, rgb(var(--swd-pill)) 16%, var(--root-background-color, #fff));
+  color: color-mix(in srgb, var(--swd-pill) 55%, var(--swd-color, var(--sw-color, var(--root-color, #000))));
+  background: color-mix(in srgb, var(--swd-pill) 16%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
   font-size: 0.9em;
   line-height: 1.5;
   text-overflow: ellipsis;
@@ -926,36 +934,37 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   /* (Its box from the line's top: on the baseline, its smaller font's box sat lower and the line grew) */
   vertical-align: top;
 }
-/* The palette (domain/colors.ts: gray, blue, green, yellow, orange, red, purple, pink), each `r, g, b`: a select's options
-   and an item's color by their place in it. A space-style may set them anew */
-:root {
-  --swd-palette-0: 120, 120, 130;
-  --swd-palette-1: 51, 126, 169;
-  --swd-palette-2: 68, 131, 97;
-  --swd-palette-3: 190, 135, 30;
-  --swd-palette-4: 210, 105, 10;
-  --swd-palette-5: 212, 76, 71;
-  --swd-palette-6: 144, 101, 176;
-  --swd-palette-7: 193, 76, 138;
+/* The palette (domain/colors.ts: gray, blue, green, yellow, orange, red, purple, pink), each a color: a select's options
+   and an item's color by their name in it. A space-style may set them anew (on :root: ours of no weight, :where, so
+   a user's wins wherever its page sorts) */
+:where(:root) {
+  --swd-palette-gray: rgb(120, 120, 130);
+  --swd-palette-blue: rgb(51, 126, 169);
+  --swd-palette-green: rgb(68, 131, 97);
+  --swd-palette-yellow: rgb(190, 135, 30);
+  --swd-palette-orange: rgb(210, 105, 10);
+  --swd-palette-red: rgb(212, 76, 71);
+  --swd-palette-purple: rgb(144, 101, 176);
+  --swd-palette-pink: rgb(193, 76, 138);
 }
-.swd-pill[data-color="0"] { --swd-pill: var(--swd-palette-0); }
-.swd-pill[data-color="1"] { --swd-pill: var(--swd-palette-1); }
-.swd-pill[data-color="2"] { --swd-pill: var(--swd-palette-2); }
-.swd-pill[data-color="3"] { --swd-pill: var(--swd-palette-3); }
-.swd-pill[data-color="4"] { --swd-pill: var(--swd-palette-4); }
-.swd-pill[data-color="5"] { --swd-pill: var(--swd-palette-5); }
-.swd-pill[data-color="6"] { --swd-pill: var(--swd-palette-6); }
-.swd-pill[data-color="7"] { --swd-pill: var(--swd-palette-7); }
-/* An item's color (core/look.ts): `--swd-item` on the element drawing it, its place in the palette, else its own (set inline);
+.swd-pill[data-color="gray"] { --swd-pill: var(--swd-palette-gray); }
+.swd-pill[data-color="blue"] { --swd-pill: var(--swd-palette-blue); }
+.swd-pill[data-color="green"] { --swd-pill: var(--swd-palette-green); }
+.swd-pill[data-color="yellow"] { --swd-pill: var(--swd-palette-yellow); }
+.swd-pill[data-color="orange"] { --swd-pill: var(--swd-palette-orange); }
+.swd-pill[data-color="red"] { --swd-pill: var(--swd-palette-red); }
+.swd-pill[data-color="purple"] { --swd-pill: var(--swd-palette-purple); }
+.swd-pill[data-color="pink"] { --swd-pill: var(--swd-palette-pink); }
+/* An item's color (core/look.ts): `--swd-item` on the element drawing it, the palette's by name, else its own (set inline);
    how it shows is each view's (below with the view) */
-[data-swd-item-color="0"] { --swd-item: var(--swd-palette-0); }
-[data-swd-item-color="1"] { --swd-item: var(--swd-palette-1); }
-[data-swd-item-color="2"] { --swd-item: var(--swd-palette-2); }
-[data-swd-item-color="3"] { --swd-item: var(--swd-palette-3); }
-[data-swd-item-color="4"] { --swd-item: var(--swd-palette-4); }
-[data-swd-item-color="5"] { --swd-item: var(--swd-palette-5); }
-[data-swd-item-color="6"] { --swd-item: var(--swd-palette-6); }
-[data-swd-item-color="7"] { --swd-item: var(--swd-palette-7); }
+[data-swd-item-color="gray"] { --swd-item: var(--swd-palette-gray); }
+[data-swd-item-color="blue"] { --swd-item: var(--swd-palette-blue); }
+[data-swd-item-color="green"] { --swd-item: var(--swd-palette-green); }
+[data-swd-item-color="yellow"] { --swd-item: var(--swd-palette-yellow); }
+[data-swd-item-color="orange"] { --swd-item: var(--swd-palette-orange); }
+[data-swd-item-color="red"] { --swd-item: var(--swd-palette-red); }
+[data-swd-item-color="purple"] { --swd-item: var(--swd-palette-purple); }
+[data-swd-item-color="pink"] { --swd-item: var(--swd-palette-pink); }
 /* An item's icon: a character as large as the text around it, the CSS of where it is sizing it */
 .swd-item-icon {
   display: inline-block;
@@ -967,30 +976,30 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 /* Its color in the views: a stripe by a table's name, a list's line and a card tinted, a calendar's and a timeline's bar too */
 .swd-table tr[data-swd-item-color] > td[data-key="name"] {
-  box-shadow: inset 3px 0 0 rgb(var(--swd-item));
+  box-shadow: inset 3px 0 0 var(--swd-item);
 }
 .swd-list-item[data-swd-item-color] {
-  background: color-mix(in srgb, rgb(var(--swd-item)) 9%, transparent);
+  background: color-mix(in srgb, var(--swd-item) 9%, transparent);
 }
 .swd-board-card[data-swd-item-color],
 .swd-cal-item[data-swd-item-color] {
-  border-color: color-mix(in srgb, rgb(var(--swd-item)) 45%, transparent);
-  background: color-mix(in srgb, rgb(var(--swd-item)) 14%, var(--root-background-color, #fff));
+  border-color: color-mix(in srgb, var(--swd-item) 45%, transparent);
+  background: color-mix(in srgb, var(--swd-item) 14%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-board-card[data-swd-item-color] {
-  border-left: 3px solid rgb(var(--swd-item));
+  border-left: 3px solid var(--swd-item);
 }
 .swd-tl-bar[data-swd-item-color] {
-  border-color: color-mix(in srgb, rgb(var(--swd-item)) 70%, transparent);
-  background: color-mix(in srgb, rgb(var(--swd-item)) 26%, var(--root-background-color, #fff));
+  border-color: color-mix(in srgb, var(--swd-item) 70%, transparent);
+  background: color-mix(in srgb, var(--swd-item) 26%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-cal-item[data-swd-item-color]:hover,
 .swd-board-card[data-swd-item-color]:hover {
-  background: color-mix(in srgb, rgb(var(--swd-item)) 24%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swd-item) 24%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-tl-bar[data-swd-item-color]:hover,
 .swd-tl-bar[data-swd-item-color]:focus-visible {
-  background: color-mix(in srgb, rgb(var(--swd-item)) 38%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swd-item) 38%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 /* A card's icon a little larger */
 .swd-board-name > .swd-item-icon {
@@ -999,19 +1008,19 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 /* A value that is none of the options: no color, a dashed edge, why in its title */
 /* A required value missing, in a list's line or on a card: a pill of no color in the danger's color */
 .swd-pill.swd-pill-missing {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   background: none;
   outline: 1px dashed currentColor;
   outline-offset: -1px;
   opacity: 0.85;
 }
 .swd-board-none.swd-board-missing {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-pill.swd-pill-none {
   color: inherit;
   background: none;
-  outline: 1px dashed var(--danger-color, #c62828);
+  outline: 1px dashed var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   outline-offset: -1px;
 }
 /* A person whose option has no color of its own (Auto): as SilverBullet draws a mention in the page (its variables, its
@@ -1039,7 +1048,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   gap: 6px 12px;
   margin-bottom: 8px;
   padding: 8px;
-  border: 1px solid var(--button-border-color, currentColor);
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 6px;
 }
 .swd-filter[hidden] {
@@ -1051,19 +1060,102 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   gap: 2px;
   font-size: 0.85em;
 }
-.swd-filter-row input,
+/* (The field and its name; its help after them, out of the label) */
+.swd-filter-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.swd-filter-label input,
 .swd-editor {
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, currentColor);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 4px;
   padding: 2px 4px;
 }
+/* Under the filter's field with the focus, in its row: what the field understands and the property's values to tick
+   (shared/filterhelp.tsx; its rules the shared block below) */
+.swd-filter-help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 6px;
+  font-size: 12px;
+  border: 1px solid var(--swd-line-now);
+  border-radius: 6px;
+  background: var(--swd-surface);
+}
+/* <shared-filterhelp> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A filter field's help (shared/filterhelp.tsx): its hints, a button each, and the values to tick */
+.swd-filter-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.swd-filter-hint {
+  padding: 1px 6px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.swd-filter-hint:hover {
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
+}
+.swd-filter-hint code {
+  font-family: var(--editor-monospace-font, monospace);
+  font-size: 11px;
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
+}
+.swd-filter-values {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-top: 4px;
+}
+.swd-filter-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.swd-filter-value:hover {
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
+}
+.swd-filter-value input {
+  margin: 0;
+  cursor: pointer;
+}
+.swd-filter-value-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swd-filter-value-count {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+/* (Holding the focus, its boxes turned by a press of their value alone, the box itself too: a press on the box would
+   turn it by the browser and by the help, the browser's undone as the press is taken) */
+.swd-filter-values-held input {
+  pointer-events: none;
+}
+/* </shared-filterhelp> */
 .swd-invalid,
-.swd-filter-row input.swd-invalid {
-  color: var(--danger-color, #c62828);
-  border-color: var(--danger-color, #c62828);
+.swd-filter-label input.swd-invalid {
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
+  border-color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* A value's editor in place, its choices in a panel over what is under it */
 .swd-editor {
@@ -1093,7 +1185,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   z-index: var(--sw-layer-sheet-panel);
   overflow-y: auto;
 }
-/* A field offering names as typed (a person's with Anyone: shared/suggest.ts): the list under the field, over what is
+/* A field offering names as typed (a person's with Anyone: shared/suggest.tsx): the list under the field, over what is
    below it */
 .swd-suggest-field {
   position: relative;
@@ -1109,8 +1201,8 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   padding: 3px;
   overflow-y: auto;
   list-style: none;
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, currentColor);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 4px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
@@ -1140,7 +1232,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   font: inherit;
   color: inherit;
   background: none;
-  border: 1px solid var(--button-border-color, currentColor);
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 4px;
   cursor: pointer;
 }
@@ -1148,13 +1240,17 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   opacity: 0.5;
   cursor: default;
 }
+/* Pressed: a ground, as no hover's look shows one (and a phone draws no tap highlight over it) */
+.swd-editor-add-button:active:not(:disabled) {
+  background: var(--swd-hover);
+}
 .swd-editor-add {
   flex: 1 1 auto;
   min-width: 0;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, currentColor);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 4px;
   padding: 2px 4px;
 }
@@ -1174,7 +1270,7 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 .swd-table td {
   position: relative;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.3));
+  border-bottom: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   text-align: left;
   vertical-align: top;
 }
@@ -1255,9 +1351,9 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   margin: 0;
   padding: 0 7px;
   border-radius: 0;
-  border-color: var(--ui-accent-color);
+  border-color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--ui-accent-color);
+  box-shadow: inset 0 0 0 1px var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 /* The cell being edited over its neighbours (each cell is positioned: a later one would be drawn over its editor) */
 .swd-table td.swd-editing {
@@ -1312,11 +1408,11 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
     margin: 0;
     /* (4 px and 8 px of its 14.4 px: as the text's size) */
     padding: 0.278em 0.556em;
-    border: 1px solid var(--swd-line);
+    border: 1px solid var(--swd-line-now);
     border-radius: 6px;
     color: var(--swd-quiet);
     /* (Opaque, over the name: the page's background a little lighter, as a surface of its own) */
-    background: color-mix(in srgb, var(--root-color, currentColor) 6%, var(--root-background-color, #fff));
+    background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 6%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
     font-size: 0.8em;
     line-height: 1.2;
     white-space: nowrap;
@@ -1326,9 +1422,9 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
   }
   .swd-table td[data-key="name"] .swd-open:hover,
   .swd-table td[data-key="name"] .swd-open:focus-visible {
-    border-color: var(--swd-accent);
-    color: var(--swd-accent);
-    background: color-mix(in srgb, var(--swd-accent) 12%, var(--root-background-color, #fff));
+    border-color: var(--swd-accent-now);
+    color: var(--swd-accent-now);
+    background: color-mix(in srgb, var(--swd-accent-now) 12%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
   }
 }
 @media (hover: none) {
@@ -1412,14 +1508,14 @@ li:hover .swd-row-grip,
   box-sizing: border-box;
   display: block;
   border-radius: 6px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   opacity: 0.95;
 }
 /* A required value missing: its cell says so, quietly in the danger's color */
 .swd-table td.swd-missing:not(.swd-editing)::after {
   content: "Required";
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   font-size: 0.85em;
   opacity: 0.75;
 }
@@ -1461,7 +1557,7 @@ tr:focus-within .swd-open {
   color: var(--swd-quiet);
 }
 .swd-board-label.swd-invalid {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-board-count {
   color: var(--swd-quiet);
@@ -1506,7 +1602,7 @@ tr:focus-within .swd-open {
   margin: 0;
   padding-right: 8px;
   white-space: nowrap;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
 }
 .swd-load-more-button {
   padding: 3px 10px;
@@ -1514,12 +1610,12 @@ tr:focus-within .swd-open {
   font-size: 0.9em;
   color: inherit;
   background: transparent;
-  border: 1px dashed var(--swd-line);
+  border: 1px dashed var(--swd-line-now);
   border-radius: 6px;
   cursor: pointer;
 }
 .swd-load-more-button:hover {
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
 }
 .swd-load-more-count {
   color: var(--swd-quiet);
@@ -1534,7 +1630,7 @@ tr:focus-within .swd-open {
 .swd-table-add,
 .swd-board-add {
   padding: 3px 8px;
-  border: 1px dashed var(--button-border-color, currentColor);
+  border: 1px dashed var(--swd-line, var(--sw-line, var(--button-border-color, currentColor)));
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -1551,9 +1647,9 @@ tr:focus-within .swd-open {
 :is(.swd-table-add, .swd-board-add, .swd-cal-agenda-add):focus-visible {
   opacity: 1;
   border-style: solid;
-  border-color: var(--swd-accent);
-  color: var(--swd-accent);
-  background: color-mix(in srgb, var(--swd-accent) 10%, transparent);
+  border-color: var(--swd-accent-now);
+  color: var(--swd-accent-now);
+  background: color-mix(in srgb, var(--swd-accent-now) 10%, transparent);
 }
 .swd-table-count {
   font-size: 0.85em;
@@ -1571,7 +1667,7 @@ tr:focus-within .swd-open {
   align-items: baseline;
   gap: 0.333em 0.667em;
   padding: 0.222em 0;
-  border-bottom: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.3));
+  border-bottom: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   overflow-wrap: anywhere;
 }
 /* A long name or value wraps within the line, never wider than it */
@@ -1580,10 +1676,10 @@ tr:focus-within .swd-open {
   max-width: 100%;
 }
 /* An item's name (a button: a click opens it) in a list or on a card wraps too. SilverBullet keeps every button in a widget
-   on one line (`button:not(.sb-button):not(…)… { white-space: nowrap }`, its editor.scss, weighing an id and five classes):
-   `:not(#swd-none)` weighs an id more, matching any button */
-:is(#sb-main, html) .swd-place :is(.swd-list-name, .swd-board-name):not(#swd-none) {
-  white-space: normal;
+   on one line (`button:not(.sb-button):not(…)… { white-space: nowrap }`, its editor.scss, weighing an id and five classes
+   before 3.0): its white-space !important, over it */
+:is(#sb-main, html) .swd-place :is(.swd-list-name, .swd-board-name) {
+  white-space: normal !important;
   overflow-wrap: anywhere;
   text-align: left;
 }
@@ -1596,7 +1692,7 @@ tr:focus-within .swd-open {
 .swd-board-name {
   padding: 0;
   border: 0;
-  color: var(--ui-accent-color);
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
   background: none;
   font: inherit;
   font-weight: 600;
@@ -1635,7 +1731,7 @@ tr:focus-within .swd-open {
   justify-content: center;
   min-height: 30px;
   padding: 2px 10px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -1659,7 +1755,7 @@ tr:focus-within .swd-open {
   font-size: 0.85em;
 }
 .swd-cal-box {
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -1674,14 +1770,14 @@ tr:focus-within .swd-open {
   row-gap: 2px;
   min-height: 7.5em;
   padding-bottom: 4px;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
 }
 .swd-cal-week:last-child {
   border-bottom: 0;
 }
 .swd-cal-weekdays > span {
   padding: 4px 6px;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
   color: var(--swd-quiet);
   font-size: 0.8em;
   text-align: center;
@@ -1695,7 +1791,7 @@ tr:focus-within .swd-open {
   transition: background 0.1s;
 }
 .swd-cal-day + .swd-cal-day {
-  border-left: 1px solid var(--swd-line);
+  border-left: 1px solid var(--swd-line-now);
 }
 .swd-cal-weekend {
   background: var(--swd-surface);
@@ -1704,8 +1800,8 @@ tr:focus-within .swd-open {
   opacity: 0.45;
 }
 .swd-cal-day.swd-drop {
-  background: color-mix(in srgb, var(--swd-accent) 14%, transparent);
-  outline: 2px dashed var(--swd-accent);
+  background: color-mix(in srgb, var(--swd-accent-now) 14%, transparent);
+  outline: 2px dashed var(--swd-accent-now);
   outline-offset: -3px;
 }
 .swd-cal-day-head {
@@ -1726,8 +1822,8 @@ tr:focus-within .swd-open {
 }
 /* Today: its number on the accent */
 .swd-cal-now .swd-cal-date {
-  color: var(--root-background-color, #fff);
-  background: var(--swd-accent);
+  color: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
+  background: var(--swd-accent-now);
   font-weight: 600;
 }
 /* A day's +: shown as the day is hovered or its + focused; always on a touch screen, where nothing is hovered */
@@ -1764,10 +1860,10 @@ tr:focus-within .swd-open {
   flex: none;
   min-width: 0;
   padding: 2px 6px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 5px;
   color: inherit;
-  background: var(--root-background-color, transparent);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color, transparent)));
   font: inherit;
   font-size: 0.85em;
   text-align: left;
@@ -1817,7 +1913,7 @@ tr:focus-within .swd-open {
   border-radius: 0 5px 5px 0;
 }
 .swd-cal-item:hover > .swd-cal-handle {
-  background: color-mix(in srgb, var(--swd-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--swd-accent-now) 45%, transparent);
 }
 .swd-cal-week > .swd-cal-more {
   z-index: 1;
@@ -1861,11 +1957,11 @@ tr:focus-within .swd-open {
   gap: 4px;
   margin-top: 10px;
   padding: 8px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
 }
 .swd-cal-agenda.swd-drop {
-  outline: 2px dashed var(--swd-accent);
+  outline: 2px dashed var(--swd-accent-now);
   outline-offset: -3px;
 }
 .swd-cal-agenda-head {
@@ -1877,7 +1973,7 @@ tr:focus-within .swd-open {
 }
 .swd-cal-agenda-add {
   padding: 2px 8px;
-  border: 1px dashed var(--swd-line);
+  border: 1px dashed var(--swd-line-now);
   border-radius: 6px;
   color: var(--swd-quiet);
   background: none;
@@ -1962,14 +2058,14 @@ tr:focus-within .swd-open {
     padding: 0;
     border: 0;
     border-radius: 3px;
-    background: var(--swd-accent);
+    background: var(--swd-accent-now);
     pointer-events: none;
   }
   .swd-cal-grid .swd-cal-item > * {
     display: none;
   }
   .swd-cal-grid .swd-cal-item[data-swd-item-color] {
-    background: rgb(var(--swd-item));
+    background: var(--swd-item);
   }
   .swd-cal-grid :is(.swd-cal-add, .swd-cal-more) {
     display: none;
@@ -1983,7 +2079,7 @@ tr:focus-within .swd-open {
     display: flex;
   }
   .swd-cal-picked {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--swd-accent) 55%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--swd-accent-now) 55%, transparent);
   }
   .swd-cal-by {
     flex-basis: 100%;
@@ -2011,7 +2107,7 @@ tr:focus-within .swd-open {
   align-items: center;
   min-height: 30px;
   padding: 2px 10px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -2035,9 +2131,9 @@ tr:focus-within .swd-open {
 }
 .swd-tl-scale[aria-pressed="true"] {
   position: relative;
-  border-color: var(--swd-accent);
-  color: var(--swd-accent);
-  background: color-mix(in srgb, var(--swd-accent) 12%, transparent);
+  border-color: var(--swd-accent-now);
+  color: var(--swd-accent-now);
+  background: color-mix(in srgb, var(--swd-accent-now) 12%, transparent);
 }
 .swd-tl-today:hover,
 .swd-tl-scale:hover {
@@ -2053,7 +2149,7 @@ tr:focus-within .swd-open {
   position: relative;
   isolation: isolate;
   overflow-x: auto;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
 }
 .swd-tl-axis-row,
@@ -2070,8 +2166,8 @@ tr:focus-within .swd-open {
   flex: none;
   box-sizing: border-box;
   width: var(--swd-tl-names);
-  border-right: 1px solid var(--swd-line);
-  background: var(--root-background-color, #fff);
+  border-right: 1px solid var(--swd-line-now);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
 }
 .swd-tl-corner {
   display: flex;
@@ -2079,13 +2175,13 @@ tr:focus-within .swd-open {
   justify-content: space-between;
   gap: 4px;
   padding: 4px 4px 4px 8px;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
   color: var(--swd-quiet);
   font-size: 0.8em;
 }
 .swd-tl-axis {
   flex: none;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
 }
 .swd-tl-months,
 .swd-tl-units {
@@ -2100,7 +2196,7 @@ tr:focus-within .swd-open {
   box-sizing: border-box;
   overflow: hidden;
   padding: 2px 6px;
-  border-left: 1px solid var(--swd-line);
+  border-left: 1px solid var(--swd-line-now);
   font-size: 0.8em;
   white-space: nowrap;
 }
@@ -2122,21 +2218,21 @@ tr:focus-within .swd-open {
   text-align: center;
 }
 .swd-tl-unit.swd-tl-weekend {
-  background: color-mix(in srgb, var(--root-color, currentColor) 3%, transparent);
+  background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 3%, transparent);
 }
 .swd-tl-unit.swd-tl-now {
-  color: var(--root-background-color, #fff);
-  background: var(--swd-accent);
+  color: var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
+  background: var(--swd-accent-now);
   font-weight: 600;
 }
 /* The rows: today's line and the weekends (Days) or the weeks' starts (Weeks) each row's background, under its bar; the
    weekends quiet, as the axis' heads show them */
 .swd-tl-rows {
-  --swd-tl-quiet: color-mix(in srgb, var(--root-color, currentColor) 3%, transparent);
+  --swd-tl-quiet: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 3%, transparent);
   --swd-tl-today: linear-gradient(
     to right,
     transparent calc(var(--swd-tl-now) - 1px),
-    color-mix(in srgb, var(--swd-accent) 70%, transparent) calc(var(--swd-tl-now) - 1px) calc(var(--swd-tl-now) + 1px),
+    color-mix(in srgb, var(--swd-accent-now) 70%, transparent) calc(var(--swd-tl-now) - 1px) calc(var(--swd-tl-now) + 1px),
     transparent calc(var(--swd-tl-now) + 1px)
   );
 }
@@ -2153,17 +2249,17 @@ tr:focus-within .swd-open {
   background-image:
     var(--swd-tl-today),
     var(--swd-tl-rule),
-    repeating-linear-gradient(to right, var(--swd-line) 0 1px, transparent 1px calc(7 * var(--swd-tl-day)));
+    repeating-linear-gradient(to right, var(--swd-line-now) 0 1px, transparent 1px calc(7 * var(--swd-tl-day)));
 }
 /* A row's line under it: its name's border, and in its track a background under today's line (a border of the row cut
    that line into a piece a row); every row of one height, the names shown or folded to a strip */
 .swd-tl-row {
-  --swd-tl-rule: linear-gradient(to top, var(--swd-line) 1px, transparent 1px);
+  --swd-tl-rule: linear-gradient(to top, var(--swd-line-now) 1px, transparent 1px);
   height: calc(var(--swd-tl-row) + 1px);
 }
 .swd-tl-row > :first-child {
   height: 100%;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
 }
 .swd-tl-row:last-child {
   --swd-tl-rule: linear-gradient(transparent, transparent);
@@ -2188,11 +2284,11 @@ tr:focus-within .swd-open {
   cursor: pointer;
 }
 .swd-tl-name[data-swd-item-color] {
-  box-shadow: inset 3px 0 0 rgb(var(--swd-item));
-  background: color-mix(in srgb, rgb(var(--swd-item)) 9%, var(--root-background-color, #fff));
+  box-shadow: inset 3px 0 0 var(--swd-item);
+  background: color-mix(in srgb, var(--swd-item) 9%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-tl-name:hover {
-  background: color-mix(in srgb, var(--root-color, #000) 5%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, #000))) 5%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-tl-track {
   position: relative;
@@ -2204,7 +2300,7 @@ tr:focus-within .swd-open {
   cursor: copy;
 }
 .swd-tl-empty:hover {
-  background-color: color-mix(in srgb, var(--swd-accent) 4%, transparent);
+  background-color: color-mix(in srgb, var(--swd-accent-now) 4%, transparent);
 }
 /* The names' column folded to a strip (the corner's button, kept per browser; folded where the place is narrow): the items'
    icons alone, their names their titles (the bars name them), a group's title over its row, a row without a bar naming its
@@ -2273,7 +2369,7 @@ tr:focus-within .swd-open {
 }
 .swd-tl-folded .swd-tl-hint-name {
   display: inline;
-  color: var(--root-color, inherit);
+  color: var(--swd-color, var(--sw-color, var(--root-color, inherit)));
   font-style: normal;
 }
 /* A group's head (views/groups.ts): its title in the names' column, held there as the axis scrolls, a quiet ground; the
@@ -2291,9 +2387,9 @@ tr:focus-within .swd-open {
   align-items: center;
   width: var(--swd-tl-names);
   padding: 0 4px;
-  border-right: 1px solid var(--swd-line);
+  border-right: 1px solid var(--swd-line-now);
   /* (Over the bars scrolled under it: never see-through, whatever the page's ground) */
-  background: linear-gradient(var(--swd-surface), var(--swd-surface)), var(--root-background-color, #fff);
+  background: linear-gradient(var(--swd-surface), var(--swd-surface)), var(--swd-background, var(--sw-background, var(--root-background-color, #fff)));
   overflow: hidden;
   white-space: nowrap;
 }
@@ -2328,7 +2424,7 @@ tr:focus-within .swd-open {
 }
 .swd-tl-hint.swd-invalid {
   border: 0;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* The day a press gives: a bar of one day, dashed, under the pointer */
 .swd-tl-ghost {
@@ -2336,9 +2432,9 @@ tr:focus-within .swd-open {
   top: 5px;
   bottom: 5px;
   box-sizing: border-box;
-  border: 1px dashed var(--swd-accent);
+  border: 1px dashed var(--swd-accent-now);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--swd-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--swd-accent-now) 12%, transparent);
   pointer-events: none;
 }
 .swd-tl-ghost[hidden] {
@@ -2355,9 +2451,9 @@ tr:focus-within .swd-open {
   align-items: center;
   min-width: 6px;
   padding: 0 8px;
-  border: 1px solid color-mix(in srgb, var(--swd-accent) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--swd-accent-now) 60%, transparent);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--swd-accent) 20%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swd-accent-now) 20%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
   font-size: 0.85em;
   white-space: nowrap;
   cursor: pointer;
@@ -2371,7 +2467,7 @@ tr:focus-within .swd-open {
 }
 .swd-tl-bar:hover,
 .swd-tl-bar:focus-visible {
-  background: color-mix(in srgb, var(--swd-accent) 32%, var(--root-background-color, #fff));
+  background: color-mix(in srgb, var(--swd-accent-now) 32%, var(--swd-background, var(--sw-background, var(--root-background-color, #fff))));
 }
 .swd-tl-bar.swd-invalid {
   border-style: dashed;
@@ -2433,12 +2529,12 @@ tr:focus-within .swd-open {
   border-radius: 0 5px 5px 0;
 }
 .swd-tl-bar:hover > .swd-tl-handle {
-  background: color-mix(in srgb, var(--swd-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--swd-accent-now) 55%, transparent);
 }
 @media (hover: none) {
   .swd-tl-handle {
     width: 10px;
-    background: color-mix(in srgb, var(--swd-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--swd-accent-now) 35%, transparent);
   }
 }
 /* A narrow place: the names' column narrower */
@@ -2470,12 +2566,12 @@ tr:focus-within .swd-open {
   gap: 6px;
   padding: 8px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--root-color) 5%, var(--root-background-color));
+  background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color))) 5%, var(--swd-background, var(--sw-background, var(--root-background-color))));
 }
 /* A drag: the column under the pointer tinted, the card dragged faded where it was, a line where it goes */
 .swd-board-column.swd-drop {
-  background: color-mix(in srgb, var(--ui-accent-color) 10%, var(--root-background-color));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent-color) 45%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 10%, var(--swd-background, var(--sw-background, var(--root-background-color))));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 45%, transparent);
 }
 .swd-board-card.swd-dragging {
   opacity: 0.35;
@@ -2484,7 +2580,7 @@ tr:focus-within .swd-open {
   height: 3px;
   margin: -1.5px 0;
   border-radius: 2px;
-  background: var(--ui-accent-color);
+  background: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
   pointer-events: none;
 }
 .swd-board-title {
@@ -2507,42 +2603,50 @@ tr:focus-within .swd-open {
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 6px 8px;
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.3));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   border-radius: 6px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   cursor: grab;
 }
 
-/* The settings dialog (the command "Silverware Database: Settings"):
-   the toolbar's settings' look: tabs, rows in cards, switches; of one height, so switching tabs moves nothing */
-/* Over the part of the window an on-screen keyboard leaves (shared/dialog.ts sets where it is) */
+/* The settings dialog (the command "Silverware Database: Settings"), Properties, a conflict, a database deleted
+   (Silverware Core's dialogs, base swd-settings): the toolbar's settings' look, its frame the template's; tabs, rows in
+   cards, switches; of one height, so switching tabs moves nothing */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swd-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swd-settings-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swd-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swd-settings-backdrop,
+.swd-settings {
+  -webkit-tap-highlight-color: transparent;
 }
 .swd-settings {
-  --swd-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swd-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
+  --swd-settings-line: var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swd-settings-card: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color))) 4%, var(--swd-background, var(--sw-background, var(--root-background-color))));
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 32px));
-  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--swd-color, var(--sw-color, var(--root-color)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swd-settings-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
@@ -2558,6 +2662,7 @@ tr:focus-within .swd-open {
   cursor: pointer;
 }
 .swd-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -2577,7 +2682,8 @@ tr:focus-within .swd-open {
   font-size: 12px;
   opacity: 0.65;
 }
-.swd-settings-close {
+.swd-settings-close,
+.swd-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -2585,13 +2691,74 @@ tr:focus-within .swd-open {
   border-radius: 6px;
   opacity: 0.65;
 }
-.swd-settings-close:hover {
+.swd-settings-close:hover,
+.swd-settings-peek:hover,
+.swd-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swd-settings-card);
 }
-.swd-settings-close svg {
+.swd-settings-close svg,
+.swd-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swd-settings-peek {
+  touch-action: none;
+}
+.swd-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swd-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swd-settings-backdrop.swd-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swd-settings-backdrop.swd-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swd-settings-peeking > .swd-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swd-settings-peek-back {
+  display: none;
+}
+.swd-settings-peeking > .swd-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swd-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swd-settings-peeking > .swd-settings-peek-back:focus-visible {
+  outline: 2px solid var(--swd-color, var(--sw-color, var(--root-color, #000)));
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swd-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 560px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 32px));
+  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swd-settings-tabs {
@@ -2621,12 +2788,9 @@ tr:focus-within .swd-open {
 .swd-settings-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--ui-accent-color);
+  border-bottom-color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swd-settings-panel[hidden] {
@@ -2676,7 +2840,7 @@ tr:focus-within .swd-open {
   flex: none;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swd-settings-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -2688,7 +2852,7 @@ tr:focus-within .swd-open {
   width: 6.5em;
 }
 .swd-settings-row input.swd-settings-invalid {
-  border-color: var(--danger-color, #c62828);
+  border-color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* A switch: the checkbox (invisible, still focusable) drawn as a track and a knob */
 .swd-settings-switch {
@@ -2710,7 +2874,7 @@ tr:focus-within .swd-open {
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--root-color) 22%, var(--root-background-color));
+  background: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color))) 22%, var(--swd-background, var(--sw-background, var(--root-background-color))));
   transition: background 0.15s;
   pointer-events: none;
 }
@@ -2727,13 +2891,13 @@ tr:focus-within .swd-open {
   transition: transform 0.15s;
 }
 .swd-settings-switch input:checked + .swd-settings-knob {
-  background: var(--ui-accent-color);
+  background: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-settings-switch input:checked + .swd-settings-knob::after {
   transform: translateX(14px);
 }
 .swd-settings-switch input:focus-visible + .swd-settings-knob {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 2px;
 }
 .swd-settings-switch input:disabled + .swd-settings-knob {
@@ -2767,18 +2931,19 @@ tr:focus-within .swd-open {
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swd-settings-line);
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
 }
-.swd-settings-save {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color) */
+.swd-settings .swd-settings-save {
+  color: #fff;
+  background: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-settings-save:disabled {
   opacity: 0.45;
   cursor: default;
 }
-/* Deleting a database (core/deletedatabase.ts): what goes, its name typed, Delete in the danger color */
+/* Deleting a database (core/deletedatabase.tsx): what goes, its name typed, Delete in the danger color */
 .swd-settings.swd-delete-database {
   width: min(520px, calc(100vw - 32px));
   height: auto;
@@ -2798,7 +2963,7 @@ tr:focus-within .swd-open {
   font-variant-numeric: tabular-nums;
 }
 .swd-delete-status.swd-delete-problem {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-delete-lines {
   margin: 0;
@@ -2829,15 +2994,15 @@ tr:focus-within .swd-open {
   border: 1px solid var(--swd-settings-line);
   border-radius: 6px;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   font: inherit;
 }
 .swd-settings-save.swd-delete-confirm {
-  background: var(--danger-color, #c62828);
-  border-color: var(--danger-color, #c62828);
+  background: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
+  border-color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
-/* The dialog of a write changed since it was shown (core/conflictdialog.ts): the lines writing it would change on each
-   page, as Silverware Tags' review shows them (shared/diffview.ts: swd-diff-*) */
+/* The dialog of a write changed since it was shown (core/conflictdialog.tsx): the lines writing it would change on each
+   page, as Silverware Tags' review shows them (shared/diffview.tsx: swd-diff-*) */
 /* (Of the dialogs' one height, its body scrolling: as many items and pages as the conflict has, the dialog stays) */
 .swd-settings.swd-conflict {
   width: min(760px, calc(100vw - 32px));
@@ -2886,9 +3051,9 @@ tr:focus-within .swd-open {
   font-size: 12px;
   cursor: pointer;
 }
-/* A formula's field (shared/formulafield.ts): a formula property's in the properties' dialog */
+/* A formula's field (shared/formulafield.tsx): a formula property's in the properties' dialog */
 /* <shared-formulafield> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A formula's field (shared/formulafield.ts, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--swd-formulafield-line` its lines' color, where the plugin's differ */
+/* A formula's field (shared/formulafield.tsx, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--swd-formulafield-line` its lines' color, where the plugin's differ */
 .swd-formulafield {
   display: inline-flex;
   flex-direction: column;
@@ -2906,10 +3071,10 @@ tr:focus-within .swd-open {
   max-width: 100%;
   padding: 4px 6px;
   font: inherit;
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--swd-formulafield-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-formulafield-line, var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3)))));
   border-radius: 6px;
   min-width: 0;
 }
@@ -2922,8 +3087,8 @@ tr:focus-within .swd-open {
   max-height: 14em;
   overflow: auto;
   padding: 3px;
-  background: var(--root-background-color);
-  border: 1px solid var(--swd-formulafield-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swd-formulafield-line, var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3)))));
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
@@ -2940,10 +3105,10 @@ tr:focus-within .swd-open {
 }
 .swd-formulafield-choice:hover,
 .swd-formulafield-choice-active {
-  background: color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent);
 }
 .swd-formulafield-choice-name {
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
 }
 .swd-formulafield-choice-kind {
   font-size: 11px;
@@ -2951,7 +3116,7 @@ tr:focus-within .swd-open {
 }
 .swd-formulafield-problem {
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-formulafield-problem:empty {
   display: none;
@@ -2969,7 +3134,7 @@ tr:focus-within .swd-open {
   font-size: 12px;
 }
 .swd-formulafield-syntax b {
-  color: var(--ui-accent-color);
+  color: var(--swd-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swd-formulafield-description {
   margin: 0;
@@ -2978,17 +3143,17 @@ tr:focus-within .swd-open {
 }
 /* </shared-formulafield> */
 /* <shared-diff> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A document's change as a review shows it (shared/diffview.ts): its runs of lines, each its first line's number, the
+/* A document's change as a review shows it (shared/diffview.tsx): its runs of lines, each its first line's number, the
    lines removed and added */
 .swd-diff {
   padding: 4px 10px 8px;
-  font: 12px/1.5 var(--editor-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font: 12px/1.5 var(--editor-monospace-font, monospace);
 }
 .swd-diff-run + .swd-diff-run {
   margin-top: 6px;
 }
 .swd-diff-line-number {
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swd-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   font-size: 11px;
   opacity: 0.55;
 }
@@ -3000,7 +3165,7 @@ tr:focus-within .swd-open {
   border-radius: 3px;
 }
 .swd-diff-removed {
-  background: color-mix(in srgb, var(--danger-color, #c62828) 14%, transparent);
+  background: color-mix(in srgb, var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828))) 14%, transparent);
 }
 .swd-diff-removed::before {
   content: "− ";
@@ -3057,10 +3222,10 @@ tr:focus-within .swd-open {
 .swd-properties {
   /* (Positioned: a picker of a property's, its icon's, opens in it under its button, past the list's clipped edge) */
   position: relative;
-  --swd-line: var(--swd-settings-line);
-  --swd-quiet: color-mix(in srgb, var(--root-color, currentColor) 68%, transparent);
-  --swd-hover: color-mix(in srgb, var(--root-color, currentColor) 7%, transparent);
-  --swd-accent: var(--ui-accent-color, #4a6cf7);
+  --swd-line-now: var(--swd-settings-line);
+  --swd-quiet: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 68%, transparent);
+  --swd-hover: color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, currentColor))) 7%, transparent);
+  --swd-accent-now: var(--swd-accent, var(--sw-accent, var(--ui-accent-color, #4a6cf7)));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -3070,21 +3235,21 @@ tr:focus-within .swd-open {
   box-sizing: border-box;
   min-height: 32px;
   padding: 4px 8px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   font: inherit;
 }
 .swd-props {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
   overflow: hidden;
 }
 .swd-prop + .swd-prop {
-  border-top: 1px solid var(--swd-line);
+  border-top: 1px solid var(--swd-line-now);
 }
 .swd-prop-row {
   display: flex;
@@ -3149,14 +3314,14 @@ tr:focus-within .swd-open {
   flex: 0 0 auto;
   padding: 0 6px;
   border-radius: 4px;
-  color: var(--swd-accent);
-  background: color-mix(in srgb, var(--swd-accent) 12%, transparent);
+  color: var(--swd-accent-now);
+  background: color-mix(in srgb, var(--swd-accent-now) 12%, transparent);
   font-size: 0.75em;
   line-height: 1.6;
 }
 .swd-prop-mark-removed {
-  color: var(--danger-color, #c62828);
-  background: color-mix(in srgb, var(--danger-color, #c62828) 12%, transparent);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
+  background: color-mix(in srgb, var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828))) 12%, transparent);
 }
 .swd-prop-removed .swd-prop-name,
 .swd-prop-removed .swd-prop-type {
@@ -3171,7 +3336,7 @@ tr:focus-within .swd-open {
 /* A property required: a * after its name in the list */
 .swd-prop-required {
   margin-left: 3px;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   font-weight: 600;
 }
 .swd-prop-name {
@@ -3220,7 +3385,7 @@ tr:focus-within .swd-open {
   gap: 8px;
   justify-self: start;
   padding: 4px 10px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -3255,12 +3420,12 @@ tr:focus-within .swd-open {
   height: 1em;
 }
 .swd-table td.swd-formula-error {
-  color: color-mix(in srgb, var(--danger-color, #c62828) 70%, transparent);
+  color: color-mix(in srgb, var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828))) 70%, transparent);
   font-size: 0.9em;
 }
 /* A link (URL): opened in a tab of its own; its address without what says nothing, its path a little quieter */
 .swd-link {
-  color: var(--link-color, var(--swd-accent));
+  color: var(--link-color, var(--swd-accent-now));
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -3278,7 +3443,7 @@ tr:focus-within .swd-open {
 /* A reference: a link to a page of the space, opened by a press, side by side with the others */
 .swd-reference {
   margin-right: 6px;
-  color: var(--link-color, var(--swd-accent));
+  color: var(--link-color, var(--swd-accent-now));
   text-decoration: none;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -3336,7 +3501,7 @@ tr:focus-within .swd-open {
   min-width: 0;
 }
 .swd-media-button:focus-visible {
-  outline: 2px solid var(--swd-accent);
+  outline: 2px solid var(--swd-accent-now);
   outline-offset: 1px;
 }
 /* At most its box's width, in px alone: a percentage there counts for nothing as its button is sized by its content, which
@@ -3360,7 +3525,7 @@ tr:focus-within .swd-open {
 .swd-media[data-swd-media="file"] {
   gap: 4px;
   padding: 2px 6px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 4px;
   background: var(--swd-surface);
 }
@@ -3399,9 +3564,9 @@ tr:focus-within .swd-open {
 }
 /* Where files dragged over it go (a value of files: a table's cell, a card, the peek's row, the files' editor) */
 .swd-files-over {
-  outline: 2px dashed var(--swd-accent);
+  outline: 2px dashed var(--swd-accent-now);
   outline-offset: -2px;
-  background: color-mix(in srgb, var(--swd-accent) 8%, transparent);
+  background: color-mix(in srgb, var(--swd-accent-now) 8%, transparent);
 }
 .swd-media-more {
   flex: none;
@@ -3481,7 +3646,7 @@ button.swd-editor-document-folder {
 }
 button.swd-editor-document-folder:hover,
 .swd-editor-document-into:hover {
-  color: var(--swd-accent);
+  color: var(--swd-accent-now);
   background: var(--swd-hover);
 }
 .swd-editor-note {
@@ -3559,9 +3724,9 @@ button.swd-editor-document-folder:hover,
   flex-direction: column;
   min-width: 10em;
   padding: 4px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 .swd-files-menu[hidden] {
@@ -3585,7 +3750,7 @@ button.swd-editor-document-folder:hover,
 .swd-files-grip:hover,
 .swd-files-more:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
-  color: var(--root-color, currentColor);
+  color: var(--swd-color, var(--sw-color, var(--root-color, currentColor)));
 }
 /* The field adding a file, Upload beside it; those found under them, a line each, cut where long */
 .swd-files-add {
@@ -3601,7 +3766,7 @@ button.swd-editor-document-folder:hover,
 .swd-files-upload {
   flex: none;
   padding: 3px 10px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 4px;
   background: var(--swd-surface);
   color: inherit;
@@ -3671,13 +3836,13 @@ button.swd-editor-document-folder:hover,
   margin-right: 0.4em;
   vertical-align: middle;
   border-radius: 999px;
-  background: var(--swd-line);
+  background: var(--swd-line-now);
   overflow: hidden;
 }
 .swd-progress-done {
   display: block;
   height: 100%;
-  background: var(--swd-accent);
+  background: var(--swd-accent-now);
 }
 /* A system property's details: what gives its values, in place of its type and settings */
 .swd-prop-system {
@@ -3765,7 +3930,7 @@ button.swd-editor-document-folder:hover,
   font-weight: normal;
 }
 .swd-formula-result-error {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   font-weight: normal;
 }
 /* Its items' list over the dialog (fixed: the dialog's body scrolls and would cut it), placed under the field by the script */
@@ -3795,7 +3960,7 @@ button.swd-editor-document-folder:hover,
   display: none;
 }
 .swd-formula-property-row:hover {
-  background: color-mix(in srgb, var(--ui-accent-color) 10%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 10%, transparent);
 }
 .swd-formula-property,
 .swd-formula-property-all {
@@ -3846,7 +4011,7 @@ button.swd-editor-document-folder:hover,
 .swd-formula-property:hover,
 .swd-formula-property-all:hover {
   color: inherit;
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  background: color-mix(in srgb, var(--swd-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
 }
 .swd-formula-panel-foot {
   margin: 0;
@@ -3884,7 +4049,7 @@ button.swd-editor-document-folder:hover,
   color: var(--swd-quiet);
 }
 .swd-options-given-error {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-options-given-note {
   padding: 0;
@@ -3942,20 +4107,20 @@ button.swd-editor-document-folder:hover,
   display: flex;
   justify-content: flex-end;
   padding-top: 4px;
-  border-top: 1px solid var(--swd-line);
+  border-top: 1px solid var(--swd-line-now);
 }
 .swd-properties .swd-property-remove {
   min-height: 32px;
   padding: 4px 10px;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   background: none;
   font: inherit;
   cursor: pointer;
 }
 .swd-properties .swd-property-remove:hover {
-  border-color: color-mix(in srgb, var(--danger-color, #c62828) 40%, transparent);
+  border-color: color-mix(in srgb, var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828))) 40%, transparent);
 }
 .swd-property-locked {
   cursor: pointer;
@@ -3971,7 +4136,7 @@ button.swd-editor-document-folder:hover,
   pointer-events: none;
   box-sizing: border-box;
   border-radius: 6px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
@@ -4008,8 +4173,8 @@ button.swd-editor-document-folder:hover,
 }
 .swd-properties .swd-option-name:hover,
 .swd-properties .swd-option-name:focus {
-  border-color: var(--swd-line);
-  background: var(--root-background-color);
+  border-color: var(--swd-line-now);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
 }
 .swd-properties .swd-option-color,
 .swd-properties .swd-option-swatch {
@@ -4028,10 +4193,11 @@ button.swd-editor-document-folder:hover,
 .swd-properties .swd-option-color:not(.swd-option-color-none):hover,
 .swd-properties .swd-option-color[aria-expanded="true"],
 .swd-properties .swd-option-swatch:hover {
-  border-color: var(--swd-line);
+  border-color: var(--swd-line-now);
 }
-.swd-properties .swd-option-swatch[aria-pressed="true"] {
-  border-color: var(--swd-accent);
+.swd-properties .swd-option-swatch[aria-pressed="true"],
+.swd-properties .swd-option-own[aria-current="true"] {
+  border-color: var(--swd-accent-now);
 }
 .swd-option-color .swd-pill,
 .swd-option-swatch .swd-pill {
@@ -4055,7 +4221,7 @@ button.swd-editor-document-folder:hover,
   cursor: pointer;
 }
 .swd-properties .swd-option-remove:hover {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   background: var(--swd-hover);
 }
 .swd-option-remove svg {
@@ -4077,7 +4243,7 @@ button.swd-editor-document-folder:hover,
   flex: none;
   min-height: 32px;
   padding: 4px 12px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -4113,7 +4279,7 @@ button.swd-editor-document-folder:hover,
   height: 22px;
   min-height: 0;
   padding: 0;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 4px;
   background: none;
   cursor: pointer;
@@ -4187,7 +4353,7 @@ button.swd-editor-document-folder:hover,
   gap: 4px 10px;
   align-items: center;
   padding: 6px 4px;
-  border-bottom: 1px solid var(--swd-line);
+  border-bottom: 1px solid var(--swd-line-now);
 }
 .swd-loose-key {
   display: flex;
@@ -4195,6 +4361,7 @@ button.swd-editor-document-folder:hover,
   min-width: 0;
 }
 .swd-loose-key code {
+  font-family: var(--editor-monospace-font, monospace);
   overflow-wrap: anywhere;
 }
 .swd-loose-count,
@@ -4215,7 +4382,7 @@ button.swd-editor-document-folder:hover,
   align-items: center;
 }
 .swd-loose-remove {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 @media (max-width: 600px) {
   .swd-loose-row {
@@ -4229,7 +4396,7 @@ button.swd-editor-document-folder:hover,
 .swd-properties .swd-property-add {
   min-height: 32px;
   padding: 4px 12px;
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 6px;
   color: inherit;
   background: none;
@@ -4249,57 +4416,109 @@ button.swd-editor-document-folder:hover,
   justify-content: flex-end;
 }
 
-/* The peek: an item beside the page, over the right of the editor's area; a page of its own where the area is narrow.
-   Over the other plugins' floating controls (60 at most: a table's +, a chart's toolbar, placed by their widget under
-   it), under the database's own panels (.swd-floated) and every dialog (100 and over) */
+/* The peek: an item beside the page, over the right of the editor's area; the whole window on a phone. Silverware Core's
+   side panel (its frame: shared/sidepanel.css' block, as Silverware Assets' panel has it), over the other plugins' floating
+   controls (60 at most: a table's +, a chart's toolbar, placed by their widget under it), under the database's own panels
+   (.swd-floated) and every dialog (100 and over) */
+/* <shared-sidepanel> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A side panel's frame (Silverware Core's side panels, silverware-core/src/ui/sidepanel.tsx; its classes by the panel's
+   base): at the right of the editor's area (the core places it), over part of the window (the sheet's layer), in the
+   page's colors and the interface's font; what is in it (its head, its body) the plugin's page's own */
 .swd-peek {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--sw-layer-sheet);
-  /* The editor's font where SilverBullet does not tell its look (the panel sets it from the editor's text as it opens) */
-  font-family: var(--editor-font, inherit);
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  color: var(--swd-color, var(--sw-color, var(--root-color)));
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+  border-left: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
+  box-shadow: -6px 0 24px rgba(0, 0, 0, 0.18);
+  font-family: var(--swd-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+  /* (Focused by a press in it on what takes no focus, as a dialog's box: no ring) */
+  outline: none;
+}
+/* No browser's tap highlight in a side panel (a phone's grey or blue box over what a finger taps): its controls show
+   what a tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swd-peek {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Its left edge dragged to set its width: a zone to hit over its height, the cursor saying what it does, nothing drawn
+   but a line in the accent's color while pointed at or focused */
+.swd-peek-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 1;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.swd-peek-resize::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--swd-accent, var(--sw-accent, var(--ui-accent-color, #4a90e2)));
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swd-peek-resize:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+/* On a phone (a window 600 px wide at most: the core lays it over the whole window there) a page of its own: no edge
+   drawn, its grip, which moves nothing there, gone */
+@media (max-width: 600px) {
+  .swd-peek {
+    border-left: 0;
+    box-shadow: none;
+  }
+  .swd-peek-resize {
+    display: none;
+  }
+}
+/* </shared-sidepanel> */
+/* Its own: the editor's font where SilverBullet does not tell its look (the panel sets it from the editor's text as it
+   opens), 600 px wide where no width is set (its module's setting) */
+.swd-peek {
+  box-sizing: border-box;
+  width: min(600px, 100vw);
+  font-family: var(--editor-font, inherit);
+}
+/* What it shows, in a box that scrolls (its grip, the frame's, held at its left edge); its sides' room a variable, which
+   its top held there covers too. Its own stacking: what is in it (its top held there) under the frame's grip, which
+   reaches into its left edge */
+.swd-peek-scroll {
+  --swd-peek-side: 20px;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 12px;
-  padding: 10px 20px 20px;
+  min-height: 0;
+  padding: 10px var(--swd-peek-side) 20px;
   overflow: auto;
-  background: var(--root-background-color);
-  color: var(--root-color);
-  border-left: 1px solid var(--swd-line);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
+  outline: none;
 }
 /* Its fields in its own font (a browser's fields have their own); of no weight, a field's own size (the name's) kept */
 :where(.swd-peek) :is(input, textarea, select) {
   font: inherit;
 }
-/* Its left edge, dragged to set its width (panel.ts `resizer`): an element of no size held at the panel's top left as it
-   scrolls, its line the panel's height */
-.swd-peek-resize {
-  position: sticky;
-  top: -10px;
-  flex: 0 0 0;
-  height: 0;
-  margin: -10px 0 -12px -20px;
-  align-self: flex-start;
-  outline: none;
-}
-/* A zone to hit, not a line: the cursor says what it does, nothing drawn (the panel clips what is past its edge) */
-.swd-peek-resize::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 10px;
-  height: 100vh;
-  cursor: col-resize;
-}
-.swd-peek-whole .swd-peek-resize {
-  display: none;
-}
-.swd-peek.swd-peek-whole {
-  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
-  border-left: 0;
-  box-shadow: none;
+/* On a phone the whole window, as a page of its own */
+@media (max-width: 600px) {
+  .swd-peek-scroll {
+    --swd-peek-side: 16px;
+    padding: 8px var(--swd-peek-side) max(16px, env(safe-area-inset-bottom));
+  }
 }
 /* The item's icon and color over its name (modules/peek/look.ts): the icon large, a quiet button to add one where none,
    shown while the panel is hovered or a button of its focused; the color its swatch and name */
@@ -4364,7 +4583,7 @@ button.swd-editor-document-folder:hover,
 }
 .swd-peek-swatch[data-swd-item-color] {
   border: 0;
-  background: rgb(var(--swd-item));
+  background: var(--swd-item);
 }
 /* A picker under its button, over the panel's content */
 .swd-pop {
@@ -4374,9 +4593,9 @@ button.swd-editor-document-folder:hover,
   flex-direction: column;
   width: 340px;
   max-width: calc(100% - 16px);
-  border: 1px solid var(--swd-line);
+  border: 1px solid var(--swd-line-now);
   border-radius: 8px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   font-size: 14px;
 }
@@ -4437,7 +4656,7 @@ button.swd-editor-document-folder:hover,
   background: var(--swd-hover);
 }
 .swd-peek-pop-color[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--swd-accent);
+  box-shadow: inset 0 0 0 2px var(--swd-accent-now);
 }
 .swd-peek-pop-own {
   width: 30px;
@@ -4459,7 +4678,17 @@ button.swd-editor-document-folder:hover,
   margin-top: -10px;
   padding-top: 10px;
   padding-bottom: 4px;
-  background: var(--root-background-color);
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
+}
+/* Its ground over the box's sides' room too, under what it holds: the properties' grips, in the room at their left, go
+   under it as the panel scrolls, not past it (the top's own box, which its pickers are placed in, kept as wide as the
+   content) */
+.swd-peek-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--swd-peek-side));
+  z-index: -1;
+  background: var(--swd-background, var(--sw-background, var(--root-background-color)));
 }
 .swd-peek-head {
   display: flex;
@@ -4492,22 +4721,26 @@ button.swd-editor-document-folder:hover,
 /* Remove: in the danger color as the pointer is on it (it takes the item away, Undo bringing it back) */
 .swd-peek-remove:hover,
 .swd-peek-remove:focus-visible {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swd-peek-button svg {
   width: 18px;
   height: 18px;
 }
-/* × beside the page, ← where the peek is the whole page */
-.swd-peek-close-back,
-.swd-peek-whole .swd-peek-close-x {
+/* × beside the page, ← where the peek is the whole window (a phone's) */
+.swd-peek-close-back {
   display: none;
-}
-.swd-peek-whole .swd-peek-close-back {
-  display: inline-flex;
 }
 .swd-peek-close-x {
   display: inline-flex;
+}
+@media (max-width: 600px) {
+  .swd-peek-close-x {
+    display: none;
+  }
+  .swd-peek-close-back {
+    display: inline-flex;
+  }
 }
 /* Its name as a page's title: no field's edge until it is edited */
 .swd-peek-name {
@@ -4628,9 +4861,11 @@ button.swd-peek-label:hover {
     grid-template-columns: 18px 7.5em 1fr;
   }
 }
-/* The peek as the whole page: the grips within its padding */
-.swd-peek-whole .swd-peek-row {
-  margin-left: -12px;
+/* The peek as the whole window (a phone's): the grips within its padding */
+@media (max-width: 600px) {
+  .swd-peek-row {
+    margin-left: -12px;
+  }
 }
 .swd-peek-type {
   display: inline-flex;
@@ -4703,7 +4938,7 @@ button.swd-peek-label:hover {
 }
 .swd-peek-edit:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
-  color: var(--swd-accent);
+  color: var(--swd-accent-now);
 }
 /* An editor of choices in the peek (a select's boxes, references, a link's fields): in its row, not over it (a panel over
    the properties' box was cut by its edge), as narrow as the row is (a phone's), framed as a field rather than lifted */
@@ -4715,7 +4950,7 @@ button.swd-peek-label:hover {
   max-width: none;
   margin: 2px 0;
   box-shadow: none;
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.3));
+  border: 1px solid var(--swd-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   border-radius: 6px;
 }
 .swd-peek-value > .swd-editor:not(.swd-editor-choices) {
@@ -4723,7 +4958,7 @@ button.swd-peek-label:hover {
 }
 /* A required value missing, in the peek */
 .swd-peek-empty.swd-peek-missing {
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
   opacity: 0.85;
 }
 .swd-peek-empty {
@@ -4740,7 +4975,7 @@ button.swd-peek-label:hover {
 }
 .swd-peek-check.swd-on {
   border: 0;
-  color: var(--swd-accent);
+  color: var(--swd-accent-now);
 }
 .swd-peek-check svg {
   width: 18px;
@@ -4748,15 +4983,17 @@ button.swd-peek-label:hover {
 }
 .swd-peek-note p {
   margin: 0 0 6px;
-  color: var(--danger-color, #c62828);
+  color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
-/* Its content: text under its properties, a line between, no field's edge until it is edited */
+/* Its content: text under its properties, a line between, no field's edge until it is edited; as tall as its text at
+   least (never shrunk to less where the panel's box overflows: its ground, as it is edited, under all its text), the
+   panel's height left otherwise */
 .swd-peek-body {
-  flex: 1 1 12em;
+  flex: 1 0 auto;
   min-height: 12em;
   padding: 12px 4px 4px;
   border: 0;
-  border-top: 1px solid var(--swd-line);
+  border-top: 1px solid var(--swd-line-now);
   border-radius: 0;
   outline: none;
   resize: none;
@@ -4775,9 +5012,9 @@ button.swd-peek-label:hover {
    thumb quiet in the text's color and its track clear, the same in every plugin (Silverware Table's first). The page's
    own scrollbar is SilverBullet's, left as it is. Of no weight of its own (`:where`): a rule of the plugin's for one of
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
-:where(.swd-peek, .swd-peek-props-box, .swd-place-body, .swd-place.swd-over-window, .swd-table-box, .swd-board, .swd-tl-box, .swd-cal-undated-items, .swd-files-list, .swd-editor-list, .swd-floated, .swd-suggest, .swd-menu, .swd-settings-body, .swd-conflict-body) {
+:where(.swd-peek-scroll, .swd-peek-props-box, .swd-place-body, .swd-place.swd-over-window, .swd-table-box, .swd-board, .swd-tl-box, .swd-cal-undated-items, .swd-files-list, .swd-editor-list, .swd-floated, .swd-suggest, .swd-filter-values, .swd-menu, .swd-settings-body, .swd-conflict-body) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swd-color, var(--sw-color, var(--root-color, #333))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

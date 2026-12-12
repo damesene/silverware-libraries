@@ -6,13 +6,31 @@ tags: meta
 The look of [Silverware Layout](silverware-layout.md): its settings dialog. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on a widget's handle, a grid and the place picker (a phone's grey or blue box over what
+   a finger taps): what a tap does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's).
+   Inherited, so set on the plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and
+   images keep theirs) */
+.swl-handle,
+.swl-grid,
+.swl-pick-bar,
+.swl-pick-mark,
+.swl-pick-label {
+  -webkit-tap-highlight-color: transparent;
+}
+/* (What a grid's cell shows is SilverBullet's markdown as its renderer gives it: its links and boxes keep the browser's
+   highlight, as in the page; `initial`, as an inherited property's `unset` would take the grid's. No weight of its own
+   (`:where`): it only stands in for what is inherited, a plugin's own rule on what lies in a cell wins) */
+:where(.swl-grid-cell > :not([class*="swl-"])) {
+  -webkit-tap-highlight-color: initial;
+}
 /* The page as Silverware Layout marks it (src/host/marks.ts), never by a host's elements: the content its widgets
    are in (data-swl-content), the editor whose font it sizes (data-swl-editor), the pane's width (--swl-pane-width) and
    a pane too narrow to lay out (data-swl-narrow), on the root. */
 /* A widget's width (Silverware Layout writes data-swl-width and --swl-width on the widget's own element): as wide as
    it keeps, at most the pane less 40 px, centred on the text however wide; in a narrow pane and out of the page's flow
-   (a widget over the window, or on a sheet) none. Important: SilverBullet's and the widget plugins' own rules size
-   these elements too */
+   (a widget over the window, or on a sheet) none. Its width and margins !important, here and in the rules below:
+   SilverBullet's rules (an id) and the widget plugins' own size these elements too; none of them set inline by
+   Silverware Layout, which writes the width as a variable */
 :root:not([data-swl-narrow]) [data-swl-content] [data-swl-width]:not([data-silverware-over-window], [data-silverware-over-window] *) {
   --swl-shown: min(var(--swl-width), var(--swl-pane-width, 100vw) - 40px);
   width: var(--swl-shown) !important;
@@ -38,7 +56,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   margin-left: calc(100% - var(--swl-end-shown)) !important;
   margin-right: 0 !important;
 }
-/* The text at the pane's left (data-swl-text-align, docs/silverware-layout-text-align.md): a widget wider than the text
+/* The text at the pane's left (data-swl-text-align, docs/archive/silverware-layout-text-align.md): a widget wider than the text
    grows from the text's start to the right alone, however it stands, as far as the pane's right edge less half the
    gutter (--swl-text-start: where the text's lines start in the pane); one narrower stands within the text as it says.
    Nothing written: centred again, it is laid out as above */
@@ -79,6 +97,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 /* A widget laid out in a room of its own, not the page's text (a medium in a grid's cell): within that room, no
    wider; at its start, centred or at its end as its provider says */
+/* (!important: its width and margins over SilverBullet's, as a width laid out above) */
 :root:not([data-swl-narrow]) [data-swl-content] [data-swl-width][data-swl-in-room]:not([data-silverware-over-window], [data-silverware-over-window] *) {
   width: min(var(--swl-width), 100%) !important;
   max-width: 100% !important;
@@ -111,8 +130,8 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 /* Where a widget stands (data-swl-align, its provider's say: a medium aligned), with or without a width laid out, a
    narrow pane too: centred or at the text's end (of its room, a cell). The inline box the host draws such a widget in
    (marked data-swl-align-holder by the code: its parent alone, and only an inline one) the whole line then, so the
-   widget has room to stand in; a widget in a room a block of its own width. Important over the host's own margins (SilverBullet's by an id); the rules of a width laid out, above, more
-   particular, place it as wide as it is */
+   widget has room to stand in; a widget in a room a block of its own width. !important over the host's own margins
+   (SilverBullet's by an id); the rules of a width laid out, above, more particular, place it as wide as it is */
 [data-swl-content] [data-swl-align="center"]:not([data-silverware-over-window], [data-silverware-over-window] *) {
   margin-left: auto !important;
   margin-right: auto !important;
@@ -135,14 +154,16 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   width: fit-content;
 }
 /* SilverBullet showing the markdown as written (Editor: Toggle Markdown Syntax Rendering): the grids it still draws
-   there hidden, their markdown alone shown; the host's box round each too (an empty one is a line's height) */
+   there hidden, their markdown alone shown; the host's box round each too (an empty one is a line's height).
+   (!important: the host's box round a widget may be a slot SilverBullet gives display: contents inline) */
 :root[data-swl-syntax-shown] .swl-grid-widget,
 :root[data-swl-syntax-shown] :has(> .swl-grid-widget) {
   display: none !important;
 }
 /* The pointer over a link shown as its markdown, whose click places the cursor (src/host/silverbullet/links.ts marks
-   the root while it is there): the text's, not a hand */
-:root[data-swl-text-pointer] :hover {
+   the root while it is there): the text's, not a hand; !important over SilverBullet's link cursor, of a class's weight
+   alone (:where) so a drag's own cursor of another plugin (!important on any element) stays over it */
+:where(:root[data-swl-text-pointer]) :hover {
   cursor: text !important;
 }
 /* The boxes a widget laid out is in, within the content, let it out: SilverBullet scrolls a Lua block's output in a
@@ -170,14 +191,14 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-zoom-label {
   position: fixed;
   left: 12px;
-  /* (Above a bar another plugin docks at the window's bottom: the room it takes, shared/room.ts) */
+  /* (Above a bar another plugin docks at the window's bottom: the room it takes, Silverware Core's page.setRoom) */
   bottom: calc(12px + var(--sw-room-bottom, 0px));
   z-index: var(--sw-layer-dialog);
   padding: 6px 10px;
-  font: 13px var(--ui-font, system-ui, sans-serif);
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.3));
+  font: 13px var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+  color: var(--swl-color, var(--sw-color, var(--root-color)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   pointer-events: none;
@@ -194,8 +215,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   display: flex;
   justify-content: center;
 }
+/* (The handle a div: no theme's display on every button reaches it, and this rule outweighs its own) */
 .swl-handle[hidden] {
-  display: none !important;
+  display: none;
 }
 .swl-handle-bar {
   position: relative;
@@ -217,7 +239,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   height: min(28px, 100%);
   transform: translate(-50%, -50%);
   border-radius: 2px;
-  background: color-mix(in srgb, var(--root-color) 35%, transparent);
+  background: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 35%, transparent);
   transition: background-color 0.12s, height 0.12s;
 }
 /* A finger's target: wider than the bar looks, the room beside it taken (a touch screen, a tablet with a mouse too) */
@@ -231,20 +253,20 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
     inset: -6px -12px;
   }
 }
-/* In a grid's cell, within the widget at its edge (docs/silverware-layout-room-handles.md): over what it shows (an
+/* In a grid's cell, within the widget at its edge (docs/archive/silverware-layout-room-handles.md): over what it shows (an
    image), so a light grip outlined, read on a dark picture and a light one alike, unlike the grey grip between the
    grid's columns */
 .swl-handle.swl-handle-inside .swl-handle-bar::after {
   width: 6px;
-  background: color-mix(in srgb, var(--root-background-color, #fff) 92%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--root-color) 45%, transparent), 0 1px 3px rgb(0 0 0 / 25%);
+  background: color-mix(in srgb, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))) 92%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 45%, transparent), 0 1px 3px rgb(0 0 0 / 25%);
   /* (A little see-through until pointed at: less of the picture hidden; the user's wish, 2026-11-16) */
   opacity: 0.7;
   transition: background-color 0.12s, height 0.12s, opacity 0.12s;
 }
 .swl-handle.swl-handle-inside .swl-handle-bar:is(:hover, :focus-visible)::after,
 .swl-handle-dragging.swl-handle-inside .swl-handle-bar::after {
-  background: var(--ui-accent-color, #464cfc);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   opacity: 1;
 }
 /* A widget not widened (a preview; any in a pane too narrow to lay widths out): its bar the grip of its menu alone
@@ -256,20 +278,20 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-handle.swl-handle-menu-only .swl-handle-bar::after,
 .swl-handle.swl-handle-menu-only .swl-handle-bar:is(:hover, :focus-visible)::after {
   height: min(28px, 100%);
-  background: color-mix(in srgb, var(--root-color) 15%, transparent);
+  background: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 15%, transparent);
 }
 .swl-handle.swl-handle-menu-only .swl-handle-bar:is(:hover, :focus-visible)::after {
-  background: color-mix(in srgb, var(--root-color) 40%, transparent);
+  background: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 40%, transparent);
 }
 /* (Within a widget in a cell, its menu's grip alone plainly off as beside one outside a grid: grey, fainter, no accent
    nor growth as pointed at, a little stronger alone; outlined still, read over what it shows) */
 .swl-handle.swl-handle-inside.swl-handle-menu-only .swl-handle-bar::after {
-  background: color-mix(in srgb, var(--root-background-color, #fff) 70%, var(--root-color) 30%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--root-color) 25%, transparent);
+  background: color-mix(in srgb, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))) 70%, var(--swl-color, var(--sw-color, var(--root-color))) 30%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 25%, transparent);
   opacity: 0.55;
 }
 .swl-handle.swl-handle-inside.swl-handle-menu-only .swl-handle-bar:is(:hover, :focus-visible)::after {
-  background: color-mix(in srgb, var(--root-background-color, #fff) 45%, var(--root-color) 55%);
+  background: color-mix(in srgb, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))) 45%, var(--swl-color, var(--sw-color, var(--root-color))) 55%);
   opacity: 0.9;
 }
 /* The guides of a drag: a quiet dashed line each side for the text's width and each guide, over the whole height the
@@ -279,7 +301,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   position: absolute;
   z-index: -1;
   width: 0;
-  border-left: 1px dashed color-mix(in srgb, var(--root-color) 22%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 22%, transparent);
   pointer-events: none;
 }
 .swl-handle-guide.swl-handle-guide-fixed {
@@ -287,7 +309,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   z-index: calc(var(--sw-layer-control) - 1);
 }
 .swl-handle-guide.swl-handle-guide-near {
-  border-left: 1px solid color-mix(in srgb, var(--root-color) 45%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 45%, transparent);
 }
 /* At the top of the page's view, its end at its line; a row lower where it would touch the name left of it (the
    handle sets its top) */
@@ -295,12 +317,12 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   position: absolute;
   top: 4px;
   right: 3px;
-  font: 11px var(--ui-font, system-ui, sans-serif);
+  font: 11px var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   white-space: nowrap;
-  color: color-mix(in srgb, var(--root-color) 45%, transparent);
+  color: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 45%, transparent);
 }
 .swl-handle-guide-near .swl-handle-guide-label {
-  color: color-mix(in srgb, var(--root-color) 75%, transparent);
+  color: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 75%, transparent);
 }
 .swl-handle-bar:focus-visible {
   outline: none;
@@ -309,47 +331,50 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-handle-bar:focus-visible::after,
 .swl-handle-dragging .swl-handle-bar::after {
   height: min(40px, 100%);
-  background: var(--ui-accent-color, #464cfc);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
-/* Silverware Layout (prefix swl-): the settings dialog ("Silverware Layout: Settings"), over the page and
-   SilverBullet's top bar, in the page's colors; over the part of the window an on-screen keyboard leaves
-   (shared/dialog.ts sets where it is) */
+/* Silverware Layout (prefix swl-): the settings dialog ("Silverware Layout: Settings", Silverware Core's dialog, base
+   swl-dialog): its frame the template's, its size and what is in it its own */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swl-dialog` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swl-dialog-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swl-dialog-backdrop,
+.swl-dialog {
+  -webkit-tap-highlight-color: transparent;
 }
 .swl-dialog {
-  --swl-dialog-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swl-dialog-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
+  --swl-dialog-line: var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swl-dialog-card: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 4%, var(--swl-background, var(--sw-background, var(--root-background-color))));
   display: flex;
   flex-direction: column;
   /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 24px));
-  /* (As high on either tab: it does not jump as they are switched, the footer where it was) */
-  min-height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
-  max-height: min(600px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--swl-color, var(--sw-color, var(--root-color)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swl-dialog-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
   font-size: 14px;
   overflow: hidden;
-}
-.swl-dialog *,
-.swl-dialog *::before,
-.swl-dialog *::after {
-  box-sizing: border-box;
 }
 .swl-dialog:focus {
   outline: none;
@@ -360,6 +385,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   cursor: pointer;
 }
 .swl-dialog-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -378,9 +404,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   margin: 2px 0 0;
   font-size: 12px;
   opacity: 0.65;
-  overflow-wrap: anywhere;
 }
-.swl-dialog-close {
+.swl-dialog-close,
+.swl-dialog-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -388,18 +414,83 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   border-radius: 6px;
   opacity: 0.65;
 }
-.swl-dialog-close:hover {
+.swl-dialog-close:hover,
+.swl-dialog-peek:hover,
+.swl-dialog-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swl-dialog-card);
 }
-.swl-dialog-close svg {
+.swl-dialog-close svg,
+.swl-dialog-peek svg {
   width: 16px;
   height: 16px;
+}
+.swl-dialog-peek {
+  touch-action: none;
 }
 .swl-dialog-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swl-dialog-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swl-dialog-backdrop.swl-dialog-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swl-dialog-backdrop.swl-dialog-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swl-dialog-peeking > .swl-dialog {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swl-dialog-peek-back {
+  display: none;
+}
+.swl-dialog-peeking > .swl-dialog-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swl-dialog-peeking > .swl-dialog-peek-back:focus-visible {
+  outline: 2px solid var(--swl-color, var(--sw-color, var(--root-color, #000)));
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swl-dialog {
+  width: min(560px, calc(100vw - 24px));
+  /* (As high on either tab: it does not jump as they are switched, the footer where it was) */
+  min-height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
+  max-height: min(600px, calc(var(--sw-view-height, 100dvh) - 32px));
+}
+.swl-dialog *,
+.swl-dialog *::before,
+.swl-dialog *::after {
+  box-sizing: border-box;
+}
+.swl-dialog-subtitle {
+  overflow-wrap: anywhere;
+}
+.swl-dialog-body {
   padding: 4px 16px 12px;
 }
 /* Held at the window's top right, the page under it not darkened: a width set shows on the page at once, the text's
@@ -435,7 +526,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-dialog-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--ui-accent-color);
+  border-bottom-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-dialog-panel[hidden] {
   display: none;
@@ -485,7 +576,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-dialog-slider {
   width: 100%;
   margin: 6px 0 0;
-  accent-color: var(--ui-accent-color);
+  accent-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 /* A row following another: its slider quiet, at the value it follows (its field empty, that value its placeholder), no
    ↺; its own once moved or typed in. A row off (this device's while Ctrl + scroll does not zoom): all of it quiet */
@@ -537,7 +628,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   width: 6.5em;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swl-dialog-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -546,8 +637,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-dialog-slider:disabled {
   opacity: 0.5;
 }
-.swl-dialog-invalid {
-  border-color: var(--danger-color, #c62828) !important;
+/* (Within the dialog: over the fields' own border, wherever their rules stand) */
+.swl-dialog .swl-dialog-invalid {
+  border-color: var(--swl-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* Guides: a row a width, typed straight in, a × out; added under them; Full width a box */
 .swl-dialog-guides {
@@ -605,7 +697,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   border-radius: 6px;
 }
 .swl-dialog-add:hover {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 /* Full width: the list's last row (the widest), a box for its number, as tall as a guide's row */
 .swl-dialog-full-row {
@@ -651,7 +743,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   display: inline-flex;
   flex: none;
   margin-top: 1px;
-  color: var(--ui-accent-color);
+  color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-dialog-notice-icon svg {
   width: 16px;
@@ -706,7 +798,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-dialog-preview:hover,
 .swl-dialog-preview:focus-visible {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-dialog-preview svg {
   width: 16px;
@@ -761,7 +853,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   padding: 6px 8px;
   margin: -6px -8px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--root-background-color) 88%, transparent);
+  background: color-mix(in srgb, var(--swl-background, var(--sw-background, var(--root-background-color))) 88%, transparent);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 .swl-dialog-foot {
@@ -777,7 +869,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   opacity: 0.75;
 }
 .swl-dialog-note.swl-dialog-problem {
-  color: var(--danger-color, #c62828);
+  color: var(--swl-danger, var(--sw-danger, var(--danger-color, #c62828)));
   opacity: 1;
 }
 .swl-dialog-cancel,
@@ -785,12 +877,13 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swl-dialog-line);
-  background: var(--root-background-color);
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
 }
-.swl-dialog-save {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color) */
+.swl-dialog .swl-dialog-save {
+  color: #fff;
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-dialog-save:disabled {
   opacity: 0.45;
@@ -832,14 +925,14 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 /* <shared-segments> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
 /* Joined buttons side by side, one of them pressed: a choice (a menu's Align,
    a width's unit px or %) or a pair of actions (Move up, Move down). Drawn
-   by a menu's segmented entry (shared/menu.ts) and by segmentedControl
-   (shared/controls.ts) */
+   by a menu's segmented entry (shared/menu.tsx) and by Segments
+   (shared/controls.tsx) */
 .swl-segments {
   display: flex;
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--root-color) 6%, transparent);
+  background: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 6%, transparent);
 }
 .swl-segment {
   display: inline-flex;
@@ -855,12 +948,12 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-segment:not([aria-disabled="true"]):hover,
 .swl-segment:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swl-segment[aria-checked="true"] {
-  color: var(--ui-accent-color);
-  background: var(--root-background-color);
+  color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 .swl-segment[aria-disabled="true"] {
@@ -874,12 +967,12 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   }
 }
 /* </shared-segments> */
-/* A grid (docs/silverware-layout-grid.md): its cells side by side as its columns attribute says (--swl-grid-columns,
+/* A grid (docs/archive/silverware-layout-grid.md): its cells side by side as its columns attribute says (--swl-grid-columns,
    set by Silverware Layout), one under another in a pane too narrow to lay out. A cell's markdown is the host's own
    rendering: its first and last block take no margin outside the cell */
 /* (The frame SilverBullet draws a custom syntax's widget in, given the class swl-grid-widget by the init page: no
-   border round a grid, which is the page's own layout, not a box in it. Its rule names #sb-main, but sets no
-   !important, so this one outweighs it) */
+   border round a grid, which is the page's own layout, not a box in it. Its rule names #sb-main: !important over
+   it) */
 .swl-grid-widget {
   border: none !important;
 }
@@ -898,7 +991,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   grid-template-columns: minmax(0, 1fr);
 }
 /* The dividers between a grid's columns (src/grid/ui/dividers.ts): a boundary is a line, so a line is all it draws, as
-   a table's column border is (the user's choice 2026-11-16, docs/silverware-layout-room-handles.md *Column dividers*): none
+   a table's column border is (the user's choice 2026-11-16, docs/archive/silverware-layout-room-handles.md *Column dividers*): none
    at rest, the line over the grid's height lit as the pointer is over the divider or it is dragged, the column's cursor.
    No grip: a grip is a widget's width (the handle beside a grid, inside a file in a cell), told apart at a glance. On a
    touch screen, while the grid has the focus, the line faint with a knob a finger takes. Out of the grid's flow (placed
@@ -929,7 +1022,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   bottom: 0;
   width: 2px;
   transform: translateX(-50%);
-  background: var(--ui-accent-color, #4a90e2);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #4a90e2)));
   opacity: 0;
 }
 /* A finger's knob, on a touch screen alone: at the middle of the part of the grid in view (src/grid/ui/dividers.ts
@@ -941,8 +1034,8 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   box-sizing: border-box;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 2px solid var(--ui-accent-color, #4a90e2);
-  background: var(--root-background-color, #fff);
+  border: 2px solid var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #4a90e2)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color, #fff)));
   opacity: 0;
 }
 .swl-grid-divider:hover::before,
@@ -977,26 +1070,26 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px dashed color-mix(in srgb, var(--root-color) 22%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 22%, transparent);
   pointer-events: none;
 }
 .swl-grid-guide.swl-grid-guide-near {
-  border-left: 1px solid color-mix(in srgb, var(--root-color) 45%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 45%, transparent);
 }
 .swl-grid-guide-label {
   position: absolute;
   bottom: 100%;
   left: 3px;
-  font: 11px var(--ui-font, system-ui, sans-serif);
+  font: 11px var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   white-space: nowrap;
-  color: color-mix(in srgb, var(--root-color) 45%, transparent);
+  color: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 45%, transparent);
 }
 /* (Named only where snapped: seven names over a narrow pair of columns would lie on each other) */
 .swl-grid-guide:not(.swl-grid-guide-near) .swl-grid-guide-label {
   display: none;
 }
 .swl-grid-guide-near .swl-grid-guide-label {
-  color: color-mix(in srgb, var(--root-color) 75%, transparent);
+  color: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 75%, transparent);
 }
 /* What a divider dragged says: the ratio snapped to, else the two columns' shares */
 .swl-grid-divider-label {
@@ -1007,11 +1100,11 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 4px;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   font-size: 12px;
   white-space: nowrap;
   color: #fff;
-  background: var(--ui-accent-color, #4a90e2);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #4a90e2)));
   pointer-events: none;
 }
 .swl-grid-cell {
@@ -1038,16 +1131,17 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    block's corners, a quote's bar, by the theme's own variables (SilverBullet's after 2.12.1: its corners, its card's
    border and shadow, its code's ground), else plain (2.12.1 has none of them, nor its page). These rules alone set
    it: the page's own drawing is SilverBullet's, untouched. The cell's own blocks alone (its children): what a plugin
-   draws in a box of its own (a spreadsheet's preview) keeps its look. Of more weight than a host's rules for a table in a
-   block of its (`:not(#swl-none)` twice: two ids more, matching every one) */
-.swl-grid-cell > table:not(#swl-none):not(#swl-none) {
-  border-collapse: separate;
-  border-spacing: 0;
+   draws in a box of its own (a spreadsheet's preview) keeps its look. !important, here and in the rules of a cell's
+   markdown below: SilverBullet's rules for the page's editor (an id) reach what it renders in a cell, none of it set
+   inline */
+.swl-grid-cell > table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
   /* (Its line only where the theme gives cards corners: 2.12.1 has the line's colour for other things, and no card) */
-  border: clamp(0px, var(--ui-radius-xl, 0px) * 1000, 1px) solid var(--ui-surface-border-color, transparent);
-  border-radius: var(--ui-radius-xl, 0);
+  border: clamp(0px, var(--ui-radius-xl, 0px) * 1000, 1px) solid var(--ui-surface-border-color, transparent) !important;
+  border-radius: var(--ui-radius-xl, 0) !important;
   box-shadow: var(--ui-shadow-card, none);
-  background: var(--root-background-color);
+  background: var(--swl-background, var(--sw-background, var(--root-background-color))) !important;
 }
 /* (Its corner cells rounded as the card, inside its border: a cell's ground would show past a rounded corner) */
 .swl-grid-cell > table > :first-child > tr:first-child > :first-child {
@@ -1064,90 +1158,91 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 /* (A picture of the cell's own markdown alone, in its paragraph or item: one a plugin draws, in a box of its own, is
    that plugin's to look so) */
-.swl-grid-cell > :is(p, li) > img:not(#swl-none) {
-  border-radius: var(--ui-radius-lg, 0);
-  outline: 1px solid var(--ui-surface-border-color, transparent);
-  outline-offset: -1px;
+/* (!important: as the cell's table above, here and in the rules of a cell's markdown below) */
+.swl-grid-cell > :is(p, li) > img {
+  border-radius: var(--ui-radius-lg, 0) !important;
+  outline: 1px solid var(--ui-surface-border-color, transparent) !important;
+  outline-offset: -1px !important;
 }
 /* Headings, a strong text and code as the page's editor draws them: the theme's heading colour and code font (2.12.1's
    code in its editor's font: the cell's); what no variable of the theme tells read of the page's editor, the grid's
    --swl-… (src/grid/grids.ts `PAGE_LOOK`), else the rendering's own */
-.swl-grid-cell > :is(h1, h2, h3, h4, h5, h6):not(#swl-none) {
-  color: var(--editor-heading-color, inherit);
+.swl-grid-cell > :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--editor-heading-color, inherit) !important;
 }
-.swl-grid-cell > h1:not(#swl-none) {
-  font-size: var(--swl-h1-size, 1.5em);
-  padding-top: var(--swl-h1-above, 0);
-  padding-bottom: var(--swl-h1-under, 0);
+.swl-grid-cell > h1 {
+  font-size: var(--swl-h1-size, 1.5em) !important;
+  padding-top: var(--swl-h1-above, 0) !important;
+  padding-bottom: var(--swl-h1-under, 0) !important;
 }
-.swl-grid-cell > h2:not(#swl-none) {
-  font-size: var(--swl-h2-size, 1.2em);
-  padding-top: var(--swl-h2-above, 0);
-  padding-bottom: var(--swl-h2-under, 0);
+.swl-grid-cell > h2 {
+  font-size: var(--swl-h2-size, 1.2em) !important;
+  padding-top: var(--swl-h2-above, 0) !important;
+  padding-bottom: var(--swl-h2-under, 0) !important;
 }
-.swl-grid-cell > h3:not(#swl-none) {
-  font-size: var(--swl-h3-size, 1.1em);
-  padding-top: var(--swl-h3-above, 0);
-  padding-bottom: var(--swl-h3-under, 0);
+.swl-grid-cell > h3 {
+  font-size: var(--swl-h3-size, 1.1em) !important;
+  padding-top: var(--swl-h3-above, 0) !important;
+  padding-bottom: var(--swl-h3-under, 0) !important;
 }
-.swl-grid-cell strong:not(#swl-none) {
-  font-weight: var(--swl-strong-weight, bold);
+.swl-grid-cell strong {
+  font-weight: var(--swl-strong-weight, bold) !important;
 }
-.swl-grid-cell code:not(#swl-none) {
-  font-family: var(--editor-monospace-font, inherit);
+.swl-grid-cell code {
+  font-family: var(--editor-monospace-font, inherit) !important;
 }
 /* A rule as the page's editor draws one on 2.12.1: a line's room (and its line's pixel), its line 1em down it, in the
    theme's ruler colour (edge's editor draws its line of no text 1 px high: its CodeMirror's, no rule of its to follow) */
-.swl-grid-cell > hr:not(#swl-none) {
+.swl-grid-cell > hr {
   box-sizing: content-box;
-  height: calc(1lh + 1px);
-  margin: 0;
-  border: none;
-  background: linear-gradient(var(--editor-ruler-color, currentColor), var(--editor-ruler-color, currentColor)) 0 1em / 100% 1px no-repeat;
+  height: calc(1lh + 1px) !important;
+  margin: 0 !important;
+  border: none !important;
+  background: linear-gradient(var(--editor-ruler-color, currentColor), var(--editor-ruler-color, currentColor)) 0 1em / 100% 1px no-repeat !important;
 }
 /* A code block in the page's code font (the theme's, after 2.12.1; 2.12.1 draws code in its editor's font: the cell's),
    its parts highlighted as the page's editor does where Silverware Editor is there (host/silverbullet/codeblocks.ts) */
-.swl-grid-cell > pre:not(#swl-none) {
-  font-family: var(--editor-monospace-font, inherit);
+.swl-grid-cell > pre {
+  font-family: var(--editor-monospace-font, inherit) !important;
   /* (Its text inset as the page's editor's code block: read of it, --swl-code-inset on the grid, src/grid/grids.ts) */
-  padding: 12px var(--swl-code-inset, 16px);
-  overflow-x: auto;
-  border-radius: var(--ui-radius-lg, 0);
-  background-color: var(--editor-code-background-color, transparent);
+  padding: 12px var(--swl-code-inset, 16px) !important;
+  overflow-x: auto !important;
+  border-radius: var(--ui-radius-lg, 0) !important;
+  background-color: var(--editor-code-background-color, transparent) !important;
 }
-.swl-grid-cell > pre:not(#swl-none) code {
-  padding: 0;
-  border-radius: 0;
-  background: none;
+.swl-grid-cell > pre code {
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
 }
 /* A cell's lists as the page draws them in its editor: each mark at the list's edge in the page's columns, as many as
    its source takes with the space after it (`--editor-column`, SilverBullet's, else a character's width: a
    bullet's `- ` 2, a number's `1. ` 3, a task's box `[ ] ` 4 after either; Silverware Editor's LIST_COLUMNS, its field's
    look of the same cell), a nested list a mark's columns in, the marks in the theme's colour of the page's bullets, a
    done task's text struck through. The cell's own lists and those in them alone */
-:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)):not(#swl-none):not(#swl-none) {
-  padding-left: calc(2 * var(--editor-column, 1ch));
-  list-style: none;
+:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) {
+  padding-left: calc(2 * var(--editor-column, 1ch)) !important;
+  list-style: none !important;
 }
-:is(.swl-grid-cell > ol, .swl-grid-cell > :is(ul, ol) ol):not(#swl-none):not(#swl-none) {
-  padding-left: calc(3 * var(--editor-column, 1ch));
+:is(.swl-grid-cell > ol, .swl-grid-cell > :is(ul, ol) ol) {
+  padding-left: calc(3 * var(--editor-column, 1ch)) !important;
 }
-:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)):not(#swl-none):not(#swl-none) > li::before {
-  content: "•";
-  display: inline-block;
-  width: calc(2 * var(--editor-column, 1ch));
-  margin-left: calc(-2 * var(--editor-column, 1ch));
-  color: var(--editor-list-bullet-color, inherit);
+:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li::before {
+  content: "•" !important;
+  display: inline-block !important;
+  width: calc(2 * var(--editor-column, 1ch)) !important;
+  margin-left: calc(-2 * var(--editor-column, 1ch)) !important;
+  color: var(--editor-list-bullet-color, inherit) !important;
   text-decoration: none;
 }
 /* (A number as the list counts it, its own start too, right in its room with the space after it, as the page's) */
-:is(.swl-grid-cell > ol, .swl-grid-cell > :is(ul, ol) ol):not(#swl-none):not(#swl-none) > li::before {
-  content: counter(list-item) ". ";
-  white-space: pre;
+:is(.swl-grid-cell > ol, .swl-grid-cell > :is(ul, ol) ol) > li::before {
+  content: counter(list-item) ". " !important;
+  white-space: pre !important;
   text-align: right;
-  font-variant-numeric: tabular-nums;
-  width: calc(3 * var(--editor-column, 1ch));
-  margin-left: calc(-3 * var(--editor-column, 1ch));
+  font-variant-numeric: tabular-nums !important;
+  width: calc(3 * var(--editor-column, 1ch)) !important;
+  margin-left: calc(-3 * var(--editor-column, 1ch)) !important;
 }
 /* (A task's box in its room at its text's start, as the page's: in the middle of the columns of its `[ ]`, the space's
    after them, its text after the room, its next lines under its first; at its first line's middle. The column and the
@@ -1162,34 +1257,34 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   inherits: true;
   initial-value: 0px;
 }
-:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child):not(#swl-none) {
+:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child) {
   --swl-task-column: var(--editor-column, 1ch);
   --swl-task-line: 1lh;
-  position: relative;
-  display: inline-block;
-  padding-left: calc(4 * var(--swl-task-column));
-  text-indent: 0;
+  position: relative !important;
+  display: inline-block !important;
+  padding-left: calc(4 * var(--swl-task-column)) !important;
+  text-indent: 0 !important;
 }
-:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child) > input[type="checkbox"]:first-child:not(#swl-none) {
-  position: absolute;
-  left: calc(1.5 * var(--swl-task-column));
-  top: calc(0.5 * var(--swl-task-line));
-  margin: 0;
+:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child) > input[type="checkbox"]:first-child {
+  position: absolute !important;
+  left: calc(1.5 * var(--swl-task-column)) !important;
+  top: calc(0.5 * var(--swl-task-line)) !important;
+  margin: 0 !important;
   /* (Its middle there, less half the page's gap after it: the page centres the box and its gap together) */
   transform: translate(calc(-50% - 0.075em), -50%);
 }
-:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child:checked):not(#swl-none) {
-  text-decoration-line: line-through;
+:is(.swl-grid-cell > :is(ul, ol), .swl-grid-cell > :is(ul, ol) :is(ul, ol)) > li > :has(> input[type="checkbox"]:first-child:checked) {
+  text-decoration-line: line-through !important;
 }
 /* A quote as the page's editor draws one: its theme's colours and ground, its text after two of the page's columns (as
    the page's editor lays its `> ` out: --editor-column, else a character's width), its bar within them */
-.swl-grid-cell > blockquote:not(#swl-none) {
-  margin-left: 0;
-  margin-right: 0;
-  padding-left: calc(2 * var(--editor-column, 1ch) - 2px);
-  border-left: 2px solid var(--editor-blockquote-border-color, color-mix(in srgb, var(--root-color, #000) 25%, transparent));
-  color: var(--editor-blockquote-color, inherit);
-  background-color: var(--editor-blockquote-background-color, transparent);
+.swl-grid-cell > blockquote {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: calc(2 * var(--editor-column, 1ch) - 2px) !important;
+  border-left: 2px solid var(--editor-blockquote-border-color, color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color, #000))) 25%, transparent)) !important;
+  color: var(--editor-blockquote-color, inherit) !important;
+  background-color: var(--editor-blockquote-background-color, transparent) !important;
 }
 /* A grid's borders (its `border` attribute): faint lines round it and between its cells, as a table's. The gap goes
    into each cell's padding, so a line between two columns lies where the gap's middle was, on its divider. All within
@@ -1199,7 +1294,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    place beside it). Opaque, so where two meet the line is no darker. Cells as tall as their row: a line between two
    columns runs its height. */
 .swl-grid[data-swl-border] {
-  --swl-grid-line: color-mix(in srgb, var(--root-color, #000) 16%, var(--root-background-color, #fff));
+  --swl-grid-line: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color, #000))) 16%, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))));
   gap: 0;
   align-items: stretch;
   box-shadow: inset 0 0 0 1px var(--swl-grid-line);
@@ -1232,7 +1327,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    grid resized (all its lines are drawn then, by the same pseudo-elements) nor while a place is picked (the
    grid's clip taken off, what falls outside would show). */
 .swl-grid[data-swl-border-inner] {
-  --swl-grid-line: color-mix(in srgb, var(--root-color, #000) 16%, var(--root-background-color, #fff));
+  --swl-grid-line: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color, #000))) 16%, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))));
   align-items: stretch;
 }
 :root:not([data-swl-picking]) .swl-grid[data-swl-border-inner]:not(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *) > .swl-grid-cell::before,
@@ -1258,11 +1353,15 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    marked data-swl-resizing by the handle): all its lines as a table's for as long as it is (in place of an outline round
    the field: the user's choice, 2026-11-14; every line while it is resized, not its ring alone: the user's report,
    2026-11-16), its layout as it is (its borders' gap and padding moved its content and the columns under the pointer:
-   2026-11-15). Each line in the middle of a gap: each cell's right and bottom, the grid's top and left half a gap
-   outside it, the grid letting that half gap be seen. Opaque, one line where two meet */
+   2026-11-15). The lines between its columns and rows in the middle of their gaps: each cell's right and bottom; its
+   top half a gap over it. Its sides on its own first and last pixels, as a bordered grid's and a table's, not half a
+   gap outside it, whatever lights them (a cell edited, a divider or its width dragged): a grid snapped to a guide ends
+   at its line, and its handle stands as far off it as a table's (the user's reports, 2026-12-11: the ring half a gap
+   out, about 12 px past the guide, the handle on it; locked by ui-tests/guides.spec.ts). Its clip cuts what the cells'
+   lines draw past its sides. Opaque, one line where two meet */
 .swl-grid:not([data-swl-border]):is(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *) {
-  --swl-grid-line: color-mix(in srgb, var(--root-color, #000) 16%, var(--root-background-color, #fff));
-  clip-path: inset(-48px calc(var(--swl-grid-column-gap) / -2 - 1px) calc(var(--swl-grid-row-gap) / -2 - 1px));
+  --swl-grid-line: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color, #000))) 16%, var(--swl-background, var(--sw-background, var(--root-background-color, #fff))));
+  clip-path: inset(-48px 0 calc(var(--swl-grid-row-gap) / -2 - 1px));
 }
 .swl-grid:not([data-swl-border]):is(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *)::before,
 .swl-grid:not([data-swl-border]):is(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *) > .swl-grid-cell::after {
@@ -1272,7 +1371,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   pointer-events: none;
 }
 .swl-grid:not([data-swl-border]):is(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *)::before {
-  box-shadow: inset 1px 1px 0 0 var(--swl-grid-line);
+  left: 0;
+  right: 0;
+  box-shadow: inset 1px 1px 0 0 var(--swl-grid-line), inset -1px 0 0 0 var(--swl-grid-line);
 }
 .swl-grid:not([data-swl-border]):is(:has(> .swl-grid-editing), :has(> .swl-grid-divider[data-swl-dragging]), [data-swl-resizing] *) > .swl-grid-cell::after {
   box-shadow: inset -1px -1px 0 0 var(--swl-grid-line);
@@ -1323,29 +1424,31 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 /* A cell text dragged over would be dropped in (written into its markdown where it is let go) */
 .swl-grid-cell.swl-grid-drop {
-  outline: 2px dashed color-mix(in srgb, var(--ui-accent-color, #464cfc) 60%, transparent);
+  outline: 2px dashed color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 60%, transparent);
   outline-offset: -2px;
 }
-/* Move to grid: a place being picked (src/grid/ui/placepicker.ts). The grids outlined as what can be picked, the
+/* Move to grid: a place being picked (src/grid/ui/placepicker.tsx). The grids outlined as what can be picked, the
    pointer a copy's over them, their own controls (a cell's grip, a divider, the width's handle) away meanwhile */
 :root[data-swl-picking] .swl-grid {
-  outline: 2px dashed color-mix(in srgb, var(--ui-accent-color, #464cfc) 45%, transparent);
+  outline: 2px dashed color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 45%, transparent);
   outline-offset: 6px;
   /* (Not cut off: what the clip keeps in, its grips and dividers, is away) */
   clip-path: none;
 }
+/* (!important: over every cursor of the grid's own parts and SilverBullet's, an id) */
 :root[data-swl-picking] .swl-grid,
 :root[data-swl-picking] .swl-grid * {
   cursor: copy !important;
 }
+/* (!important: a cell's grip is a button, which a theme may set display on with !important, Tiniri's flex) */
 :root[data-swl-picking] :is(.swl-grid-cell-grip, .swl-grid-divider, .swl-handle) {
   display: none !important;
 }
 /* The cell the text would go into, tinted */
 .swl-grid-cell.swl-grid-pick-cell {
-  outline: 2px dashed var(--ui-accent-color, #464cfc);
+  outline: 2px dashed var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   outline-offset: -2px;
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 8%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 8%, transparent);
 }
 /* Where it would go: a line between cells (a dot at each end), or where a cell's blocks meet */
 .swl-pick-mark {
@@ -1353,8 +1456,8 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   z-index: var(--sw-layer-control);
   pointer-events: none;
   border-radius: 2px;
-  background: var(--ui-accent-color, #464cfc);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent-color, #464cfc) 25%, transparent);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 25%, transparent);
 }
 .swl-pick-mark[hidden],
 .swl-pick-label[hidden] {
@@ -1367,7 +1470,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--ui-accent-color, #464cfc);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swl-pick-mark[data-swl-pick="between-columns"]::before {
   top: -5px;
@@ -1395,7 +1498,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   font: 600 12px/18px system-ui, sans-serif;
   white-space: nowrap;
   color: #fff;
-  background: var(--ui-accent-color, #464cfc);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 /* What to do, with Cancel: at the window's top, over the page's controls (its bar at the top meanwhile; a phone's
    keyboard and toolbar at the bottom) */
@@ -1412,11 +1515,11 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   box-sizing: border-box;
   max-width: calc(100vw - 32px);
   padding: 8px 8px 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--ui-accent-color, #464cfc) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 50%, transparent);
   border-radius: 10px;
   font: 13px/1.35 system-ui, sans-serif;
-  color: var(--root-color, #222);
-  background: var(--root-background-color, #fff);
+  color: var(--swl-color, var(--sw-color, var(--root-color, #222)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color, #fff)));
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
 .swl-pick-bar-text {
@@ -1445,12 +1548,17 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   outline: none;
 }
 /* <shared-menu> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* The look of shared/menu.ts's menus: one template for every plugin drawing them, its classes those renderMenu gives
+/* The look of the menus (shared/menu.tsx' entries): one template for every plugin drawing them, its classes those MenuView gives
    (`<base>-menu-item`…) with a placeholder for the base; scripts/sharedstyles.mjs writes it, the plugin's base (`swt`,
    `swc`, `swd`) in place, into each plugin's style page (between its marks; npm run build), and check-build fails where
    one differs.
    The menu's box (where it shows, its size, its font, its background) is the plugin's own, `.<base>-menu`. */
 
+/* No browser's tap highlight in a menu (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swl-menu {
+  -webkit-tap-highlight-color: transparent;
+}
 /* The menu's entries one under another */
 [role="menu"].swl-menu,
 .swl-menu > [role="menu"] {
@@ -1491,7 +1599,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-menu-back:hover,
 .swl-menu-back:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swl-menu .swl-menu-back svg {
@@ -1516,7 +1624,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-menu-close:hover,
 .swl-menu-close:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swl-menu .swl-menu-close svg {
@@ -1541,7 +1649,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-menu-rename:hover,
 .swl-menu-rename:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swl-menu-rename[aria-disabled] {
@@ -1564,8 +1672,8 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   font: inherit;
   font-weight: 400;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--ui-accent-color);
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 5px;
   outline: none;
 }
@@ -1577,7 +1685,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   font-weight: 400;
   color: inherit;
   background: none;
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  border: 1px solid var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
   border-radius: 5px;
   cursor: pointer;
 }
@@ -1585,7 +1693,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   max-width: 260px;
   padding: 0 8px 6px;
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--swl-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* An item: its icon, its label (and its value), a mark where it opens a submenu or is checked */
 .swl-menu-item {
@@ -1603,7 +1711,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-menu-item:hover,
 .swl-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 /* A list opened in the menu's place: its choice highlighted (focusMenu), not
@@ -1613,7 +1721,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   background: none;
 }
 .swl-menu-item.swl-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swl-menu-item[aria-disabled="true"] {
   cursor: default;
@@ -1631,10 +1739,10 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-menu-item[aria-checked="true"]::after {
   content: "\2713";
-  color: var(--ui-accent-color);
+  color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-menu-item.swl-danger {
-  color: var(--danger-color, #c62828);
+  color: var(--swl-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 .swl-icon {
   display: inline-flex;
@@ -1673,9 +1781,9 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--swl-color, var(--sw-color, var(--root-color)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   pointer-events: none;
@@ -1698,9 +1806,10 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   margin-bottom: 6px;
 }
 .swl-menu-detail-code code {
+  font-family: var(--editor-monospace-font, monospace);
   padding: 1px 5px;
   font-size: 11px;
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
   border-radius: 4px;
 }
 .swl-menu-detail p {
@@ -1723,7 +1832,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-menu-separator {
   height: 1px;
   margin: 4px 2px;
-  background: var(--button-border-color, rgba(128, 128, 128, 0.3));
+  background: var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
 }
 /* A row of icon buttons after a label: a choice (Align) or a pair of actions (Move up, Move down). Its buttons under
    the label, at the right, where they do not fit beside it (a menu as wide as a phone lets it: a grid's columns, eight
@@ -1757,7 +1866,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 /* Something missing (a table shown as a sheet on none): its label in the danger color */
 .swl-menu-segmented .swl-label.swl-attention {
   font-weight: 600;
-  color: var(--danger-color, #c62828);
+  color: var(--swl-danger, var(--sw-danger, var(--danger-color, #c62828)));
   opacity: 1;
 }
 /* (Its buttons, swl-segments and swl-segment, are shared/segments.css's) */
@@ -1793,7 +1902,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 }
 .swl-action:not([aria-disabled="true"]):hover,
 .swl-action:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 15%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 15%, transparent);
   outline: none;
 }
 .swl-action-caption {
@@ -1821,11 +1930,11 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   cursor: pointer;
 }
 .swl-menu-tile[aria-checked="true"] {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-menu-tile[aria-checked="true"] .swl-label::after {
   content: " \2713";
-  color: var(--ui-accent-color);
+  color: var(--swl-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swl-menu-tile[aria-disabled="true"] {
   cursor: default;
@@ -1834,7 +1943,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-menu-tile:not([aria-disabled="true"]):hover,
 .swl-menu-tile:focus-visible,
 .swl-menu-tile.swl-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swl-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swl-menu-tile svg {
@@ -1842,7 +1951,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   height: 22px;
 }
 /* </shared-menu> */
-/* A grid's cell grip (src/grid/ui/columngrips.ts, docs/silverware-layout-grid-handles.md): a short grey grip lying
+/* A grid's cell grip (src/grid/ui/columngrips.ts, docs/archive/silverware-layout-grid-handles.md): a short grey grip lying
    at the middle of the cell's top edge, half above it (the line above a grid is kept free), as a divider's grip turned
    on its side; shown as the pointer is over the cell, lit and longer as it is pointed at, its click the cell's
    menu. Its target larger than what is drawn (a finger's larger still) */
@@ -1850,6 +1959,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    cut off. The grid then cuts off itself what lies outside it but above: its cells' lines the pixel after the last
    column and row, as the box did (the grid's borders drawn within it), a cell's content too wide; above it, in the
    line kept free, the cell grips' upper halves and a divider's label stay seen) */
+/* (!important: SilverBullet's rule of the box names it by an id) */
 .swl-grid-widget :has(> .swl-grid) {
   overflow: visible !important;
 }
@@ -1885,7 +1995,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   width: 28px;
   height: 4px;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--root-color) 35%, transparent);
+  background: color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color))) 35%, transparent);
   transform: translate(-50%, -50%);
   transition: background-color 0.12s, width 0.12s;
 }
@@ -1899,7 +2009,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-grid-cell-grip:focus-visible::after,
 .swl-grid-cell-grip[aria-expanded="true"]::after {
   width: 40px;
-  background: var(--ui-accent-color, #4a90e2);
+  background: var(--swl-accent, var(--sw-accent, var(--ui-accent-color, #4a90e2)));
 }
 /* A touch screen: no pointer over anything; a grid's grips shown while it has the focus (a tap in it gives it), a
    finger's target */
@@ -1917,7 +2027,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
     height: 16px;
   }
 }
-/* The box of a popup menu (shared/popupmenu.ts), over the page */
+/* The box of a menu (Silverware Core's `overlays.menu`), over the page */
 .swl-popup {
   position: fixed;
   z-index: var(--sw-layer-menu);
@@ -1927,11 +2037,11 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   min-width: 200px;
   max-width: 320px;
   padding: 4px;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swl-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   font-size: 13px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--swl-color, var(--sw-color, var(--root-color)));
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swl-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
@@ -1971,7 +2081,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
   max-width: 100%;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swl-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swl-dialog-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -2026,7 +2136,7 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swl-dialog-body, .swl-menu) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swl-color, var(--sw-color, var(--root-color, #333))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

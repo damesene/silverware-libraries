@@ -10,10 +10,12 @@
 // swt-cells-wrap / swt-cells-ellipsis and the variables
 // --swt-cell-max-width / --swt-cell-max-height on the table. Off: cells show as
 // SilverBullet renders them, on one line, as wide as their text.
-import { SETTINGS } from "../../../bridge.ts";
+import { page } from "silverware-core";
+import { SETTINGS } from "../../../config.ts";
 import type { AdapterFeature, TableHost, WidgetInfo } from "../../../core/feature.ts";
 import { oncePerFrame } from "../../../core/frame.ts";
-import { renderedTable, WIDGET_SELECTOR } from "../../../dom.ts";
+import { renderedTable } from "../../../dom.ts";
+import { WIDGET_SELECTOR } from "../dom.ts";
 
 type Limits = { readonly overflow: "wrap" | "ellipsis"; readonly maxWidth: number; readonly maxHeight: number };
 
@@ -25,14 +27,16 @@ export class LongText implements AdapterFeature {
   // Tables resized (a sidebar, a column's width, fonts loaded): cells that are cut may change
   private resizeObserver: ResizeObserver | undefined;
   private stopped = false;
+  // The window's resizes followed (Silverware Core's one listener of them)
+  private stopResize: (() => void) | undefined;
 
   constructor(private readonly host: TableHost) {
     this.queueCheck = oncePerFrame(host.doc, () => this.markCutCells());
   }
 
   start(): void {
-    const win = this.host.doc.defaultView!;
-    win.addEventListener("resize", this.queueCheck);
+    this.stopResize?.();
+    this.stopResize = page.onResize(this.host.doc, this.queueCheck);
     this.resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.queueCheck()) : undefined;
     void this.host.doc.fonts?.ready.then(() => this.queueCheck());
     void this.readSettings();
@@ -40,7 +44,8 @@ export class LongText implements AdapterFeature {
 
   stop(): void {
     this.stopped = true;
-    this.host.doc.defaultView!.removeEventListener("resize", this.queueCheck);
+    this.stopResize?.();
+    this.stopResize = undefined;
     this.resizeObserver?.disconnect();
     for (const widget of Array.from(this.host.doc.querySelectorAll<HTMLElement>(WIDGET_SELECTOR))) this.clear(widget);
   }

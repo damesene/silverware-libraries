@@ -81,7 +81,7 @@ export class Paste implements Feature {
   private readonly edges: OutlineLayer;
 
   constructor(private readonly host: ModelHost) {
-    this.edges = host.outlineLayer("cut", (sides) => [`swt-cut-edge ${sides.map((side) => `swt-cut-${side}`).join(" ")}`]);
+    this.edges = host.outlineLayer("cut", (sides) => [{ className: `swt-cut-edge ${sides.map((side) => `swt-cut-${side}`).join(" ")}`, testId: "swt-cut-edge", sides }]);
   }
 
   /**

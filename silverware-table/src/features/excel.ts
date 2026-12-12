@@ -24,8 +24,9 @@ import { excelValue } from "../excel/values.ts";
 import { columnWidth, excelColumnNames, excelTableName, xlsxFile, type XlsxCell } from "../excel/xlsx.ts";
 import { currentTable, type ExportedTable, exportedTable } from "../export/table.ts";
 import { type FormulasOffer } from "../formulas/offers.ts";
-import { totalRows } from "../../../shared/formulas/index.ts";
+import { totalRows } from "silverware-core/formulas";
 import { ICONS } from "../icons.ts";
+import { openExcelDialog } from "./exceldialog.tsx";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const FUNCTIONS_PATH = "silverware.table.modules.excel.functions";
@@ -87,9 +88,6 @@ export function skippedGroups(skipped: readonly Skipped[], parts = 4): SkippedGr
   });
 }
 
-// At most this many entries in the dialog's list (the rest counted)
-const SHOWN_GROUPS = 50;
-
 // The file as it will be made: its cells, the formulas in it and those written as values
 type Workbook = {
   // The table's name, else its page's: the sheet's, and the file's unless another is typed
@@ -140,159 +138,18 @@ export class Excel implements Feature {
     } finally {
       this.opening = false;
     }
-    const { doc } = this.host;
-    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
-      const e = doc.createElement(tag);
-      e.className = className;
-      if (text !== undefined) e.textContent = text;
-      return e;
-    };
-    const button = (text: string, primary = false) => {
-      const b = el("button", primary ? "swt-dialog-primary" : "swt-dialog-button", text);
-      b.type = "button";
-      return b;
-    };
-    // A way: its title, then what it needs (the file's name) and its button at the right; what it does under them
-    const option = (title: string, lines: readonly string[], actions: readonly HTMLElement[], ...more: HTMLElement[]) => {
-      const box = el("section", "swt-excel-option");
-      const head = el("div", "swt-excel-option-head");
-      const right = el("div", "swt-excel-option-actions");
-      right.append(...actions);
-      head.append(el("h3", "swt-excel-option-title", title), right);
-      const list = el("ul", "swt-excel-option-text");
-      for (const line of lines) list.append(el("li", "", line));
-      box.append(head, list);
-      box.append(...more);
-      return box;
-    };
-
-    // The outcome of what was done, under the ways
-    const status = el("div", "swt-excel-status");
-    status.setAttribute("role", "status");
-    const report = (text: string, ok: boolean) => {
-      status.textContent = text;
-      status.classList.toggle("swt-excel-ok", ok);
-      status.classList.toggle("swt-excel-error", !ok);
-    };
-
-    const copy = button("Copy");
-    const rows = shown.rows.length;
-    const copyBox = option(
-      "Copy for Excel",
-      [
-        `${plural(rows, "row", "rows")} as shown here (sorted, filtered), with the header, to paste into a sheet.`,
-        "Numbers, dates, times and TRUE / FALSE paste as Excel's values, in any language of Excel.",
-        "Lost: formulas (their results are pasted), how column types show cells (currency signs, stars), links.",
-      ],
-      [copy],
-    );
-
-    const download = button("Download", true);
-    const formulaNote = el("div", "swt-excel-formulas");
-    const { skipped, formulas } = workbook;
-    if (skipped.length === 0) {
-      formulaNote.classList.add("swt-excel-ok");
-      formulaNote.textContent = formulas === 0 ? "No formulas in the table." : `All ${plural(formulas, "formula", "formulas")} will be Excel formulas.`;
-    } else {
-      formulaNote.append(
-        el(
-          "div",
-          "swt-excel-formulas-title",
-          `${plural(skipped.length, "formula", "formulas")} of ${formulas} will be written as ${skipped.length === 1 ? "its value" : "their values"} (cells as Excel names them):`,
-        ),
-      );
-      const list = el("div", "swt-excel-skipped");
-      const groups = skippedGroups(skipped);
-      for (const g of groups.slice(0, SHOWN_GROUPS)) {
-        const item = el("div", "swt-excel-skipped-item");
-        const cells = el("span", "swt-excel-skipped-cell", g.cells);
-        if (g.count > 1) cells.title = plural(g.count, "cell", "cells");
-        item.append(cells, el("code", "swt-excel-skipped-formula", g.formula), el("span", "swt-excel-skipped-reason", g.reason));
-        list.append(item);
-      }
-      if (groups.length > SHOWN_GROUPS) list.append(el("div", "swt-excel-skipped-more", `… and ${groups.length - SHOWN_GROUPS} more`));
-      formulaNote.append(list);
-    }
-    // Conditional formatting: kept as Excel's, or the rules Excel cannot have, with why
-    const rulesNote = el("div", "swt-excel-formulas");
-    if (workbook.rules) {
-      const { skippedRules, ruleNotes } = workbook;
-      // Written, but needing a newer Excel: said under it
-      const needs = () => {
-        if (!ruleNotes.length) return null;
-        const list = el("div", "swt-excel-skipped");
-        for (const r of ruleNotes.slice(0, SHOWN_GROUPS)) {
-          const item = el("div", "swt-excel-skipped-item");
-          item.append(el("code", "swt-excel-skipped-formula", r.rule), el("span", "swt-excel-skipped-reason", r.reason));
-          list.append(item);
-        }
-        return list;
-      };
-      if (!skippedRules.length) {
-        rulesNote.classList.add("swt-excel-ok");
-        rulesNote.textContent = `All ${plural(workbook.rules, "rule", "rules")} of conditional formatting will be Excel's${ruleNotes.length ? "; some need Microsoft 365:" : "."}`;
-        const list = needs();
-        if (list) rulesNote.append(list);
-      } else {
-        rulesNote.append(el("div", "swt-excel-formulas-title", `${plural(skippedRules.length, "rule", "rules")} of conditional formatting of ${workbook.rules} will not be in the file:`));
-        const list = el("div", "swt-excel-skipped");
-        for (const r of skippedRules.slice(0, SHOWN_GROUPS)) {
-          const item = el("div", "swt-excel-skipped-item");
-          item.append(el("code", "swt-excel-skipped-formula", r.rule), el("span", "swt-excel-skipped-reason", r.reason));
-          list.append(item);
-        }
-        rulesNote.append(list);
-        const more = needs();
-        if (more) rulesNote.append(el("div", "swt-excel-formulas-title", "Written, needing Microsoft 365:"), more);
-      }
-    }
-    // The file's name, the table's to start with, edited in place: the field as wide as its text, .xlsx right after it
-    const nameField = el("label", "swt-excel-file");
-    nameField.append(el("span", "swt-excel-file-label", "File name:"));
-    const nameInput = el("input", "swt-excel-file-input");
-    nameInput.type = "text";
-    nameInput.value = fileName(workbook.name);
-    nameInput.spellcheck = false;
-    nameInput.setAttribute("aria-label", "File name");
-    const fit = () => (nameInput.size = Math.max(1, nameInput.value.length));
-    fit();
-    nameInput.addEventListener("input", fit);
-    nameField.append(nameInput, el("span", "swt-excel-file-extension", ".xlsx"));
-    const downloadBox = option(
-      "Download .xlsx",
-      [
-        "The whole table, every row in the order of the markdown (not as sorted or filtered), the header in row 1.",
-        "An Excel table (its name, filters in its header, a totals row): numbers, dates and times as Excel's values; formulas as Excel formulas by the table's columns, calculated again by Excel.",
-      ],
-      [nameField, download],
-      formulaNote,
-      ...(workbook.rules ? [rulesNote] : []),
-    );
-
-    const content = el("div", "swt-excel");
-    content.append(copyBox, downloadBox, status);
-    const close = button("Close");
-    const footer = el("div", "swt-excel-foot");
-    footer.append(close);
-    const dialog = this.host.openDialog({
-      title: "Export to Excel",
-      subtitle: workbook.name,
-      className: "swt-excel-dialog",
-      content,
-      footer,
-      focus: download,
-    });
-    close.addEventListener("click", () => dialog.close());
-    copy.addEventListener("click", () => void this.copy(shown).then(({ text, ok }) => report(text, ok)));
-    const save = () => {
-      const { text, ok } = this.download(workbook, xlsxName(nameInput.value));
-      report(text, ok);
-    };
-    download.addEventListener("click", save);
-    nameInput.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
-      e.preventDefault();
-      save();
+    openExcelDialog(this.host, {
+      name: workbook.name,
+      file: fileName(workbook.name),
+      rows: shown.rows.length,
+      formulas: workbook.formulas,
+      skipped: workbook.skipped.length,
+      skippedGroups: skippedGroups(workbook.skipped),
+      rules: workbook.rules,
+      skippedRules: workbook.skippedRules,
+      ruleNotes: workbook.ruleNotes,
+      copy: () => this.copy(shown),
+      download: (typed) => this.download(workbook, xlsxName(typed)),
     });
   }
 

@@ -1,11 +1,12 @@
 // What Silverware Table asks of the platform it runs on, apart from which one
-// it is (docs/silverware-table-store-plan.md, step 1): the parts of the shared
+// it is (docs/archive/silverware-table-store-plan.md, step 1): the parts of the shared
 // platform it uses (shared/platform.ts), and what only a table needs, its
 // markdown rendered. The binding of each host makes it (in SilverBullet of
 // what the init page hands over: host/silverbullet/platform.ts; in tests of
 // memory). The core and the adapter use it; modules never see it, they get
 // host functions in model terms (core/feature.ts, ModelHost).
 import type { Awaitable, Editor, Settings, Space, UserInterface } from "../../../shared/platform.ts";
+import type { Layout } from "../../../shared/layout.ts";
 
 export type TablePlatform = {
   /** The open document: its text read and edited, the cursor, the editor's undo */
@@ -16,7 +17,7 @@ export type TablePlatform = {
   readonly settings: Settings;
   readonly renderer: Renderer;
   /** Silverware Layout's API where it is installed (shared/layout.ts `layoutOf` reads it) */
-  readonly layout?: unknown;
+  readonly layout?: Layout;
 };
 
 /** A table's markdown rendered as the host renders its tables' cells (the sheet draws tables itself) */

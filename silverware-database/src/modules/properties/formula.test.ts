@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item, ItemKey } from "../../model/database.ts";
-import { formulaExample, itemsOffered } from "./formula.ts";
+import { formulaExample, itemsOffered } from "./formula.tsx";
 
 const item = (name: string): Item => ({ key: `k-${name}` as ItemKey, name, values: {}, rank: undefined, revision: "1" });
 

@@ -87,8 +87,6 @@ export function groupItems(items: readonly Item[], property: Property, type: Pro
 /** How a view's groups are arranged, as kept in its meta: the order given them by hand, those hidden, empty ones hidden */
 export type GroupArrangement = { readonly order: readonly string[]; readonly hidden: readonly string[]; readonly hideEmpty: boolean };
 
-export const NO_ARRANGEMENT: GroupArrangement = { order: [], hidden: [], hideEmpty: false };
-
 /**
  * The groups arranged: `ordered` every group, those given an order by hand
  * in it first, then the others as they come (a group new since: an option

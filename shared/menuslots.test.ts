@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MenuEntry } from "./menu.ts";
+import { importsOfFile } from "../scripts/sourcecode.ts";
+import type { MenuEntry } from "./menu.tsx";
 import { customSections, type MenuGroup, menuBuilder, slotEntries } from "./menuslots.ts";
 
 const labels = (entries: readonly MenuEntry[]) => entries.map((one) => (one.kind === "item" ? one.label : one.kind));
@@ -36,14 +37,18 @@ describe("a menu's slots", () => {
   // file ran at once)
   const root = join(import.meta.dirname, "..");
   const plugins = readdirSync(root).filter((name) => name.startsWith("silverware-"));
+  // (Every file of src/, its tests and test helpers among them, which sourceFiles leaves out)
   const sources = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(dir, entry.name)) : entry.name.endsWith(".ts") ? [join(dir, entry.name)] : []));
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []));
   it("is a contract of several plugins", () => expect(plugins.length).toBeGreaterThan(1));
   it.each(plugins)("is reached by no plugin through another's code: %s imports its own and shared/ alone", (plugin) => {
     const crossing = sources(join(root, plugin, "src")).flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:\bfrom\s+|^import\s+|\bimport\(\s*)["']([^"']+)["']/gm)]
-        .map((m) => relative(root, join(file, "..", m[1]!)).replace(/\\/g, "/"))
+      importsOfFile(file)
+        .map(({ spec }) => relative(root, join(file, "..", spec)).replace(/\\/g, "/"))
         .filter((path) => path.startsWith("silverware-") && !path.startsWith(`${plugin}/`))
+        // (A test may reach Silverware Core's source, the formulas' engine past its public module: no plugin's code, and
+        // the plugin's own code imports the core by its public modules alone, scripts/coreneeds.test.ts)
+        .filter((path) => !(/\.test\.tsx?$/.test(file) && path.startsWith("silverware-core/src/")))
         .map((path) => `${relative(root, file)} → ${path}`),
     );
     expect(crossing).toEqual([]);

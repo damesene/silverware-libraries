@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readCatalog } from "../core/catalog.ts";
 import type { ModuleHost, TagAction, WorkspaceHost } from "../core/module.ts";
 import { memorySpace, writerOf } from "../space/memory.ts";
-import { pagesModule } from "./pages.ts";
+import { pagesModule } from "./pages.tsx";
 import { removeManyOperation, removeModule } from "./remove.ts";
-import { mergeOperation, validateMerge, renameOperation } from "./rename.ts";
+import { mergeOperation, validateMerge, renameOperation } from "./rename.tsx";
 import { applyPlan, makePlan } from "../core/plan.ts";
 
 const space = memorySpace({ A: "#todo\n\n- [ ] do #todo/later", B: "- item #todo" });

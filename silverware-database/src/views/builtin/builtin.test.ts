@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnUntil } from "../../../../shared/testing/drawn.ts";
 import { DatabaseCore } from "../../core/core.ts";
 import { DatabasePlace, VIEW_KEY } from "../../core/place.ts";
 import { calculatingStore } from "../../core/calculating.ts";
@@ -57,9 +58,13 @@ afterEach(() => document.body.replaceChildren());
 const menuShown = () => [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].map((one) => [one.querySelector(".swd-label")!.textContent, one.getAttribute("aria-checked")]);
 /** An item of the place's menu chosen by its label (its value after it left out) */
 /** An item of the open menu (in the body while it shows) pressed, by its label */
-const choose = (label: string) => {
-  const item = [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].find((one) => one.querySelector(".swd-label")!.textContent!.split(": ")[0] === label);
-  if (!item) throw new Error(`No item "${label}" in the menu`);
+// (Once what the menu shows is drawn: a submenu shown a moment after the item opening it is pressed)
+const choose = async (label: string) => {
+  const item = await drawnUntil(() => {
+    const found = [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].find((one) => one.querySelector(".swd-label")!.textContent!.split(": ")[0] === label);
+    if (!found) throw new Error(`No item "${label}" in the menu`);
+    return found;
+  });
   item.click();
 };
 
@@ -129,6 +134,8 @@ describe("the table", () => {
   it("edits a value in place, turns a checkbox at once, and sorts by a header", async () => {
     const { q, all, named } = await setup("table");
     q('tbody tr:first-child [data-key="estimate"]').click();
+    // (Its editor drawn in it)
+    await settle();
     const input = q<HTMLInputElement>('tbody tr:first-child [data-key="estimate"] input');
     input.value = "8";
     key(input, "Enter");
@@ -159,6 +166,7 @@ describe("the table, from the keys and while edited", () => {
     const cell = q('tbody tr:first-child [data-key="estimate"]');
     expect(cell.tabIndex).toBe(0);
     key(cell, "Enter");
+    await settle();
     const input = q<HTMLInputElement>('tbody tr:first-child [data-key="estimate"] input');
     input.value = "7";
     store.changeOutside("tasks", (await named("Write docs")).key, { name: "Write the docs" });
@@ -175,7 +183,7 @@ describe("the table, from the keys and while edited", () => {
     const name = q<HTMLInputElement>('.swd-filter input[data-key="name"]');
     name.value = "/(/";
     name.dispatchEvent(new Event("change"));
-    expect(name.classList.contains("swd-invalid")).toBe(true);
+    await drawnUntil(() => name.classList.contains("swd-invalid"));
     await place.refresh();
     expect([name.value, name.classList.contains("swd-invalid"), name.title]).toEqual(["", false, ""]);
   });
@@ -278,6 +286,8 @@ describe("the board", () => {
       card.dispatchEvent(new Event("dragstart"));
       onto.dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true, clientY: 1000 }));
       onto.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+      // (Its end, as a browser tells it after a drop)
+      card.dispatchEvent(new Event("dragend", { bubbles: true }));
     };
     drag(all('.swd-board-column[data-value="Todo"] .swd-board-card')[0]!, all('.swd-board-column[data-value="Done"]')[0]!);
     await settle();
@@ -285,16 +295,31 @@ describe("the board", () => {
     expect(inRankOrder((await items()).filter((one) => one.values.status === "Done")).map((one) => one.name)).toEqual(["Write docs", "Fix login"]);
   });
 
-  it("is not drawn anew under a drag of one of its cards: drawn once it ends, the card dragged kept till then", async () => {
+  it("draws from what a drag started on until it ends, a change told meanwhile shown then, the card dragged the same node", async () => {
     const { all, store, named } = await setup("board");
+    const labels = () => all(".swd-board-column").map((column) => column.getAttribute("aria-label"));
     const card = all('.swd-board-column[data-value="Todo"] .swd-board-card')[0]!;
     card.dispatchEvent(new Event("dragstart", { bubbles: true }));
     store.changeOutside("tasks", (await named("Plan")).key, { values: { status: null } });
     await settle();
-    expect(card.isConnected).toBe(true);
+    expect(labels()).toEqual(["Todo", "Done", "Later (none of its options)"]);
     card.dispatchEvent(new Event("dragend", { bubbles: true }));
-    expect(card.isConnected).toBe(false);
-    expect(all(".swd-board-column").map((column) => column.getAttribute("aria-label"))).toEqual(["No Status", "Todo", "Done"]);
+    await vi.waitFor(() => expect(labels()).toEqual(["No Status", "Todo", "Done"]), { timeout: 5_000 });
+    expect(card.isConnected).toBe(true);
+    expect(all('.swd-board-column[data-value="Todo"] .swd-board-card')[0]).toBe(card);
+  });
+
+  it("keeps every column and card through a change of a value, the card changed showing it in place", async () => {
+    const { all, store, named } = await setup("board");
+    const cardOf = (name: string) => all(".swd-board-card").find((one) => one.querySelector(".swd-board-name")!.textContent === name)!;
+    const [todo, done] = all(".swd-board-column");
+    const [fix, docs] = [cardOf("Fix login"), cardOf("Write docs")];
+    store.changeOutside("tasks", (await named("Write docs")).key, { values: { estimate: 5 } });
+    await vi.waitFor(() => expect(cardOf("Write docs").querySelector('.swd-board-value[data-key="estimate"]')!.textContent).toBe("5"), { timeout: 5_000 });
+    expect(all(".swd-board-column")[0]).toBe(todo);
+    expect(all(".swd-board-column")[1]).toBe(done);
+    expect(cardOf("Fix login")).toBe(fix);
+    expect(cardOf("Write docs")).toBe(docs);
   });
 
   it("moves nothing for a card dropped on itself", async () => {
@@ -319,6 +344,8 @@ describe("the board", () => {
       card.dispatchEvent(new Event("dragstart"));
       onto.dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true, clientY: y }));
       onto.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+      // (Its end, as a browser tells it after a drop)
+      card.dispatchEvent(new Event("dragend", { bubbles: true }));
     };
     const column = all(".swd-board-column").find((one) => one.getAttribute("aria-label")?.startsWith("x"))!;
     const [first, second] = [...column.querySelectorAll(".swd-board-card")];
@@ -339,16 +366,18 @@ describe("the board", () => {
     const both: Database = { ...TASKS, properties: [...TASKS.properties, { key: "area", label: "Area", type: "select", params: { options: ["Web"] }, readonly: false }] };
     const { q, viewState, all } = await setup("board", {}, both);
     q<HTMLButtonElement>(".swd-more").click();
-    choose("Group");
-    choose("Group by");
+    await choose("Group");
+    await choose("Group by");
     // Every property, the first select grouped by where none is picked, no None: a board always groups
-    expect(menuShown()).toEqual([
-      ["Status", "true"],
-      ["Estimate", "false"],
-      ["Done", "false"],
-      ["Area", "false"],
-    ]);
-    choose("Area");
+    await drawnUntil(() =>
+        expect(menuShown()).toEqual([
+          ["Status", "true"],
+          ["Estimate", "false"],
+          ["Done", "false"],
+          ["Area", "false"],
+        ]),
+    );
+    await choose("Area");
     await settle();
     expect(viewState.get("board.groupBy")).toBe("area");
     expect(all(".swd-board-column").map((column) => column.getAttribute("aria-label"))).toEqual(["No Area", "Web"]);
@@ -357,9 +386,9 @@ describe("the board", () => {
     // A table is grouped by the place: any property, or None
     const table = await setup("table");
     table.q<HTMLButtonElement>(".swd-more").click();
-    choose("Group");
-    choose("Group by");
-    expect(menuShown()[0]).toEqual(["None", "true"]);
+    await choose("Group");
+    await choose("Group by");
+    await drawnUntil(() => expect(menuShown()[0]).toEqual(["None", "true"]));
   });
 
   it("groups by any property: a column per value, a card dragged setting that column's value, a multi-select's one value replaced", async () => {
@@ -368,6 +397,8 @@ describe("the board", () => {
       card.dispatchEvent(new Event("dragstart"));
       onto.dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true, clientY: 1000 }));
       onto.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+      // (Its end, as a browser tells it after a drop)
+      card.dispatchEvent(new Event("dragend", { bubbles: true }));
     };
     const columnOf = (all: (selector: string) => HTMLElement[], label: string) => all(".swd-board-column").find((one) => one.getAttribute("aria-label") === label)!;
     const cardOf = (column: HTMLElement, name: string) => [...column.querySelectorAll(".swd-board-card")].find((one) => one.querySelector(".swd-board-name")!.textContent === name)!;
@@ -407,9 +438,9 @@ describe("the board", () => {
     const { q, all, viewState } = await setup("board");
     const labels = () => all(".swd-board-column").map((column) => column.getAttribute("aria-label"));
     q<HTMLButtonElement>(".swd-more").click();
-    choose("Group");
+    await choose("Group");
     const rows = () => [...document.querySelectorAll<HTMLElement>(".swd-group-row")];
-    expect(rows().map((row) => row.querySelector(".swd-group-row-label")!.textContent)).toEqual(["Todo", "Done", "Later (none of its options)"]);
+    await drawnUntil(() => expect(rows().map((row) => row.querySelector(".swd-group-row-label")!.textContent)).toEqual(["Todo", "Done", "Later (none of its options)"]));
     // Alt+↓ on Todo's grip: after Done, the menu still open
     rows()[0]!.querySelector(".swd-group-grip")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true, cancelable: true }));
     await settle();
@@ -437,8 +468,8 @@ describe("the board", () => {
     expect(viewState.get("board.groupHideEmpty")).toBe(true);
     expect(document.querySelector(".swd-group-switch")!.getAttribute("aria-checked")).toBe("true");
     // Another property picked: the order and the hiding go with the one they were for
-    choose("Group by");
-    choose("Done");
+    await choose("Group by");
+    await choose("Done");
     await settle();
     expect([viewState.get("board.groupOrder"), viewState.get("board.groupHidden"), viewState.get("board.groupHideEmpty")]).toEqual([undefined, undefined, true]);
   });
@@ -494,7 +525,7 @@ describe("a property hidden in the views", () => {
     expect(all("th").map((th) => th.textContent)).not.toContain("Estimate");
     expect(q('.swd-filter input[data-key="estimate"]')).not.toBeNull();
     q<HTMLButtonElement>(".swd-sort-button").click();
-    choose("Estimate");
+    await choose("Estimate");
     await settle();
     expect(viewState.get("table.sort")).toEqual([{ key: "estimate", direction: "asc" }]);
     // (Another view of the same block shows it: what is hidden is each view's own)
@@ -515,8 +546,8 @@ describe("a property hidden in the views", () => {
   it("hidden in one view, given to every other view of the block by Apply to all views, each keeping it its way", async () => {
     const { q, viewState } = await setup("table", { "table.hiddenProperties": ["estimate"] });
     q<HTMLButtonElement>(".swd-more").click();
-    choose("Visible properties");
-    choose("Apply to all views");
+    await choose("Visible properties");
+    await choose("Apply to all views");
     await settle();
     expect(viewState.get("list.hiddenProperties")).toEqual(["estimate"]);
     expect(viewState.get("board.hiddenProperties")).toEqual(["estimate"]);
@@ -528,8 +559,9 @@ describe("a property hidden in the views", () => {
   it("is hidden and shown again by its eye under Visible properties in ⋯, the menu staying open; Hide all and Show all", async () => {
     const { all, q, viewState } = await setup("table");
     q<HTMLButtonElement>(".swd-more").click();
-    choose("Visible properties");
+    await choose("Visible properties");
     const eye = () => document.querySelector<HTMLButtonElement>('.swd-shown-row[data-property="estimate"] .swd-shown-eye')!;
+    await drawnUntil(() => eye());
     expect(eye().getAttribute("aria-pressed")).toBe("true");
     eye().click();
     await settle();
@@ -592,9 +624,9 @@ describe("the place's tools", () => {
     expect(q(".swd-place-count").textContent).toBe("1 of 3");
     // The sort's menu (the shared menu): the order by hand checked, the way of none to pick yet; a property, then the other way
     q<HTMLButtonElement>(".swd-sort-button").click();
-    expect(menuShown()[0]).toEqual(["Order by hand", "true"]);
+    await drawnUntil(() => expect(menuShown()[0]).toEqual(["Order by hand", "true"]));
     expect([...document.querySelectorAll<HTMLButtonElement>(".swd-menu-row-direction .swd-segment")].map((one) => one.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
-    choose("Name");
+    await choose("Name");
     await settle();
     expect(viewState.get("table.sort")).toEqual([{ key: "name", direction: "asc" }]);
     expect(document.querySelector<HTMLElement>(".swd-menu")?.hidden ?? true).toBe(true);
@@ -603,10 +635,12 @@ describe("the place's tools", () => {
     await settle();
     expect(viewState.get("table.sort")).toEqual([{ key: "name", direction: "desc" }]);
     q<HTMLButtonElement>(".swd-sort-button").click();
-    choose("Order by hand");
+    await choose("Order by hand");
     await settle();
     expect(viewState.get("table.sort")).toBeUndefined();
     q('tbody tr:first-child [data-key="estimate"]').click();
+    // (Its editor drawn in it)
+    await settle();
     const input = q<HTMLInputElement>('tbody tr:first-child [data-key="estimate"] input');
     input.value = "9";
     key(input, "Enter");

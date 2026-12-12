@@ -65,8 +65,6 @@ export type MultilineBlockDefinition = Common & {
   readonly write: (items: readonly BlockItem[]) => readonly string[];
 };
 
-export type BlockDefinition = LineBlockDefinition | MultilineBlockDefinition;
-
 /**
  * An inline format: the markers around the text (`marker`, the first one
  * written, every one read: bold's `**` and `__`), or `read` and `write`;
@@ -83,8 +81,6 @@ export type InlineDefinition = Common & {
   // selected alone is left). A format of markers Clear formatting always takes off; one without `clear` (a link) it leaves
   readonly clear?: (text: string) => string;
 };
-
-export type FormatDefinition = BlockDefinition | InlineDefinition;
 
 /** A format as the engines use it: every definition checked and completed (custom.ts) */
 export type Format = {

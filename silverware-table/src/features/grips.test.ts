@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import type { LineMenuGroup } from "../core/feature.ts";
-import { bridge, bodyTexts, buttonLabel, cell, clickOn, controller, editor, flush, key, menuButtons, PAGE, setup, text, useTablePage } from "../testing/page.ts";
+import { api, bodyTexts, buttonLabel, cell, clickOn, closeMenu, controller, editor, flush, key, menuButtons, PAGE, setup, text, useTablePage } from "../testing/page.ts";
 import { customSections } from "../../../shared/menuslots.ts";
 
 describe("Row and column grips", () => {
@@ -199,7 +199,7 @@ describe("Row and column grips", () => {
     const selected = () => Array.from(editor.querySelectorAll(".swt-selected"));
     const labels = Array.from(openMenu(1, "row").querySelectorAll(".swt-menu-item")).map((b) => b.textContent);
     expect(labels.some((l) => /^Select/.test(l ?? ""))).toBe(false);
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    closeMenu();
     // The first column's grip, then Shift+click on the second's: both columns, header and rows
     cell(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
     const grip = document.querySelector<HTMLElement>(".swt-grip-column")!;
@@ -215,7 +215,7 @@ describe("Row and column grips", () => {
   it("deletes whole rows (columns) with a second Delete, once they are empty", async () => {
     await setup("| A | B | C |\n|---|---|---|\n| 1 | a | x |\n| 2 | b | y |\n");
     openMenu(1, "row");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    closeMenu();
     key(editor, "Delete");
     await flush();
     expect(text).toBe("| A | B | C |\n|---|---|---|\n| | | |\n| 2 | b | y |\n");
@@ -226,7 +226,7 @@ describe("Row and column grips", () => {
     // A column: its cells emptied, then the column deleted (its header name does not count)
     await controller.scan();
     openMenu(1, "column", 2);
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    closeMenu();
     key(editor, "Delete");
     await flush();
     expect(text).toBe("| A | B | C |\n|---|---|---|\n| 2 | b | |\n");
@@ -240,7 +240,7 @@ describe("Row and column grips", () => {
     const NAMED = `| Name | Price | Note |\n|---|---|---|\n| <meta core.n='pear'> | | a |\n| | <meta core.cn='fig_price'> | b |\n`;
     await setup(NAMED);
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };

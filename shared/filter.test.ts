@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterMatcher, parseFilter } from "./filter.ts";
+import { filterMatcher, listMatcher, parseFilter } from "./filter.ts";
 
 const values = [
   ["Banana", "10"],
@@ -108,5 +108,29 @@ describe("alternatives", () => {
     expect(filterMatcher("=")).toBeUndefined();
     // Without smart filters it is text
     expect(filterMatcher("a|b", { smart: false })!("a|b")).toBe(true);
+  });
+});
+
+describe("a filter over a value of several", () => {
+  const holds = (filter: string, whole: string) => listMatcher(filter)!(whole, whole ? whole.split(", ") : []);
+  it("holds for the whole text or any one part, ! for neither", () => {
+    expect(holds("=a", "a, b")).toBe(true);
+    expect(holds("=a, b", "a, b")).toBe(true);
+    expect(holds("=c|b", "a, b")).toBe(true);
+    expect(holds("=c", "a, b")).toBe(false);
+    expect(holds("!=a|c", "a, b")).toBe(false);
+    expect(holds("!=c", "a, b")).toBe(true);
+    expect(holds("=|", "")).toBe(true);
+    expect(holds(">2", "1, 3")).toBe(true);
+    expect(holds("/^b$/", "a, b")).toBe(true);
+    expect(holds("!=|", "")).toBe(false);
+    expect(holds("!=|", "a")).toBe(true);
+    expect(holds("dam", "Ada, Adam")).toBe(true);
+  });
+
+  it("filters nothing where the filter says nothing yet", () => {
+    expect(listMatcher("")).toBeUndefined();
+    expect(listMatcher("!")).toBeUndefined();
+    expect(listMatcher("/unclosed(/")).toBeUndefined();
   });
 });

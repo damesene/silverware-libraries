@@ -46,9 +46,9 @@ export const ALIGN_NAMES: Readonly<Record<Align, string>> = { left: "Left", cent
 export const readAlign = (value: unknown): Align | undefined => (ALIGNS.includes(value as Align) ? (value as Align) : undefined);
 
 /**
- * Where the page's text stands in its pane (docs/silverware-layout-text-align.md): centred (the host's own), at the
+ * Where the page's text stands in its pane (docs/archive/silverware-layout-text-align.md): centred (the host's own), at the
  * left, or centred and at the left while a side panel is open (a panel lying over the page's right, marked so:
- * shared/sidepanel.ts)
+ * silverware-core/src/ui/sidepanelmark.ts)
  */
 export type TextAlign = "center" | "left" | "left-with-panel";
 export const TEXT_ALIGNS: readonly TextAlign[] = ["center", "left", "left-with-panel"];
@@ -67,7 +67,7 @@ export type Settings = {
   readonly guides: readonly Guide[];
   // The editor's font size on every page (px); none: the theme's
   readonly fontSize: number | undefined;
-  // Whether Ctrl + scroll and Ctrl+0 change the font size on this device (docs/silverware-layout-font-size.md)
+  // Whether Ctrl + scroll and Ctrl+0 change the font size on this device (docs/archive/silverware-layout-font-size.md)
   readonly fontZoom: boolean;
   // Whether a pinch with two fingers changes it too, the host's own two-finger gesture held back for it, a tap with two
   // fingers given back to it (on unless turned off)
@@ -76,7 +76,7 @@ export type Settings = {
   // zoom, as the text does (shared/contentscale.ts; on unless turned off)
   readonly fontScaleFiles: boolean;
   // Where each kind of widget stands where it says nothing itself, the user's (by `<provider>/<kind>`; none: the kind's
-  // own; docs/silverware-layout-align.md)
+  // own; docs/archive/silverware-layout-align.md)
   readonly alignments: Readonly<Record<string, Align>>;
 };
 
@@ -105,6 +105,12 @@ export function validateFontSize(size: number): string | undefined {
   return undefined;
 }
 
+/** The narrowest pane laid out: a number of px, or text in px (`600`, `600px`), as every plugin's lengths read; else the default */
+export function readPaneWidth(value: unknown): number {
+  const px = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value.trim().replace(/px$/i, "")) : NaN;
+  return Number.isFinite(px) && px >= 0 ? px : DEFAULT_MIN_PANE_WIDTH;
+}
+
 /** A font size as configured or kept (`18`, `"18px"`, `"18"`); none where it is not one */
 export function readFontSize(value: unknown): number | undefined {
   const size = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim().replace(/px$/i, "")) : NaN;
@@ -127,7 +133,7 @@ export function readSettings(get: (path: string) => unknown): Settings {
   return {
     textWidth: readTextWidth(get(PATHS.textWidth)),
     textAlign: readTextAlign(get(PATHS.textAlign)),
-    minPaneWidth: typeof pane === "number" && Number.isFinite(pane) && pane >= 0 ? pane : DEFAULT_MIN_PANE_WIDTH,
+    minPaneWidth: readPaneWidth(pane),
     guides: readGuides(get(PATHS.guides)) ?? DEFAULT_GUIDES,
     fontSize: readFontSize(get(PATHS.fontSize)),
     fontZoom: get(PATHS.fontZoom) !== false,

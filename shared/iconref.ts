@@ -1,7 +1,7 @@
 // How the plugins write an icon (docs/silverware-icons.md): an icon of a set of Silverware Icons is `<set>:<name>`
 // (`lucide:house`), anything else is text shown as it is (an emoji, "H1"). Its form alone tells them apart, so a
 // plugin reads, checks and keeps a value without Silverware Icons installed or its sets loaded. Pure: a domain may
-// use it (shared/icons.ts gives it on with the API's type and its stand-in).
+// use it (shared/icons.tsx gives it on with the API's type and its stand-in).
 
 const REFERENCE_RE = /^([a-z][a-z0-9-]*):([a-z0-9][a-z0-9-]*)$/;
 

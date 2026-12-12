@@ -5,6 +5,7 @@
 import type { ConditionDefinition, FormatDefinition } from "./api.ts";
 import { BUILT_IN_CONDITIONS, BUILT_IN_FORMATS } from "./builtin/index.ts";
 import { checkedConditions, checkedFormats } from "./custom.ts";
+import { LoadDefinitions } from "../../../shared/definitions.ts";
 
 type Known<T extends { readonly name: string }> = { readonly all: readonly T[]; readonly byName: ReadonlyMap<string, T> };
 
@@ -22,12 +23,24 @@ const builtInFormats = checkedFormats(BUILT_IN_FORMATS);
 /** What is wrong with the built-in definitions (none: a test says so) */
 export const BUILT_IN_PROBLEMS: readonly string[] = [...builtInConditions.problems, ...builtInFormats.problems];
 
-let customConditions: readonly ConditionDefinition[] = [];
-let customFormats: readonly FormatDefinition[] = [];
-let conditions = knownOf(builtInConditions.list, customConditions);
-let formats = knownOf(builtInFormats.list, customFormats);
-let anewConditions = false;
-let anewFormats = false;
+// The custom ones over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it gives them
+// again or ends, calls in one load adding up), by their names in lower case, and every one known with them
+const customConditions = new LoadDefinitions<ConditionDefinition>({
+  key: (t) => t.name.toLowerCase(),
+  changed: () => {
+    conditions = knownOf(builtInConditions.list, customConditions.values());
+    changes++;
+  },
+});
+const customFormats = new LoadDefinitions<FormatDefinition>({
+  key: (t) => t.name.toLowerCase(),
+  changed: () => {
+    formats = knownOf(builtInFormats.list, customFormats.values());
+    changes++;
+  },
+});
+let conditions = knownOf(builtInConditions.list, []);
+let formats = knownOf(builtInFormats.list, []);
 let changes = 0;
 
 /** Changes with every definition made: what was evaluated before may differ */
@@ -39,41 +52,32 @@ export const allConditions = (): readonly ConditionDefinition[] => conditions.al
 export const allFormats = (): readonly FormatDefinition[] => formats.all;
 export const conditionNamed = (name: string): ConditionDefinition | undefined => conditions.byName.get(name.toLowerCase());
 export const formatNamed = (name: string): FormatDefinition | undefined => formats.byName.get(name.toLowerCase());
-export const isBuiltInCondition = (d: ConditionDefinition) => builtInConditions.list.includes(d);
-export const isBuiltInFormat = (d: FormatDefinition) => builtInFormats.list.includes(d);
 
-const merged = <T extends { readonly name: string }>(before: readonly T[], anew: boolean, given: readonly T[]) =>
-  Array.from(new Map([...(anew ? [] : before), ...given].map((t) => [t.name.toLowerCase(), t])).values());
-
-/** Custom conditions, added to those defined before (one of the same name replaced), or replacing them all after `customDefinitionsAnew` */
+/** Custom conditions, added to those this load defined (one of the same name replaced) */
 export function defineCustomConditions(given: readonly ConditionDefinition[]): void {
-  customConditions = merged(customConditions, anewConditions, given);
-  anewConditions = false;
-  conditions = knownOf(builtInConditions.list, customConditions);
-  changes++;
+  customConditions.define(given);
 }
 
 /** Custom formats, as `defineCustomConditions` */
 export function defineCustomFormats(given: readonly FormatDefinition[]): void {
-  customFormats = merged(customFormats, anewFormats, given);
-  anewFormats = false;
-  formats = knownOf(builtInFormats.list, customFormats);
-  changes++;
+  customFormats.define(given);
 }
 
-/** Space Lua is loaded again: the scripts define them anew; those of before are kept until then */
+/** Space Lua is loaded again: the scripts define them anew; those of before are kept until this load defines them again or ends */
 export function customDefinitionsAnew(): void {
-  anewConditions = true;
-  anewFormats = true;
+  customConditions.anew();
+  customFormats.anew();
+}
+
+/** Space Lua has loaded: those of before it did not define again taken off; whether there were any */
+export function customDefinitionsDone(): boolean {
+  const conditionsGone = customConditions.done();
+  return customFormats.done() || conditionsGone;
 }
 
 /** Forgets the custom definitions (tests) */
 export function clearCustomDefinitions(): void {
-  customConditions = [];
-  customFormats = [];
-  conditions = knownOf(builtInConditions.list, customConditions);
-  formats = knownOf(builtInFormats.list, customFormats);
-  anewConditions = false;
-  anewFormats = false;
+  customConditions.clear();
+  customFormats.clear();
   changes++;
 }

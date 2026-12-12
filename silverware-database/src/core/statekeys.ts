@@ -27,10 +27,10 @@ export const NAMING_LIST_KEYS: ReadonlySet<string> = new Set([STATE_KEYS.hiddenP
 export const keptList = (list: readonly string[]): readonly string[] | undefined => (list.length ? [...list] : undefined);
 
 /** Whether a view hides its properties until shown (it keeps those shown, `shownProperties`; else those hidden) */
-export const hidesByDefault = (view: ViewDefinition) => typeof view.properties === "object" && view.properties !== null && view.properties.hiddenByDefault === true;
+export const hidesByDefault = (view: Pick<ViewDefinition, "properties">) => typeof view.properties === "object" && view.properties !== null && view.properties.hiddenByDefault === true;
 
 /** The entries keeping which properties `view` shows (`shown`: their keys), as it keeps them */
-export function propertyEntries(view: ViewDefinition, shown: readonly string[], schema: readonly Property[]): Record<string, unknown> {
+export function propertyEntries(view: Pick<ViewDefinition, "properties">, shown: readonly string[], schema: readonly Property[]): Record<string, unknown> {
   if (hidesByDefault(view)) return { [STATE_KEYS.shownProperties]: keptList(schema.filter((one) => shown.includes(one.key)).map((one) => one.key)) };
   const on = new Set(shown);
   return { [STATE_KEYS.hiddenProperties]: keptList(schema.filter((one) => !on.has(one.key)).map((one) => one.key)) };

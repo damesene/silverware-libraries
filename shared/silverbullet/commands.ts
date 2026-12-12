@@ -1,6 +1,6 @@
-// SilverBullet's commands as `system.listCommands()` gives them (the init page's Lua hands the function over), read in
-// one place: Silverware Toolbar's commands module (their names, the hidden ones left out) and shared/silverbullet/
-// keptkeys.ts (their shortcuts) take them from here. Pure.
+// SilverBullet's commands as `system.listCommands()` gives them (the core's host hands the function over), read in
+// one place: Silverware Toolbar's binding for its commands module (their names, the hidden ones left out) and
+// shared/silverbullet/keptkeys.ts (their shortcuts) take them from here. Pure.
 
 /** A command of SilverBullet's: its name, its shortcuts off a Mac and on one (by CodeMirror's names), whether it is hidden */
 export type CommandDefinition = {

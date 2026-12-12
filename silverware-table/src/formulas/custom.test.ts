@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearCustomFunctions, defineCustomFunctions, functionNamed, functionNames, customFunctionsAnew } from "../../../shared/formulas/registry.ts";
-import { BUILT_IN_FUNCTIONS } from "../../../shared/formulas/builtin/index.ts";
-import { HELPERS, customFunctions } from "../../../shared/formulas/custom.ts";
-import { argumentKind } from "../../../shared/formulas/function.ts";
-import { findFunctions, formulaChoices, formulaHelp } from "../../../shared/formulas/index.ts";
+import { argumentKind, findFunctions, formulaChoices, formulaHelp, FormulaError, functionNamed, TimeValue, type Value } from "silverware-core/formulas";
+import { BUILT_IN_FUNCTIONS, clearCustomFunctions, customFunctions, customFunctionsAnew, customFunctionsDone, defineCustomFunctions, functionNames, HELPERS, toNumber } from "silverware-core/formulas/testing";
 import { recalculate } from "../testing/formulas.ts";
 import { parseTable } from "../markdown.ts";
-import { FormulaError, TimeValue, toNumber, type Value } from "../../../shared/formulas/values.ts";
 
 const PLACE = { row: 1, column: 1 };
 const only = (definitions: unknown) => {
@@ -62,7 +58,9 @@ describe("custom functions", () => {
       "function 6: its name LOG2 reads as a cell in formulas",
       "function 7: its name true reads as a value in formulas",
     ]);
-    expect(customFunctions({ a: 1 }).problems).toEqual(["the definitions are not a list of functions (or a function returning one)"]);
+    // (One shape everywhere, shared/definitions.ts: a value alone is one definition, checked as one; nothing said)
+    expect(customFunctions(5).problems).toEqual(["function 1: not an object"]);
+    expect(customFunctions(undefined).problems).toEqual(["nothing was given to define"]);
     expect(
       customFunctions(() => {
         throw new Error("oops");
@@ -160,12 +158,14 @@ describe("custom functions", () => {
     expect(recalculate(table).rows[1]!.cells[1]).toBe(`\\#NAME? <meta formulas.f='=VAT(A1)'>`);
   });
 
-  it("keeps the functions of before until Space Lua defines its own again", () => {
+  it("keeps the functions of before until Space Lua has loaded again, those it did not define again taken off then", () => {
     defineCustomFunctions([only([{ name: "OLD", call: () => 1 }])]);
     customFunctionsAnew();
     expect(functionNamed("OLD")).toBeDefined();
     defineCustomFunctions([only([{ name: "NEW", call: () => 2 }])]);
     defineCustomFunctions([only([{ name: "MORE", call: () => 3 }])]);
+    expect(functionNamed("OLD")).toBeDefined();
+    expect(customFunctionsDone()).toBe(true);
     expect(functionNamed("OLD")).toBeUndefined();
     expect([functionNamed("NEW"), functionNamed("MORE")].every(Boolean)).toBe(true);
   });

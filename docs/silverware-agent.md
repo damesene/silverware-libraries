@@ -1,6 +1,8 @@
 # Silverware for AI agents: the `model` API
 
-Plan, agreed 2026-11-20. Nothing is built yet. **Starts after Silverware Table's store refactor** (docs/silverware-table-store-plan.md) is done whole: the table goes first, and its writes need the refactor (*Order*).
+Status: planned
+
+Plan, agreed 2026-11-20. Nothing is built yet. **Starts after Silverware Table's store refactor** (docs/archive/silverware-table-store-plan.md) is done whole: the table goes first, and its writes need the refactor (*Order*).
 
 ## Why
 
@@ -217,7 +219,7 @@ A set of tasks for an agent (add a calculated column, a pivot by month, a questi
 
 ## Order
 
-0. **Silverware Table's store refactor, whole** (docs/silverware-table-store-plan.md, its steps 1 to 7): the model, the stores, the platform, the table written through the page writer.
+0. **Silverware Table's store refactor, whole** (docs/archive/silverware-table-store-plan.md, its steps 1 to 7): the model, the stores, the platform, the table written through the page writer.
 1. **Shared layer** (*The shared layer*).
 2. **Table**: `read`, `evaluate`, `problems`, `describe`, and the operations `addColumn`, `setFormula`, `addRows`, `updateRows`, `addPivot`; its skill page.
 3. **Measuring** against it; the API corrected by what it shows.

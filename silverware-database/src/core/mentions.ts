@@ -3,8 +3,9 @@
 // pressed does (`PropertyType.mentions`), for the views' host and the
 // modules' alike. A host without it gives none: the value then not pressed.
 import type { Editor, UserInterface } from "../../../shared/platform.ts";
+import { errorText } from "../../../shared/errors.ts";
 
-/** What a host offers of mentions (`ViewHost`, `ModuleHost`) */
+/** What a host offers of mentions (the kit's part of a host, `ModuleHost`) */
 export type MentionsHost = {
   /** Where a person is mentioned shown (a failure said to the user); none where the platform shows none */
   readonly openMention?: (name: string) => Promise<void>;
@@ -19,7 +20,7 @@ export function mentionsHost(editor: Pick<Editor, "openMention"> | undefined, ui
       try {
         await open.call(editor, name);
       } catch (error) {
-        ui.notify(`Where @${name} is mentioned could not be shown: ${error instanceof Error ? error.message : String(error)}`, { type: "error" });
+        ui.notify(`Where @${name} is mentioned could not be shown: ${errorText(error)}`, { type: "error" });
       }
     },
   };

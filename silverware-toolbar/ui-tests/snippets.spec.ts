@@ -5,14 +5,14 @@ test.describe("The text snippet", () => {
   test("added in the settings with its icon, label and text: its character shown, a click wraps the selection, which stays selected", async ({ page }) => {
     await select(page, "some text");
     await barButton(page, "actions.more").click();
-    await popup(page).locator('.swb-popup-tool[data-swb-action="actions.settings"]').click();
-    const dialog = page.locator(".swb-settings");
+    await popup(page).locator('[data-testid="swb-popup-tool"][data-swb-action="actions.settings"]').click();
+    const dialog = page.getByRole("dialog", { name: "Silverware Toolbar settings" });
     await dialog.locator('[data-swb-tab="toolbars"]').click();
-    await dialog.locator('[data-swb-row="1"] .swb-settings-add').click();
-    await dialog.locator(".swb-settings-pick-field").fill("snippet");
+    await dialog.locator('[data-swb-row="1"] [data-testid="swb-settings-add"]').click();
+    await dialog.getByTestId("swb-settings-pick-field").fill("snippet");
     await page.keyboard.press("Enter");
     // Its panel open under it, its text to type in focused
-    const item = dialog.locator(".swb-settings-kind").last();
+    const item = dialog.getByTestId("swb-settings-kind").last();
     const look = dialog.locator("[data-swb-look]");
     await expect(look.locator('[data-swb-field="text"] textarea')).toBeFocused();
     // Without its text yet: the toolbar leaves it out, said so
@@ -24,12 +24,12 @@ test.describe("The text snippet", () => {
     await look.locator('[data-swb-own="icon"]').press("Enter");
     await look.locator('[data-swb-own="label"]').fill("Comment");
     await look.locator('[data-swb-own="label"]').press("Enter");
-    await expect(item.locator(".swb-settings-item-icon")).toHaveText("📌");
-    await expect(item.locator(".swb-settings-item-name")).toHaveText("Comment");
-    await dialog.locator(".swb-settings-save").click();
+    await expect(item.getByTestId("swb-settings-item-icon")).toHaveText("📌");
+    await expect(item.getByTestId("swb-settings-item-name")).toHaveText("Comment");
+    await dialog.getByTestId("swb-settings-save").click();
     await expect(dialog).toHaveCount(0);
     await select(page, "some text");
-    const snippet = bar(page).locator(".swb-snippet");
+    const snippet = bar(page).getByTestId("swb-snippet");
     await expect(snippet).toHaveText("📌");
     await expect(snippet).toHaveAttribute("aria-label", "Comment");
     await snippet.click();

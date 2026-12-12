@@ -3,12 +3,12 @@
 // into the model, a sheet drawn; the preview and the reader where ExcelJS is not loaded (as in a test: it is a file
 // beside the built bundle, not beside src/). The workbook drawn in SilverBullet is tested in ui-tests/.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSET_WIDE_ATTRIBUTE, ASSETS_VERSION, type AssetType } from "../../shared/assets.ts";
+import { ASSET_WIDE_ATTRIBUTE } from "../../shared/assets.ts";
 import { excelDate, formatNumber, isDateFormat, showValue } from "./format.ts";
-import { init } from "./index.ts";
+import { types } from "./index.ts";
 import { columnName, columnPixels, MOST } from "./model.ts";
 import { xlsxPreview } from "./preview.ts";
-import { cutNote, xlsxReader } from "./reader.ts";
+import { cutNote, xlsxReader } from "./reader.tsx";
 import { cellStyle, drawSheet } from "./table.ts";
 import { cssColour, type ExcelCell, type ExcelWorksheet, lookOf, rangeOf, sheetOf } from "./workbook.ts";
 
@@ -137,10 +137,10 @@ describe("a sheet drawn", () => {
     const [first, second] = [...table.tBodies[0]!.rows];
     expect(first!.cells[0]!.textContent).toBe("1");
     const title = first!.cells[1] as HTMLTableCellElement;
-    expect([title.textContent, title.colSpan, title.style.fontWeight, title.style.backgroundColor]).toEqual(["Title", 2, "bold", "rgb(255, 255, 0)"]);
+    expect([title.textContent, title.colSpan, title.style.getPropertyValue("--swa-xlsx-cell-weight"), title.style.getPropertyValue("--swa-xlsx-cell-fill")]).toEqual(["Title", 2, "bold", "#ffff00"]);
     expect(first!.cells).toHaveLength(3);
     expect((second!.cells[2] as HTMLElement).style.textAlign).toBe("right");
-    expect(cellStyle({ indent: 2, font: "Arial" }, false)).toEqual({ paddingLeft: "22px", fontFamily: '"Arial", var(--swa-xlsx-font)' });
+    expect(cellStyle({ indent: 2, font: "Arial" }, false)).toEqual({ "--swa-xlsx-cell-indent": "22px", fontFamily: '"Arial", var(--swa-xlsx-sheet-font)' });
   });
 });
 
@@ -179,17 +179,10 @@ describe("where ExcelJS cannot be loaded", () => {
 });
 
 describe("Silverware Assets XLSX", () => {
-  it("registers its type with Silverware Assets' API once while the same API is handed over, again with another", () => {
-    const registered: AssetType[] = [];
-    const off = vi.fn();
-    const api = () => ({ version: ASSETS_VERSION, types: { register: (type: AssetType) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
-    const assets = api();
-    init({ assets });
-    init({ assets });
-    expect(registered.map((type) => type.name)).toEqual(["xlsx"]);
-    expect(registered[0]!.match.ext).toEqual(["xlsx"]);
-    init({ assets: api() });
-    expect(registered).toHaveLength(2);
-    expect(off).toHaveBeenCalledTimes(1);
+  it("gives Silverware Assets' defineTypes its type, the same object at each load of Space Lua (kept as it is, no file drawn anew)", () => {
+    const given = types();
+    expect(given.map((type) => type.name)).toEqual(["xlsx"]);
+    expect(given[0]!.match.ext).toEqual(["xlsx"]);
+    expect(types()).toBe(given);
   });
 });

@@ -1,4 +1,4 @@
-// The space's sources as a store (docs/silverware-table-store-plan.md, step 5):
+// The space's sources as a store (docs/archive/silverware-table-store-plan.md, step 5):
 // each source a document of its name (`@tasks`) holding its one table, read
 // only. A source's values are text as SilverBullet's index keeps a table's
 // cells (a hidden tag in one among them): its table is read as a table of a

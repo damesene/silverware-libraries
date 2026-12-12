@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Database, Item, ItemKey, Property } from "../../model/database.ts";
-import { formulaCompletion, formulaFunctionHelp, formulaNameTyped, formulaPreview, formulaTypedProblem, propertyReference } from "./help.ts";
+import { formulaCompletion, formulaFunctionHelp, formulaNameTyped, formulaPreview, validateTypedFormula, propertyReference } from "./help.ts";
 
 const property = (key: string, label: string, type: string, params: Record<string, unknown> = {}): Property => ({ key, label, type, params, readonly: type === "formula" });
 const item = (name: string, values: Item["values"]): Item => ({ key: name.toLowerCase() as ItemKey, name, values, rank: undefined, revision: "1" });
@@ -75,10 +75,10 @@ describe("a formula property's field", () => {
   });
 
   it("says why a formula cannot be: it does not read, or it reads outside the database; nothing typed is no problem", () => {
-    expect(formulaTypedProblem("=[@qty]*(")).toMatch(/^the formula/);
-    expect(formulaTypedProblem("=prices!A1")).toMatch(/only its own items/);
-    expect(formulaTypedProblem("  ")).toBeUndefined();
-    expect(formulaTypedProblem("[@qty]*2")).toBeUndefined();
+    expect(validateTypedFormula("=[@qty]*(")).toMatch(/^the formula/);
+    expect(validateTypedFormula("=prices!A1")).toMatch(/only its own items/);
+    expect(validateTypedFormula("  ")).toBeUndefined();
+    expect(validateTypedFormula("[@qty]*2")).toBeUndefined();
   });
 
   it("gives an item's result over the whole database, an error with why", () => {

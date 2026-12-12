@@ -15,7 +15,7 @@ import { inBatches } from "../../../../shared/pages/batch.ts";
 import { type PageBuilder, pageChanges } from "../../../../shared/pages/changes.ts";
 import { readFrontmatter } from "../../../../shared/pages/frontmatter.ts";
 import { validateName as validateTagName } from "../../../../shared/pages/tags/names.ts";
-import { type ApplyReport, type PagePlan, type PageWriter, pageWriter } from "../../../../shared/pages/writer.ts";
+import { type ApplyReport, type PagePlan, type PageWriter } from "../../../../shared/pages/writer.ts";
 import type { Index, IndexedObject, Platform, Space, TaskCount } from "../../../../shared/platform.ts";
 import type { Changes } from "../../core/changes.ts";
 import type { DatabaseStore, LooseKey, VersionStatus, MigrationScope, Planned, SkipCause, Skipped, StoreCapabilities, Target, TransactionPlan, TransactionReport, WriteProgress } from "../../core/store.ts";
@@ -25,6 +25,7 @@ import { draftTransaction, type ItemState, looseKeys, type RecordState, type Sto
 import { hasSystem, localStamp, type SystemFacts, withSystemValues } from "../../domain/system.ts";
 import { stableText } from "../../domain/itempart.ts";
 import { modelValue, VERSIONS, ITEM_TAG, type PagesVersion, ROOT_TAG, schemaEntry, systemOf, versionOf } from "./versions.ts";
+import { errorText } from "../../../../shared/errors.ts";
 
 export type PagesStoreOptions = {
   /** The root page a database made by the store gets (by default `db-<id>` at the space's top; the binding: beside the page showing it) */
@@ -182,9 +183,11 @@ export class PagesStore implements DatabaseStore {
 
   constructor(
     private readonly platform: Pick<Platform, "editor" | "space" | "index">,
+    // The page writer every write goes through (the binding's, over the writer it hands it alone)
+    writer: PageWriter,
     private readonly options: PagesStoreOptions = {},
   ) {
-    this.writer = pageWriter(platform);
+    this.writer = writer;
     this.versions = options.versions ?? VERSIONS;
     this.latest = this.versions[this.versions.length - 1]!;
     this.capabilities = { renameFollowsLinks: !!platform.space.rename, itemBody: true, itemDocument: true };
@@ -549,7 +552,7 @@ export class PagesStore implements DatabaseStore {
         const report = result.report;
         kept[at] = () => this.keep(written, one, { part: own, report, before, made: read!.made, key });
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = errorText(error);
         failed ??= reason;
         skip(one, "refused", `could not be written (${reason})`);
       } finally {

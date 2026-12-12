@@ -49,4 +49,21 @@ describe("writeClipboard", () => {
     await expect(writeClipboard(document, "x")).rejects.toThrow("the browser did not copy");
     button.remove();
   });
+
+  it("puts the document's selection back with the focus (an editor's caret in a contenteditable kept)", async () => {
+    const editor = document.body.appendChild(document.createElement("div"));
+    editor.contentEditable = "true";
+    editor.textContent = "Hello there";
+    editor.focus();
+    const caret = document.createRange();
+    caret.setStart(editor.firstChild!, 5);
+    caret.collapse(true);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(caret);
+    Object.defineProperty(document, "execCommand", { configurable: true, value: () => true });
+    await writeClipboard(document, "copied");
+    const now = getSelection()!;
+    expect([now.rangeCount, now.anchorNode, now.anchorOffset]).toEqual([1, editor.firstChild, 5]);
+    editor.remove();
+  });
 });

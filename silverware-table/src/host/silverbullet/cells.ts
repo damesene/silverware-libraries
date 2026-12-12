@@ -1,5 +1,5 @@
 // The cells of a table Silverware Table draws itself (the sheet), rendered as
-// SilverBullet renders its tables' cells (docs/silverware-table-sheets.md,
+// SilverBullet renders its tables' cells (docs/archive/silverware-table-sheets.md,
 // "Cells of a table the sheet draws"). Behind one interface, so another
 // renderer (live, never evaluating, plain) can come beside it; which cells go
 // to SilverBullet is the renderer's decision, not the drawing's.
@@ -11,7 +11,7 @@
 // result static), each a row of a table of their own, as a cell is inline text
 // (rendered alone, "# x" would be a heading).
 
-import { renderedTableRows } from "../../dom.ts";
+import { renderedTableRows } from "./dom.ts";
 
 /** What a renderer gives for a table's cells */
 export type RenderedCells = {

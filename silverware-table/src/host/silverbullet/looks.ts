@@ -36,12 +36,18 @@ export function renderedText(cell: HTMLTableCellElement): string {
   return cellText(holder);
 }
 
+/** A cell's marks as its state (`data-swt-look`, the marks' names as the looks give them: `cf-fill type-invalid`), the classes internal */
+function lookState(cell: HTMLTableCellElement, marks: readonly string[]): void {
+  if (marks.length) cell.dataset.swtLook = marks.join(" ");
+}
+
 /** Takes back what was applied to a cell */
 function takeBack(cell: HTMLTableCellElement): void {
   const was = applied.get(cell);
   if (!was) return;
   applied.delete(cell);
   for (const mark of was.marks) cell.classList.remove(mark);
+  if (cell.dataset.swtLook !== undefined) delete cell.dataset.swtLook;
   if (was.title === null) cell.removeAttribute("title");
   else cell.title = was.title;
   if (was.value) delete cell.dataset.swtValue;
@@ -110,6 +116,7 @@ export function applyCellLook(cell: HTMLTableCellElement, look: MergedCell | und
   const title = cell.getAttribute("title");
   const marks = look.marks.map((mark) => `swt-${mark}`).filter((mark) => !cell.classList.contains(mark));
   for (const mark of marks) cell.classList.add(mark);
+  lookState(cell, look.marks);
   if (look.titles.length) cell.title = [title, ...look.titles].filter(Boolean).join("\n");
   if (look.value !== undefined) cell.dataset.swtValue = look.value;
   if (look.sortKey !== undefined) cell.dataset.swtSort = look.sortKey;
@@ -139,6 +146,7 @@ export function applyHeaderLook(cell: HTMLTableCellElement, column: number, look
   const title = cell.getAttribute("title");
   const marks = look.marks.map((mark) => `swt-${mark}`).filter((mark) => !cell.classList.contains(mark));
   for (const mark of marks) cell.classList.add(mark);
+  lookState(cell, look.marks);
   if (look.titles.length) cell.title = [title, ...look.titles].filter(Boolean).join("\n");
   const sort = cell.querySelector(".swt-sort");
   const holder = sort?.parentElement ?? cell.querySelector(":scope > .swt-head") ?? cell;

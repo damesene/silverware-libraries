@@ -1,5 +1,7 @@
-// Formula properties through the core and the calculating store (docs/silverware-database-formulas.md, step 3)
+// Formula properties through the core and the calculating store (docs/archive/silverware-database-formulas.md, step 3)
 import { describe, expect, it, vi } from "vitest";
+import { defineFunctions, formulasAnew } from "silverware-core";
+import { clearCustomFunctions } from "silverware-core/formulas/testing";
 import { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database, Item, Property } from "../model/database.ts";
 import { MemoryStore } from "../store/memory.ts";
@@ -171,9 +173,24 @@ describe("a property's options by a formula", () => {
     const shown = (await calculated.database("orders"))!;
     expect(shown.value.properties.find((one) => one.key === "pick")!.params.options).toEqual(["Pear", "Fig"]);
     expect((await property(store, "pick")).params.options).toBeUndefined();
-    // (The same revision: an edit made of it is against the schema kept)
-    expect(shown.revision).toBe((await store.database("orders"))!.revision);
+    // (Its revision moves with the options shown, beside the schema kept's: nothing writes against it)
+    expect(shown.revision.startsWith(`${(await store.database("orders"))!.revision}:`)).toBe(true);
     expect(shown.value.properties.find((one) => one.key === "pick")!.params.optionsProblem).toBeUndefined();
+  });
+
+  it("are a new schema shown where an item's write changes them, the same object where one does not", async () => {
+    const { core, store, calculated } = setup([...ORDERS.properties, PICK]);
+    const before = (await calculated.database("orders"))!;
+    const items = async () => (await store.items("orders")).value;
+    // (A value the options do not read: the same schema shown)
+    await core.update("orders", (await items())[0]!, "qty", 9);
+    expect((await calculated.database("orders"))!.value).toBe(before.value);
+    // (A name the options list: the schema shown anew, with the new list)
+    await core.rename("orders", (await items())[0]!, "Plum");
+    const after = (await calculated.database("orders"))!;
+    expect(after.value).not.toBe(before.value);
+    expect(after.revision).not.toBe(before.revision);
+    expect(after.value.properties.find((one) => one.key === "pick")!.params.options).toEqual(["Plum", "Fig"]);
   });
 
   it("take any value as the core writes one (the list is the views'), a view marking one none of them", async () => {
@@ -184,6 +201,13 @@ describe("a property's options by a formula", () => {
     const shown = (await calculated.database("orders"))!.value.properties.find((one) => one.key === "pick")!;
     expect(types.of("select", shown.params)!.validate("Kiwi", shown.params)).toMatch(/none of its options/);
     expect(types.of("select", shown.params)!.validate("Fig", shown.params)).toBeUndefined();
+  });
+
+  it("are its formula's list where it is written with spaces round it, as its check reads it", async () => {
+    const { calculated } = setup([...ORDERS.properties, { ...PICK, params: { optionsFormula: "  =[name]  " } }]);
+    const shown = (await calculated.database("orders"))!.value.properties.find((one) => one.key === "pick")!;
+    expect(shown.params.options).toEqual(["Pear", "Fig"]);
+    expect(shown.params.optionsProblem).toBeUndefined();
   });
 
   it("say why where the formula gives none, the property then of no options", async () => {
@@ -238,5 +262,21 @@ describe("a property's options by a formula", () => {
     expect(select.validateParams!({ optionsFormula: "=[name" })).toMatch(/^its options' formula/);
     expect(select.validateParams!({ optionsFormula: "=prices![name]" })).toMatch(/only its own items/);
     expect(select.validateParams!({ optionsFormula: "=UNIQUE([qty])" })).toBeUndefined();
+  });
+});
+
+describe("the calculating store and functions defined from Space Lua", () => {
+  it("calculates anew once functions are defined, in the same minute too, not keeping values of the functions of before", async () => {
+    const { valuesOf } = setup([...ORDERS.properties, { key: "gross", label: "Gross", type: "formula", params: { formula: "=MINE([@price])" }, readonly: true }]);
+    try {
+      expect((await valuesOf("gross")).map(String)).toEqual(["#NAME?", "#NAME?"]);
+      defineFunctions([{ name: "MINE", minArgs: 1, maxArgs: 1, call: ([price]: unknown[]) => Number(price) * 10 }]);
+      expect(await valuesOf("gross")).toEqual([20, 10]);
+      defineFunctions([{ name: "MINE", minArgs: 1, maxArgs: 1, call: () => 0 }]);
+      expect(await valuesOf("gross")).toEqual([0, 0]);
+    } finally {
+      formulasAnew();
+      clearCustomFunctions();
+    }
   });
 });

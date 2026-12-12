@@ -13,10 +13,11 @@ import { markContent, textWidthOf } from "./marks.ts";
 import type { PageHost } from "./page.ts";
 import { scaledPx } from "../../../shared/contentscale.ts";
 import { composedClosest, composedContains, inShadow } from "../../../shared/shadow.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 const WIDTH_ATTRIBUTE = "data-swl-width";
 const WIDTH_VARIABLE = "--swl-width";
-// Where a widget stands (left, center, right: its alignment, docs/silverware-layout-align.md), marked for the style
+// Where a widget stands (left, center, right: its alignment, docs/archive/silverware-layout-align.md), marked for the style
 // page's rules; none where nothing says (a provider without kinds, no entry: drawn as it is, a width centred)
 const ALIGN_ATTRIBUTE = "data-swl-align";
 // The inline box the host draws a widget centred or at the end in (SilverBullet's inline block round its widget, which
@@ -228,7 +229,7 @@ export class Widgets {
     try {
       problem = await widget.provider.write(widget.element, { align: own ?? null });
     } catch (e) {
-      problem = e instanceof Error ? e.message : String(e);
+      problem = errorText(e);
     }
     if (problem) this.problem(`Silverware Layout: where it stands could not be saved (${problem}); it holds until the widget is drawn again`);
   }
@@ -315,7 +316,7 @@ export class Widgets {
     try {
       problem = await widget.provider.write(widget.element, { width: width === undefined ? null : keptWidgetWidth(width) });
     } catch (e) {
-      problem = e instanceof Error ? e.message : String(e);
+      problem = errorText(e);
     }
     if (problem) this.problem(`Silverware Layout: the width could not be saved (${problem}); it holds until the widget is drawn again`);
   }

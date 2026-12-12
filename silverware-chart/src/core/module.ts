@@ -1,12 +1,13 @@
 // What a module gives and what the core gives it. The core knows no module,
 // no format, no type of chart and no source: the modules fill its registries
 // (formats, types, sources) and use each other only through what they offer.
-import type { Block } from "./blocks.ts";
+import type { CodeBlock } from "../../../shared/pages/blocks.ts";
 import type { ChartFormat } from "./format.ts";
 import type { ChartModel, Source, Unreadable } from "./model.ts";
 import type { Setting } from "./setting.ts";
 import type { MenuItem } from "./toolbar.ts";
 import type { ChartType } from "./type.ts";
+import type { TableOfText as NamedTable, TextEdit, WriteContext } from "../../../shared/tables.ts";
 
 /** A source's data: labels, and a series of values for each of its columns, in their order */
 export type SourceData = {
@@ -19,7 +20,7 @@ export type SourceContext = {
   readonly page: string;
   readonly text: string;
   // The chart's block in the text (undefined: not found there, as for a page being opened)
-  readonly block: Block | undefined;
+  readonly block: CodeBlock | undefined;
 };
 
 /** A table a chart could draw, as the Data menu offers it: its reference (source:), and its columns */
@@ -89,30 +90,8 @@ export type ChartHandle = {
   rewrite(change: (model: ChartModel) => ChartModel): Promise<void>;
 };
 
-/** An edit of a page's text */
-export type TextEdit = { readonly from: number; readonly to: number; readonly text: string };
-
-/** A table as Silverware Table gives it (silverware.table.tables) */
-export type NamedTable = {
-  readonly name?: string;
-  readonly from: number;
-  readonly to: number;
-  readonly columns: readonly { readonly name: string; readonly key: string }[];
-  readonly rows: readonly (readonly string[])[];
-};
-
-/** A table one of Silverware Table's writes wrote, as its context tells it: its name now, a column's name now */
-export type WrittenTable = {
-  readonly name: string | undefined;
-  column(before: string): string | undefined;
-};
-
-/** What one of Silverware Table's writes did, as its listeners may ask */
-export type WriteContext = {
-  renamed(): boolean;
-  table(before: string): WrittenTable | undefined;
-  tableAt(at: number): WrittenTable | undefined;
-};
+/** An edit of a page's text; a table as Silverware Table gives it; what one of its writes did (shared/tables.ts) */
+export type { TableOfText as NamedTable, TextEdit, WriteContext, WrittenTable } from "../../../shared/tables.ts";
 
 /** Silverware Table's public API, where it is installed */
 export type TableApi = {
@@ -123,7 +102,7 @@ export type TableApi = {
 };
 
 /** A source reference as an edit made it (a table or a column renamed): the same where it is none of its business */
-export type FollowSource = (source: Source, block: Block, text: string) => Source;
+export type FollowSource = (source: Source, block: CodeBlock, text: string) => Source;
 
 export type ModuleHost = {
   /** Silverware Table, where it is installed (else undefined) */
@@ -132,8 +111,12 @@ export type ModuleHost = {
   readPage(name: string): Promise<string>;
   /** The page open: its name, its text, the cursor's offset in it */
   page(): Promise<{ readonly name: string; readonly text: string; readonly cursor: number }>;
-  /** One edit of the page open (one undo step) */
-  replaceRange(from: number, to: number, text: string): Promise<void>;
+  /**
+   * A chart's whole block put into a page at a place of its text as read (`read`), a blank line between it and what
+   * is around it (the page writer's codeBlocks part, one edit of the page open); why not where it was not (the page
+   * changed since it was read)
+   */
+  insertBlock(page: string, at: number, block: string, read: string): Promise<string | undefined>;
   /** A notification */
   flash(message: string, type?: "info" | "error"): void;
   /** A chart's whole block (its fences too) in the format new charts are written in */

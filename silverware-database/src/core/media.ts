@@ -1,4 +1,4 @@
-// Files a value names (Files & media, docs/silverware-database-files.md) drawn, opened, uploaded, listed and deleted,
+// Files a value names (Files & media, docs/archive/silverware-database-files.md) drawn, opened, uploaded, listed and deleted,
 // for the views' host and the modules' alike, as the platform gives them (`MediaSource`, the binding's: Silverware
 // Assets where it is installed, else the platform's own). Made once by the core from what the host gives; a host
 // without it has none (a value of files then shows as their names).
@@ -7,6 +7,7 @@ import { el } from "../../../shared/elements.ts";
 import type { Awaitable, UserInterface } from "../../../shared/platform.ts";
 import { fileName, isImageTarget, isWebTarget } from "../domain/types/files.ts";
 import type { DatabaseStore } from "./store.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /**
  * The room a file is drawn in (px): it fits in `width` × `height` at its proportions; an image whose shorter side would
@@ -42,7 +43,7 @@ export type MediaSource = {
 /** What a host offers of files: none where the platform gives none (values of files shown as their names) */
 export type MediaHost = { readonly media?: Media };
 
-/** What a host offers of files (`ViewHost.media`, `ModuleHost.media`) */
+/** What a host offers of files (the kit's part of a host, `ModuleHost.media`) */
 export type Media = {
   /**
    * A file drawn in a box: an image as itself, else its preview where the host draws one (its icon and name until it
@@ -87,12 +88,12 @@ export function mediaHost(source: MediaSource | undefined, store: Pick<DatabaseS
       drawing.delete(element);
     }
   };
-  const said = (what: string, error: unknown) => ui.notify(`${what}: ${error instanceof Error ? error.message : String(error)}`, { type: "error" });
+  const said = (what: string, error: unknown) => ui.notify(`${what}: ${errorText(error)}`, { type: "error" });
   return {
     draw: (target, box) => {
       const web = isWebTarget(target);
       const name = fileName({ target, web });
-      const element = el(doc, "span", { class: "swd-media", title: name, attrs: { "data-swd-media": "file" } });
+      const element = el(doc, "span", { class: "swd-media", title: name, attrs: { "data-testid": "swd-media", "data-swd-media": "file" } });
       // (Its box as the style page reads it, zoomed with the content: an image held in it before it has loaded too)
       element.style.setProperty("--swd-media-width", scaledPx(box.width));
       element.style.setProperty("--swd-media-height", scaledPx(box.height));
@@ -105,7 +106,7 @@ export function mediaHost(source: MediaSource | undefined, store: Pick<DatabaseS
         element.append(image);
         return element;
       }
-      element.append(el(doc, "span", { class: "swd-media-icon", html: FILE_ICON, attrs: { "aria-hidden": "true" } }), el(doc, "span", { class: "swd-media-name", text: name }));
+      element.append(el(doc, "span", { class: "swd-media-icon", html: FILE_ICON, attrs: { "aria-hidden": "true" } }), el(doc, "span", { class: "swd-media-name", attrs: { "data-testid": "swd-media-name" }, text: name }));
       if (!source.preview) return element;
       const control = new AbortController();
       drawing.set(element, control);

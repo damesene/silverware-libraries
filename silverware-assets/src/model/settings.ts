@@ -1,6 +1,6 @@
 // The assets' settings (docs/silverware-assets.md, *Settings and the Media tab*): how an asset is shown and
 // what a click on it does, a default and an override per type, and each view's own (a preview's, a file's shown full, a
-// card's, a link's: as the Appearance tab, docs/silverware-assets-names.md). Types and actions are named here as data,
+// card's, a link's: as the Appearance tab, docs/archive/silverware-assets-names.md). Types and actions are named here as data,
 // never as code. Pure.
 
 export type View = "card" | "preview" | "full";
@@ -8,14 +8,14 @@ export type Gesture = "click" | "shift+click";
 export type CardField = "icon" | "name" | "size" | "modified";
 // What a link to a file shows besides its text: its type's icon (none: a small arrow after it opens its menu)
 export type LinkField = "icon";
-// What a preview's label may show (docs/silverware-assets-label.md): the type's icon, the alt text (else the name), the
+// What a preview's label may show (docs/archive/silverware-assets-label.md): the type's icon, the alt text (else the name), the
 // name, the size, the date changed
 export type LabelField = "icon" | "alt" | "name" | "size" | "modified";
 
 export const VIEWS: readonly View[] = ["card", "preview", "full"];
 
 /**
- * How a file is inserted (pasted, dropped, uploaded: docs/silverware-assets-insert.md): as its view shows it (`shown`:
+ * How a file is inserted (pasted, dropped, uploaded: docs/archive/silverware-assets-insert.md): as its view shows it (`shown`:
  * as *Show as* says, no view written), a link, or a view of its own
  */
 export type InsertAs = "shown" | "link" | View;
@@ -47,7 +47,7 @@ export type AssetSettings = {
   // What a link to a file of the space (`[[report.pdf]]`) shows besides its text: its type's icon (its menu's way in);
   // without it, a small arrow after it is
   readonly link: { readonly fields: readonly LinkField[] };
-  // Whether a preview slow to make (a PDF's page) is kept in the space once made (docs/silverware-assets-stored-previews.md);
+  // Whether a preview slow to make (a PDF's page) is kept in the space once made (docs/archive/silverware-assets-stored-previews.md);
   // off, each is made as it is shown, Regenerate preview not offered (those kept are left: Clean up previews)
   readonly storePreviews: boolean;
   // The folder previews are kept in, from the space's top (a name starting with `_`: out of SilverBullet's pickers)
@@ -110,8 +110,9 @@ export function storedAssetSettings(settings: AssetSettings): Record<string, unk
     full: { height: settings.full.height, types: Object.fromEntries(Object.entries(settings.full.types).map(([k, v]) => [k, { ...v }])), labels: storedLabels(settings.full.labels) },
     card: { fields: [...settings.card.fields] },
     link: { fields: [...settings.link.fields] },
+    // old-form: assets-former-settings (docs/silverware-migrations.md)
     // (Former settings, taken out of Library/Config as the settings are saved: where a file stands, Silverware Layout's now; a
-    // view's settings before they were kept by view, docs/silverware-assets-names.md)
+    // view's settings before they were kept by view, docs/archive/silverware-assets-names.md)
     originals: undefined,
     anchor: undefined,
     heights: undefined,
@@ -156,7 +157,7 @@ export const NO_LABEL: PreviewLabel = {
 };
 
 export const DEFAULT_ASSET_SETTINGS: AssetSettings = {
-  views: { default: "full", types: {} },
+  views: { default: "preview", types: {} },
   actions: { default: { click: "open-tab", "shift+click": "open-tab" }, types: {} },
   preview: { height: 160, types: {}, labels: { default: DEFAULT_LABEL, types: {} } },
   full: { height: 480, types: {}, labels: { default: NO_LABEL, types: {} } },

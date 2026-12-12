@@ -1,4 +1,4 @@
-// A page's grids (Silverware Layout's columns, docs/silverware-layout-grid.md): where each is, its attributes, its
+// A page's grids (Silverware Layout's columns, docs/archive/silverware-layout-grid.md): where each is, its attributes, its
 // cells and where their markdown is. Pure, on the page's text, line by line: SilverBullet reads a grid by a custom
 // syntax (`syntax.define`, its block parser), which lezer's parser here does not know, so the same rules are kept by
 // hand:

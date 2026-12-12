@@ -1,4 +1,4 @@
-// Formula: a property whose values its formula gives (docs/silverware-database-formulas.md). Its formula and the
+// Formula: a property whose values its formula gives (docs/archive/silverware-database-formulas.md). Its formula and the
 // result's type are its params (`formula`, `resultType`), as a select's options are; its values are calculated as
 // the items are read, never kept in an item, and read only. With a result's type it is that type in all but its name
 // (shown, sorted, filtered and grouped as that type does, as a select is a multi-select by its params); without one,

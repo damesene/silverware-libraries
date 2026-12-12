@@ -1,4 +1,4 @@
-// A grid's cell edited in place (docs/silverware-layout-grid.md, *Editing*): its rendering replaced by its markdown in
+// A grid's cell edited in place (docs/archive/silverware-layout-grid.md, *Editing*): its rendering replaced by its markdown in
 // an editor (shared/editor.ts: Silverware Editor's where it is installed, else a `<textarea>`), as tall as its text, the
 // grid keeping its shape. Left (the focus gone, Esc, Ctrl/Cmd+Enter), the text is handed back once, with when to write
 // it; the cell shows its rendering again until the host draws the grid anew. The grid drawn anew while it is edited
@@ -22,6 +22,8 @@ export type CellHost = {
   // The cell's rendering shown again as it is left: what it draws told again (a rendering it was moved into while
   // edited, drawn anew by another cell's write, was never in the page: its files not decorated)
   readonly restored?: (cell: HTMLElement) => void;
+  // The caret was put by a press: what is drawn beside it kept drawn until it moves (shared/editor.ts' `keepsDrawn`)
+  readonly keepsDrawn?: boolean;
   // A key the field kept from the host's page (its editor stops every key: the page's editor would act on it), told
   // where it is a shortcut of the host's that does nothing here (none: nothing told)
   readonly keyKept?: (event: KeyboardEvent) => void;
@@ -94,6 +96,7 @@ export function editCell(cell: HTMLElement, markdown: string, at: number | TextS
     label: "The cell's markdown",
     spellcheck: true,
     selection: at,
+    ...(host.keepsDrawn ? { keepsDrawn: true } : {}),
     ...(host.drawing ? { drawing: host.drawing } : {}),
     // (Followed in place: the cell left first, as by a key, its text handed back before the page goes; after the
     // editor's own handling of the press, which the editor destroyed as it is left would not finish)
@@ -136,6 +139,7 @@ export function editCell(cell: HTMLElement, markdown: string, at: number | TextS
       }, 0);
     },
   });
+  editor.element.setAttribute("data-testid", "swl-grid-editor");
   const win = doc.defaultView;
   if (win) {
     win.addEventListener(
@@ -173,6 +177,11 @@ export function editCell(cell: HTMLElement, markdown: string, at: number | TextS
       const focused = shownEditor.hasFocus() || lost;
       lost = false;
       moving = true;
+      // The cell left whole, its rendering back as it was: the host may show that drawing again (SilverBullet does,
+      // for a body drawn before: a cell set bold and back, the next cell's drawing found with its grip alone)
+      cell.replaceChildren(...shown, ...keptWhileEdited(cell));
+      cell.classList.remove("swl-grid-editing");
+      host.restored?.(cell);
       shown = [...to.childNodes];
       cell = to;
       to.classList.add("swl-grid-editing");

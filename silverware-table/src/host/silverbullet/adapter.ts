@@ -1,7 +1,8 @@
 // The adapter to SilverBullet's rendered tables (core/adapter.ts): what the
 // core asks of the rendering, done on the DOM SilverBullet renders tables to.
-// Everything assumed about that DOM is in ../../dom.ts and in this folder.
-import { caretTextOffset, cellText, UI_CLASS, WIDGET_SELECTOR } from "../../dom.ts";
+// Everything assumed about that DOM is in this folder (./dom.ts: SilverBullet's classes) and ../../dom.ts (CodeMirror's).
+import { caretTextOffset, cellText, UI_CLASS } from "../../dom.ts";
+import { WIDGET_CLASS, WIDGET_SELECTOR } from "./dom.ts";
 import { cellSourceOffset, parseTable } from "../../markdown.ts";
 import { EVERYWHERE, heldBounds, innerBox, intersect, isEmpty, scrollNearEdge, shownPart, shownRect, viewBounds } from "../../core/geometry.ts";
 import { dragLines } from "./linedrag.ts";
@@ -13,7 +14,7 @@ import { TABLE_MARKER } from "../../metanames.ts";
 import type { AdapterContext, PairedTable, TableAdapter, Unpaired } from "../../core/adapter.ts";
 import { pairTable } from "./pairing.ts";
 import type { MarkdownStore } from "../../store/markdown/store.ts";
-import type { CellRef, ColumnsMeasure, ColumnWidths, HandlePlace, HeaderRow, LineDrag, PointerTarget, Rect, Side, TableLook, TablePreview, WidgetInfo } from "../../core/feature.ts";
+import type { CellRef, ColumnsMeasure, ColumnWidths, HandlePlace, HeaderRow, LineDrag, OutlinePiece, PointerTarget, Rect, Side, TableLook, TablePreview, WidgetInfo } from "../../core/feature.ts";
 import { type MergedLooks, refKey } from "../../core/looks.ts";
 import type { TableRows } from "../../core/rows.ts";
 import { applyCellLook, applyHeaderLook, renderedText } from "./looks.ts";
@@ -174,7 +175,7 @@ export class SilverBulletAdapter implements TableAdapter {
     this.columns.stop();
   }
 
-  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly string[]): void {
+  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly OutlinePiece[]): void {
     this.overlays.showOutline(name, info, rows, columns, pieces);
   }
 
@@ -238,7 +239,10 @@ export class SilverBulletAdapter implements TableAdapter {
   }
 
   tableMark(info: WidgetInfo, mark: string, on: boolean): void {
-    info.table.closest<HTMLElement>(WIDGET_SELECTOR)?.classList.toggle(`swt-${mark}`, on);
+    const widget = info.table.closest<HTMLElement>(WIDGET_SELECTOR);
+    widget?.classList.toggle(`swt-${mark}`, on);
+    // (And `data-swt-<mark>`: the state a test reads, the class internal)
+    widget?.toggleAttribute(`data-swt-${mark}`, on);
   }
 
   revealCell(info: WidgetInfo, ref: CellRef): void {
@@ -426,8 +430,10 @@ export class SilverBulletAdapter implements TableAdapter {
     const name = `swt-${mark}`;
     const next = cells.flatMap((ref) => this.rows.cellAt(info, ref, true) ?? []);
     const now = new Set(next);
-    for (const cell of marks.get(mark) ?? []) if (!now.has(cell)) cell.classList.remove(name);
-    for (const cell of next) cell.classList.add(name);
+    // (And `data-swt-<mark>`: the state a test reads, the class internal)
+    const state = `data-${name}`;
+    for (const cell of marks.get(mark) ?? []) if (!now.has(cell)) (cell.classList.remove(name), cell.removeAttribute(state));
+    for (const cell of next) (cell.classList.add(name), cell.setAttribute(state, ""));
     marks.set(mark, next);
   }
 
@@ -451,6 +457,7 @@ export class SilverBulletAdapter implements TableAdapter {
         placed[i] = tr;
       }
       tr.className = `${UI_CLASS} ${spec.className}`;
+      tr.dataset.testid = spec.testId;
       spec.cells.forEach((element, column) => {
         const td = tr!.cells[column] ?? tr!.insertCell();
         if (td.firstChild !== element || td.childNodes.length !== 1) td.replaceChildren(element);
@@ -466,7 +473,7 @@ export class SilverBulletAdapter implements TableAdapter {
   previewTable(header: readonly string[], rows: readonly (readonly string[])[], look: TableLook): TablePreview {
     const doc = this.doc;
     const widget = doc.createElement("div");
-    widget.className = "sb-table-widget swt-table-preview";
+    widget.className = `${WIDGET_CLASS} swt-table-preview`;
     widget.setAttribute("aria-hidden", "true");
     const table = doc.createElement("table");
     const row = (section: HTMLTableSectionElement, cells: readonly string[]) => {

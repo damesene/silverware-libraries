@@ -5,5 +5,4 @@
 // (custom.ts), tried in the order registry.ts says.
 export { cellValue, type Cell, type FillCells, type FillLine, filled, fillLine } from "./fill.ts";
 export { customSeries } from "./custom.ts";
-export { allSeries, clearCustomSeries, customSeriesAnew, defineCustomSeries, seriesFor } from "./registry.ts";
-export type { Generator, Series } from "./series.ts";
+export { allSeries, clearCustomSeries, customSeriesAnew, customSeriesDone, defineCustomSeries, seriesFor } from "./registry.ts";

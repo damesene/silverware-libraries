@@ -14,20 +14,20 @@ test("a database's place widened by its handle: the width a line of its block, d
   await page.addInitScript(() => {
     const widths: number[] = ((window as unknown as { swlWidths: number[] }).swlWidths = []);
     const tick = () => {
-      const place = document.querySelector(".swd-place");
+      const place = document.querySelector("[data-testid='swd-place']");
       if (place) widths.push(Math.round(place.getBoundingClientRect().width));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   await space.open({ "db-uilayout": root, "db-uilayout/First task": item, Page: PAGE }, "Page");
-  const place = page.locator(".swd-place");
+  const place = page.getByTestId("swd-place");
   await expect(place.getByText("First task")).toBeVisible();
   const TEXT = await textWidthOf(page, place);
 
   const b = await boxOf(place);
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -42,29 +42,29 @@ test("a database's place widened by its handle: the width a line of its block, d
   const width = Number(/\nlayout\.width: "?(\d+)"?\n/.exec((await space.saved("Page"))!)![1]);
   expect(width).toBeGreaterThan(TEXT + 250);
   expect(await space.saved("Page")).toContain("```silverware-database\nid: uilayout\nlayout.width: ");
-  await expect.poll(async () => Math.round((await page.locator(".swd-place").boundingBox())?.width ?? Number.NaN)).toBe(width);
+  await expect.poll(async () => Math.round((await page.getByTestId("swd-place").boundingBox())?.width ?? Number.NaN)).toBe(width);
   // Not cut by the box SilverBullet shows a Lua block's output in (the text's width, scrolling): its right end seen
-  const shown = await page.locator(".swd-place").evaluate((place) => {
-    const r = place.querySelector(".swd-table")!.getBoundingClientRect();
-    return !!document.elementFromPoint(r.right - 8, r.top + 8)?.closest(".swd-place");
+  const shown = await page.getByTestId("swd-place").evaluate((place) => {
+    const r = place.querySelector("[data-testid='swd-table']")!.getBoundingClientRect();
+    return !!document.elementFromPoint(r.right - 8, r.top + 8)?.closest("[data-testid='swd-place']");
   });
   expect(shown).toBe(true);
   await page.waitForTimeout(300);
   const after =await page.evaluate((i) => (window as unknown as { swlWidths: number[] }).swlWidths.slice(i), from);
   expect(after.filter((w) => w === TEXT)).toEqual([]);
 
-  const again = await boxOf(page.locator(".swd-place"));
+  const again = await boxOf(page.getByTestId("swd-place"));
   await page.mouse.move(again.x + 40, again.y + again.height / 2);
   await expect(bar).toBeVisible();
   const at2 = await boxOf(bar);
   await page.mouse.dblclick(at2.x + at2.width / 2, at2.y + at2.height / 2);
   await expect.poll(async () => (await space.saved("Page")) ?? "").not.toContain("layout.width");
-  await expect.poll(async () => Math.round((await page.locator(".swd-place").boundingBox())?.width ?? Number.NaN)).toBe(TEXT);
+  await expect.poll(async () => Math.round((await page.getByTestId("swd-place").boundingBox())?.width ?? Number.NaN)).toBe(TEXT);
 });
 
 test("a database's rows lower at a smaller font (Silverware Layout's font zoom), as high as a table's, their grip keeping its size; the name and Open in the row's middle", async ({ page, space }) => {
   await space.open({ "db-uilayout": root, "db-uilayout/First task": item, Page: PAGE }, "Page");
-  const row = page.locator(".swd-table tbody tr", { hasText: "First task" });
+  const row = page.locator("[data-testid='swd-table'] tbody tr", { hasText: "First task" });
   await expect(row).toBeVisible();
   const height = async () => Math.round((await boxOf(row)).height);
   const theme = await height();
@@ -76,14 +76,14 @@ test("a database's rows lower at a smaller font (Silverware Layout's font zoom),
   await page.keyboard.up("Control");
   await expect.poll(height).toBeLessThan(theme - 6);
   await row.hover();
-  const grip = await boxOf(row.locator(".swd-row-grip"));
+  const grip = await boxOf(row.getByTestId("swd-row-grip"));
   expect(Math.round(grip.height)).toBe(22);
   // As high as a table's row of Silverware Table: the line and SilverBullet's 8 px above and below (and its line under it)
   const line = await row.locator("td[data-key=name]").evaluate((td) => parseFloat(getComputedStyle(td).lineHeight));
   expect(await height()).toBeLessThanOrEqual(Math.round(line + 16) + 2);
   const r = await boxOf(row);
   const middle = r.y + r.height / 2;
-  for (const part of [".swd-open", ".swd-table-name", ".swd-row-grip"]) {
+  for (const part of ["[data-testid='swd-open']", "[data-testid='swd-table-name']", "[data-testid='swd-row-grip']"]) {
     const b = await boxOf(row.locator(part));
     expect(Math.abs(b.y + b.height / 2 - middle), part).toBeLessThanOrEqual(2);
   }

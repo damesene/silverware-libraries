@@ -1,5 +1,5 @@
-// The dividers between a grid's columns (docs/silverware-layout-grid.md, *Column widths*): a line in the gap between
-// two columns, lit as the pointer is over it (no grip: docs/silverware-layout-room-handles.md *Column dividers*), dragged to change the two columns' shares (their sum kept, the
+// The dividers between a grid's columns (docs/archive/silverware-layout-grid.md, *Column widths*): a line in the gap between
+// two columns, lit as the pointer is over it (no grip: docs/archive/silverware-layout-room-handles.md *Column dividers*), dragged to change the two columns' shares (their sum kept, the
 // others as they are), snapping to the usual ratios (model/columns.ts), each ratio's place a quiet dashed guide in the
 // grid while it is dragged (the one snapped to plain), the ratio or the shares said by the divider as it moves; a double click makes the two even. What is dragged is shown at once (the grid's column template); written
 // as the `columns` attribute on release. Where the columns are is read from the grid as laid out (its computed template
@@ -83,6 +83,7 @@ export function addColumnDividers(
   write: (columns: string, even: boolean) => void,
   textEdges?: () => { readonly left: number; readonly right: number } | undefined,
   view?: () => { readonly top: number; readonly bottom: number } | undefined,
+  watchScroll?: (listener: () => void) => () => void,
 ): void {
   let dividers: HTMLElement[] = [];
   /** The knobs (and a dragged divider's label) placed in the part of the grid in view */
@@ -99,7 +100,7 @@ export function addColumnDividers(
     while (dividers.length > places.length) dividers.pop()!.remove();
     while (dividers.length < places.length) {
       const index = dividers.length;
-      const divider = el(doc, "div", { class: DIVIDER, attrs: { role: "separator", "aria-orientation": "vertical", title: "Drag to change the columns' widths; double-click to make them even" } });
+      const divider = el(doc, "div", { class: DIVIDER, attrs: { "data-testid": DIVIDER, role: "separator", "aria-orientation": "vertical", title: "Drag to change the columns' widths; double-click to make them even" } });
       watch(divider, index);
       dividers.push(divider);
       grid.append(divider);
@@ -123,7 +124,7 @@ export function addColumnDividers(
       now = undefined;
       divider.setPointerCapture?.(event.pointerId);
       divider.setAttribute(DRAGGING, "");
-      label = el(doc, "div", { class: LABEL });
+      label = el(doc, "div", { class: LABEL, attrs: { "data-testid": LABEL } });
       divider.append(label);
       // Each ratio's place, from the first of the two columns' left edge (the dividers' places say where it starts)
       const { widths, gap } = laidOut(grid);
@@ -134,7 +135,7 @@ export function addColumnDividers(
         // (One a place: 1 : 1 alone of its equals; none narrower than a column may be made)
         if (at < sum * MIN_SHARE || at > sum * (1 - MIN_SHARE) || shown.has(Math.round(at))) return [];
         shown.add(Math.round(at));
-        const element = el(doc, "div", { class: GUIDE }, el(doc, "span", { class: `${GUIDE}-label`, text: `${ratio[0]} : ${ratio[1]}` }));
+        const element = el(doc, "div", { class: GUIDE, attrs: { "data-testid": GUIDE } }, el(doc, "span", { class: `${GUIDE}-label`, text: `${ratio[0]} : ${ratio[1]}`, attrs: { "data-testid": `${GUIDE}-label` } }));
         element.style.setProperty("left", `${start + at + gap / 2}px`);
         grid.append(element);
         return [{ element, ratio }];
@@ -151,7 +152,7 @@ export function addColumnDividers(
           ]
             .filter((one) => withinShares(one.at, sum) && !shown.has(Math.round(one.at)))
             .map(({ at, name }) => {
-              const element = el(doc, "div", { class: `${GUIDE} ${GUIDE}-text` }, el(doc, "span", { class: `${GUIDE}-label`, text: name }));
+              const element = el(doc, "div", { class: `${GUIDE} ${GUIDE}-text`, attrs: { "data-testid": GUIDE } }, el(doc, "span", { class: `${GUIDE}-label`, text: name, attrs: { "data-testid": `${GUIDE}-label` } }));
               element.style.setProperty("left", `${start + at + gap / 2}px`);
               grid.append(element);
               guides.push({ element, name: `${name}@${Math.round(at)}` });
@@ -222,7 +223,7 @@ export function addColumnDividers(
   // pointer's coming into it needed: none comes while the pointer stays put
   let pending = false;
   const scrolled = () => {
-    if (!grid.isConnected) return void doc.removeEventListener("scroll", scrolled, true);
+    if (!grid.isConnected) return void stopScroll?.();
     if (pending || !(dividers.length || grid.matches(":hover"))) return;
     pending = true;
     (doc.defaultView?.requestAnimationFrame ?? ((run: () => void) => setTimeout(run, 16)))(() => {
@@ -231,5 +232,5 @@ export function addColumnDividers(
       else place();
     });
   };
-  doc.addEventListener("scroll", scrolled, { capture: true, passive: true });
+  const stopScroll = watchScroll?.(scrolled);
 }

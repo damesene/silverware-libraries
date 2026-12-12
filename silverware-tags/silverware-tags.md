@@ -3,6 +3,8 @@ name: Library/damesene/silverware-tags
 tags: meta/library
 version: 2.0.0
 description: "Silverware Tags: manage the tags of your space in one window: rename and merge them everywhere (pages, items, tasks), delete them, give tags to many pages at once or to every page under a folder, edit a page's tags; every change reviewed first, and undone with one command."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-tags.js
 - silverware-tags-init.md
@@ -27,7 +29,7 @@ Everything is in one window, **Silverware Tags: Manager**, with two views (tabs 
 * **The Tags panel** (the command **Silverware Tags: Tags panel**): the tags as a tree in SilverBullet's right sidebar, beside your pages (its menu moves it to the left or the bottom; it stays open across reloads). Each tag shows how many pages use it, a level how many use a tag under it. **The tags of the page you are on have their # in the accent color** (and so does a level holding one), and come first where *List this page's tags first in the Tags panel* is on (Settings; off by default: by name, folders first); *This page* above it shows only them, *Page tags* and *Tasks* only those, and its filter field finds a tag. A click opens a level, a **double click** opens the tag in the window; the actions of a row (its ⋯ menu) **add the tag to the page you are on** (+; at once, as one of its own tags; Undo takes it back), or where it is one of the page's own tags already **take it off** (−: from its frontmatter and tag lines), **rename it** (✎, or **F2**: the window with its name to type) and **open it in the window**, and dragging a tag onto another level moves it there (`alpha` dropped on `work` becomes `work/alpha`, its subtags with it), reviewed in the window first.
 * **SilverBullet's own pages are left alone** (*Hide and protect library pages*, on by default): a page under `Library/` (libraries, the configuration, SilverBullet's API) is out of everything; a page tagged `meta/template` elsewhere is one of yours, though the tags `meta` and under it (what SilverBullet tells templates and libraries by) are left out of the view as well. A library page's tags show nowhere (a tag a library's documentation uses, `#VALUE!` written in its text, is not one of yours), and no change touches it: renaming `#auto` to `#automobile` renames it on every page but those. Turned off (*Silverware Tags: Settings*), they show, their tags apart (the panel's and the window's *Meta*, as SilverBullet's own tree has its meta pages apart), and changes reach them. **Enter** or a click opens the tag in the window, **F2** opens it with its name to type, and dragging a tag onto another level moves it there (`alpha` dropped on `work` becomes `work/alpha`, its subtags with it), reviewed in the window first.
 * **Every change is reviewed first**, in the same window: each page that changes with its lines before and after (the first few open, click a page for its lines), and the pages left alone and why. *Apply* writes them and takes you back; *Back* (or **Esc**) changes nothing.
-* **Undo**: the window's *Undo* at its bottom, the notification after a change and the command **Silverware Tags: Undo last change** take back the last change, reviewed as any change: you see each page going back to how it was, and a page you edited since is left as it is (named in the review). *Apply* writes them; the change before it is then the one to undo.
+* **Undo**: the window's *Undo* at its bottom, the notification after a change and the command **Silverware Tags: Undo** take back the last change, reviewed as any change: you see each page going back to how it was, and a page you edited since is left as it is (named in the review). *Apply* writes them; the change before it is then the one to undo.
 
 ## Where tags are written
 
@@ -61,6 +63,28 @@ config.set("silverware.tags.modules", {
   panel = { enabled = true },  -- The Tags panel beside the page
   custom = { enabled = true }, -- Custom operations
 })
+```
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Tags by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style its workspace, dialogs and settings; any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swg-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swg-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swg-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swg-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swg-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swg-font` | The font of its controls | SilverBullet's `--ui-font` |
+
+Its classes (`swg-…`) are internal: they may change in any release. Style by the variables above.
+
+```css
+:root {
+  --swg-accent: #7c3aed;
+  --swg-font: system-ui, sans-serif;
+}
 ```
 
 ## Custom operations
@@ -97,9 +121,9 @@ export default (helpers) => [
 * `pages(context)`: the pages it may change (left out: those using the tag); the others are not read.
 * `edit(text, page, context)` gets a page's text and gives the text it should have: a text, `{ text, changes }` (what the helpers give), or nothing (the page as it is). It may be `async`.
 * `context`: `tag` (the tag the button is on), `tags` and `pages` (every tag and page of the space, library pages left out while they are protected), `pagesWith(tag, children)` (the pages using a tag, with `children` its subtags' too), `contexts(tag)` (its pages by where it is used: `page`, `item`, `task`, `table`, `header`).
-* Helpers, the functions the built-in operations are made of (text in, text out): `renameTags(text, rename)` (`rename(name)` gives a tag's new name, or nothing), `removeTags(text, match, how)` (`how` optional: `{ frontmatter: false }` leaves the frontmatter, `contexts: ["task", "item"]` takes the hashtags of those contexts only, `keepWord: true` leaves a hashtag's name in the text, only the `#` going), `addPageTags(text, names)` (into the frontmatter), `removePageTags(text, names)` (from the frontmatter and the tag lines), `pageTags(text)`, `frontmatterTags(text)`, `hashtags(text)` (each with its `name`, place and `context`), `tagUses(text)`, `hashtagOf(name)`, `isMetaTag(name)`, `renamedTag(name, from, to, children)`, `matches(name, tag, children)`, `isWithin(name, root)`, `parentOf(name)`, `validateName(name)` (once `nameProblem`, which still works), `applyEdits(text, edits)`.
+* Helpers, the functions the built-in operations are made of (text in, text out): `renameTags(text, rename)` (`rename(name)` gives a tag's new name, or nothing), `removeTags(text, match, how)` (`how` optional: `{ frontmatter: false }` leaves the frontmatter, `contexts: ["task", "item"]` takes the hashtags of those contexts only, `keepWord: true` leaves a hashtag's name in the text, only the `#` going), `addPageTags(text, names)` (into the frontmatter), `removePageTags(text, names)` (from the frontmatter and the tag lines), `pageTags(text)`, `frontmatterTags(text)`, `hashtags(text)` (each with its `name`, place and `context`), `tagUses(text)`, `hashtagOf(name)`, `isMetaTag(name)`, `renamedTag(name, from, to, children)`, `matches(name, tag, children)`, `isWithin(name, root)`, `parentOf(name)`, `validateName(name)` (once `nameProblem`, which still works but is deprecated: it goes at Silverware Tags' next major release), `applyEdits(text, edits)`.
 
-A mistake in a definition is a notification; a page an operation's `edit` fails on is left alone and named in the review. Definitions are made again each time Space Lua loads. The *Custom operations* module (Settings) turns them off.
+A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.tags.defineOperations` and a button opening each; the others are defined. A page an operation's `edit` fails on is left alone and named in the review. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. The *Custom operations* module (Settings) turns them off.
 
 ## Implementation
 

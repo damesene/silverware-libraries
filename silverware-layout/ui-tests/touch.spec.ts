@@ -39,7 +39,7 @@ async function swipe(page: Page, x: number, y: number, toX: number, steps = 10):
 async function tapWidget(page: Page, key: string) {
   const b = (await widget(page, key).boundingBox())!;
   await page.touchscreen.tap(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = (await bar.boundingBox())!;
   return { x: at.x + at.width / 2, y: at.y + at.height / 2, right: at.x + at.width };
@@ -52,10 +52,10 @@ test("@playground a tap on a widget shows its bar, a finger dragging it widens t
   await expect.poll(() => kept(page)).toEqual({ "table-1": { width: String(TEXT + 200) } });
   await expect.poll(() => width(page, "table-1")).toBe(TEXT + 200);
   // Still shown for the widget (a finger has no hover to leave)
-  await expect(page.locator(".swl-handle-bar")).toBeVisible();
+  await expect(page.getByTestId("swl-handle-bar")).toBeVisible();
   // (Beside the page, level with the widget: no widget there)
   await page.touchscreen.tap(5, at.y);
-  await expect(page.locator(".swl-handle-bar")).toBeHidden();
+  await expect(page.getByTestId("swl-handle-bar")).toBeHidden();
 });
 
 test("@playground a finger takes the bar beside it, wider than the bar looks", async ({ page }) => {

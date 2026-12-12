@@ -1,7 +1,7 @@
 // Markdown tables as a chart's data, read by the chart itself (no other
 // plugin needed): the tables of a text (outside code blocks), its headings,
 // columns found by their names as SilverBullet's index keys them. Pure.
-import type { Block } from "../core/blocks.ts";
+import type { CodeBlock } from "../../../shared/pages/blocks.ts";
 import { meets } from "./criteria.ts";
 import { numberOf, plainNumberOf } from "./values.ts";
 
@@ -114,7 +114,7 @@ export function headingsOf(text: string): { readonly title: string; readonly lev
 }
 
 /** The table a reference finds by place: `above` / `below` the block, or the first under the heading `#Title` */
-export function tableByPlace(text: string, reference: string, block: Pick<Block, "from" | "to"> | undefined): TextTable | undefined {
+export function tableByPlace(text: string, reference: string, block: Pick<CodeBlock, "from" | "to"> | undefined): TextTable | undefined {
   const tables = tablesOf(text);
   if (reference === "above") return block ? tables.filter((t) => t.to <= block.from).at(-1) : undefined;
   if (reference === "below") return block ? tables.find((t) => t.from >= block.to) : undefined;

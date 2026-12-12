@@ -31,15 +31,16 @@ import type {
   KeyedTable,
   StoredTable,
 } from "../core/feature.ts";
-import { type Area, areaText, asGrid, autofixFormula, cellWholeResult, errorCodeIn, callsCustomFunctions, columnRangeText, columnRefText, cycleFixed, evaluateFormula, rowValues, listResult, filledFormula, type FormulaCells, formulaCount, formulaErrors, formulaHelp, type Fixed, formulasAfterEdit, followFormula, followOwnFormula, followTable, choiceText, formulaChoices, sourceChoices, nameTyped, needsOperator, type FormulaChoice, type FormulaChoices, type FormulaHelp, isErrorText, isFormulaInput, type PointedSpan, qualifyCellNames, recalculate, type Reference, referencedColumn, referredPages, referredSources, referredTableNames, references, referenceSlot, rowsByName, REF_ERROR, type TableSource, type Value, viewResult, calculatedNow, withAreasWritten, withColumnKeys, writtenArea } from "../../../shared/formulas/index.ts";
+import { type Area, areaText, asGrid, autofixFormula, cellWholeResult, errorCodeIn, columnRangeText, columnRefText, cycleFixed, evaluateFormula, rowValues, listResult, filledFormula, type FormulaCells, formulaCount, formulaErrors, formulaHelp, type Fixed, followFormula, followOwnFormula, followTable, choiceText, formulaChoices, sourceChoices, nameTyped, needsOperator, type FormulaChoice, type FormulaChoices, type FormulaHelp, isErrorText, isFormulaInput, type PointedSpan, qualifyCellNames, recalculate, type Reference, referencedColumn, references, tableReads, referenceSlot, rowsByName, REF_ERROR, type TableSource, type Value, viewResult, calculatedNow, withAreasWritten, withColumnKeys, writtenArea } from "silverware-core/formulas";
 import { type FormulasOffer, type PageLinksOffer, type CalculatedOffer, type HeldFormulasOffer } from "../formulas/offers.ts";
-import { cellName, columnChoicesOf, columnIdText, FormulaError, functionHelp, type Grid, parseFormula, withEquals } from "../../../shared/formulas/index.ts";
+import { cellName, type ColumnChoice, columnChoicesOf, columnIdText, fieldCompletion, FormulaError, functionHelp, type Grid, validateFormula, withEquals } from "silverware-core/formulas";
 import { type FormulaErrorAt } from "../formulas/offers.ts";
-import { addAffected, affectedBy, type Elsewhere, isAffected, type NamedPageTable, ownNameChoices, pageNameChoices, pageTables, referredBy } from "../../../shared/formulas/page.ts";
-import { functionNamed } from "../../../shared/formulas/registry.ts";
-import type { FormulaHelpers } from "../../../shared/formulafield.ts";
-import { FunctionDialog } from "./functiondialog.ts";
-import { ResultView } from "./resultview.ts";
+import { addAffected, affectedBy, type Elsewhere, isAffected, type NamedPageTable, ownNameChoices, pageNameChoices, pageTables, referredBy } from "../formulas/page.ts";
+import { formulasAfterEdit } from "../formulas/edits.ts";
+import { functionNamed } from "silverware-core/formulas";
+import type { FormulaHelpers } from "../../../shared/formulafield.tsx";
+import { FunctionDialog } from "./functiondialog.tsx";
+import { ResultView } from "./resultview.tsx";
 import { el } from "../../../shared/elements.ts";
 import { ICONS } from "../icons.ts";
 import type { SourcesOffer } from "../sources.ts";
@@ -190,13 +191,13 @@ export class Formulas implements Feature {
   private readonly cells: FormulaCells;
 
   constructor(private readonly host: ModelHost) {
-    this.formulaHint = host.panel("swt-formula-hint");
+    this.formulaHint = host.panel("swt-formula-hint", "swt-formula-hint");
     this.functions = new FunctionDialog(host);
     this.results = new ResultView(host);
     this.resultButton = el(host.doc, "button", {
       class: "swt-result-button",
       title: "Show result: the values of this cell's formula (Ctrl+Shift+Enter)",
-      attrs: { "aria-label": "Show result", tabindex: -1 },
+      attrs: { "data-testid": "swt-result-button", "aria-label": "Show result", tabindex: -1 },
       html: ICONS.expand,
       run: () => {
         const at = this.resultAt;
@@ -205,7 +206,7 @@ export class Formulas implements Feature {
       },
     });
     // One of the core's floating elements: a press on it is on Silverware Table's controls, not the page
-    const floating = host.floating("div", "swt-result-holder");
+    const floating = host.floating("div", "swt-result-holder", "swt-result-holder");
     floating.append(this.resultButton);
     this.cells = {
       ...formulaCellsOf(
@@ -233,15 +234,12 @@ export class Formulas implements Feature {
       cells: this.cells,
       evaluate: (formula, tables, page) => this.evaluate(formula, tables, page),
       errors: (tables, page) => this.errors(tables, page),
-      complete: (formula, caret, tables, table) =>
-        table
-          ? formulaChoices(formula, caret, caret, this.namesOf(table, tables), this.nameOf(table), columnChoicesOf(modelHeads(table)), true)
-          : formulaChoices(formula, caret, caret, [...pageNameChoices(this.cells, this.named(tables)), ...this.sourceNames()], undefined, [], true),
-      help: (formula, caret) => functionHelp(formula, caret),
-      validate: (formula) => {
-        const tree = parseFormula(withEquals(formula).formula.trim());
-        return tree instanceof FormulaError ? tree.detail : undefined;
+      complete: (formula, caret, tables, table) => {
+        const { names, own, columns } = this.completing(tables, table);
+        return formulaChoices(formula, caret, caret, names, own, columns, true);
       },
+      help: (formula, caret) => functionHelp(formula, caret),
+      validate: validateFormula,
       rowValues: (table, formula) => rowValues(table, withEquals(formula).formula.trim(), { cells: this.cells, tables: this.tableSource(), name: this.nameOf(table) }),
       list: (table, formula) => listResult(table, { cells: this.cells, tables: this.tableSource(), name: this.nameOf(table) }, formula),
       view: (formula, table, replace) => this.viewOf(formula, table, replace),
@@ -322,19 +320,8 @@ export class Formulas implements Feature {
     const offer = this.host.offered<FormulasOffer>("formulas")!;
     return {
       complete: (text, caret) => {
-        const { formula, shift } = withEquals(text);
-        const made = offer.complete(formula, caret + shift, this.host.documentTables(), table?.());
-        if (!made) return undefined;
-        return {
-          from: made.from - shift,
-          to: made.to - shift,
-          // A column shown by its header's name, put in by its id
-          choices: made.choices.map((choice) => ({
-            label: choice.kind === "column" ? choice.name : choiceText(choice).replace(/[([!]$/, ""),
-            insert: choiceText(choice),
-            kind: FIELD_KINDS[choice.kind],
-          })),
-        };
+        const made = fieldCompletion(text, caret, this.completing(this.host.documentTables(), table?.()));
+        return made && { ...made, choices: made.choices.map((choice) => ({ ...choice, kind: FIELD_KINDS[choice.kind] })) };
       },
       help: (text, caret) => {
         const { formula, shift } = withEquals(text);
@@ -342,6 +329,17 @@ export class Formulas implements Feature {
       },
       validate: (text) => (text.trim() ? offer.validate(withEquals(text).formula.trim()) : undefined),
     };
+  }
+
+  /**
+   * What a name typed in a formula may be (formulaChoices' `names`, `own`, `columns`): of a table, its names on the
+   * page, its own name and its columns; of none (a formula outside a table), the page's named tables and cells and the
+   * sources of the space
+   */
+  private completing(tables: readonly KeyedModel[], table: TableModel | undefined): { names: readonly FormulaChoice[]; own?: string; columns: readonly ColumnChoice[] } {
+    return table
+      ? { names: this.namesOf(table, tables), own: this.nameOf(table), columns: columnChoicesOf(modelHeads(table)) }
+      : { names: [...pageNameChoices(this.cells, this.named(tables)), ...this.sourceNames()], columns: [] };
   }
 
   /** A table's name, by which formulas refer to it */
@@ -567,7 +565,7 @@ export class Formulas implements Feature {
   }
 
   /** The whole result of a cell's formula, calculated now as a grid; an error said (its result is one) */
-  private resultOf(info: TableInfo, ref: CellRef): import("../../../shared/formulas/index.ts").Grid | undefined {
+  private resultOf(info: TableInfo, ref: CellRef): import("silverware-core/formulas").Grid | undefined {
     const table = this.modelOf(info, true);
     const result = cellWholeResult(table, ref.row, ref.column, { cells: this.cells, tables: this.tableSource(), name: this.nameOf(table) });
     if (result === undefined) return undefined;
@@ -993,8 +991,9 @@ export class Formulas implements Feature {
       if (info.key === except) continue;
       const model = this.modelOf(info);
       if (formulaCount(this.cells, model) === 0) continue;
-      const refersElsewhere = referredTableNames(this.cells, model).size > 0 || referredPages(this.cells, model).size > 0 || referredSources(this.cells, model).size > 0;
-      if (!refersElsewhere && !(withCustom && callsCustomFunctions(this.cells, model))) continue;
+      const reads = tableReads(this.cells, model);
+      const refersElsewhere = reads.tables.size > 0 || reads.pages.size > 0 || reads.sources.size > 0;
+      if (!refersElsewhere && !(withCustom && reads.customFunctions)) continue;
       this.stale.set(info, recalculate(model, { cells: this.cells, tables, name: this.nameOf(model) }) !== model);
       // An error's reason may have changed (another page read): the formula cells' looks
       const cells: CellRef[] = [];
@@ -1065,7 +1064,7 @@ export class Formulas implements Feature {
       const color = REFERENCE_COLORS[index % REFERENCE_COLORS.length]!;
       const boxes = this.areaBoxes(target.info, area);
       boxes.forEach((box, b) => {
-        const mark = this.host.floating("div", "swt-ref-mark");
+        const mark = this.host.floating("div", "swt-ref-mark", "swt-ref-mark");
         mark.style.setProperty("--swt-ref-color", color);
         Object.assign(mark.style, {
           left: `${box.left}px`,
@@ -1123,7 +1122,7 @@ export class Formulas implements Feature {
     if (!active || !own || !this.pointable(own, active).includes(info.key)) return false;
     const slot = this.pointingSlot(active);
     if (!slot) return false;
-    // Another table is referred to by its name (a table on a sheet has one: Add to sheet… names it)
+    // Another table is referred to by its name (a table on a sheet has one: put on a sheet by a sheet's name typed in the toolbar's names, it is named)
     const model = this.modelOf(info);
     const other = info.key !== active.key ? this.nameOf(model) : undefined;
     if (info.key !== active.key && !other) {
@@ -1332,7 +1331,7 @@ export class Formulas implements Feature {
       if (help) body.append(this.helpLine(help));
     }
     if (this.noRange?.editor === active) {
-      body.append(el(doc, "div", { class: "swt-formula-help swt-formula-note", text: this.noRange.text }));
+      body.append(el(doc, "div", { class: "swt-formula-help swt-formula-note", attrs: { "data-testid": "swt-formula-note" }, text: this.noRange.text }));
     }
     // Under the cell, above it where it does not fit and there is more room (fx at its bottom, by the cell again);
     // its cell scrolled out of view (the field with it, or the popup cut so): none, as there is no help either
@@ -1349,14 +1348,14 @@ export class Formulas implements Feature {
     return el(
       doc,
       "div",
-      { class: "swt-formula-choices", attrs: { role: "listbox" } },
+      { class: "swt-formula-choices", attrs: { "data-testid": "swt-formula-choices", role: "listbox" } },
       ...choices.choices.map((choice, i) =>
         el(
           doc,
           "div",
           {
             class: `swt-formula-choice swt-formula-choice-${choice.kind}`,
-            attrs: { role: "option", "aria-selected": String(i === index) },
+            attrs: { "data-testid": "swt-formula-choice", role: "option", "aria-selected": String(i === index) },
             // The field keeps the focus (the editor stays open)
             on: { mousedown: (e) => e.preventDefault() },
             run: () => {

@@ -48,7 +48,7 @@ export class Autoscroll implements AdapterFeature {
     const pointer = { ...origin };
     let held = false;
     let carry = { x: 0, y: 0 };
-    const marker = this.host.floating("div", "swt-autoscroll swt-visible");
+    const marker = this.host.floating("div", "swt-autoscroll swt-visible", "swt-autoscroll");
     marker.style.left = `${origin.x - 12}px`;
     marker.style.top = `${origin.y - 12}px`;
     doc.body.classList.add("swt-autoscrolling");

@@ -13,10 +13,10 @@ const COLUMNS = "--swl-grid-columns";
 export function drawGrid(doc: Document, template: string, cells: readonly string[]): HTMLElement {
   // (Focusable by a press, not by Tab: a press anywhere in it (a cell, the gap between two, a divider) focuses the grid,
   // not the editor round it, whose selection would go into the grid's text and show its markdown there)
-  const grid = el(doc, "div", { class: "swl-grid", attrs: { tabindex: -1 } });
+  const grid = el(doc, "div", { class: "swl-grid", attrs: { "data-testid": "swl-grid", tabindex: -1 } });
   showColumns(grid, template);
   cells.forEach((html, index) => {
-    const cell = el(doc, "div", { class: "swl-grid-cell", attrs: { "data-swl-cell": index } });
+    const cell = el(doc, "div", { class: "swl-grid-cell", attrs: { "data-swl-cell": index, "data-testid": "swl-grid-cell" } });
     // The host's rendering of the page's markdown (SilverBullet's renderer, which leaves out what would run), not
     // markup of Silverware Layout's own: set as the host gave it
     cell.innerHTML = html;
@@ -71,6 +71,6 @@ export function keepBlankLines(doc: Document, cell: HTMLElement, content: string
     if (!wanted) continue;
     // (Those put back already counted: drawn again over the same, none more)
     const { drawn, blanks } = spaceBefore(element);
-    for (let missing = wanted - blanks - drawn; missing > 0; missing--) element.before(el(doc, "div", { class: BLANK, attrs: { "aria-hidden": "true" } }));
+    for (let missing = wanted - blanks - drawn; missing > 0; missing--) element.before(el(doc, "div", { class: BLANK, attrs: { "aria-hidden": "true", "data-testid": BLANK } }));
   }
 }

@@ -198,6 +198,11 @@ function sameButMeta(a: string, b: string): boolean {
   return serializeTable({ ...x, meta: undefined }) === serializeTable({ ...y, meta: undefined }) && meaning(x) === meaning(y);
 }
 
+// Random tables tried per test: a thousand make some 1,900 edits, near 200 of each kind over every form of table above,
+// in a few hundred ms alone. Five thousand (1 s and more alone) ran out of the default 5 s in `verify` beside a UI run
+// (the user's decision, 2026-12-01: fewer seeds, no time of its own).
+const SEEDS = 1_000;
+
 describe("the codec against main's markdown operations", () => {
   it.each([
     ["written once after all its edits, against the table read", true],
@@ -205,7 +210,7 @@ describe("the codec against main's markdown operations", () => {
   ])("writes what main wrote for random tables and edits: %s", (_, once) => {
     const failures: string[] = [];
     let edits = 0;
-    for (let seed = 1; seed <= 5_000 && failures.length < 5; seed++) {
+    for (let seed = 1; seed <= SEEDS && failures.length < 5; seed++) {
       const rnd = random(seed);
       const { text, nameColumns } = tableText(rnd);
       const read = parseTable(text);
@@ -235,6 +240,7 @@ describe("the codec against main's markdown operations", () => {
       failures.push(`seed ${seed}: ${steps.join(", ")}\n${text}\n--- main:\n${expected}\n--- codec:\n${written}`);
     }
     expect(failures.join("\n\n")).toBe("");
-    expect(edits).toBeGreaterThan(5_000);
+    // (The seeds' edits are 1,891: a change of the tables or edits made that drops most of them fails here)
+    expect(edits).toBeGreaterThan(1_800);
   });
 });

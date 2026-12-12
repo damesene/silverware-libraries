@@ -1,4 +1,4 @@
-import { bodyRows, cell, cursorLine, expect, header, hoverCell, markdown, markTable, rendersAnew, setPage, settled, table, test } from "./helpers.ts";
+import { bodyRows, cell, cursorLine, expect, header, hoverCell, markdown, markTable, rendersAnew, setPage, settled, table, test, shownBar } from "./helpers.ts";
 
 test.describe("Another plugin's over the window", () => {
   test("a table under what another plugin shows over the window (a database's peek) shows no + and no toolbar there", async ({ page }) => {
@@ -7,7 +7,7 @@ test.describe("Another plugin's over the window", () => {
     await hoverCell(page, cell(page, 1, 0));
     const first = (await cell(page, 1, 0).boundingBox())!;
     await page.mouse.move(first.x - 13, first.y + first.height - 1, { steps: 4 });
-    await expect(page.locator(".swt-insert.swt-visible")).toHaveCount(1);
+    await expect(page.getByTestId("swt-insert").filter({ visible: true })).toHaveCount(1);
     // Laid over the whole window, marked as the plugins mark what they show over it (shared/overwindow.ts)
     await page.evaluate(() => {
       const over = document.createElement("div");
@@ -16,9 +16,9 @@ test.describe("Another plugin's over the window", () => {
       document.body.append(over);
     });
     await page.mouse.move(first.x - 25, first.y + first.height - 1, { steps: 4 });
-    await expect(page.locator(".swt-insert.swt-visible")).toHaveCount(0);
+    await expect(page.getByTestId("swt-insert").filter({ visible: true })).toHaveCount(0);
     await page.mouse.move(first.x + 10, first.y + 5, { steps: 4 });
-    await expect(page.locator(".swt-bar.swt-visible")).toHaveCount(0);
+    await expect(shownBar(page)).toHaveCount(0);
   });
 });
 
@@ -30,19 +30,19 @@ test.describe("Inserting rows with a +", () => {
     const first = (await cell(page, 1, 0).boundingBox())!;
     // Left of the row grips, by the dot on the border under the first row
     await page.mouse.move(first.x - 13, first.y + first.height - 1, { steps: 4 });
-    const plus = page.locator(".swt-insert.swt-visible");
+    const plus = page.getByTestId("swt-insert").filter({ visible: true });
     await expect(plus).toHaveCount(1);
     await rendersAnew(page, () => plus.click());
     await expect(bodyRows(page)).toHaveCount(7);
     // The new row under Pear, its first cell edited
-    await expect(page.locator(".swt-cell-editor")).toBeFocused();
+    await expect(page.getByTestId("swt-cell-editor")).toBeFocused();
     expect(await markdown(page)).toMatch(/\| Pear[^\n]*\n\| +\| +\| +\| +\|\n\| apple/);
   });
 
   test("dots show only while the table has the focus, a + only near one with its line, and a press beside it inserts nothing", async ({ page }) => {
-    const dots = page.locator(".swt-insert-dots.swt-visible > span:not([hidden])");
-    const plus = page.locator(".swt-insert.swt-visible");
-    const line = page.locator(".swt-insert-line.swt-visible");
+    const dots = page.getByTestId("swt-insert-dots").locator(":scope > span:not([hidden])").filter({ visible: true });
+    const plus = page.getByTestId("swt-insert").filter({ visible: true });
+    const line = page.getByTestId("swt-insert-line").filter({ visible: true });
     const first = (await cell(page, 1, 0).boundingBox())!;
     const border = first.y + first.height - 1;
     // Hovered only: no dots, and no + where the dot would be
@@ -70,7 +70,7 @@ test.describe("Inserting rows with a +", () => {
     expect(await markdown(page)).toBe(before);
     // Away from the table (its controls gone), then straight to a dot from outside it: the + there
     await page.mouse.move(Math.max(2, first.x - 200), border, { steps: 4 });
-    await expect(page.locator(".swt-grip.swt-visible")).toHaveCount(0);
+    await expect(page.getByTestId("swt-grip").or(page.getByTestId("swt-grip-column")).filter({ visible: true })).toHaveCount(0);
     await page.mouse.move(first.x - 13, border, { steps: 8 });
     await expect(plus).toHaveCount(1);
     // Esc ends the selection: the table has the focus no more, its dots go
@@ -84,7 +84,7 @@ test.describe("Inserting rows with a +", () => {
     await hoverCell(page, last);
     const box = (await last.boundingBox())!;
     await page.mouse.move(box.x - 13, box.y + box.height + 1, { steps: 4 });
-    const plus = page.locator(".swt-insert.swt-visible");
+    const plus = page.getByTestId("swt-insert").filter({ visible: true });
     await expect(plus).toHaveCount(1);
     await rendersAnew(page, () => plus.click());
     await expect(bodyRows(page)).toHaveCount(7);

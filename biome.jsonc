@@ -1,0 +1,61 @@
+// Biome (part of `npm run verify`): a chosen set of lint rules, those finding real faults; no formatting and no style
+// rules (the code's style is the repository's own). Each rule of the groups taken that is off says why; a rule off
+// for one place is a `biome-ignore` comment there, with why.
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  // The sources, tests and scripts; never the built bundles (committed, made by scripts/build.mjs)
+  "files": { "includes": ["**/*.ts", "**/*.tsx", "**/*.mjs", "!**/node_modules", "!**/*.js"] },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "preset": "recommended",
+        // tsc --noUnusedLocals finds them, knowing what a type or `??=` uses (Biome took two used ones for unused)
+        "noUnusedVariables": "off",
+        "noUnusedImports": "off",
+        // A parameter kept by its place in the signature a function implements (a handler's, an interface's)
+        "noUnusedFunctionParameters": "off",
+        // `return void call()` (or a void call's result) to end a function early: the repository's style
+        "noVoidTypeReturn": "off"
+      },
+      "suspicious": {
+        "preset": "recommended",
+        // `(x ??= made())`, `(started = init())`: the repository's style
+        "noAssignInExpressions": "off",
+        // `forEach((one) => one.stop())`: the repository's style
+        "useIterableCallbackReturn": "off",
+        // `${…}` in a string is Space Lua's expression, written into pages
+        "noTemplateCurlyInString": "off",
+        // `Promise<void> | void` and the like: the repository's style
+        "noConfusingVoidType": "off",
+        // Our names `escape`, `valueOf`, `unescape` of a function of our own; the globals are not used
+        "noShadowRestrictedNames": "off",
+        // Every one written (as `\u0000-\u001f`) means it: control characters taken out of a name or an attribute, ANSI colours
+        "noControlCharactersInRegex": "off"
+      },
+      "a11y": {
+        "preset": "recommended",
+        // Components drawing one field (an input) a label may wrap
+        "noLabelWithoutControl": { "level": "on", "options": { "inputComponents": ["Switch", "FilterInput"] } },
+        // A role given to an element that has a native one (a list's, a group's, a radio's, a separator's, a button's): no
+        // fault, each element has its role and name; the native element would change the look (its browser styles,
+        // SilverBullet's page styles on lists in widgets) or break a pattern (a tree's or a menu's group is no fieldset, a
+        // focusable window splitter no hr, a calendar's item a div as Firefox drags no button, a segmented control's
+        // radios keep their arrow keys). Each role=button of a Preact island has Enter and Space, each role=radio its
+        // arrows; Silverware Assets' markers set by el() on SilverBullet's DOM have no key yet (sw-runs notes post-release.md)
+        "useSemanticElements": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // A Playwright fixture's first parameter must be an object pattern, `{}` where it takes no other fixture
+      "includes": ["**/ui-tests/**"],
+      "linter": { "rules": { "correctness": { "noEmptyPattern": "off" } } }
+    }
+  ]
+}

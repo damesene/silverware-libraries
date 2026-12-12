@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_ARGS } from "../core/action.ts";
 import { contextOf } from "../core/context.ts";
 import { marked } from "../core/cursor.ts";
-import { snippetChange, snippetsModule } from "./snippets.ts";
+import { snippetChange, snippetsModule } from "./snippets.tsx";
 
 /** A snippet's text written over `from`..`to` of a page: the page after it and what is selected */
 function write(snippet: string, page: string, from: number, to: number): { text: string; selected: string; at: number } {

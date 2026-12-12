@@ -1,4 +1,4 @@
-// The links and embeds in a page's grids, where they are in the page (docs/silverware-layout-grid.md, *Indexing*):
+// The links and embeds in a page's grids, where they are in the page (docs/archive/silverware-layout-grid.md, *Indexing*):
 // SilverBullet's index does not see into a grid (its custom syntax's body has no children), so what it would have
 // found there is found here, for the host to index (its backlinks, its rename of a page or an attachment). Pure.
 //

@@ -1,0 +1,61 @@
+// Every write of a page's text goes through the page writer (docs/silverware-core.md, *Storage*): SilverBullet's write
+// functions (`replaceRange`, `writePage`, `writeFile`, `insertAtCursor`, `insertAtPos`), the configuration page's
+// name (`CONFIG_PAGE`) and what writes a page for the page writer (`DocumentWriter`, I7) named in code (comments aside)
+// outside a binding (`host/`, shared/silverbullet/) and the page writer (shared/pages/) fail here, unless listed: the
+// editing tools for good (they change the user's text in the surface edited, as the user would), what hands a
+// `DocumentWriter` on to a page writer, a name alike that writes no page (the plugins' bridges, listed until their
+// removal, are gone: docs/silverware-core-work.md, *Own ways found*). A name is read, not what it is called on: a method of a plugin's
+// own named alike is listed too (a `DocumentWriter`'s `replace` and `write` are not looked for by name: a page writer has a
+// `write` of its own, and `replace` is a string's).
+import { describe, expect, it } from "vitest";
+import { allSources, codeOf, read } from "./sourcecode.ts";
+
+/** The editing tools, `<file>: <name>` with why, and the places that hand a writer on or write no page */
+const ALLOWED: Readonly<Record<string, string>> = {
+  // The editing tools, for good: the user's text changed in the surface edited, as the user would
+  "silverware-editor/src/codemirror.ts: replaceRange": "editing tool: the editor's own text",
+  "silverware-layout/src/grid/drag.ts: replaceRange": "editing tool: a text dragged out of a field",
+  "silverware-toolbar/src/core/controller.ts: replaceRange": "editing tool: the toolbar's actions on the surface edited",
+  "shared/editor.ts: replaceRange": "editing tool: the editing surfaces' interface",
+  // What writes a page, handed on to a page writer alone (its interface; the core's host; a test's pages)
+  "shared/platform.ts: DocumentWriter": "handed on: the interface, to a page writer alone",
+  "silverware-core/src/host.ts: DocumentWriter": "handed on: the core's host gives it to each binding",
+  "silverware-database/src/store/pages/testing.ts: DocumentWriter": "handed on: a test's pages in memory, to the store's page writer",
+  // Not SilverBullet's: Silverware Database's own writeFile, a file's value in Files & media
+  "silverware-database/src/domain/types/files.ts: writeFile": "not a page's write: a file's value as Files & media writes it",
+  "silverware-database/src/views/fileseditor.tsx: writeFile": "not a page's write: a file's value as Files & media writes it",
+  "silverware-database/src/views/takefiles.ts: writeFile": "not a page's write: a file's value as Files & media writes it",
+};
+
+const NAMES = ["replaceRange", "writePage", "writeFile", "insertAtCursor", "insertAtPos", "CONFIG_PAGE", "DocumentWriter"];
+
+/** The write functions a file's code names, each once */
+export function writesNamed(code: string): string[] {
+  return NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(code));
+}
+
+const inScope = (file: string) => !/\/host\//.test(file) && !file.startsWith("shared/silverbullet/") && !file.startsWith("shared/pages/");
+
+describe("pages written through the page writer", () => {
+  it("lists each place as an editing tool, a writer handed on, or not a page's write", () => {
+    for (const [entry, why] of Object.entries(ALLOWED)) expect(why, entry).toMatch(/^(editing tool|handed on|not a page's write): /);
+  });
+
+  const found = allSources()
+    .filter(inScope)
+    .flatMap((file) => writesNamed(codeOf(read(file))).map((name) => `${file}: ${name}`));
+
+  it("names SilverBullet's writes only in a binding, the writer or a listed place", () => {
+    expect(found.filter((entry) => !(entry in ALLOWED))).toEqual([]);
+  });
+
+  it("lists no place that is gone", () => {
+    expect(Object.keys(ALLOWED).filter((entry) => !found.includes(entry))).toEqual([]);
+  });
+});
+
+describe("reading code", () => {
+  it("finds each name as a word, not in a comment", () => {
+    expect(writesNamed(codeOf("editor.replaceRange(a, b, c);\nspace.writePage(p, t);\n// writeFile\nconst x = CONFIG_PAGE;\nconst y = myreplaceRange;\n"))).toEqual(["replaceRange", "writePage", "CONFIG_PAGE"]);
+  });
+});

@@ -30,7 +30,7 @@ export type PageHost = {
   /**
    * Optional: the host's own elements placed by the text as it centres it (a title over the page, notifications), each
    * handed to `found` as it is there (now, and as one comes later), so they move with the text where it stands at the
-   * left (docs/silverware-layout-text-align.md); the function given back stops it. None: only the text moves
+   * left (docs/archive/silverware-layout-text-align.md); the function given back stops it. None: only the text moves
    */
   watchAlongText?(found: (element: HTMLElement) => void): () => void;
 };

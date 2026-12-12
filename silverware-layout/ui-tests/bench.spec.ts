@@ -158,7 +158,7 @@ async function chartRedraw(page: Page) {
     const url = "/.fs/Library/damesene/silverware-chart-chartjs.js";
     const { Chart } = (await import(url)) as { Chart: { getChart(canvas: HTMLCanvasElement): { data: { datasets: { data: unknown[] }[] } } | undefined } };
     const shown = () => {
-      const canvas = document.querySelector<HTMLCanvasElement>(".swc-widget canvas");
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="swc-chart"] canvas');
       return canvas ? Chart.getChart(canvas)?.data.datasets[0]?.data[0] : undefined;
     };
     const view = (window as unknown as { client: { editorView: { state: { doc: { toString(): string } }; dispatch(spec: unknown): void } } }).client.editorView;
@@ -189,7 +189,7 @@ async function drag(page: Page, selector: string) {
   // (On the part of it in view: a tall table's top is above the window)
   const view = page.viewportSize()!;
   await page.mouse.move(b.x + 40, Math.min(Math.max(b.y, 0) + 120, b.y + b.height - 10, view.height - 20));
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -245,10 +245,10 @@ for (const [rows, items, points] of SIZES) {
     await page.goto(`http://127.0.0.1:${server.port}/${space.folder}/Page`);
     await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
     await expect(page.locator(".sb-table-widget.swt-table")).toBeVisible({ timeout: 60_000 });
-    await reveal(page, ".swd-place");
-    await expect(page.locator(".swd-place .swd-place-count")).toHaveText(String(items), { timeout: 300_000 });
-    await reveal(page, ".swc-widget");
-    await expect(page.locator(".swc-widget canvas")).toBeAttached({ timeout: 60_000 });
+    await reveal(page, "[data-testid='swd-place']");
+    await expect(page.locator("[data-testid='swd-place'] [data-testid='swd-place-count']")).toHaveText(String(items), { timeout: 300_000 });
+    await reveal(page, '[data-testid="swc-widget"]');
+    await expect(page.locator('[data-testid="swc-chart"] canvas')).toBeAttached({ timeout: 60_000 });
     console.log("bench: page ready");
     await page.evaluate(() => (document.querySelector(".cm-scroller")!.scrollTop = 0));
     await page.waitForTimeout(2000);
@@ -259,14 +259,14 @@ for (const [rows, items, points] of SIZES) {
     result.typing = await typing(page, 30);
     await reveal(page, ".sb-table-widget");
     result.tableRedraw = await redraw(page, ".sb-table-widget", "| Item 5 |", "| Item 5b |");
-    await reveal(page, ".swd-place");
-    result.databaseRedraw = await redraw(page, ".swd-place", `id: ${id}\n`, `id: ${id}\nlayout.width: 1100\n`);
-    await reveal(page, ".swc-widget");
+    await reveal(page, "[data-testid='swd-place']");
+    result.databaseRedraw = await redraw(page, "[data-testid='swd-place']", `id: ${id}\n`, `id: ${id}\nlayout.width: 1100\n`);
+    await reveal(page, '[data-testid="swc-widget"]');
     result.chartRedraw = await chartRedraw(page);
     if (WITH_LAYOUT) {
       result.tableDrag = await drag(page, ".sb-table-widget");
-      result.databaseDrag = await drag(page, ".swd-place");
-      result.chartDrag = await drag(page, ".swc-widget");
+      result.databaseDrag = await drag(page, "[data-testid='swd-place']");
+      result.chartDrag = await drag(page, '[data-testid="swc-widget"]');
     }
     console.log(`BENCH ${JSON.stringify(result)}`);
   });

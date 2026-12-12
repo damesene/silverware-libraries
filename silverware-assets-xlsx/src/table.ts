@@ -9,25 +9,31 @@ import { type CellLook, columnName, type Sheet, type SheetCell } from "./model.t
 const NUMBERS_WIDTH = 40;
 const ROW_HEIGHT = 20;
 
-/** A cell's look as inline CSS */
+/**
+ * A cell's look as inline CSS. Its weight, fill, right and bottom borders and indent as variables the style page reads
+ * (`--swa-xlsx-cell-…`): the sheet's own weight, fill, grid and padding there are !important over SilverBullet's rules for a
+ * table, which an inline property would lose to
+ */
 export function cellStyle(look: CellLook | undefined, number: boolean): Record<string, string> {
   const style: Record<string, string> = {};
-  if (look?.bold) style.fontWeight = "bold";
+  if (look?.bold) style["--swa-xlsx-cell-weight"] = "bold";
   if (look?.italic) style.fontStyle = "italic";
   const decoration = [look?.underline ? "underline" : "", look?.strike ? "line-through" : ""].filter(Boolean).join(" ");
   if (decoration) style.textDecoration = decoration;
   if (look?.color) style.color = look.color;
-  if (look?.fill) style.backgroundColor = look.fill;
+  if (look?.fill) style["--swa-xlsx-cell-fill"] = look.fill;
   if (look?.size) style.fontSize = `${look.size}pt`;
-  if (look?.font) style.fontFamily = `"${look.font.replace(/"/g, "")}", var(--swa-xlsx-font)`;
+  if (look?.font) style.fontFamily = `"${look.font.replace(/"/g, "")}", var(--swa-xlsx-sheet-font)`;
   const align = look?.align ?? (number ? "right" : undefined);
   if (align) style.textAlign = align;
   if (look?.valign) style.verticalAlign = look.valign;
   if (look?.wrap) style.whiteSpace = "pre-wrap";
-  if (look?.indent) style.paddingLeft = `${4 + look.indent * 9}px`;
+  if (look?.indent) style["--swa-xlsx-cell-indent"] = `${4 + look.indent * 9}px`;
   for (const side of ["top", "right", "bottom", "left"] as const) {
     const border = look?.borders?.[side];
-    if (border) style[`border${side[0]!.toUpperCase()}${side.slice(1)}`] = border;
+    if (!border) continue;
+    if (side === "right" || side === "bottom") style[`--swa-xlsx-cell-border-${side}`] = border;
+    else style[`border${side[0]!.toUpperCase()}${side.slice(1)}`] = border;
   }
   return style;
 }
@@ -44,7 +50,7 @@ export function drawSheet(doc: Document, sheet: Sheet, options: { readonly rows?
   const width = sheet.columns.slice(0, columnCount).reduce((sum, one) => sum + one, options.headers ? NUMBERS_WIDTH : 0);
   table.style.width = `${width}px`;
   if (options.headers) {
-    const head = el(doc, "tr", { class: "swa-xlsx-sheet-letters" }, el(doc, "th", { class: "swa-xlsx-sheet-corner" }));
+    const head = el(doc, "tr", { class: "swa-xlsx-sheet-letters", attrs: { "data-testid": "swa-xlsx-sheet-letters" } }, el(doc, "th", { class: "swa-xlsx-sheet-corner" }));
     for (let column = 1; column <= columnCount; column++) head.append(el(doc, "th", { text: columnName(column) }));
     table.append(el(doc, "thead", {}, head));
   }
@@ -54,7 +60,7 @@ export function drawSheet(doc: Document, sheet: Sheet, options: { readonly rows?
     const tr = el(doc, "tr");
     tr.style.height = `${row.height ?? ROW_HEIGHT}px`;
     if (row.height === 0) tr.hidden = true;
-    if (options.headers) tr.append(el(doc, "th", { class: "swa-xlsx-sheet-number", text: String(index + 1) }));
+    if (options.headers) tr.append(el(doc, "th", { class: "swa-xlsx-sheet-number", text: String(index + 1), attrs: { "data-testid": "swa-xlsx-sheet-number" } }));
     for (let column = 0; column < columnCount; column++) {
       const cell = row.cells[column];
       if (cell === "covered") continue;
@@ -70,7 +76,10 @@ export function drawSheet(doc: Document, sheet: Sheet, options: { readonly rows?
 function cellElement(doc: Document, cell: SheetCell | undefined, rowsLeft: number, columnsLeft: number): HTMLTableCellElement {
   const td = el(doc, "td", cell?.text ? { text: cell.text } : {});
   if (!cell) return td;
-  Object.assign(td.style, cellStyle(cell.look, !!cell.number));
+  for (const [name, value] of Object.entries(cellStyle(cell.look, !!cell.number))) {
+    if (name.startsWith("--")) td.style.setProperty(name, value);
+    else td.style[name as "color"] = value;
+  }
   if (cell.rowSpan) td.rowSpan = Math.min(cell.rowSpan, rowsLeft);
   if (cell.colSpan) td.colSpan = Math.min(cell.colSpan, columnsLeft);
   return td;

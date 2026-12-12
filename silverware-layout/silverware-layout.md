@@ -3,6 +3,8 @@ name: Library/damesene/silverware-layout
 tags: meta/library
 version: 3.0.0
 description: "Silverware Layout: Columns in a page (/grid), the width of a page's text and where it stands, centred, at the left or at the left while a side panel is open (its own or a default for every page) and of its tables, databases, charts and grids, wider or narrower than the text by a handle beside them that snaps to guides of your own, and placed at the left, in the middle or at the right; the editor's font size, and font zoom with Ctrl + scroll or a pinch, files zooming with the text."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-layout.js
 - silverware-layout-init.md
@@ -177,6 +179,27 @@ config.set("silverware.layout.fontZoom.enabled", true)
 - `links.clickPlacesCursor`: whether a click on a link shown as markdown only places the cursor (see above); on by default.
 - `syntaxMode.hideGrids`: whether grids stay plain text in the plain markdown view (see above); on by default.
 - `alignments`: where each kind of widget stands without its own, as the **Alignment** tab sets it (kept in a block of Silverware Layout's own in your configuration page).
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Layout by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style its handles, guides, a grid's lines and grips, its dialog; any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swl-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swl-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swl-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swl-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swl-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swl-font` | The font of its controls | SilverBullet's `--ui-font` |
+
+Its classes (`swl-…`) and attributes (`data-swl-…`) are internal: they may change in any release. Style by the variables above.
+
+```css
+:root {
+  --swl-accent: #db2777;
+}
+```
 
 ## Good to know
 

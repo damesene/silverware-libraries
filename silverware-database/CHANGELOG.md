@@ -1,5 +1,20 @@
 # Silverware Database: changelog
 
+## 3.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** a view of your own is a Preact component (`component`), given Preact and the built-in views' parts (`Value`, `Field`, `Pill`, `ValueEditor`, `LoadMore`) by your module's function; its data are signals and its writes say whether they were done. A view written for 2.x (`render(host, element)`) is not shown, and a notification says so: *Moving a view to 3.0* on the library page shows how to rewrite one, also keeping its own drawing as it is.
+- **Breaking:** the palette's variables are named by color, full CSS colors: `--swd-palette-gray`, `-blue`, `-green`, `-yellow`, `-orange`, `-red`, `-purple`, `-pink` (were `--swd-palette-0` to `7`, each `r, g, b`); `--swd-item` is a full color (`color-mix(in srgb, var(--swd-item) 15%, transparent)`). Rename them in your styles and views. `Pill` takes a color of the palette by name (`"blue"`) or `"#rrggbb"`.
+- **Breaking:** the module *Full screen* is `fullScreen`, as Silverware Table's: a `silverware.database.modules.fullscreen.enabled` you set is no longer read; set `silverware.database.modules.fullScreen.enabled` instead.
+- **Changed:** a filter on a property holding several values (a multiple select, tags, files) reads each of them: `=a` keeps the items having `a` among others, `!=a` those without it (comparisons and regular expressions alike); a kept filter may show other items than before.
+- The filter's fields get the same help as Silverware Table's filter: what a field understands, and the values to tick, the field's own and those of every item.
+- Styling by CSS variables: a `space-style` block sets Silverware Database's colors, font and widths (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes are internal and may change.
+- A view of your own cannot be named `layout`, `id` or `view`, which a database's block keeps for its other lines.
+- Your own functions (`silverware.formulas.defineFunctions`) work in formula properties as in a table.
+- A file's menu in a files cell is keyed by ↑ ↓, Home and End; the calendar's days are picked by the keys (Tab to the picked day, the arrows to another, into another month too).
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling the function with a button opening each; when SilverBullet loads Space Lua again, your definitions stay until it has loaded, those no script gives again taken off then. An `icon` you define takes an SVG, an icon of Silverware Icons or a short text such as an emoji.
+- Fixes: a database scrolled out of view for a minute no longer shows empty when scrolled back; the peek keeps the focus and its name through Enter and Esc, and its content is as tall as its text; the filter keeps what you type while the view is written; the properties dialog keeps what it refused marked; a formula read without the spaces around it; many smaller fixes to dragging, menus and pickers.
+
 ## 2.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

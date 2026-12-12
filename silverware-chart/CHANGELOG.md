@@ -1,5 +1,14 @@
 # Silverware Chart: changelog
 
+## 3.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- New command **Silverware Chart: Settings**, opening Silverware Chart's own settings: **General** (the default height) and **Modules** (each part on or off); the same settings are named alike in SilverBullet's Configuration Manager.
+- **Default height** takes a number (pixels) too, also written as text (`"300"`).
+- Styling by CSS variables: a `space-style` block sets the colors and font of a chart's toolbar, menu and settings (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes are internal and may change.
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling the function with a button opening each; when SilverBullet loads Space Lua again, your definitions stay until it has loaded, those no script gives again taken off then.
+- Fixes: the chart's menu opens by its keys and keeps the focus on its button as the chart is drawn again; the settings give the focus back as they close; a number typed in the settings keeps its text; a click on Conditions' name presses none of its controls.
+
 ## 2.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

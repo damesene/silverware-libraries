@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SelectionWatcher } from "./selection.ts";
+// SilverBullet's page, as its binding tells it as it loads (core/page.ts)
+import "../host/silverbullet/dom.ts";
 
 afterEach(() => {
   vi.useRealTimers();

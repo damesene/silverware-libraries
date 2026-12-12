@@ -1,5 +1,14 @@
 # Silverware Tags: changelog
 
+## 3.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** the command *Silverware Tags: Undo last change* is *Silverware Tags: Undo*, as Silverware Database's: bind your key to it again.
+- Styling by CSS variables: a `space-style` block sets the colors and font of its workspace, dialogs and settings (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes are internal and may change.
+- The **Silverware Tags: Manager** window covers the whole screen on a phone.
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling `silverware.tags.defineOperations` with a button opening each; the function shows its help in SilverBullet's completion.
+- Fixes: a review's lines made once per page; the tag tree told to a screen reader as a list you can select several in.
+
 ## 2.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

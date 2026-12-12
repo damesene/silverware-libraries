@@ -10,6 +10,7 @@ import type { RecordedChange } from "../../../shared/pages/history.ts";
 import type { ApplyReport, PagePlan, PageRead, PageWriter, PlannedPage, Progress, Skipped } from "../../../shared/pages/writer.ts";
 import type { Catalog } from "./catalog.ts";
 import { counted, type Operation } from "./operation.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 export type { PlannedPage, Progress, Skipped } from "../../../shared/pages/writer.ts";
 
@@ -33,8 +34,6 @@ export type Applied = {
 /** Why a page is left alone whatever an operation would do (a meta page, protected), as read; none: undefined */
 export type Guard = (page: PageRead) => string | undefined;
 
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 /** An operation planned by the writer (the controller's one): its pages read and changed in memory, nothing written */
 export async function makePlan(writer: PageWriter, catalog: Catalog, operation: Operation, progress?: Progress, guard?: Guard): Promise<Plan> {
   let planned: PagePlan;
@@ -44,7 +43,7 @@ export async function makePlan(writer: PageWriter, catalog: Catalog, operation: 
     try {
       pages = await operation.pages(catalog);
     } catch (e) {
-      throw new Error(`${operation.label}: its pages could not be told (${reasonOf(e)})`);
+      throw new Error(`${operation.label}: its pages could not be told (${errorText(e)})`);
     }
     const changes = pageChanges();
     // (A page listed twice is changed once, as before: a custom operation's list may repeat one)

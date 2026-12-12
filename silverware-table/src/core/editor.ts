@@ -13,6 +13,10 @@ import { type AdapterFeature, type CellField, type CellRef, type FocusTarget, PA
 import { STICKY_GAP } from "./layout.ts";
 import { type Growth, growTo, insertRowWith, MOVE_BLOCKED } from "./structure.ts";
 import type { TableKey } from "./tables.ts";
+import { composing } from "../../../shared/keys.ts";
+import { companionBlur, inCompanion, textControlSurface } from "../../../shared/editor.ts";
+import { overlays, surfaces } from "silverware-core";
+import { inFloatingMenu } from "./menu.ts";
 
 // Ctrl+Alt + these keys move the edited cell's row or column
 // An arrow's step: rows and columns
@@ -43,6 +47,8 @@ type ActiveEditor = RenderedEditor & {
   readonly growth?: Growth;
   // Or the caller writes what was typed (editBeyond's `place`)
   readonly place?: (typed: string) => Promise<WriteResult>;
+  // Its listeners of the field's leaving and its editing surface ended, as it closes
+  readonly ended: () => void;
 };
 
 // Opened in the cell's popup: with what was typed so far (from the cell's editor) and its selection
@@ -72,7 +78,7 @@ export type EditorContext = {
   releaseRow(): void;
   // The editor of a cell of the table closed
   editingEnded(widget: HTMLElement): void;
-  // A cell's editor opened: its field's focus makes SilverBullet scroll elsewhere on a touch screen (core/touch-keyboard.ts)
+  // A cell's editor opened
   editingStarted(): void;
   // A cell's field is about to go: the on-screen keyboard kept up for the next one (core/touch-keyboard.ts)
   fieldClosing(field: HTMLElement): void;
@@ -145,15 +151,18 @@ export class CellEditing {
 
     const cellStyle = cell.getAttribute("style");
     const kept = this.host.doc.createDocumentFragment();
+    // The field's leaving followed until it closes
+    const leaving = new AbortController();
     let field: CellField;
     let panel: HTMLElement | undefined;
     if (popup) {
       // The cell stays as it is, marked edited; the field is in a panel over it
       const area = this.host.doc.createElement("textarea");
       area.className = `${UI_CLASS} swt-cell-editor swt-cell-popup-field`;
+      area.dataset.testid = "swt-cell-editor";
       area.rows = 1;
       area.spellcheck = true;
-      panel = this.host.floating("div", "swt-cell-popup swt-visible");
+      panel = this.host.floating("div", "swt-cell-popup swt-visible", "swt-cell-popup");
       // The cell's type, whatever the theme
       const font = this.host.doc.defaultView!.getComputedStyle(cell);
       Object.assign(panel.style, { fontFamily: font.fontFamily, fontSize: font.fontSize, fontWeight: font.fontWeight, lineHeight: font.lineHeight });
@@ -172,6 +181,7 @@ export class CellEditing {
       const input = this.host.doc.createElement("input");
       input.type = "text";
       input.className = `${UI_CLASS} swt-cell-editor`;
+      input.dataset.testid = "swt-cell-editor";
       // A small intrinsic width, so the field never widens the column
       input.size = 1;
       input.spellcheck = true;
@@ -232,8 +242,15 @@ export class CellEditing {
         if (this.editor !== opened) return;
         field.dispatchEvent(new (doc.defaultView ?? window).KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
       },
+      ended: () => {
+        leaving.abort();
+        endSurface();
+      },
     };
     this.editor = opened;
+    // An editing surface of Silverware Core's while it is open, one line of inline text: what acts on the text edited
+    // (Silverware Toolbar's formats) acts on the cell, not the page's text under it
+    const endSurface = surfaces.register(textControlSurface(field, { inline: true }));
     if (replace) field.value = "";
     this.reveal(widget, cell);
     if (panel) {
@@ -259,13 +276,19 @@ export class CellEditing {
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (this.context.features.some((f) => f.editorPaste?.(opened, text))) e.preventDefault();
     });
-    field.addEventListener("blur", () => {
-      // Focus went elsewhere on purpose: save, but leave the focus there
+    // Focus went elsewhere on purpose: save, but leave the focus there. Not into a companion of an editor (Silverware
+    // Toolbar's popup's search) or another plugin's overlay of Silverware Core's stack opened from the field (Silverware
+    // Assets' dialog putting files into the cell), until it goes on from there elsewhere; into the table's own floating
+    // elements (its menus and dialogs, opened from the field too), an overlay opened from elsewhere (a database's peek)
+    // and the host's own (SilverBullet's palette, whose commands may open another page) it is left as ever
+    const keeps = (node: EventTarget | null) => inCompanion(node) || (node instanceof Node && overlays.openedFrom(node, field) && !this.host.isFloating(node) && !inFloatingMenu(node));
+    const left = () => {
       if (this.editor?.field === field && !this.context.movingRows() && !this.context.dialogOpen()) void this.finish(true, undefined, false);
-    });
+    };
+    (field as HTMLElement).addEventListener("blur", companionBlur(doc, (node) => node === field, left, leaving.signal, keeps), { signal: leaving.signal });
     // (Through HTMLElement: on the input | textarea union the events lose their types)
     (field as HTMLElement).addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (composing(e)) return;
       const editing = this.editor;
       if (editing?.field === field && this.context.features.some((f) => f.editorKeyDown?.(e, editing))) {
         e.preventDefault();
@@ -383,6 +406,7 @@ export class CellEditing {
       value = active.original;
       this.host.notify("Silverware Table: a column needs a name; the old name was kept", "info");
     }
+    active.ended();
     // (Before it goes: the focus it has, kept for the keyboard)
     this.context.fieldClosing(active.field);
     active.field.remove();

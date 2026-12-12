@@ -1,8 +1,8 @@
 // Silverware Assets' own actions (docs/silverware-assets.md, *Actions*), registered as anyone's: the asset's
-// URL in a new tab of the browser; the asset in a side panel, or enlarged over the page (./panels.ts); an image copied
+// URL in a new tab of the browser; the asset in a side panel, or enlarged over the page (./panels.tsx); an image copied
 // to the clipboard (its menu's alone); the file downloaded.
 import type { AssetAction } from "../../../shared/assets.ts";
-import { sidePanel, enlarged } from "./panels.ts";
+import { sidePanel, enlarged } from "./panels.tsx";
 
 export const openTab: AssetAction = {
   name: "open-tab",

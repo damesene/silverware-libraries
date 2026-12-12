@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { insertRowWith } from "../core/structure.ts";
 import { NO_ATTRIBUTES } from "../../../shared/table/model.ts";
 import { insertRow, withContentAt } from "../../../shared/table/ops.ts";
 import { memorySources } from "../sources.ts";
-import { bridge, cell, cellMenuItem, clickOn, controller, cursorMoves, editor, flashes, flush, key, renderPage, setText, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
+import { api, cell, cellMenuItem, clickOn, controller, cursorMoves, editor, flashes, flush, key, renderPage, setText, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
 
 const ORDERS = [
   "| Region | Revenue |",
@@ -215,10 +215,12 @@ describe("Pivot tables", () => {
   describe("its dialog", () => {
     const dialog = () => document.querySelector<HTMLElement>(".swt-pivot-dialog")!;
     const previewCells = () => Array.from(dialog().querySelectorAll(".swt-pivot-table tr"), (tr) => Array.from(tr.children, (c) => c.textContent));
-    const pick = (label: string, value: string) => {
+    // (What a change draws is drawn a moment later: waited for)
+    const pick = async (label: string, value: string) => {
       const s = dialog().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
       s.value = value;
       s.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
     };
 
     it("makes a pivot of a table, its preview as the fields are picked, inserted under it", async () => {
@@ -231,12 +233,47 @@ describe("Pivot tables", () => {
         ["West", "50"],
         ["Total", "170"],
       ]);
-      pick("Value 1 function", "AVERAGE");
+      await pick("Value 1 function", "AVERAGE");
       expect(previewCells()[1]).toEqual(["East", "60"]);
       dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
       await flush();
       await controller.scan();
       expect(text).toContain("| Region | Average of Revenue |\n|---|---:|\n| East | 60 |\n| West | 50 |\n| Total | 56.666666666667 |\n| <meta core.table pivot.source='orders' pivot.rows='Region' pivot.values='AVERAGE([Revenue])' core.pin-bottom='1'> |\n\nEnd.");
+    });
+
+    it("asks before writing a large pivot, as every question is asked (SilverBullet's dialog): declined, nothing written", async () => {
+      const rows = Array.from({ length: 520 }, (_, i) => `| R${i} | ${i} |`).join("\n");
+      await setup(`| Region | Revenue |\n|---|--:|\n${rows}\n| <meta core.table core.name='orders'> |\n\nEnd.\n`, { "silverware.table.metadata": true });
+      const before = text;
+      const questions: string[] = [];
+      api.confirm = (message: string) => {
+        questions.push(message);
+        return false;
+      };
+      tableMenuItem(/^Insert pivot table…$/)!.click();
+      // (Pressed twice while the question is asked: asked once)
+      dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
+      dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
+      await flush();
+      expect(questions).toEqual(["The pivot has 2 columns and 521 rows. Write it into the page all the same?"]);
+      expect(text).toBe(before);
+    });
+
+    it("writes nothing where the large pivot's question fails, and asks again at the next Write", async () => {
+      const rows = Array.from({ length: 520 }, (_, i) => `| R${i} | ${i} |`).join("\n");
+      await setup(`| Region | Revenue |\n|---|--:|\n${rows}\n| <meta core.table core.name='orders'> |\n\nEnd.\n`, { "silverware.table.metadata": true });
+      const before = text;
+      let asked = 0;
+      api.confirm = () => {
+        asked++;
+        throw new Error("no dialog");
+      };
+      tableMenuItem(/^Insert pivot table…$/)!.click();
+      dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
+      await flush();
+      dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
+      await flush();
+      expect([asked, text === before]).toEqual([2, true]);
     });
 
     it("names a table without a name in the same edit, as a pivot names its source", async () => {
@@ -254,7 +291,7 @@ describe("Pivot tables", () => {
       pivotSettings();
       const shown = () => Array.from(dialog().querySelector<HTMLSelectElement>('select[aria-label="Value 1 shown"]')!.options, (o) => o.value);
       expect(shown()).toEqual(["", "total"]);
-      pick("Value 1 shown", "total");
+      await pick("Value 1 shown", "total");
       expect(previewCells()).toEqual([
         ["Region", "Sum of Revenue (% of total) #percent-1"],
         ["East", "0.7059"],
@@ -277,6 +314,7 @@ describe("Pivot tables", () => {
       expect(button("Value 1 move up")!.disabled).toBe(true);
       expect(button("Value 2 move down")!.disabled).toBe(true);
       button("Value 1 move down")!.click();
+      await flush();
       expect(previewCells()[0]).toEqual(["Region", "Count of Region", "Sum of Revenue"]);
       dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
       await flush();
@@ -285,10 +323,27 @@ describe("Pivot tables", () => {
       expect(text).toContain("| Region | Count of Region | Sum of Revenue |");
     });
 
+    it("keeps the condition's formula field as it is emptied, its preview calculated once typing pauses", async () => {
+      await setup(`${ORDERS}\n\n${PIVOT("| East | 120 |\n| West | 50 |\n| Total | 170 |").replace("pivot.values='SUM([revenue])'", "pivot.values='SUM([revenue])' pivot.where='NOT(ISBLANK([revenue]))'")}\n`, { "silverware.table.metadata": true });
+      pivotSettings();
+      vi.useFakeTimers();
+      try {
+        const field = () => dialog().querySelector<HTMLInputElement>('input[aria-label="Condition formula"]');
+        const typedIn = field()!;
+        typedIn.value = "";
+        typedIn.dispatchEvent(new Event("input", { bubbles: true }));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(field()).toBe(typedIn);
+        expect(Array.from(dialog().querySelectorAll("button.swt-pivot-add"), (b) => b.textContent)).not.toContain("+ Condition");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("keeps the rows sorted by a value as that value is changed", async () => {
       await setup(`${ORDERS}\n\n${PIVOT("| East | 120 |\n| West | 50 |\n| Total | 170 |").replace("pivot.values='SUM([revenue])'", "pivot.values='SUM([revenue])' pivot.sort='SUM([revenue]) desc'")}\n`, { "silverware.table.metadata": true });
       pivotSettings();
-      pick("Value 1 shown", "total");
+      await pick("Value 1 shown", "total");
       dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
       await flush();
       await controller.scan();
@@ -299,7 +354,7 @@ describe("Pivot tables", () => {
       await setup(`${ORDERS}\n\n${PIVOT("| East | 120 |\n| West | 50 |\n| Total | 170 |")}\n`, { "silverware.table.metadata": true });
       pivotSettings();
       expect((dialog().querySelector<HTMLSelectElement>('select[aria-label="Value 1 function"]')!).value).toBe("SUM");
-      pick("Value 1 function", "MAX");
+      await pick("Value 1 function", "MAX");
       dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
       await flush();
       await controller.scan();
@@ -319,6 +374,7 @@ describe("Pivot tables", () => {
       await setup(`${ORDERS}\n\n${PIVOT("| East | 120 |\n| West | 50 |\n| Total | 170 |")}\n`, { "silverware.table.metadata": true });
       pivotSettings();
       dialog().querySelector<HTMLButtonElement>(".swt-pivot-formula")!.click();
+      await flush();
       const field = dialog().querySelector<HTMLInputElement>('input[aria-label="Row 1 formula"]')!;
       for (const typed of ["L", "LO", "LOWER([@region])"]) {
         field.value = typed;
@@ -358,7 +414,7 @@ describe("Pivot tables", () => {
     it("is said to lose its source when that is deleted", async () => {
       await setup(`${ORDERS}\n\n${PIVOT("| East | 120 |\n| West | 50 |\n| Total | 170 |")}\n`, { "silverware.table.metadata": true });
       const questions: string[] = [];
-      bridge.confirm = (message: string) => {
+      api.confirm = (message: string) => {
         questions.push(message);
         return false;
       };
@@ -531,10 +587,12 @@ describe("Pivot tables", () => {
 
     describe("picked in its dialog", () => {
       const dialog = () => document.querySelector<HTMLElement>(".swt-pivot-dialog")!;
-      const pick = (label: string, value: string) => {
+      // (What a change draws is drawn a moment later: waited for)
+      const pick = async (label: string, value: string) => {
         const s = dialog().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
         s.value = value;
         s.dispatchEvent(new Event("change", { bubbles: true }));
+        await flush();
       };
       const anotherPage = () => pick("Source", Array.from(dialog().querySelector<HTMLSelectElement>('select[aria-label="Source"]')!.options).find((o) => o.textContent === "Another page…")!.value);
       const typePage = async (name: string) => {
@@ -550,15 +608,15 @@ describe("Pivot tables", () => {
         await shown(`${LOCAL}\nEnd.\n`, { Orders: `| Note |\n|---|\n| x |\n\n${ORDERS}` });
         tableMenuItem(/^Insert pivot table…$/)!.click();
         expect(dialog().querySelector(".swt-pivot-info")).toBeNull();
-        anotherPage();
+        await anotherPage();
         expect(dialog().querySelector(".swt-pivot-info")).not.toBeNull();
         expect(dialog().querySelector(".swt-pivot-none")?.textContent).toBe("Pick the table summarized");
         expect(dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.disabled).toBe(true);
         await typePage("Orders");
         // The page's named table only (its other has no name)
         expect(Array.from(dialog().querySelector<HTMLSelectElement>('select[aria-label="Source table"]')!.options, (o) => o.value)).toEqual(["orders"]);
-        pick("Row 1 column", "Region");
-        pick("Value 1 column", "Revenue");
+        await pick("Row 1 column", "Region");
+        await pick("Value 1 column", "Revenue");
         expect(previewCells()[1]).toEqual(["East", "120"]);
         dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
         await flush();
@@ -567,10 +625,22 @@ describe("Pivot tables", () => {
         expect(text).toContain("| East | 120 |");
       });
 
+      it("keeps a page being typed (not yet left) as the dialog is drawn anew meanwhile", async () => {
+        await shown(`${LOCAL}\nEnd.\n`, { Orders: ORDERS });
+        tableMenuItem(/^Insert pivot table…$/)!.click();
+        await anotherPage();
+        const field = dialog().querySelector<HTMLInputElement>('input[aria-label="Source page"]')!;
+        field.value = "Ord";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        // (Another field changed: the form drawn anew)
+        await pick("Value 1 function", "AVERAGE");
+        expect(dialog().querySelector<HTMLInputElement>('input[aria-label="Source page"]')!.value).toBe("Ord");
+      });
+
       it("says why a page gives no source: none of its tables named, no such page", async () => {
         await shown(`${LOCAL}`, { Notes: "| A |\n|---|\n| 1 |\n" });
         tableMenuItem(/^Insert pivot table…$/)!.click();
-        anotherPage();
+        await anotherPage();
         await typePage("Notes");
         expect(dialog().querySelector(".swt-pivot-hint:not(.swt-pivot-label *)")?.textContent).toBe("No table of Notes has a name: a pivot names the table it summarizes");
         await typePage("Nowhere");
@@ -580,13 +650,13 @@ describe("Pivot tables", () => {
       it("offers the space's other pages as one is typed, and none with pageLinks off", async () => {
         await setup(`${LOCAL}`, { "silverware.table.metadata": true }, { readPage: () => ORDERS, listPages: () => ["Test", "Orders", "Notes"] });
         tableMenuItem(/^Insert pivot table…$/)!.click();
-        anotherPage();
+        await anotherPage();
         await flush();
         expect(Array.from(dialog().querySelectorAll("#swt-pivot-pages option"), (o) => o.getAttribute("value"))).toEqual(["Orders", "Notes"]);
         dialog().querySelector<HTMLButtonElement>(".swt-dialog-button")!.click();
         await shown(`${LOCAL}`, { Orders: ORDERS }, { "silverware.table.modules.pageLinks.enabled": false });
         tableMenuItem(/^Insert pivot table…$/)!.click();
-        anotherPage();
+        await anotherPage();
         await typePage("Orders");
         expect(dialog().querySelector(".swt-pivot-hint:not(.swt-pivot-label *)")?.textContent).toBe("Other pages are read by the pageLinks module, which is off");
       });
@@ -594,7 +664,7 @@ describe("Pivot tables", () => {
       it("picks a page's first table again as that page is typed again", async () => {
         await shown(`${LOCAL}`, { Orders: ORDERS, Notes: ORDERS.replace("core.name='orders'", "core.name='notes'") });
         tableMenuItem(/^Insert pivot table…$/)!.click();
-        anotherPage();
+        await anotherPage();
         await typePage("Orders");
         await typePage("Notes");
         await typePage("Orders");
@@ -622,7 +692,7 @@ describe("Pivot tables", () => {
         await shown(`${ORDERS}\n\n${OTHER("| East | 120 |\n| West | 50 |\n| Total | 170 |")}\n`, { Orders: ORDERS });
         second(1, 0).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
         document.querySelector<HTMLElement>('.swt-bar button[aria-label="Pivot settings…"]')!.click();
-        pick("Source", "orders");
+        await pick("Source", "orders");
         expect(dialog().querySelector('input[aria-label="Source page"]')).toBeNull();
         dialog().querySelector<HTMLButtonElement>(".swt-dialog-primary")!.click();
         await flush();

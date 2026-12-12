@@ -11,6 +11,7 @@ import type { Property, Value } from "../../model/database.ts";
 import { calculated } from "../../domain/calculated.ts";
 import { readLook } from "../../domain/look.ts";
 import type { ItemState, RecordState } from "../transaction.ts";
+import { isRecord } from "../../../../shared/objects.ts";
 
 /** A root page as a version reads it: its record, or why it cannot be read (the database then not shown) */
 export type RootRead = { readonly record: RecordState } | { readonly problem: string };
@@ -36,12 +37,10 @@ export const ITEM_TAG = "db";
 /** The key a database's own data is under in its pages (*Decided* 16) */
 export const SYSTEM_KEY = "_database";
 
-const isObject = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** The system's data of a page (its `_database`), none where it has none */
 export function systemOf(object: IndexedObject): Readonly<Record<string, unknown>> {
   const system = object[SYSTEM_KEY];
-  return isObject(system) ? system : {};
+  return isRecord(system) ? system : {};
 }
 
 /**
@@ -49,6 +48,7 @@ export function systemOf(object: IndexedObject): Readonly<Record<string, unknown
  * 1, what exists before versions; `format`, its name until 2026-11-07, holds
  * only 1, so it reads the same)
  */
+// old-form: database-format-key (docs/silverware-migrations.md)
 export function versionOf(object: IndexedObject): number {
   const version = systemOf(object).version;
   return typeof version === "number" && Number.isInteger(version) ? version : 1;
@@ -97,11 +97,12 @@ export const VERSION_1: PagesVersion = {
     if (typeof system.id !== "string" || !system.id) return { problem: "its _database has no id" };
     const properties: Property[] = [];
     const schema = system.properties ?? {};
-    if (!isObject(schema)) return { problem: "its _database.properties are no map" };
+    if (!isRecord(schema)) return { problem: "its _database.properties are no map" };
     for (const [key, raw] of Object.entries(schema)) {
-      if (!isObject(raw)) return { problem: `its property ${key} is no map` };
+      if (!isRecord(raw)) return { problem: `its property ${key} is no map` };
       // (`icon` the property's own only where it is a text: anything else written there kept as a param, as it was, not lost)
       const ownIcon = typeof raw.icon === "string" && raw.icon !== "";
+      // old-form: database-hidden-properties (docs/silverware-migrations.md)
       // (`hidden`, the schema's before each view had its own (2026-11-09): left out, so a schema written drops it)
       const params = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== "hidden" && (field === "icon" ? !ownIcon : !PROPERTY_FIELDS.has(field))));
       const system = typeof raw.system === "string" && raw.system ? raw.system : undefined;

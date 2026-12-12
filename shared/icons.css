@@ -1,4 +1,4 @@
-/* An icon of the plugin's own (shared/icons.ts; Silverware Icons draws it as markup in this box): text (an emoji,
+/* An icon of the plugin's own (shared/icons.tsx; Silverware Icons draws it as markup in this box): text (an emoji,
    "H1") or an SVG, on the line and of the text's size, in its color; an icon of a set while Silverware Icons is not
    installed a dotted box, its title saying so */
 .__base__-icon {

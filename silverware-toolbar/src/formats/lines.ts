@@ -7,6 +7,7 @@ import { fenceOpenAt, nextFence } from "../../../shared/markdown/lines.ts";
 import type { Context, Line } from "../core/action.ts";
 import type { Format } from "./format.ts";
 import { blockReadingOrder } from "./registry.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 export type TextLine = Line & {
   // Its index among the lines selected
@@ -26,7 +27,7 @@ function readSafely(format: Format, text: string, info: { index: number; indent:
   try {
     return format.readBlock?.(text, info);
   } catch (e) {
-    console.error(`Silverware Toolbar: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Silverware Toolbar: ${errorText(e)}`);
     return undefined;
   }
 }

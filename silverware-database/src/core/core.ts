@@ -31,6 +31,7 @@ import { TransactionHistory } from "./history.ts";
 import { placeStateRenamed } from "./placestate.ts";
 import { leftBehind, namedFew } from "./leftbehind.ts";
 import { type DatabaseStore, type LooseKey, type PlaceChange, type PlacesPlan, type PlacesReport, type PlaceStore, type PreviewRun, REMOVE_PLACE, type Skipped, type Target, type TransactionPlan, type TransactionReport, type WriteProgress } from "./store.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** What the core asks of the user: told what was refused or left, asked before anything is removed */
 export type CoreInterface = Pick<UserInterface, "notify"> &
@@ -68,10 +69,8 @@ export type Refused = { readonly problem: string; readonly cause: RefusedCause; 
 
 export type Result = Written | Refused;
 
-/** Whether a call wrote nothing, and why (its `cause`) */
-export function isRefused(result: Result): result is Refused {
-  return "problem" in result;
-}
+// (Whether a call wrote nothing: the views' own, which the core may import, the kit's too)
+export { isRefused } from "../views/refused.ts";
 
 /**
  * A change over many items, planned, nothing written: the caller shows it
@@ -1083,7 +1082,7 @@ export class DatabaseCore {
         this.said(proposal.label, wrote);
       } catch (error) {
         // (The items written stand: the views not, said)
-        this.ui.notify(`${proposal.label}: its views could not be updated (${error instanceof Error ? error.message : String(error)}): change their settings by hand`, { type: "error" });
+        this.ui.notify(`${proposal.label}: its views could not be updated (${errorText(error)}): change their settings by hand`, { type: "error" });
       }
     }
     return result;
@@ -1173,7 +1172,7 @@ export class DatabaseCore {
       kept = await this.store.recoverRemoved(report, left.map((one) => one.target));
     } catch (error) {
       kept = { kept: [], left: left.map((one) => one.target) };
-      this.ui.notify(`${label}: what could not be made again could not be kept either (${error instanceof Error ? error.message : String(error)}): Undo tries again`, { type: "error" });
+      this.ui.notify(`${label}: what could not be made again could not be kept either (${errorText(error)}): Undo tries again`, { type: "error" });
     }
     if (kept.kept.length) {
       const reasons = [...new Set(left.map((one) => one.reason))].join("; ");

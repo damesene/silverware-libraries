@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withContentAt } from "../../../shared/table/ops.ts";
 import { withAttributeIn } from "../../../shared/table/model.ts";
 import { cell, clickOn, controller, cursorMoves, editor, edits, flashes, flush, key, renderPage, setText, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
-import { PREVIEW_DELAY_MS } from "./viewdialog.ts";
+import { PREVIEW_DELAY_MS } from "./viewdialog.tsx";
 
 const TASKS = [
   "| Name | Assignee | Hours |",
@@ -186,10 +186,12 @@ describe("Views", () => {
       await settle();
       // A name another table has: refused
       typeInto(nameField(), "table1");
+      await flush();
       expect(submit().disabled).toBe(true);
       expect(dialog()!.querySelector(".swt-view-problem")!.textContent).toContain("Another table");
       // None: a view no formula reads
       typeInto(nameField(), "");
+      await flush();
       expect(submit().disabled).toBe(false);
       submit().click();
       await flush();

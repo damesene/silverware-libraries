@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { boxOf, expect, gridsDrawn, LAYOUT_SETTINGS, runCommand, test } from "./helpers.ts";
 
-// Where the page's text stands (docs/silverware-layout-text-align.md): centred, at the left, or at the left while a side
-// panel is open. A side panel is any element marked so (shared/sidepanel.ts): Silverware Assets' file panel and
+// Where the page's text stands (docs/archive/silverware-layout-text-align.md): centred, at the left, or at the left while a side
+// panel is open. A side panel is any element marked so (silverware-core/src/ui/sidepanelmark.ts): Silverware Assets' file panel and
 // Silverware Database's peek mark theirs; here one is put in the page by hand.
 
 /** Where the text, its lines and the page's title start (x in the window), and the pane's left */
@@ -68,7 +68,7 @@ test("left while a panel is open: centred, at the left while a side panel is ope
 test("a page centred by its own alignment stays centred where all pages' is at the left", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nSome text.\n" }, "Page");
   await runCommand(page, LAYOUT_SETTINGS);
-  const dialog = page.locator(".swl-dialog");
+  const dialog = page.getByTestId("swl-dialog");
   await dialog.getByRole("combobox", { name: "All pages: where the text stands" }).selectOption("left");
   await expect.poll(() => atLeft(page)).toBe(true);
   await dialog.getByRole("combobox", { name: "This page: where the text stands" }).selectOption("center");
@@ -85,7 +85,7 @@ test("the dialog: this page's alignment shown at once, saved into the frontmatte
   await space.open({ Page: "---\n_layout:\n  width: 700\n---\n# Page\n\nSome text.\n" }, "Page");
   await expect.poll(() => centred(page)).toBe(true);
   await runCommand(page, LAYOUT_SETTINGS);
-  const dialog = page.locator(".swl-dialog");
+  const dialog = page.getByTestId("swl-dialog");
   const own = dialog.getByRole("combobox", { name: "This page: where the text stands" });
   // (What it follows named: all pages', centred)
   await expect(own.locator("option").first()).toHaveText("Same as all pages (Centred)");
@@ -108,7 +108,7 @@ test("a grid wider than the text, the text at the left: from the text's start to
   const grid = '<grid width="1000">\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n';
   await space.open({ Page: `---\n_layout:\n  align: left-with-panel\n---\n# Page\n\nAbove\n\n${grid}\nBelow\n` }, "Page");
   await gridsDrawn(page);
-  const drawn = page.locator("#sb-main .swl-grid");
+  const drawn = page.locator("#sb-main [data-testid='swl-grid']");
   const lineStart = () => page.evaluate(() => Math.round(document.querySelector("#sb-main .cm-line")!.getBoundingClientRect().left));
   // Centred: on the text's middle, wider than it both ways
   await expect.poll(async () => Math.round((await boxOf(drawn)).width)).toBe(1000);
@@ -132,10 +132,10 @@ test("a centred grid's handle dragged with the text at the left: past the text's
   await space.open({ Page: `---\n_layout:\n  align: left\n---\n# Page\n\nAbove\n\n${grid}\nBelow\n` }, "Page");
   await gridsDrawn(page);
   await expect.poll(() => atLeft(page)).toBe(true);
-  const drawn = page.locator("#sb-main .swl-grid");
+  const drawn = page.locator("#sb-main [data-testid='swl-grid']");
   const start = (await boxOf(drawn)).x;
   await drawn.hover();
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const handle = await boxOf(bar);
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -149,7 +149,7 @@ test("a centred grid's handle dragged with the text at the left: past the text's
     const content = document.querySelector("#sb-main .cm-content")!;
     return content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight);
   });
-  const guides = await page.locator(".swl-handle-guide").evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().left)));
+  const guides = await page.getByTestId("swl-handle-guide").evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().left)));
   expect(guides.some((x) => Math.abs(x - textEnd) <= 2)).toBe(true);
   await page.mouse.up();
   await expect.poll(() => space.saved("Page")).toContain('<grid width="960">');
@@ -160,9 +160,9 @@ test("a grid at the right wider than the text, the text at the left: dragged nar
   await space.open({ Page: `---\n_layout:\n  align: left\n---\n# Page\n\nAbove\n\n${grid}\nBelow\n` }, "Page");
   await gridsDrawn(page);
   await expect.poll(() => atLeft(page)).toBe(true);
-  const drawn = page.locator("#sb-main .swl-grid");
+  const drawn = page.locator("#sb-main [data-testid='swl-grid']");
   await drawn.hover();
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   // (Wider than the text, it stands at the text's start: its handle at its right edge)
   const handle = await boxOf(bar);
@@ -184,20 +184,20 @@ test("a centred grid narrower than the text, the text at the left: dragged, its 
   await space.open({ Page: `---\n_layout:\n  align: left\n---\n# Page\n\nAbove\n\n${grid}\nBelow\n` }, "Page");
   await gridsDrawn(page);
   await expect.poll(() => atLeft(page)).toBe(true);
-  const drawn = page.locator("#sb-main .swl-grid");
+  const drawn = page.locator("#sb-main [data-testid='swl-grid']");
   await drawn.hover();
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const handle = await boxOf(bar);
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2 + 10, handle.y + handle.height / 2, { steps: 4 });
-  await expect(page.locator(".swl-handle-guide").first()).toBeAttached();
+  await expect(page.getByTestId("swl-handle-guide").first()).toBeAttached();
   const text = await page.evaluate(() => {
     const line = document.querySelector("#sb-main .cm-line")!.getBoundingClientRect();
     return { left: Math.round(line.left), right: Math.round(line.right) };
   });
-  const lines = await page.locator(".swl-handle-guide").evaluateAll((all) => all.map((line) => Math.round(line.getBoundingClientRect().left)));
+  const lines = await page.getByTestId("swl-handle-guide").evaluateAll((all) => all.map((line) => Math.round(line.getBoundingClientRect().left)));
   // (The page's width: a widget as wide as the text stands on its edges, not from where the narrow one starts)
   expect(lines.some((x) => Math.abs(x - text.left) <= 2)).toBe(true);
   expect(lines.some((x) => Math.abs(x - text.right) <= 2)).toBe(true);

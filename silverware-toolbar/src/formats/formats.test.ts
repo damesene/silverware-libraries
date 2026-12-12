@@ -11,6 +11,7 @@ import {
   canTurn,
   clear,
   customFormatsAnew,
+  customFormatsDone,
   defineCustomFormats,
   type Format,
   formatById,
@@ -338,6 +339,16 @@ describe("Block formats", () => {
     expect(canTurn(contextOf("| a |", 0, 5))).toBe(false);
   });
 
+  it("are not offered in a text of one inline line (a table's cell): nothing turned, no code block", () => {
+    const cell = { ...contextOf("Pear", 0, 4), inField: true, inline: true };
+    expect(canTurn(cell)).toBe(false);
+    expect(canCodeBlock(cell)).toBe(false);
+    expect(turnInto(cell, formatById("formats.heading1")!)).toBeUndefined();
+    expect(toggleCodeBlock(cell)).toBeUndefined();
+    // (Inline formats as anywhere)
+    expect(canFormat(cell, formatById("formats.bold")!)).toBe(true);
+  });
+
   it("are turned into another, the text kept, a list's indentation kept, a numbered list counted", () => {
     expect(turn("one\ntwo", "bullet")).toBe("- one\n- two");
     expect(turn("- one\n  - two", "numbered")).toBe("1. one\n  1. two");
@@ -474,12 +485,14 @@ describe("Custom formats", () => {
     expect(() => isOn(at("«x»"), format("broken"))).toThrow("broken's read gave a number");
   });
 
-  it("are replaced by the definitions made after Space Lua loads again; a name defined twice is said", () => {
-    const one = formatsOf({ name: "a", scope: "block", marker: "+ " }).formats;
-    expect(defineCustomFormats(one)).toEqual([]);
-    expect(defineCustomFormats(one)).toEqual(["a"]);
+  it("are replaced by the definitions made after Space Lua loads again, those not given again taken off as it ends; a name defined twice is said", () => {
+    const one = () => formatsOf({ name: "a", scope: "block", marker: "+ " }).formats;
+    expect(defineCustomFormats(one())).toEqual([]);
+    expect(defineCustomFormats(one())).toEqual(["a"]);
     customFormatsAnew();
     defineCustomFormats(formatsOf({ name: "b", scope: "block", marker: "* " }).formats);
+    expect(formatById("formats.a")).toBeDefined();
+    customFormatsDone();
     expect(formatById("formats.a")).toBeUndefined();
     expect(formatById("formats.b")).toBeDefined();
   });

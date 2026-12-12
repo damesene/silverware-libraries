@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import type { ViewHost } from "../core/view.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { textOf, typeOf } from "../domain/listing.ts";
 import { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database, Item, ItemKey } from "../model/database.ts";
-import { editValue, toggle } from "./editors.ts";
-import { fieldNodes, valueNodes } from "./values.ts";
+import { type EditDone, type EditingHost, toggle, ValueEditor } from "./editors.tsx";
+import { editIn, flatHost } from "./testing.tsx";
+import { HOST_TOOLS } from "./hosttools.ts";
+import type { Property } from "../model/database.ts";
+import { Field, Value } from "./values.tsx";
+import type { DocumentsHost } from "../core/documents.ts";
+import type { ViewHost } from "../core/view.ts";
+import { type ComponentChild, h, render } from "preact";
+import { signal } from "@preact/signals";
+import { isRefused, type Result } from "../core/core.ts";
 
 const types = new TypeRegistry();
 const DATABASE: Database = {
@@ -36,7 +43,7 @@ function setup() {
   const told: string[] = [];
   const opened: string[] = [];
   let listed: Promise<readonly string[]> = Promise.resolve(["Projects/Alpha", "Projects/Beta", "People/Ada"]);
-  const own: Pick<ViewHost, "document" | "database" | "type" | "text" | "update" | "rename" | "notify" | "documents" | "validateDocumentName" | "openByName" | "noun" | "folderSeparator"> = {
+  const own: Pick<DocumentsHost, "documents" | "validateDocumentName" | "openByName" | "noun" | "folderSeparator"> & Pick<ViewHost, "type" | "text" | "update" | "rename" | "notify"> & { readonly document: Document; readonly database: Database } = {
     documents: () => listed,
     noun: { one: "page", many: "pages" },
     folderSeparator: "/",
@@ -50,24 +57,35 @@ function setup() {
     update: async (item, key, value) => (writes.push(["update", item.name, key, value]), { problem: "", cause: "unchanged" }),
     rename: async (item, name) => (writes.push(["rename", item.name, name]), { problem: "", cause: "unchanged" }),
   };
-  const host = own as ViewHost;
+  const host = flatHost(own);
   const cell = document.createElement("td");
   document.body.append(cell);
   let shown = 0;
-  const edit = (key: string, item: Item = ITEM) => editValue(host, cell, item, key, () => void shown++);
+  const edit = (key: string, item: Item = ITEM) => editIn(host, cell, item, key, () => void shown++);
   return { host, cell, writes, edit, told, opened, shown: () => shown, list: (names: Promise<readonly string[]>) => void (listed = names) };
 }
 
-// (The pages listed, and what follows them, done)
+// (The pages listed, and what follows them, done; what an editor draws anew drawn)
 const listedNow = () => new Promise((resolve) => setTimeout(resolve));
 const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 afterEach(() => document.body.replaceChildren());
+
+/** What a component draws, as nodes */
+function nodesOf(drawn: ComponentChild): Node[] {
+  const box = document.createElement("div");
+  render(drawn, box);
+  return [...box.childNodes];
+}
+
+// A value drawn as the built-in views draw it, as nodes
+const valueNodes = (host: EditingHost, item: Item, property: Property) => nodesOf(h(Value, { host, item, property }));
+const fieldNodes = (host: EditingHost, item: Item, property: Property) => nodesOf(h(Field, { host, item, property }));
 
 describe("the built-in views' editors", () => {
   it("show a cell with the value saved at once, a view holding its drawing meanwhile (another of its cells edited); not written, as it was", async () => {
     const { host, cell, writes } = setup();
     const drawn: Item[] = [];
-    editValue(host, cell, ITEM, "name", (written) => void drawn.push(written ?? ITEM));
+    editIn(host, cell, ITEM, "name", (written) => void drawn.push(written ?? ITEM));
     const field = cell.querySelector("input")!;
     field.value = "Fix the login";
     // (The field left by a press on another cell)
@@ -153,21 +171,27 @@ describe("the built-in views' editors", () => {
     const search = cell.querySelector<HTMLInputElement>(".swd-editor-search")!;
     search.value = "proj beta";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     expect(names()).toEqual(["x People/Ada", "  Projects/Beta", "  proj beta"]);
     key(search, "Enter");
+    await listedNow();
     expect(names()).toEqual(["x People/Ada", "x Projects/Beta", "  Projects/Alpha"]);
     search.value = "Ideas";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     expect(cell.querySelector(".swd-editor-new")?.textContent).toBe("New: Ideas");
     // (Each its name, its folder under it, the whole path its title and its box's name)
     const beta = cell.querySelector<HTMLElement>('.swd-editor-choice[title="Projects/Beta"]')!;
     expect([beta.querySelector(".swd-editor-document-name")?.textContent, beta.querySelector(".swd-editor-document-folder")?.textContent, beta.querySelector("input")?.getAttribute("aria-label")]).toEqual(["Beta", "Projects", "Projects/Beta"]);
     key(search, "Enter");
+    await listedNow();
     // (A name no page can have: not offered, why said)
     search.value = "C# notes";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     expect([cell.querySelector(".swd-editor-new"), cell.querySelector(".swd-editor-note")?.textContent]).toEqual([null, "no # in a page's name"]);
     key(search, "Enter");
+    await listedNow();
     search.value = "";
     // (Enter with nothing typed: saved, the reference kept keeping its text, the new ones links)
     key(search, "Enter");
@@ -182,17 +206,22 @@ describe("the built-in views' editors", () => {
     const search = cell.querySelector<HTMLInputElement>(".swd-editor-search")!;
     const row = (name: string) => cell.querySelector<HTMLElement>(`.swd-editor-choice[title="${name}"]`)!;
     row("Projects/Beta").querySelector<HTMLButtonElement>(".swd-editor-document-into")!.click();
+    await listedNow();
     // (Nothing under it in this space: none found, none ticked)
     expect([search.value, cell.querySelectorAll("input[type=checkbox]:checked").length]).toEqual(["Projects/Beta/", 0]);
     search.value = "";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     row("Projects/Alpha").querySelector<HTMLButtonElement>("button.swd-editor-document-folder")!.click();
+    await listedNow();
     const shown = () => [...cell.querySelectorAll<HTMLElement>(".swd-editor-choice")].map((one) => one.title);
     // (A folder alone: its documents, no name offered nor refused yet)
     expect([search.value, shown(), cell.querySelector(".swd-editor-note")?.textContent]).toEqual(["Projects/", ["Projects/Alpha", "Projects/Beta"], ""]);
     search.value += "Gamma";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     key(search, "Enter");
+    await listedNow();
     key(search, "Enter");
     await listedNow();
     expect(writes).toEqual([["update", "Fix login", "refs", ["[[Projects/Gamma]]"]]]);
@@ -206,12 +235,15 @@ describe("the built-in views' editors", () => {
     const search = cell.querySelector<HTMLInputElement>(".swd-editor-search")!;
     search.value = "proj";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     expect(cell.querySelector(".swd-editor-note")?.textContent).toBe("Listing the pages…");
     key(search, "Enter");
+    await listedNow();
     expect(cell.querySelectorAll(".swd-editor-new")).toHaveLength(0);
     listNow(["Projects/Alpha"]);
     await listedNow();
     key(search, "Enter");
+    await listedNow();
     search.value = "";
     key(search, "Enter");
     await listedNow();
@@ -227,7 +259,9 @@ describe("the built-in views' editors", () => {
     const search = cell.querySelector<HTMLInputElement>(".swd-editor-search")!;
     search.value = "Ideas";
     search.dispatchEvent(new Event("input"));
+    await listedNow();
     key(search, "Enter");
+    await listedNow();
     key(search, "Enter");
     await listedNow();
     expect(writes).toEqual([["update", "Fix login", "refs", ["[[Ideas]]"]]]);
@@ -376,7 +410,8 @@ describe("the built-in views' editors", () => {
       ["b", false],
       ["old", true],
     ]);
-    boxes[1]!.checked = true;
+    boxes[1]!.click();
+    await listedNow();
     key(cell.querySelector(".swd-editor")!, "Enter");
     await Promise.resolve();
     expect(writes).toEqual([["update", "Fix login", "tags", ["a", "old", "b"]]]);
@@ -388,16 +423,19 @@ describe("the built-in views' editors", () => {
     const input = cell.querySelector<HTMLInputElement>("input.swd-editor-typed")!;
     const offeredNow = () => [...cell.querySelectorAll<HTMLElement>(".swd-suggest:not([hidden]) .swd-suggest-item")].map((one) => one.textContent);
     // (As kept, as an editor edits a value: its @ only how it shows; every one offered as it opens)
-    expect([input.value, offeredNow()]).toEqual(["ada", ["ada", "bob"]]);
+    // (What is offered drawn after the field's events: the list's component)
+    const offers = (names: string[]) => vi.waitFor(() => expect(offeredNow()).toEqual(names), { timeout: 5_000 });
+    expect(input.value).toBe("ada");
+    await offers(["ada", "bob"]);
     const typed = (text: string) => {
       input.value = text;
       input.dispatchEvent(new Event("input"));
     };
     typed("b");
-    expect(offeredNow()).toEqual(["bob"]);
+    await offers(["bob"]);
     // Cleared: every one offered again
     typed("");
-    expect(offeredNow()).toEqual(["ada", "bob"]);
+    await offers(["ada", "bob"]);
     // One picked by the arrows taken by Enter, written at once
     key(input, "ArrowDown");
     key(input, "ArrowDown");
@@ -408,6 +446,7 @@ describe("the built-in views' editors", () => {
     let clicked = 0;
     cell.addEventListener("click", () => void clicked++);
     edit("owner", { ...ITEM, values: { owner: "ada" } });
+    await offers(["ada", "bob"]);
     cell.querySelectorAll<HTMLElement>(".swd-suggest-item")[1]!.click();
     await Promise.resolve();
     expect([writes.length, writes.at(-1), clicked]).toEqual([2, ["update", "Fix login", "owner", "bob"], 0]);
@@ -430,6 +469,7 @@ describe("the built-in views' editors", () => {
     const adder = cell.querySelector<HTMLInputElement>(".swd-editor-add")!;
     adder.value = "@eve";
     key(adder, "Enter");
+    await listedNow();
     // (Added, the editor still open, the field empty for another; one already there ticked, not twice)
     expect([...cell.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].map((box) => [box.value, box.checked])).toEqual([
       ["ada", true],
@@ -442,8 +482,10 @@ describe("the built-in views' editors", () => {
     expect(button.disabled).toBe(true);
     adder.value = "bob";
     adder.dispatchEvent(new Event("input"));
+    await listedNow();
     expect(button.disabled).toBe(false);
     button.click();
+    await listedNow();
     expect([adder.value, button.disabled, document.activeElement]).toEqual(["", true, adder]);
     // Enter with nothing typed saves; what is typed and not added yet goes with it
     adder.value = "zoe";
@@ -534,3 +576,97 @@ describe("the built-in views' editors", () => {
     expect(told).toEqual([expect.stringContaining("not read as date")]);
   });
 });
+
+describe("ValueEditor's end (onDone)", () => {
+  /** A host as a view's (its database a signal), its writes answered by `answer` */
+  function editing(answer: () => Result = () => ({ report: { database: "tasks", written: [], skipped: [], created: new Map() } })) {
+    const writes: unknown[][] = [];
+    const host: EditingHost = {
+      database: signal(DATABASE),
+      type: (property) => typeOf(types, property),
+      text: (item, key) => textOf(item, key, DATABASE, types),
+      update: async (item, key, value) => (writes.push([item.name, key, value]), answer()),
+      rename: async (item, name) => (writes.push([item.name, name]), answer()),
+      notify: () => {},
+      // (The kit's part, as every host Silverware Database gives carries: no pages, no files here)
+      [HOST_TOOLS]: {},
+    } as EditingHost;
+    const box = document.createElement("div");
+    document.body.append(box);
+    const ended: EditDone[] = [];
+    const open = (property: string, anchor: Element | { readonly current: Element | null } = box) => render(h(ValueEditor, { host, item: ITEM, property, anchor, onDone: (done: EditDone) => void ended.push(done) }), box);
+    return { host, box, writes, ended, open };
+  }
+
+  it("is told once, with the item as saved and its write's result, as a value is saved", async () => {
+    const { box, ended, open } = editing();
+    open("estimate");
+    const input = box.querySelector("input")!;
+    input.value = "5";
+    key(input, "Enter");
+    input.dispatchEvent(new FocusEvent("blur"));
+    expect(ended).toHaveLength(1);
+    expect(ended[0]!.written?.values.estimate).toBe(5);
+    expect(isRefused(await ended[0]!.result!)).toBe(false);
+  });
+
+  it("is told once where the write is refused, its result saying so", async () => {
+    const { box, ended, open } = editing(() => ({ problem: "changed elsewhere", cause: "left" }));
+    open("estimate");
+    const input = box.querySelector("input")!;
+    input.value = "5";
+    key(input, "Enter");
+    expect(ended).toHaveLength(1);
+    expect(isRefused(await ended[0]!.result!)).toBe(true);
+    expect(ended).toHaveLength(1);
+  });
+
+  it("tells the onDone it was last drawn with, its caller's state as it is now", () => {
+    const { host, box } = editing();
+    const told: string[] = [];
+    const draw = (by: string) => render(h(ValueEditor, { host, item: ITEM, property: "estimate", anchor: box, onDone: () => void told.push(by) }), box);
+    draw("first");
+    draw("second");
+    key(box.querySelector("input")!, "Escape");
+    expect(told).toEqual(["second"]);
+  });
+
+  it("is told at once, nothing drawn, for a checkbox and a property read only; with neither for a value put aside", () => {
+    const { box, ended, writes, open } = editing();
+    open("done");
+    expect([box.querySelector("input"), ended]).toEqual([null, [{}]]);
+    render(null, box);
+    open("made");
+    expect([box.querySelector("input"), ended]).toEqual([null, [{}, {}]]);
+    render(null, box);
+    open("estimate");
+    key(box.querySelector("input")!, "Escape");
+    expect([ended, writes]).toEqual([[{}, {}, {}], []]);
+  });
+
+  it("opens on its first drawing over an anchor given as a ref, set as its caller is mounted", async () => {
+    const { host, box } = editing();
+    const anchor: { current: HTMLElement | null } = { current: null };
+    function Cell() {
+      return h("span", { ref: (element: HTMLElement | null) => void (anchor.current = element) }, h(ValueEditor, { host, item: ITEM, property: "note", anchor, onDone: () => {} }));
+    }
+    render(h(Cell, {}), box);
+    // (Drawn once its caller's ref is set, in the same turn's drawing)
+    await vi.waitFor(() => expect(box.querySelector("input")).not.toBeNull(), { timeout: 5_000 });
+  });
+
+  it("ends at once, nothing drawn, with a host built by hand (no kit's part), a warning said once", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { host, box } = editing();
+      const { [HOST_TOOLS]: _tools, ...byHand } = host as EditingHost & { readonly [HOST_TOOLS]: unknown };
+      const ended: EditDone[] = [];
+      for (let time = 0; time < 2; time++) render(h(ValueEditor, { key: time, host: byHand, item: ITEM, property: "estimate", anchor: box, onDone: (done: EditDone) => void ended.push(done) }), box);
+      expect([ended, box.querySelector("input")]).toEqual([[{}, {}], null]);
+      expect(warned.mock.calls.filter(([text]) => String(text).includes("passed to ValueEditor"))).toHaveLength(1);
+    } finally {
+      warned.mockRestore();
+    }
+  });
+});
+

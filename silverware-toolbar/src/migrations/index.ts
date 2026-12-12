@@ -9,6 +9,7 @@
 // so what is set in the new model is never migrated again. A space that set
 // nothing has nothing to migrate: nothing is written.
 import { toolbars } from "./2-toolbars.ts";
+import { toolbarsKey } from "./3-toolbars-key.ts";
 
 /** The setting holding the model's version (not set: 1, the model before any migration) */
 export const VERSION_PATH = "silverware.toolbar.version";
@@ -24,7 +25,7 @@ export type Migration = {
 };
 
 /** In the order they run, their versions rising */
-export const MIGRATIONS: readonly Migration[] = [toolbars];
+export const MIGRATIONS: readonly Migration[] = [toolbars, toolbarsKey];
 
 /** The model's version now: the last migration's */
 export const SETTINGS_VERSION = MIGRATIONS.reduce((version, m) => Math.max(version, m.version), 1);

@@ -1,29 +1,22 @@
-// What shared/ may import (docs/silverware-formulas-shared.md, *Decided* 3): it is bundled into each plugin, so it
-// imports no plugin's code; the table model imports nothing of the formulas, and the formulas only the model and the
-// filter's number reading beside their own files.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+// What shared/ may import (docs/archive/silverware-formulas-shared.md, *Decided* 3): it is bundled into each plugin, so it
+// imports no plugin's code; the table model imports nothing of the formulas (Silverware Core's since step 3 of
+// docs/silverware-core-work.md: what they import, silverware-core/src/isolation.test.ts).
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../scripts/preactlayers.ts";
+import { importedPath, importsOfFile, sourceFiles } from "../scripts/sourcecode.ts";
 
-const root = resolve(import.meta.dirname, "..");
-const shared = join(root, "shared");
-
-/** shared/'s files (tests aside), each with the files its imports name, as paths of the repository */
-function importsOf(dir: string): { readonly file: string; readonly imports: readonly string[] }[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return importsOf(path);
-    if (!name.endsWith(".ts") || name.endsWith(".test.ts")) return [];
-    const text = readFileSync(path, "utf8");
-    // (Statements, and types written in place: `import("./x.ts").Name`)
-    const imports = Array.from(text.matchAll(/(?:(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+|\bimport\(\s*)"(\.[^"]+)"/g), (m) =>
-      relative(root, resolve(dirname(path), m[1]!.replace(/\?raw$/, ""))).split(sep).join("/"),
-    );
-    return [{ file: relative(root, path).split(sep).join("/"), imports }];
-  });
+/** shared/'s files (tests and test helpers aside), each with the files its imports name, as paths of the repository */
+function importsIn(dir: string): { readonly file: string; readonly imports: readonly string[] }[] {
+  return sourceFiles(dir).map((file) => ({
+    file,
+    // (Statements, and types written in place: `import("./x.ts").Name`; a file's own, not a package's)
+    imports: importsOfFile(file)
+      .filter(({ spec }) => spec.startsWith("."))
+      .map(({ spec }) => importedPath(file, spec.replace(/\?raw$/, ""))),
+  }));
 }
 
-const files = importsOf(shared);
+const files = importsIn("shared");
 const offending = (from: string, allowed: (target: string) => boolean) =>
   files.filter((f) => f.file.startsWith(from)).flatMap((f) => f.imports.filter((target) => !allowed(target)).map((target) => `${f.file} -> ${target}`));
 
@@ -37,9 +30,11 @@ describe("what shared/ imports", () => {
     expect(files.some((f) => f.file === "shared/table/model.ts")).toBe(true);
     expect(offending("shared/table/", (target) => target.startsWith("shared/table/"))).toEqual([]);
   });
+});
 
-  it("the formulas import the model and the filter's number reading only, beside their own files", () => {
-    expect(files.some((f) => f.file === "shared/formulas/evaluate.ts")).toBe(true);
-    expect(offending("shared/formulas/", (target) => target.startsWith("shared/formulas/") || target.startsWith("shared/table/") || target === "shared/filter.ts")).toEqual([]);
+// Preact only where something is drawn (scripts/preactlayers.ts): shared/'s pure folders none
+describe("Preact", () => {
+  it("is in none of shared/'s pure folders", () => {
+    expect(preactIn(["shared/markdown", "shared/pages", "shared/table", "shared/yaml", "shared/store.ts", "shared/placed.ts", "shared/keys.ts", "shared/filter.ts", "shared/filterhelp.ts"])).toEqual([]);
   });
 });

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { OVER_WINDOW_ATTRIBUTE, overWindowShown } from "../../../../../shared/overwindow.ts";
+import { OVER_WINDOW_ATTRIBUTE } from "../../../../../shared/overwindow.ts";
 import { cell, clickOn, controller, editor, flush, key, PAGE, setup, text, useTablePage } from "../../../testing/page.ts";
+
+// Whether an element in the document is marked as shown over the window, now (Silverware Core's signal tells its end a
+// moment later)
+const overWindowShown = (doc: Document) => !!doc.querySelector(`[${OVER_WINDOW_ATTRIBUTE}]`);
 
 describe("Full screen", () => {
   useTablePage();

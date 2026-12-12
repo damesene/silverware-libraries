@@ -4,6 +4,7 @@ import { luaCallPlaces } from "../../host/silverbullet/lua.ts";
 import { serializeTable } from "../../markdown.ts";
 import { defineFormulaPlaces, formulaPlacesIn, pageFormulaPlace, pageFormulasIn } from "./pageformulas.ts";
 import { MarkdownStore } from "./store.ts";
+import { tablePageWriter } from "../../host/silverbullet/platform.ts";
 
 // A page with formulas in Space Lua calls: one in a table's cell's text, two outside tables
 const PAGE = `Total: \${te("=SUM(prices![price])")}\n\n| Name | Price |\n|---|---|\n| Pear | \${te("=prices!B1")} |\n\nFirst: \${te('=prices!B1')}\n`;
@@ -44,10 +45,11 @@ describe("page formulas: the formulas written in a page's text, not as formula c
   it("are the markdown store's, a page's read as its tables are; null for a page not there", async () => {
     defineFormulaPlaces(luaCallPlaces("te"));
     const platform = {
-      editor: { documentName: () => "Shop", text: () => PAGE, replace: () => undefined },
-      space: { read: () => Promise.reject(new Error("no page")), write: () => undefined, list: () => [] },
+      editor: { documentName: () => "Shop", text: () => PAGE },
+      space: { read: () => Promise.reject(new Error("no page")), list: () => [] },
     };
-    const store = new MarkdownStore(() => platform, new TableRegister(), async () => serializeTable);
+    const writer = tablePageWriter(platform, { replace: () => undefined, write: () => undefined });
+    const store = new MarkdownStore(() => platform, () => writer, new TableRegister(), async () => serializeTable);
     expect((await store.pageFormulas("Shop"))!.map((f) => f.text)).toEqual(["=SUM(prices![price])", "=prices!B1", "=prices!B1"]);
     expect(await store.pageFormulas("Missing")).toBeNull();
   });

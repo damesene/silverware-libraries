@@ -9,7 +9,7 @@
 // them by their text. How a value shows (`shown`: a person's `@ada`) is its
 // text, which is what is filtered and copied; it is read back as typed
 // (`read`: `@ada` is `ada`), so a value is never kept as it shows. Its options
-// may be a formula's (`optionsFormula`, docs/silverware-database-formulas.md,
+// may be a formula's (`optionsFormula`, docs/archive/silverware-database-formulas.md,
 // decided 7): the params as kept then have no options, every value taken (the
 // core writes from them), and those a view shows have the formula's list as
 // their options (domain/formulas/options.ts), a value none of them marked.

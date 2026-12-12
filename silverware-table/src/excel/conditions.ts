@@ -7,8 +7,9 @@
 // column names, levels) is not written: listed with why. Excel's formulas in
 // rules are relative to the range's first cell.
 import { type Color, conditionNamed, type ExcelLook, type ExcelTest, formatNamed, type Params, readParams, type Rule, type Style } from "../conditions/index.ts";
-import { columnLetters } from "../../../shared/formulas/index.ts";
+import { columnLetters } from "silverware-core/formulas";
 import { xmlText } from "./xlsx.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** A rule with the cells it applies to: the markdown's body rows (first to last) and columns, the pinned ones left out */
 export type RuleRange = { readonly rule: Rule; readonly rows: readonly [number, number]; readonly columns: readonly [number, number] };
@@ -105,7 +106,7 @@ function formOf<T>(name: string, excel: ((params: Params, at: string) => T | str
     const made = excel(params, at);
     return typeof made === "string" ? { reason: made } : made;
   } catch (e) {
-    return { reason: `its Excel form failed: ${e instanceof Error ? e.message : String(e)}` };
+    return { reason: `its Excel form failed: ${errorText(e)}` };
   }
 }
 
@@ -168,7 +169,7 @@ export function excelConditional(ranges: readonly RuleRange[]): { readonly condi
       try {
         style = typeof format.style === "function" ? format.style(params) : format.style;
       } catch (e) {
-        skip(`its style failed: ${e instanceof Error ? e.message : String(e)}`);
+        skip(`its style failed: ${errorText(e)}`);
         continue;
       }
       const dxfId = dxfIdOf(style);

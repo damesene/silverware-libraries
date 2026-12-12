@@ -1,5 +1,5 @@
 // The settings module: the settings every chart may have, for the settings
-// dialog (core/settingsdialog.ts), which shows each where the chart has what
+// dialog (core/settingsdialog.tsx), which shows each where the chart has what
 // it needs: the title, height and legend; stacked, horizontal and smooth; its
 // source's labels, rows and conditions; the axes' titles and range; each
 // series' name, color and kind (with a source: each column of its table,

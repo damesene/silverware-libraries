@@ -8,14 +8,14 @@
 // every edit follows here whatever the attribute is for.
 import { type ColumnId, columnIdOf, findColumn, type ColumnHead } from "../../shared/table/columns.ts";
 import { headsOf } from "./columns.ts";
-import type { Row, Table, TableMeta } from "./markdown.ts";
+import type { Table, TableMeta } from "./markdown.ts";
 import { attributeName, COLUMN_ATTRIBUTE_RE, COLUMN_MARK, CORE, type Owner, splitAttributeName } from "./metanames.ts";
 import { type Attributes, attributeIn, NO_ATTRIBUTES, type TableModel, withAttributeIn, withAttributesAt, withAttributeSet } from "../../shared/table/model.ts";
 import { validateTableName } from "../../shared/table/namerules.ts";
 import type { SortDirection } from "../../shared/compare.ts";
-import { NO_PINS, type Pins } from "./view.ts";
+import type { Pins } from "./view.ts";
 
-export { attributeName, CORE, type Owner } from "./metanames.ts";
+export { CORE, type Owner } from "./metanames.ts";
 
 export type MetaSort = { readonly column: number; readonly direction: SortDirection };
 
@@ -44,18 +44,6 @@ export function withMetaValue<T extends Table | TableModel>(table: T, owner: Own
   const current = table.attributes ?? NO_ATTRIBUTES;
   const attributes = withAttributeIn(current, owner, key, value);
   return attributes === current ? table : { ...table, attributes };
-}
-
-/** Whether the table has the attribute of this whole name (of the table's, or of a column's as the metadata row names it) */
-export function hasMetaNamed(table: Table, name: string): boolean {
-  if (parseColumnAttribute(name)) return name in (table.meta ?? {});
-  const { owner, key } = splitAttributeName(name);
-  return metaValue(table, owner, key) !== undefined;
-}
-
-/** An owner's attributes of the table (not of its columns), by key */
-export function metaValuesOf(table: Table, owner: Owner): Map<string, string> {
-  return new Map(table.attributes?.get(owner));
 }
 
 // ---- attributes of columns ------------------------------------------------------
@@ -144,11 +132,6 @@ export function columnsMetaNamed(headers: readonly ColumnHead[], byColumn: reado
   return meta;
 }
 
-/** The whole name of an owner's attribute of one column, as the headers name it (undefined: no such column) */
-export function columnAttributeOf(table: Table, owner: Owner, key: string, column: number): string | undefined {
-  return columnAttributeName(headsOf(table.rows[0]?.cells ?? []), attributeName(owner, key), column);
-}
-
 /** The whole names of the attributes of `columns` in the metadata row, whoever's they are */
 export function columnsAttributes(table: Table, columns: ReadonlySet<number>): string[] {
   const headers = headsOf(table.rows[0]?.cells ?? []);
@@ -222,10 +205,6 @@ export function withMetaPins<T extends Table | TableModel>(table: T, pins: Pins)
   return result;
 }
 
-export function hasMetaPins(table: Table): boolean {
-  return Object.values(PIN_KEYS).some((key) => metaValue(table, CORE, key) !== undefined);
-}
-
 // ---- the table's name ---------------------------------------------------------------
 
 /** The table's name, if it has a valid one */
@@ -239,5 +218,3 @@ export function writtenName(table: Table | TableModel): string | undefined {
   return metaValue(table, CORE, "name");
 }
 
-export { NO_PINS };
-export type { Row };

@@ -114,6 +114,7 @@ export type ParamSpec = ParamCommon &
 export type ParamSpecs = Readonly<Record<string, ParamSpec>>;
 
 /** The parameters a definition gets, by key, read as their specs say */
+// biome-ignore lint/suspicious/noExplicitAny: a definition (a user's too) reads its own parameters as the specs it gives say, of any type
 export type Params = Readonly<Record<string, any>>;
 
 /**

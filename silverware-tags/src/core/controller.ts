@@ -1,17 +1,17 @@
-// The core: the window of tags (ui/workspace.ts) with the modules' views and
+// The core: the window of tags (ui/workspace.tsx) with the modules' views and
 // parts, operations planned, reviewed there, applied and kept for Undo, its
 // own commands (the window, Undo) and the modules' commands. Knows no module
 // by name.
 import type { Notifier, Space, WritingPlatform } from "../space/space.ts";
-import { TAGS_VIEW, Workspace } from "../ui/workspace.ts";
+import { TAGS_VIEW, Workspace } from "../ui/workspace.tsx";
 import type { FrontmatterForm } from "../../../shared/pages/tags/frontmatter.ts";
-import { isLibraryPage } from "../../../shared/pages/tags/names.ts";
 import { indexCaughtUp, readCatalog } from "./catalog.ts";
 import { PageHistory } from "../../../shared/pages/history.ts";
 import { pageWriter, type PageWriter } from "../../../shared/pages/writer.ts";
 import type { Command, ModuleHost, TagsModule } from "./module.ts";
 import { counted, undoneBy } from "./operation.ts";
 import { type Applied, applyPlan, type Guard, makePlan, type Skipped, undoOperation } from "./plan.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 // Pages left alone a notification names (the rest counted)
 const NAMED = 3;
@@ -23,13 +23,13 @@ function leftAlone(skipped: readonly Skipped[]): string {
 }
 
 export const MANAGER_COMMAND = "Silverware Tags: Manager";
-export const UNDO_COMMAND = "Silverware Tags: Undo last change";
+export const UNDO_COMMAND = "Silverware Tags: Undo";
 export const SETTINGS_COMMAND = "Silverware Tags: Settings";
 
 export type ControllerOptions = {
   // SilverBullet's meta pages left out of everything and never changed (the setting)
   readonly protectMeta?: boolean;
-  // The settings dialog, where the host has one (index.ts makes it of the bridge)
+  // The settings dialog, where the host has one (the entry, host/silverbullet/index.ts, makes it of the core host's settings)
   readonly settings?: () => Promise<void>;
   // How a page's tags are written where it has none yet (the setting)
   readonly newTagsForm?: FrontmatterForm;
@@ -56,8 +56,8 @@ export class Controller {
     private readonly options: ControllerOptions = {},
   ) {
     const catalog = () => readCatalog(space, { hideMeta: this.options.protectMeta });
-    // SilverBullet's own page (under Library/) is never changed: told by its name, as the catalog hides it
-    const meta: Guard = (page) => (isLibraryPage(page.name) ? "a library page: left alone (Hide and protect library pages)" : undefined);
+    // The host's own page (SilverBullet's library page) is never changed: told by its name, as the catalog hides it
+    const meta: Guard = (page) => (space.hostPages?.is(page.name) ? "a library page: left alone (Hide and protect library pages)" : undefined);
     this.guard = this.options.protectMeta ? meta : undefined;
     // The one page writer of Silverware Tags (the setting: how a page's tags are written where it has none yet)
     this.writer = pageWriter(platform, { newTagsForm: this.options.newTagsForm ?? "flow" });
@@ -125,7 +125,7 @@ export class Controller {
     this.modules = modules;
   }
 
-  /** What the module of that name offers (index.ts hands the panel's to the init page) */
+  /** What the module of that name offers (the entry, host/silverbullet/index.ts, hands the panel's to the init page) */
   offered<T>(name: string): T | undefined {
     return this.offers.get(name) as T | undefined;
   }
@@ -184,6 +184,6 @@ export class Controller {
 
   private failed(e: unknown): void {
     console.error("Silverware Tags:", e);
-    this.notifier.flash(`Silverware Tags: ${e instanceof Error ? e.message : String(e)}`, "error");
+    this.notifier.flash(`Silverware Tags: ${errorText(e)}`, "error");
   }
 }

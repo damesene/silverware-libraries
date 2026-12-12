@@ -4,6 +4,7 @@
 // one rule of the style page reads. No CSS per format.
 import type { Color, Style } from "./api.ts";
 import { type ColorUse, cssColor } from "./helpers.ts";
+import { isRecord } from "../../../shared/objects.ts";
 
 const FLAGS = ["bold", "italic", "underline", "strike"] as const;
 const COLORS = ["fill", "color", "iconColor"] as const;
@@ -15,8 +16,8 @@ const UNSAFE_RE = /[;{}<>]/;
 /** Why a value is no color; undefined: it is one */
 export function validateColor(value: unknown): string | undefined {
   const one = (v: unknown) => (typeof v !== "string" || v.trim() === "" ? "is no color text" : UNSAFE_RE.test(v) ? `"${v}" is no color` : undefined);
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    const { light, dark } = value as Record<string, unknown>;
+  if (isRecord(value)) {
+    const { light, dark } = value;
     return one(light) ?? one(dark);
   }
   return one(value);
@@ -82,6 +83,10 @@ export function styleLook(style: Style): { readonly marks: string[]; readonly va
   const lines = [style.underline ? "underline" : "", style.strike ? "line-through" : ""].filter(Boolean);
   if (lines.length) vars["--swt-cf-line"] = lines.join(" ");
   if (style.bold || style.italic || lines.length) marks.push("cf-text");
+  // (Each of its own too: the style page keeps a format's weight or style against a theme's, and a theme's where the
+  // format sets none)
+  if (style.bold) marks.push("cf-bold");
+  if (style.italic) marks.push("cf-italic");
   if (style.bar) {
     marks.push("cf-bar");
     vars["--swt-cf-bar"] = `${Math.round(Math.min(1, Math.max(0, style.bar.share)) * 1000) / 10}%`;

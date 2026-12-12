@@ -32,31 +32,16 @@ import {
   type TableInfo,
   tablePartsOf,
 } from "../core/feature.ts";
+import { type ReadonlySignal, signal } from "@preact/signals";
+import { h, render } from "preact";
+import { afterDrawn } from "../../../shared/afterdrawn.ts";
 import { el } from "../../../shared/elements.ts";
-import { asNumber, type FilterOptions, normalizeForFilter, parseFilter } from "../../../shared/filter.ts";
+import { type FilterOptions, normalizeForFilter, parseFilter } from "../../../shared/filter.ts";
+import { hintsFor, offeredValues, ValueCounter, type FilterValue, withValues } from "../../../shared/filterhelp.ts";
+import { FilterHelp, type FilterHelpProps } from "../../../shared/filterhelp.tsx";
 import { ICONS } from "../icons.ts";
 import type { MenuEntry } from "../menu.ts";
 import type { LineMenuBuilder, LineMenuGroup, LineMenuTarget, TableKey, TableRevision } from "../core/feature.ts";
-
-// A column with at most this many different values offers them to tick
-const MAX_VALUES = 12;
-
-// What a field understands, each a click away: what clicking does to the field's text
-type Hint = { readonly code: string; readonly text: string; readonly apply: (value: string) => string };
-
-const OPERATOR_RE = /^(!|=|>=|<=|>|<)\s*/;
-const bare = (value: string) => value.replace(OPERATOR_RE, "");
-const NUMBER_HINTS: readonly Hint[] = [
-  { code: ">10", text: "above", apply: (v) => `>${bare(v)}` },
-  { code: "<10", text: "below", apply: (v) => `<${bare(v)}` },
-  { code: ">=10", text: "at least", apply: (v) => `>=${bare(v)}` },
-];
-const TEXT_HINTS: readonly Hint[] = [
-  { code: "=text", text: "exactly", apply: (v) => `=${bare(v)}` },
-  { code: "!text", text: "not", apply: (v) => (v.startsWith("!") ? v : `!${v}`) },
-  { code: "a|b", text: "either", apply: (v) => (v === "" || v.endsWith("|") ? v : `${v}|`) },
-  { code: "/^a.*z$/", text: "regular expression", apply: (v) => (v.startsWith("/") ? v : `/${bare(v)}/`) },
-];
 
 /** A field of the filter row: the element in the row's cell, its input */
 type RowField = { readonly element: HTMLElement; readonly input: HTMLInputElement };
@@ -64,22 +49,6 @@ type RowField = { readonly element: HTMLElement; readonly input: HTMLInputElemen
 // The bubble under a field of the filter row (from the field's box), under a header on its own
 const BUBBLE_PLACE: PanelOptions = { gap: 6, offsetX: -6 };
 const POPOVER_PLACE: PanelOptions = { gap: 6 };
-
-/** A column's different values (as filters see them), each with what it shows and how many cells have it */
-type ColumnValue = { readonly value: string; readonly label: string; readonly count: number };
-
-/**
- * A column's filter with `values` added to its list of whole values: `=a|b`
- * (`prefix` "=") or `!=a|b` (none of them), what it lists of that kind kept.
- * An empty value is an empty alternative (`=|a`; alone `=|`).
- */
-export function withValues(current: string, prefix: "=" | "!=", values: readonly string[]): string {
-  const text = current.trim();
-  const listed = text.startsWith(prefix) && (prefix === "!=" || !text.startsWith("!")) ? text.slice(prefix.length).split("|").map((v) => v.trim()) : [];
-  const all = [...listed];
-  for (const value of values) if (!all.some((v) => normalizeForFilter(v) === normalizeForFilter(value))) all.push(value);
-  return `${prefix}${all.length === 1 && all[0] === "" ? "|" : all.join("|")}`;
-}
 
 /** Values as a menu item names them: a few, "empty" for an empty one */
 function valuesLabel(values: readonly string[]): string {
@@ -198,11 +167,13 @@ class FilterTable {
       // A filter that cannot be used filters nothing; the field says why
       const { match, error } = parseFilter(input.value, this.module.options);
       input.classList.toggle("swt-invalid", !!error);
+      if (error) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
       input.title = error ?? "";
       element.classList.toggle("swt-filter-active", !!match);
       element.classList.toggle("swt-filter-typed", input.value !== "");
     }
-    return { className: "swt-filter-row", cells: fields.map((field) => field.element) };
+    return { className: "swt-filter-row", testId: "swt-filter-row", cells: fields.map((field) => field.element) };
   }
 
   /** The filter icon at the toolbar's right; while filtered, "3 of 10 rows", its × clearing the filters */
@@ -458,11 +429,13 @@ export class Filters implements Feature {
         readonly popover: boolean;
       }
     | undefined;
+  // What the bubble's body shows (none: nothing), drawn from it as the field's text changes
+  private readonly help = signal<FilterHelpProps | undefined>(undefined);
   readonly tableParts = tablePartsOf(FilterTable, (table) => new FilterTable(table, this, this.host));
 
   constructor(private readonly host: ModelHost) {
     this.filtering = host.markLayer("filtered");
-    this.panel = host.panel("swt-filter-bubble");
+    this.panel = host.panel("swt-filter-bubble", "swt-filter-bubble");
   }
 
   start(): void {
@@ -536,7 +509,7 @@ export class Filters implements Feature {
     const input = el(doc, "input", {
       class: "swt-filter",
       // Its natural width (20 characters) would widen the column: it fills the cell instead (CSS)
-      attrs: { type: "text", size: 1, placeholder: "Filter", spellcheck: "false", "data-swt-column": column },
+      attrs: { "data-testid": "swt-filter", type: "text", size: 1, placeholder: "Filter", spellcheck: "false", "data-swt-column": column },
     });
     this.host.isolate(input);
     input.addEventListener("input", () => this.filtersFor(key)?.setFilter(column, input.value));
@@ -594,7 +567,7 @@ export class Filters implements Feature {
         }
       },
     });
-    const head = el(doc, "div", "swt-filter-popover-head", box, close);
+    const head = el(doc, "div", { class: "swt-filter-popover-head", attrs: { "data-testid": "swt-filter-popover-head" } }, box, close);
     // Under the header (as rendered now: a write renders the table anew)
     this.showBubble(key, column, input, { kind: "cell", key, row: 0, column }, head);
     this.panel.element.classList.toggle("swt-filter-typed", input.value !== "");
@@ -607,8 +580,12 @@ export class Filters implements Feature {
     const element = this.panel.element;
     element.classList.toggle("swt-filter-popover", !!head);
     element.classList.remove("swt-filter-typed");
-    const body = el(this.host.doc, "div", "swt-filter-bubble-body");
+    const body = this.host.doc.createElement("div");
+    body.className = "swt-filter-bubble-body";
     element.replaceChildren(...(head ? [head] : []), body);
+    this.help.value = undefined;
+    // (Drawn once, from what the field says: `help`)
+    render(h(BubbleHelp, { help: this.help }), body);
     this.bubble = { body, input, key, column, anchor, popover: !!head };
     this.renderBubble();
   }
@@ -625,100 +602,56 @@ export class Filters implements Feature {
   }
 
   private hideBubble(): void {
+    if (this.bubble) render(null, this.bubble.body);
     this.bubble = undefined;
     this.panel.hide();
     this.panel.element.replaceChildren();
   }
 
-  /** The bubble's content for the field's text now, under what it belongs to */
+  /** The bubble's content for the field's text now, placed under what it belongs to once drawn (shared/filterhelp.tsx) */
   private renderBubble(): void {
     const bubble = this.bubble;
     const info = bubble && this.host.tableFor(bubble.key);
     if (!bubble || !info) return;
     const { key, column, input } = bubble;
-    const { doc } = this.host;
     const values = this.columnValues(info, column);
-    const parts: HTMLElement[] = [];
-    if (this.options.smart) {
-      // A column of numbers is filtered by comparing first
-      const filled = values.filter((v) => v.value !== "");
-      const numeric = filled.length > 0 && filled.filter((v) => asNumber(v.value) !== undefined).length * 2 >= filled.length;
-      const hints = numeric ? [...NUMBER_HINTS, ...TEXT_HINTS.slice(0, 3)] : TEXT_HINTS;
-      const hint = (h: (typeof hints)[number]) =>
-        el(
-          doc,
-          "button",
-          {
-            class: "swt-filter-hint",
-            attrs: { tabindex: -1 },
-            run: () => {
-              this.filtersFor(key)?.type(input, column, h.apply(input.value.trim()));
-              input.focus({ preventScroll: true });
-              input.setSelectionRange(input.value.length, input.value.length);
-            },
-          },
-          el(doc, "code", { text: h.code }),
-          ` ${h.text}`,
-        );
-      parts.push(el(doc, "div", "swt-filter-hints", ...hints.map(hint)));
-      // A few values: ticked into an =a|b filter
-      const pickable = values.filter((v) => !v.value.includes("|"));
-      if (pickable.length > 0 && pickable.length <= MAX_VALUES && values.length <= MAX_VALUES) {
-        parts.push(this.valueList(key, input, column, pickable));
-      }
+    const apply = (text: string, by: "hint" | "tick") => {
+      this.filtersFor(key)?.type(input, column, text);
+      input.focus({ preventScroll: true });
+      if (by === "hint") input.setSelectionRange(input.value.length, input.value.length);
+    };
+    // (Hints and a column's few values to tick: smart filters alone read them)
+    const smart = this.options.smart;
+    this.help.value = smart ? { base: "swt", text: input.value, hints: hintsFor(values.map((one) => one.value)), values: offeredValues(values), apply } : undefined;
+    // Under a field of the filter row, only when it has something to say: shown at once (its field focused in it), placed
+    // again by its size once what it says is drawn
+    if (!smart && !bubble.popover) {
+      this.panel.hide();
+      return;
     }
-    bubble.body.replaceChildren(...parts);
-    // Under a field of the filter row, only when it has something to say
-    if (parts.length > 0 || bubble.popover) this.panel.show(bubble.anchor, bubble.popover ? POPOVER_PLACE : BUBBLE_PLACE);
-    else this.panel.hide();
-  }
-
-  /** The column's values to tick: ticked are those the field's =a|b names */
-  private valueList(key: TableKey, input: HTMLInputElement, column: number, values: readonly ColumnValue[]): HTMLElement {
-    const { doc } = this.host;
-    const text = input.value.trim();
-    const ticked = new Set(text.startsWith("=") ? text.slice(1).split("|").map((v) => normalizeForFilter(v.trim())) : []);
-    const list = el(doc, "div", "swt-filter-values");
-    for (const value of values) {
-      const normalized = normalizeForFilter(value.value);
-      const box = el(doc, "input", { attrs: { type: "checkbox", tabindex: -1 } });
-      box.checked = ticked.has(normalized);
-      const item = el(
-        doc,
-        "label",
-        "swt-filter-value",
-        box,
-        el(doc, "span", { class: "swt-filter-value-label", text: value.label || "(empty)" }),
-        el(doc, "span", { class: "swt-filter-value-count", text: String(value.count) }),
-      );
-      box.addEventListener("change", () => {
-        const chosen = values.filter((v) => {
-          const n = normalizeForFilter(v.value);
-          return n === normalized ? box.checked : ticked.has(n);
-        });
-        // One empty value alone is "=|", which "=" alone (still being typed) is not
-        const filter = chosen.length === 0 ? "" : chosen.length === 1 && chosen[0]!.value === "" ? "=|" : `=${chosen.map((v) => v.value).join("|")}`;
-        this.filtersFor(key)?.type(input, column, filter);
-        input.focus({ preventScroll: true });
-      });
-      list.append(item);
-    }
-    return list;
+    const place = () => this.panel.show(bubble.anchor, bubble.popover ? POPOVER_PLACE : BUBBLE_PLACE);
+    place();
+    afterDrawn(() => {
+      if (this.bubble === bubble) place();
+    });
   }
 
   /** A column's different values in its body rows (not the pinned ones), in the order they first come */
-  private columnValues(info: TableInfo, column: number): ColumnValue[] {
+  private columnValues(info: TableInfo, column: number): FilterValue[] {
     const { top, bottom } = info.pins;
     const count = info.rows - 1;
-    const found = new Map<string, { value: string; label: string; count: number }>();
+    const found = new ValueCounter();
     for (let row = 1 + top; row <= count - bottom; row++) {
       const ref = { row, column };
       const value = (this.host.shownValue(info, ref) ?? "").trim();
-      const normalized = normalizeForFilter(value);
-      const known = found.get(normalized);
-      if (known) known.count++;
-      else found.set(normalized, { value, label: (this.host.shownText(info, ref) ?? "").trim() || value, count: 1 });
+      found.add(value, (this.host.shownText(info, ref) ?? "").trim());
     }
-    return Array.from(found.values());
+    return found.values;
   }
+}
+
+/** A filter bubble's body: the help for what its field says now, else nothing */
+function BubbleHelp({ help }: { readonly help: ReadonlySignal<FilterHelpProps | undefined> }) {
+  const now = help.value;
+  return now ? h(FilterHelp, now) : null;
 }

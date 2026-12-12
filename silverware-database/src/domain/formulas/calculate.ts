@@ -1,10 +1,11 @@
-// A database's formula properties calculated for its items (docs/silverware-database-formulas.md, decided 5), as
+// A database's formula properties calculated for its items (docs/archive/silverware-database-formulas.md, decided 5), as
 // withSystemValues gives the system's: every formula property's key of every item set to its result, or taken off
 // where it has none, so no value an item keeps under such a key is ever shown or written back. Pure: what else formulas
 // read is given (`tables`; none yet: a database's formulas read only its own items).
-import { callsPureFunctionsOnly, formulaResults, type TableSource } from "../../../../shared/formulas/index.ts";
+import { formulaReads, formulaResults, type TableSource } from "silverware-core/formulas";
 import type { Database, Item, ItemKey, Value } from "../../model/database.ts";
 import { databaseTable, type FormulaProblem, formulaOf, isFormula, resultValue } from "./model.ts";
+import { optionsFormulaOf } from "./options.ts";
 
 /** Items with their formulas' values, and the errors among them by item and property key */
 export type FormulaValues = {
@@ -78,7 +79,7 @@ export function withFormulaValues(items: readonly Item[], database: Database, ta
 export function changesByItself(database: Database): boolean {
   return database.properties.some((property) => {
     // (A property's own formula, or its options' (options.ts), whose list follows the time as its values would)
-    const formula = isFormula(property) ? formulaOf(property.params) : typeof property.params.optionsFormula === "string" ? property.params.optionsFormula : undefined;
-    return formula !== undefined && formula.trim() !== "" && !callsPureFunctionsOnly(formula);
+    const formula = isFormula(property) ? formulaOf(property.params) : optionsFormulaOf(property.params);
+    return formula !== undefined && !formulaReads(formula).pure;
   });
 }

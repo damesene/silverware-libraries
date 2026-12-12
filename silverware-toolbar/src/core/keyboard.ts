@@ -9,6 +9,8 @@
 // keyboard has gone (the view resized, else a moment after): a phone may drop
 // the page's selection as its keyboard goes, which the emulation of one does not.
 
+import { page } from "silverware-core";
+
 type VirtualKeyboard = { hide(): void; show(): void };
 type Policied = HTMLElement & { virtualKeyboardPolicy?: string };
 
@@ -26,15 +28,15 @@ export function hideKeyboard(content: HTMLElement | null, again: () => void): vo
   }
   element.virtualKeyboardPolicy = "manual";
   keyboard.hide();
-  // Once it has gone: the selection as it was
-  const view = win.visualViewport;
+  // Once it has gone (the visual viewport resized, Silverware Core's one listener of it): the selection as it was
   let timer = 0;
+  let stopSeen = (): void => undefined;
   const gone = () => {
-    view?.removeEventListener("resize", gone);
+    stopSeen();
     win.clearTimeout(timer);
     again();
   };
-  view?.addEventListener("resize", gone);
+  stopSeen = page.onSeenChange(win.document, (change) => change === "resized" && gone());
   timer = win.setTimeout(gone, GONE_MS);
   // The next tap in the text: the keyboard shown again (a tap is the user's activation show needs), the browser's again
   const tapped = (e: PointerEvent) => {

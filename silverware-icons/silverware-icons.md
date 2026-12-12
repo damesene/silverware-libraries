@@ -1,8 +1,10 @@
 ---
 name: Library/damesene/silverware-icons
 tags: meta/library
-version: 1.0.1
+version: 2.0.0
 description: "Silverware Icons: monochrome icons (Lucide) and emoji for the other Silverware plugins, drawn in the colors of your theme, and sets of icons of your own."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-icons.js
 - silverware-icons-lucide.js
@@ -37,7 +39,7 @@ silverware.icons.defineSets(js.importFromSpace("Library/mine/my-icons.js"))
 
 ```js
 export default {
-  name: "mine",            // its icons are written mine:<name>
+  name: "mine",            // lower case letters, digits and dashes, not "url", "data" or "file"; its icons are written mine:<name>
   label: "Mine",           // its tab in the picker
   kind: "svg",             // "svg" icons drawn from nodes, or "text": characters, written as themselves
   groups: [{ id: "shapes", label: "Shapes", icon: "mine:star" }],
@@ -53,9 +55,28 @@ export default {
 };
 ```
 
-An icon is drawn of `path`, `circle`, `rect`, `line`, `polyline`, `polygon` and `ellipse` and their shapes' attributes (with `fill`, `stroke` and `opacity`), nothing else. A set of the name of a built-in one (`lucide`, `emoji`) takes its place. A set or an icon that is wrong is said in a notification and left out. Your sets are defined again each time Space Lua loads.
+An icon is drawn of `path`, `circle`, `rect`, `line`, `polyline`, `polygon` and `ellipse` and their shapes' attributes (with `fill`, `stroke` and `opacity`), nothing else. A set of the name of a built-in one (`lucide`, `emoji`) takes its place. A set or an icon that is wrong is said in a notification until you close it, with the pages calling `silverware.icons.defineSets`, and left out. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before.
 
 ## Sets and licenses
 
 - **Icons** (`lucide`): [Lucide](https://lucide.dev), ISC license.
 - **Emoji**: names and keywords from [emojibase](https://emojibase.dev) (MIT) and Unicode CLDR; drawn by your system's emoji font.
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Icons by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style the icon picker (its font the dialog's); any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swi-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swi-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swi-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swi-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+
+Its classes (`swi-…`) are internal: they may change in any release. Style by the variables above.
+
+```css
+:root {
+  --swi-accent: #ea580c;
+}
+```

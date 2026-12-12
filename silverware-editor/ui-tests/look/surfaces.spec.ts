@@ -6,7 +6,7 @@
 // Measurements fail; pixels are attached to the report (each block cropped on each surface, its share of pixels
 // differing from the page's), not compared yet.
 import type { Locator, Page } from "@playwright/test";
-import { cellField, expect, fieldReady, gridsDrawn, item, peekField, root, type Space, test } from "../helpers.ts";
+import { cellField, editorLoaded, expect, fieldReady, gridsDrawn, item, peekField, root, type Space, test } from "../helpers.ts";
 
 // The markdown: a paragraph whose text's start is each surface's origin, its blocks, a last line for the caret
 // Text drawn alike wherever it lies: glyphs on whole pixels (a surface's text at 271.3 px and the page's at 271 px drawn
@@ -231,9 +231,9 @@ function readLook(element: HTMLElement, shadow: boolean): Look {
       code: textOf("return"),
       "code's string": textOf('"text"').color,
       "a file's preview": fileOf('[data-swa-view="preview"]'),
-      "a file's card": fileOf(".swa-card"),
-      "a card's icon": fileOf(".swa-card :is(svg, img)"),
-      "a link's icon": fileOf(".swa-link-icon"),
+      "a file's card": fileOf('[data-testid="swa-card"]'),
+      "a card's icon": fileOf('[data-testid="swa-card"] :is(svg, img)'),
+      "a link's icon": fileOf('[data-testid="swa-link-icon"]'),
     },
   };
 }
@@ -347,7 +347,7 @@ type Surface = { readonly name: string; readonly target: Locator; readonly shado
 async function read(page: Page, surface: Surface): Promise<{ look: Look; crops: Readonly<Record<string, Buffer>> }> {
   await page.mouse.move(1, 1);
   // (Its files drawn by Silverware Assets, as it does a moment after the text: a preview, a card, a link's icon)
-  for (const selector of ['[data-swa-view="preview"]', ".swa-card", ".swa-link-icon"]) await expect(surface.target.locator(selector).first()).toBeVisible();
+  for (const selector of ['[data-swa-view="preview"]', '[data-testid="swa-card"]', '[data-testid="swa-link-icon"]']) await expect(surface.target.locator(selector).first()).toBeVisible();
   // (The code block highlighted in its language, which an editor (the page's, a field's, the one a grid's rendered cell
   // asks) loads as the block is first drawn: its string a node of its own)
   await expect(surface.target.locator("span", { hasText: /^"text"$/ }).first()).toBeVisible();
@@ -369,16 +369,24 @@ async function read(page: Page, surface: Surface): Promise<{ look: Look; crops: 
   return { look, crops };
 }
 
-test("one markdown on the page, in a grid's cell, the cell edited and a database's peek, read and edited: drawn alike", async ({ page, space }) => {
-  await compareSurfaces(page, space);
-});
+// Each surface a test of its own, compared with the page read in the same test: all four in one test took 25 to 36 s
+// alone and ran out of its time beside other workers (the user's decision, 2026-12-01: lighter tests, no time of their own)
+const SURFACES = { grid: "a grid's cell", "grid edited": "a grid's cell edited", peek: "a database's peek", "peek edited": "a database's peek edited" } as const;
+type SurfaceName = keyof typeof SURFACES;
 
-test("the same, the text zoomed on this device (Silverware Layout's font zoom): drawn alike, a task's box by its text", async ({ page, space }) => {
-  // (This device's zoom, as Ctrl + scroll keeps it: shared by every page opened)
-  await page.addInitScript(() => localStorage.setItem("silverware.layout.fontZoom", "30"));
-  await compareSurfaces(page, space);
-  expect(await page.locator("#sb-main .cm-content").evaluate((content) => getComputedStyle(content).fontSize)).toBe("30px");
-});
+for (const [surface, words] of Object.entries(SURFACES) as [SurfaceName, string][]) {
+  test(`one markdown on the page and in ${words}: drawn alike`, async ({ page, space }) => {
+    await compareSurfaces(page, space, surface);
+  });
+
+  test(`the same in ${words}, the text zoomed on this device (Silverware Layout's font zoom): drawn alike, a task's box by its text`, async ({ page, space }) => {
+    // (This device's zoom, as Ctrl + scroll keeps it: shared by every page opened)
+    await page.addInitScript(() => localStorage.setItem("silverware.layout.fontZoom", "30"));
+    await compareSurfaces(page, space, surface);
+    // (The page's text, the first: a grid's cell edited has its field's in it too)
+    expect(await page.locator("#sb-main .cm-content").first().evaluate((content) => getComputedStyle(content).fontSize)).toBe("30px");
+  });
+}
 
 /**
  * Differences known and not yet mended, each surface's measurements of a key left out with why (docs/silverware-look-
@@ -394,16 +402,16 @@ const KNOWN: readonly { readonly surfaces: readonly string[]; readonly keys: rea
   // A grid's cell rendered: SilverBullet's rendering, Silverware Layout's rules on it
 ];
 
-/** The fixture opened on every surface, read, its pixels attached, each surface's measurements compared with the page's */
-async function compareSurfaces(page: Page, space: Space): Promise<void> {
+/** The fixture opened on the page and on one other surface, read, its pixels attached, the surface's measurements compared with the page's */
+async function compareSurfaces(page: Page, space: Space, other: SurfaceName): Promise<void> {
   const markdown = fixture(space.folder);
+  const grid = other.startsWith("grid");
   await space.open(
     {
       Plain: `# Plain\n\n${markdown}\n`,
-      Grid: `# Grid\n\n<grid>\n<cell>\n\n${markdown}\n\n</cell>\n</grid>\n\nAfter\n`,
-      Db: "# Db\n\n```silverware-database\nid: look\nview: list\n```\n",
-      "Db/db-look": root("look", "Look"),
-      "Db/db-look/Sample": `${item("Todo", "a0")}\n${markdown}\n`,
+      ...(grid
+        ? { Grid: `# Grid\n\n<grid>\n<cell>\n\n${markdown}\n\n</cell>\n</grid>\n\nAfter\n` }
+        : { Db: "# Db\n\n```silverware-database\nid: look\nview: list\n```\n", "Db/db-look": root("look", "Look"), "Db/db-look/Sample": `${item("Todo", "a0")}\n${markdown}\n` }),
     },
     "Plain",
     { "pic.svg": PICTURE },
@@ -418,30 +426,35 @@ async function compareSurfaces(page: Page, space: Space): Promise<void> {
   });
   await take({ name: "page", target: page.locator("#sb-main .cm-content"), shadow: false });
 
-  // A grid's cell, then edited, its caret on the last line
-  await space.goTo("Grid");
-  await gridsDrawn(page);
-  const cell = page.locator("#sb-main .swl-grid-cell").first();
-  await take({ name: "grid", target: cell, shadow: false });
-  await cell.getByText("End", { exact: true }).click();
-  await expect(cellField(page).locator(".cm-content")).toBeVisible();
-  await page.keyboard.press("Control+End");
-  await take({ name: "grid edited", target: cellField(page), shadow: true });
-  await page.keyboard.press("Escape");
-
-  // A database's peek (Silverware Editor is loaded when the browser is idle: a peek opened before has a plain field,
-  // closed and opened again until its editor shows), then edited, its caret on the last line
-  await space.goTo("Db");
-  await expect(async () => {
-    if (await page.locator(".swd-peek").count()) await page.keyboard.press("Escape");
-    await page.locator(".swd-list-name", { hasText: "Sample" }).click();
-    await expect(peekField(page).locator(".cm-content")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
-  await expect.poll(() => fieldReady(peekField(page))).toBe(true);
-  await take({ name: "peek", target: peekField(page), shadow: true });
-  await peekField(page).getByText("End", { exact: true }).click();
-  await page.keyboard.press("Control+End");
-  await take({ name: "peek edited", target: peekField(page), shadow: true });
+  if (grid) {
+    // A grid's cell, or the cell edited, its caret on the last line
+    await space.goTo("Grid");
+    await gridsDrawn(page);
+    const cell = page.locator("#sb-main").getByTestId("swl-grid-cell").first();
+    if (other === "grid") {
+      await take({ name: "grid", target: cell, shadow: false });
+    } else {
+      await cell.getByText("End", { exact: true }).click();
+      await expect(cellField(page).locator(".cm-content")).toBeVisible();
+      await page.keyboard.press("Control+End");
+      await take({ name: "grid edited", target: cellField(page), shadow: true });
+    }
+  } else {
+    // A database's peek (Silverware Editor's CodeMirror, loaded when the browser is idle, waited for: a peek opened
+    // before has a plain field), or it edited, its caret on the last line
+    await space.goTo("Db");
+    await editorLoaded(page);
+    await page.getByTestId("swd-list-name").filter({ hasText: "Sample" }).click();
+    await expect(peekField(page).locator(".cm-content")).toBeVisible();
+    await expect.poll(() => fieldReady(peekField(page))).toBe(true);
+    if (other === "peek") {
+      await take({ name: "peek", target: peekField(page), shadow: true });
+    } else {
+      await peekField(page).getByText("End", { exact: true }).click();
+      await page.keyboard.press("Control+End");
+      await take({ name: "peek edited", target: peekField(page), shadow: true });
+    }
+  }
 
   // The pixels, attached: each block's crop on each surface, and how much of it differs from the page's
   const [reference, ...others] = surfaces;

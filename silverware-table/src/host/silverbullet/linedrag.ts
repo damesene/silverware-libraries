@@ -2,7 +2,7 @@
 // a copy of them follows the pointer, the others move aside to show where
 // they go, and the page (a wide table's box) scrolls near its edges. What the
 // copy looks like and where the lines were is measured here, from the cells.
-import { WIDGET_SELECTOR } from "../../dom.ts";
+import { WIDGET_SELECTOR } from "./dom.ts";
 import type { LineDrag, WidgetInfo } from "../../core/feature.ts";
 import { scrollNearEdge } from "../../core/geometry.ts";
 import type { TableRows } from "../../core/rows.ts";
@@ -10,7 +10,7 @@ import type { TableRows } from "../../core/rows.ts";
 export type LineDragContext = {
   readonly doc: Document;
   readonly rows: TableRows;
-  floating(className: string): HTMLElement;
+  floating(className: string, testId: string): HTMLElement;
   place(element: HTMLElement, left: number, top: number): void;
   rowNeeded(info: WidgetInfo, row: HTMLTableRowElement): void;
   holdInDocument(info: WidgetInfo, row: HTMLTableRowElement | undefined): void;
@@ -125,11 +125,13 @@ export function dragLines(
  */
 function ghostOf(context: LineDragContext, axis: "row" | "column", lines: readonly (readonly HTMLTableCellElement[])[]): HTMLElement {
   const { doc } = context;
-  const ghost = context.floating("swt-drag-ghost swt-visible");
+  const ghost = context.floating("swt-drag-ghost swt-visible", "swt-drag-ghost");
   const table = doc.createElement("table");
   const look = (cell: HTMLTableCellElement) => {
     const copy = cell.cloneNode(true) as HTMLTableCellElement;
     copy.classList.remove("swt-dragged", "swt-selected", "swt-handle-hover");
+    // (And the attributes telling those states: the copy is no cell selected or dragged)
+    for (const state of ["data-swt-dragged", "data-swt-selected", "data-swt-handle-hover"]) copy.removeAttribute(state);
     const style = doc.defaultView!.getComputedStyle(cell);
     const r = cell.getBoundingClientRect();
     for (const name of ["font", "color", "background-color", "padding", "border", "text-align", "vertical-align", "white-space"]) {

@@ -15,7 +15,7 @@
 // Without the formulas module nothing is calculated.
 import type { Feature, ModelHost, PageCommand, StoredTable, TableBadge, TableInfo, ToolbarButton } from "../core/feature.ts";
 import { type Calculated, calculatedTable, movedRenames, readRenames, renamedIn, type Renames, sameCells, storedRenames } from "../calculated/index.ts";
-import { type CalculatedBy, followOwnFormula, type Following, callsPureFunctionsOnly, FormulaError, type FormulaCells, PLAIN_CELLS } from "../../../shared/formulas/index.ts";
+import { type CalculatedBy, followOwnFormula, type Following, FormulaError, formulaReads, type FormulaCells, PLAIN_CELLS } from "silverware-core/formulas";
 import { type CalculatedOffer, type FormulasOffer, type PageLinksOffer } from "../formulas/offers.ts";
 import { columnName, modelHeads } from "../../../shared/table/columns.ts";
 import { headerText } from "../columns.ts";
@@ -28,7 +28,7 @@ import { pivotOf } from "../pivot/pivot.ts";
 import { freeTableName } from "../../../shared/table/namerules.ts";
 import { asNumber } from "../../../shared/filter.ts";
 import type { SourcesOffer } from "../sources.ts";
-import { openPivotDialog } from "./pivotdialog.ts";
+import { openPivotDialog } from "./pivotdialog.tsx";
 
 // How many pivots calculated are kept (pivotOf)
 const MADE_KEPT = 16;
@@ -490,10 +490,10 @@ export class Pivot implements Feature {
 
   /** Insert pivot table, the command (and /pivot): the dialog for a pivot of the page's first named table (none: of another page), inserted at the cursor */
   commands(): PageCommand[] {
-    return [{ name: "Silverware Table: Insert pivot table", slash: "pivot", description: "A pivot table at the cursor: a summary of a table of this page or another", run: () => this.insertAtCursor() }];
+    return [{ name: "Silverware Table: Insert pivot table", slash: "pivot", description: "A pivot table at the cursor: a summary of a table of this page or another", run: () => this.insertAtTheCursor() }];
   }
 
-  private insertAtCursor(): void {
+  private insertAtTheCursor(): void {
     const sources = this.sources();
     const first = sources[0];
     // No named table on the page: the first source of the space, its table as the sources module offers it
@@ -576,8 +576,8 @@ function movedId(id: string, moved: ReadonlyMap<string, string>): string {
   return m ? m[1]! + (moved.get(m[2]!) ?? m[2]!) : id;
 }
 
-/** Whether a pivot's result is of its source alone, so it may be kept by it (shared/formulas/references.ts) */
+/** Whether a pivot's result is of its source alone, so it may be kept by it (the formulas' `formulaReads`) */
 function keptOf(definition: PivotDefinition): boolean {
   const formulas = [...definition.rows, ...definition.columns].map(groupFormula).concat(definition.values.map((item) => valueParts(item).formula), definition.where ? [definition.where] : []);
-  return formulas.every((formula) => callsPureFunctionsOnly(`=${formula}`));
+  return formulas.every((formula) => formulaReads(`=${formula}`).pure);
 }

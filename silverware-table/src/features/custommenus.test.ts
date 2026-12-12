@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
 import type { LineMenuBuilder } from "../core/feature.ts";
 import { clearCustomMenuEntries, customMenuEntries, defineCustomMenuEntries, type MenuEntriesContext } from "../menus/custom.ts";
 import { buttonLabel, cell, flashes, menuButtons, PAGE, setup, useTablePage } from "../testing/page.ts";
@@ -49,6 +50,27 @@ describe("Custom menu entries in a row's or a column's menu", () => {
     expect(labels(openMenu(1, "row"))).not.toContain("Top one");
   });
 
+  it("draw an icon as every plugin draws a definition's: SVG's text, an emoji, an icon of a set (a dotted box without Silverware Icons)", async () => {
+    await define([
+      {
+        name: "icons",
+        lineMenu: (_: MenuEntriesContext, menu: LineMenuBuilder) => [
+          menu.slot.custom({ name: "Icons" }, [
+            menu.item({ label: "Drawn", icon: '<svg data-mine="yes"></svg>', run: () => undefined }),
+            menu.item({ label: "Emoji", icon: "🚀", run: () => undefined }),
+            menu.item({ label: "Of a set", icon: "lucide:rocket", run: () => undefined }),
+          ]),
+        ],
+      },
+    ]);
+    const shown = menuButtons(openMenu(1, "column", 1));
+    // (A button's label read with its icon's text: the emoji before it)
+    const of = (label: string) => shown.find((button) => buttonLabel(button).endsWith(label))!;
+    expect(of("Drawn").querySelector("svg[data-mine]")).not.toBeNull();
+    expect(of("Emoji").querySelector(".swt-own-icon")?.textContent).toBe("🚀");
+    expect(of("Of a set").querySelector(".swt-own-icon-missing")).not.toBeNull();
+  });
+
   it("are given the menu's line and its table as data; run, they close the menu", async () => {
     let given: MenuEntriesContext | undefined;
     let ran = 0;
@@ -88,7 +110,7 @@ describe("Custom menu entries in a row's or a column's menu", () => {
     expect(made).toBe(0);
     menuButtons(menu).find((b) => buttonLabel(b).startsWith("More"))!.click();
     expect(made).toBe(1);
-    expect(labels(document.querySelector(".swt-menu")!)).toContain("Inside");
+    await drawnUntil(() => expect(labels(document.querySelector(".swt-menu")!)).toContain("Inside"));
   });
 
   it("a definition that fails gives none, said once; an entry whose run fails is said, the menu going on", async () => {

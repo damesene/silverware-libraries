@@ -36,13 +36,13 @@ flowchart LR
   ]);
   // No Mermaid library in the tests' space: the flowchart shows as code (below the charts, scrolled into the editor's view)
   await page.locator(".cm-scroller").evaluate((scroller) => scroller.scrollTo(0, scroller.scrollHeight));
-  await expect(page.locator(".swc-code")).toContainText("flowchart LR");
+  await expect(page.getByTestId("swc-code")).toContainText("flowchart LR");
 });
 
 test("leaves what is no chart to what drew Mermaid before it, Space Lua loaded again and again", async ({ page, open }) => {
   await open("# Charts\n\n```mermaid\npie\n  \"a\" : 1\n```\n\n```mermaid\nflowchart LR\n  A --> B\n```\n");
   await expect.poll(() => charts(page)).toEqual([{ type: "pie", labels: ["a"], data: [[1]] }]);
-  await expect(page.locator(".swc-code")).toContainText("flowchart LR");
+  await expect(page.getByTestId("swc-code")).toContainText("flowchart LR");
   // A library drawing mermaid, as SilverBullet's Mermaid does, of priority 0: before the chart's init page. Written
   // through SilverBullet, then Space Lua loaded (once for the library, twice more), and the flowchart changed, so its
   // widget is drawn by what the last load defined
@@ -64,13 +64,13 @@ codeWidget.define {
   }, library);
   // The chart's widget never took itself for what drew before it: the flowchart is the library's, the chart still ours
   await expect(page.locator(".ui-mermaid")).toHaveCount(1);
-  await expect(page.locator(".swc-code")).toHaveCount(0);
+  await expect(page.getByTestId("swc-code")).toHaveCount(0);
   await expect.poll(() => charts(page)).toEqual([{ type: "pie", labels: ["a"], data: [[1]] }]);
 });
 
 test("says why it cannot draw a chart", async ({ page, open }) => {
   await open('# Chart\n\n```mermaid\npie\n  "a" : 1\n%% chart.type: sunburst\n```\n');
-  await expect(page.locator(".swc-problem")).toHaveText('Silverware Chart: no chart type "sunburst"');
+  await expect(page.getByTestId("swc-problem")).toHaveText('Silverware Chart: no chart type "sunburst"');
 });
 
 const block = (source: string, values: string) => `\`\`\`mermaid
@@ -88,7 +88,7 @@ test("draws a named table and the table above, follows them and writes their num
     { type: "bar", labels: ["Oct", "Nov"], data: [[120, 140]] },
     { type: "bar", labels: ["Oct", "Nov"], data: [[120, 140]] },
   ]);
-  await expect(page.locator(".swc-stale")).toHaveCount(0);
+  await expect(page.getByTestId("swc-stale")).toHaveCount(0);
   // Edit mode (a click edits the cell), as the table's tests set it
   await page.evaluate(() => localStorage.setItem("silverware.table.editMode", "on"));
   await page.reload();
@@ -109,9 +109,9 @@ test("draws a named table and the table above, follows them and writes their num
 test("says a block's numbers are behind its table, and writes them on request", async ({ page, open }) => {
   await open(`# Sales\n\n${SALES}\n${block("#Sales", "1, 2")}\n`);
   await expect.poll(() => charts(page)).toEqual([{ type: "bar", labels: ["Oct", "Nov"], data: [[120, 140]] }]);
-  await page.locator(".swc-stale").click();
+  await page.getByTestId("swc-stale").click();
   await expect.poll(() => savedText(page)).toContain(block("#Sales", "120, 140"));
-  await expect(page.locator(".swc-stale")).toHaveCount(0);
+  await expect(page.getByTestId("swc-stale")).toHaveCount(0);
 });
 
 test("follows a column renamed with Silverware Table", async ({ page, open }) => {
@@ -131,30 +131,30 @@ test("follows a column renamed with Silverware Table", async ({ page, open }) =>
 
 test("offers the table's columns where a reference finds none, one picked written into the block", async ({ page, open }) => {
   await open(`# Sales\n\n${SALES}\n${block("above", "120, 140").replace("chart.series: revenue", "chart.series: income")}\n`);
-  await expect(page.locator(".swc-problem")).toContainText("the table above has no column income");
-  await page.locator(".swc-choice", { hasText: "Revenue" }).click();
+  await expect(page.getByTestId("swc-problem")).toContainText("the table above has no column income");
+  await page.getByTestId("swc-choice").filter({ hasText: "Revenue" }).click();
   await expect.poll(() => savedText(page)).toContain("%% chart.series: Revenue");
   await expect.poll(() => charts(page)).toEqual([{ type: "bar", labels: ["Oct", "Nov"], data: [[120, 140]] }]);
 });
 
 /** The chart's ⋯ menu opened (the toolbar shown by hovering the chart) */
 async function chartMenu(page: import("@playwright/test").Page, index = 0): Promise<void> {
-  const chart = page.locator(".swc-chart").nth(index);
+  const chart = page.getByTestId("swc-chart").nth(index);
   await chart.hover({ position: { x: 200, y: 100 } });
-  await page.locator(".swc-bar.swc-visible .swc-bar-more").click();
+  await page.getByTestId("swc-bar").filter({ visible: true }).getByRole("button", { name: "Chart menu" }).click();
 }
 
 test("the menu's Type gallery writes the type picked", async ({ page, open }) => {
   await open(`# Sales\n\n${block("above", "120, 140")}\n`.replace("%% chart.source: above\n%% chart.labels: month\n%% chart.series: revenue\n", ""));
   await expect.poll(() => charts(page)).toHaveLength(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Type" }).click();
-  await page.locator(".swc-menu-tile", { hasText: "Stacked bar" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Type" }).click();
+  await page.getByTestId("swc-menu-tile").filter({ hasText: "Stacked bar" }).click();
   await expect.poll(() => savedText(page)).toContain("%% chart.stacked: true");
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Type" }).click();
-  await expect(page.locator(".swc-menu-tile[aria-checked=true]")).toHaveText("Stacked bar");
-  await page.locator(".swc-menu-tile", { hasText: "Doughnut" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Type" }).click();
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText("Stacked bar");
+  await page.getByTestId("swc-menu-tile").filter({ hasText: "Doughnut" }).click();
   await expect.poll(() => savedText(page)).toContain("%% chart.type: doughnut");
   await expect.poll(async () => (await charts(page))[0]?.type).toBe("doughnut");
 });
@@ -163,21 +163,21 @@ test("the menu's Data draws a table picked at once; the settings' Data and Serie
   await open(`# Sales\n\n${SALES}\n\`\`\`mermaid\nxychart-beta\n  x-axis ["a"]\n  bar [1]\n\`\`\`\n`);
   await expect.poll(() => charts(page)).toHaveLength(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Data" }).click();
-  await page.locator(".swc-menu-item", { hasText: "Table above" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Data" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Table above" }).click();
   // Drawn at once: its text column the labels, its columns of numbers the values; the settings open at Data
   await expect.poll(() => savedText(page)).toContain("%% chart.source: above\n%% chart.labels: Month\n%% chart.series: Revenue, Cost");
-  const dialog = page.locator(".swc-settings");
-  await expect(dialog.locator('.swc-settings-tab[aria-selected="true"]')).toHaveText("Data");
+  const dialog = page.getByRole("dialog", { name: "Chart settings" });
+  await expect(dialog.getByRole("tab", { selected: true })).toHaveText("Data");
   // The rows where Revenue > 130, of Revenue alone
-  await dialog.locator(".swc-settings-add").click();
-  const condition = dialog.locator(".swc-settings-condition");
+  await dialog.getByTestId("swc-settings-add").click();
+  const condition = dialog.getByTestId("swc-settings-condition");
   await condition.locator("select").first().selectOption("Revenue");
   await condition.locator("select").nth(1).selectOption(">");
   await condition.locator("input").fill("130");
-  await dialog.locator(".swc-settings-tab", { hasText: "Series" }).click();
-  await dialog.locator(".swc-settings-item", { hasText: "Cost" }).locator(".swc-settings-switch input").click();
-  await dialog.locator(".swc-settings-save").click();
+  await dialog.getByRole("tab", { name: "Series" }).click();
+  await dialog.getByTestId("swc-settings-item").filter({ hasText: "Cost" }).getByRole("switch").click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => savedText(page)).toContain("%% chart.series: Revenue\n%% chart.where: Revenue > 130");
   await expect.poll(() => charts(page)).toEqual([{ type: "bar", labels: ["Nov"], data: [[140]] }]);
 });
@@ -186,8 +186,8 @@ test("the menu's Edit source shows the block's markdown", async ({ page, open })
   await open(`# Sales\n\n${block("above", "120, 140")}\n`.replace("%% chart.source: above\n%% chart.labels: month\n%% chart.series: revenue\n", ""));
   await expect.poll(() => charts(page)).toHaveLength(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Edit source" }).click();
-  await expect(page.locator(".swc-chart")).toHaveCount(0);
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Edit source" }).click();
+  await expect(page.getByTestId("swc-chart")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("xychart-beta");
 });
 
@@ -243,28 +243,28 @@ test("/chart puts a chart at the cursor, of a table picked", async ({ page, open
 test("SilverBullet's own controls of a chart's block are left out; Reload draws the chart anew", async ({ page, open }) => {
   await open(`# Sales\n\n${block("above", "120, 140")}\n`.replace("%% chart.source: above\n%% chart.labels: month\n%% chart.series: revenue\n", ""));
   await expect.poll(() => charts(page)).toHaveLength(1);
-  const chart = page.locator(".swc-chart").first();
+  const chart = page.getByTestId("swc-chart").first();
   await chart.hover({ position: { x: 200, y: 100 } });
   // (SilverBullet's widget menu and the block's Copy button are there, not shown)
-  await expect(page.locator(".swc-widget .sb-widget-menu-bar")).toBeHidden();
-  await expect(page.locator(".cm-line:has(.swc-widget) .sb-code-copy-button")).toBeHidden();
+  await expect(page.locator("#sb-main .cm-line").filter({ has: page.getByTestId("swc-chart") }).locator(".sb-widget-menu-bar")).toBeHidden();
+  await expect(page.locator("#sb-main .cm-line").filter({ has: page.getByTestId("swc-chart") }).locator(".sb-code-copy-button")).toBeHidden();
   // The band above the chart, where its toolbar is, shows it too; away from both it goes
   await page.mouse.move(0, 0);
-  await expect(page.locator(".swc-bar.swc-visible")).toHaveCount(0);
+  await expect(page.getByTestId("swc-bar").filter({ visible: true })).toHaveCount(0);
   const box = (await chart.boundingBox())!;
   await page.mouse.move(box.x + 20, box.y - 12);
-  await expect(page.locator(".swc-bar.swc-visible")).toHaveCount(1);
+  await expect(page.getByTestId("swc-bar").filter({ visible: true })).toHaveCount(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Reload" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Reload" }).click();
   await expect.poll(() => charts(page)).toEqual([{ type: "bar", labels: ["Oct", "Nov"], data: [[120, 140]] }]);
 });
 
 test("the toolbar stays on its chart as the text above it grows", async ({ page, open }) => {
   await open(`# Sales\n\nText above.\n\n${block("above", "120, 140")}\n`.replace("%% chart.source: above\n%% chart.labels: month\n%% chart.series: revenue\n", ""));
   await expect.poll(() => charts(page)).toHaveLength(1);
-  const chart = page.locator(".swc-chart").first();
+  const chart = page.getByTestId("swc-chart").first();
   await chart.hover({ position: { x: 200, y: 100 } });
-  const bar = page.locator(".swc-bar.swc-visible");
+  const bar = page.getByTestId("swc-bar").filter({ visible: true });
   await expect(bar).toHaveCount(1);
   // Lines typed above the chart (the pointer still): the chart moves down, its toolbar with it
   await page.evaluate(() => {
@@ -280,22 +280,46 @@ test("the toolbar stays on its chart as the text above it grows", async ({ page,
     .toBe(4);
 });
 
+test("the toolbar and its menu go with the chart as the page scrolls", async ({ page, open }) => {
+  const plain = block("above", "120, 140").replace("%% chart.source: above\n%% chart.labels: month\n%% chart.series: revenue\n", "");
+  await open(`# Sales\n\n${"Text above.\n\n".repeat(12)}${plain}\n\n${"Text below.\n\n".repeat(40)}`);
+  await expect.poll(() => charts(page)).toHaveLength(1);
+  const chart = page.getByTestId("swc-chart").first();
+  await chart.scrollIntoViewIfNeeded();
+  await chartMenu(page);
+  const bar = page.getByTestId("swc-bar").filter({ visible: true });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  // Each one's place against the chart's top
+  const offsets = async () => {
+    const [c, b, m] = [await chart.boundingBox(), await bar.boundingBox(), await menu.boundingBox()];
+    return c && b && m ? [Math.round(b.y - c.y), Math.round(m.y - c.y)] : undefined;
+  };
+  const before = await offsets();
+  const chartTop = (await chart.boundingBox())!.y;
+  // The page's scroller scrolled by a script (no pointer moved, nothing pressed)
+  await page.locator(".cm-scroller").evaluate((scroller) => scroller.scrollBy(0, 60));
+  await expect.poll(async () => Math.round((await chart.boundingBox())!.y)).toBe(Math.round(chartTop - 60));
+  await expect.poll(offsets).toEqual(before);
+  await expect(menu).toBeVisible();
+});
+
 /**
  * A write of a chart's (`action`), and the chart drawn anew from it: its widget is rendered again as its block's text
  * changes, and a menu opened on the one before closed with it
  */
 async function chartRendersAnew(page: import("@playwright/test").Page, action: () => Promise<unknown>): Promise<void> {
-  await page.locator(".swc-chart").first().evaluate((chart) => chart.setAttribute("data-test-old", ""));
+  await page.getByTestId("swc-chart").first().evaluate((chart) => chart.setAttribute("data-test-old", ""));
   await action();
-  await expect(page.locator(".swc-chart[data-test-old]")).toHaveCount(0);
-  await expect(page.locator(".swc-chart canvas").first()).toBeVisible();
+  await expect(page.locator("[data-testid='swc-chart'][data-test-old]")).toHaveCount(0);
+  await expect(page.getByTestId("swc-chart").locator("canvas").first()).toBeVisible();
 }
 
 /** The chart's settings dialog opened from its menu */
 async function chartSettings(page: import("@playwright/test").Page): Promise<import("@playwright/test").Locator> {
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Settings" }).click();
-  const dialog = page.locator(".swc-settings");
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Chart settings" });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -304,21 +328,21 @@ test("a type picked draws every series so; the settings draw one as a line over 
   await open('# Mixed\n\n```mermaid\nxychart-beta\n  x-axis ["a", "b"]\n  bar "one" [1, 2]\n  line "two" [3, 4]\n```\n');
   await expect.poll(() => charts(page)).toHaveLength(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Type" }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Type" }).click();
   // (Each write's chart drawn anew before its menu is opened again: one opened on the chart before closed with it)
-  await chartRendersAnew(page, () => page.locator(".swc-menu-tile", { hasText: /^Line/ }).click());
+  await chartRendersAnew(page, () => page.getByTestId("swc-menu-tile").filter({ hasText: /^Line/ }).click());
   await expect.poll(() => savedText(page)).toContain('  line "one" [1, 2]\n  line "two" [3, 4]\n```');
   let dialog = await chartSettings(page);
-  await dialog.locator(".swc-settings-tab", { hasText: "Series" }).click();
-  await dialog.locator(".swc-settings-item select").first().selectOption("bar");
-  await chartRendersAnew(page, () => dialog.locator(".swc-settings-save").click());
+  await dialog.getByRole("tab", { name: "Series" }).click();
+  await dialog.getByTestId("swc-settings-item").locator("select").first().selectOption("bar");
+  await chartRendersAnew(page, () => dialog.getByRole("button", { name: "Save" }).click());
   await expect.poll(() => savedText(page)).toContain('  bar "one" [1, 2]\n  line "two" [3, 4]\n%% chart.type: line\n```');
   // Steps, which Mermaid has no word for: a line there, its kind said in chart.kinds; smooth lines on General
   dialog = await chartSettings(page);
-  await dialog.locator(".swc-settings-row", { hasText: "Smooth lines" }).locator("input").check();
-  await dialog.locator(".swc-settings-tab", { hasText: "Series" }).click();
-  await dialog.locator(".swc-settings-item select").nth(1).selectOption("step");
-  await dialog.locator(".swc-settings-save").click();
+  await dialog.getByTestId("swc-settings-row").filter({ hasText: "Smooth lines" }).locator("input").check();
+  await dialog.getByRole("tab", { name: "Series" }).click();
+  await dialog.getByTestId("swc-settings-item").locator("select").nth(1).selectOption("step");
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => savedText(page)).toContain('  bar "one" [1, 2]\n  line "two" [3, 4]\n%% chart.type: line\n%% chart.kinds: bar, step\n%% chart.smooth: true\n```');
 });
 
@@ -326,9 +350,9 @@ test("the settings show what the chart's type has: a pie no axes, its slices' co
   await open('# Pets\n\n```mermaid\npie title Pets\n  "Dogs" : 3\n  "Cats" : 1\n```\n');
   await expect.poll(() => charts(page)).toHaveLength(1);
   const dialog = await chartSettings(page);
-  await expect(dialog.locator(".swc-settings-tab")).toHaveText(["General", "Slices"]);
-  await dialog.locator(".swc-settings-tab", { hasText: "Slices" }).click();
-  await expect(dialog.locator(".swc-settings-item-name")).toHaveText(["Dogs", "Cats"]);
+  await expect(dialog.getByRole("tab")).toHaveText(["General", "Slices"]);
+  await dialog.getByRole("tab", { name: "Slices" }).click();
+  await expect(dialog.getByTestId("swc-settings-item-name")).toHaveText(["Dogs", "Cats"]);
   // Esc closes it, nothing written
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -338,28 +362,28 @@ test("a pie of a table of several columns draws one, not stale, the one picked o
   await open(`# Sales\n\n${SALES}\n${block("sales", "120, 140")}\n`);
   await expect.poll(() => charts(page)).toHaveLength(1);
   await chartMenu(page);
-  await page.locator(".swc-menu-item", { hasText: "Type" }).click();
-  await page.locator(".swc-menu-tile", { hasText: /^Pie/ }).click();
+  await page.getByTestId("swc-menu-item").filter({ hasText: "Type" }).click();
+  await page.getByTestId("swc-menu-tile").filter({ hasText: /^Pie/ }).click();
   await expect.poll(() => charts(page)).toEqual([{ type: "pie", labels: ["Oct", "Nov"], data: [[120, 140]] }]);
-  await expect(page.locator(".swc-stale")).toHaveCount(0);
+  await expect(page.getByTestId("swc-stale")).toHaveCount(0);
   const dialog = await chartSettings(page);
-  await dialog.locator(".swc-settings-tab", { hasText: "Series" }).click();
-  const cost = dialog.locator(".swc-settings-item", { hasText: "Cost" }).locator("input[type=radio]");
+  await dialog.getByRole("tab", { name: "Series" }).click();
+  const cost = dialog.getByTestId("swc-settings-item").filter({ hasText: "Cost" }).locator("input[type=radio]");
   await cost.check();
-  await expect(dialog.locator(".swc-settings-item", { hasText: "Revenue" }).locator("input[type=radio]")).not.toBeChecked();
-  await dialog.locator(".swc-settings-save").click();
+  await expect(dialog.getByTestId("swc-settings-item").filter({ hasText: "Revenue" }).locator("input[type=radio]")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => charts(page)).toEqual([{ type: "pie", labels: ["Oct", "Nov"], data: [[80, 85]] }]);
   await expect.poll(() => savedText(page)).toContain("%% chart.series: Cost");
-  await expect(page.locator(".swc-stale")).toHaveCount(0);
+  await expect(page.getByTestId("swc-stale")).toHaveCount(0);
 });
 
 test("a chart under what another plugin shows over the window (a table in full screen) shows no toolbar there", async ({ page, open }) => {
   await open("# Chart\n\n```mermaid\nxychart-beta\n  x-axis [a, b]\n  bar [1, 2]\n```\n");
-  const canvas = page.locator(".swc-chart canvas");
+  const canvas = page.getByTestId("swc-chart").locator("canvas");
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-  const bar = page.locator(".swc-bar.swc-visible");
+  const bar = page.getByTestId("swc-bar").filter({ visible: true });
   await expect(bar).toHaveCount(1);
   await page.mouse.move(10, 10);
   await expect(bar).toHaveCount(0);
@@ -379,5 +403,5 @@ test("SilverBullet's ⋮ beside a widget (its edge): kept from a chart, shown be
   // (Its own library page embedded, under the chart: a page every test's space has, long, the chart drawn above it)
   await open(`# Charts\n\n\`\`\`mermaid\nxychart-beta\n  x-axis ["a", "b"]\n  bar "one" [1, 2]\n\`\`\`\n\nBetween\n\n${embedOf("Library/damesene/silverware-chart")}\n`);
   await expect.poll(() => charts(page)).toHaveLength(1);
-  await expectWidgetMenuKept(page, page.locator("#sb-main [data-sb-widget-menu]").first(), "Embed", page.locator(".swc-chart").first());
+  await expectWidgetMenuKept(page, page.locator("#sb-main [data-sb-widget-menu]").first(), "Embed", page.getByTestId("swc-chart").first());
 });

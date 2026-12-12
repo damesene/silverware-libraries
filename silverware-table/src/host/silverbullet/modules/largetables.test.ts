@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { LAYOUT_VERSION, type LayoutProvider } from "../../../../../shared/layout.ts";
-import { bridge, controller, editor, flush, PAGE, setup, text, useTablePage } from "../../../testing/page.ts";
+import type { LayoutProvider } from "../../../../../shared/layout.ts";
+import { api, controller, editor, flush, PAGE, setup, text, useTablePage } from "../../../testing/page.ts";
 
 describe("Large tables", () => {
   useTablePage();
@@ -45,12 +45,12 @@ describe("Large tables", () => {
 
   it("takes the rows of a table rendered anew out before it is laid out, though Silverware Layout read the table first", async () => {
     let provider: LayoutProvider | undefined;
-    const layout = { version: LAYOUT_VERSION, register: (made: LayoutProvider) => ((provider = made), () => undefined) };
+    const layout = { register: (made: LayoutProvider) => ((provider = made), () => undefined) };
     await setup(LARGE, ON, { layout });
     expect(provider).toBeDefined();
     // Silverware Layout's observer, started before Silverware Table's, reads a table rendered anew before it is told
-    const write = bridge.replaceRange;
-    bridge.replaceRange = (from, to, insert) => {
+    const write = api.replaceRange;
+    api.replaceRange = (from, to, insert) => {
       write(from, to, insert);
       provider!.read(widget());
     };

@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
 import { allConditions, allFormats, clearCustomDefinitions } from "../conditions/index.ts";
 import { defineFormats } from "../index.ts";
-import { SAMPLE_DELAY_MS } from "./conditionsdialog.ts";
+import { SAMPLE_DELAY_MS } from "./conditionsdialog.tsx";
 import { cell, controller, cursorMoves, editor, flashes, flush, renderPage, setText, setup, tableMenuItem, text, useTablePage } from "../testing/page.ts";
-import { asInLibraryPage } from "../testing/librarypage.ts";
+import { asInLibraryPage } from "../../../shared/testing/librarypage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -20,6 +21,8 @@ const formatted = (row: number, column = 1) => at(row, column).classList.contain
 const fill = (row: number, column = 1) => at(row, column).style.getPropertyValue("--swt-cf-fill");
 const item = (label: string | RegExp) =>
   Array.from(document.querySelectorAll<HTMLElement>(".swt-menu-item")).find((b) => (typeof label === "string" ? b.textContent === label : label.test(b.textContent!)));
+// An item pressed once what the menu shows is drawn (a submenu shown a moment after the item opening it is pressed)
+const press = async (label: string | RegExp) => (await drawnUntil(() => item(label) ?? null)).click();
 const openColumnMenu = (column: number) => {
   cell(1, column).dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
   document.querySelector(".swt-grip-column")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
@@ -28,6 +31,11 @@ const openColumnMenu = (column: number) => {
 const dialog = () => document.querySelector<HTMLElement>(".swt-cf-dialog");
 // The dialog's sample drawn anew after its delay: time moved on by the fake timers the test starts before its setup
 const sampled = () => vi.advanceTimersByTimeAsync(SAMPLE_DELAY_MS);
+// The first rule's editor opened by its line (drawn by Preact after the press)
+const openRule = async () => {
+  dialog()!.querySelector<HTMLElement>(".swt-cf-summary")!.click();
+  await flush();
+};
 // The dialog put aside (its eye), and back
 const peek = () => document.querySelector<HTMLElement>(".swt-dialog-peek")!.click();
 const back = () => document.querySelector<HTMLElement>(".swt-dialog-peek-back")!.click();
@@ -109,8 +117,8 @@ describe("Conditional formatting", () => {
     await setup(TABLE, { "silverware.table.metadata": true });
     await flush();
     openColumnMenu(1);
-    item(/^Conditional formatting/)!.click();
-    item("Greater than…")!.click();
+    await press(/^Conditional formatting/);
+    await press("Greater than…");
     expect(dialog()).not.toBeNull();
     // The new rule's value typed in its field: the table as it was (the dialog's sample shows it)
     const value = dialog()!.querySelector<HTMLInputElement>('input[aria-label="Value"]')!;
@@ -139,8 +147,8 @@ describe("Conditional formatting", () => {
     await setup(TABLE, { "silverware.table.metadata": true });
     await flush();
     openColumnMenu(1);
-    item(/^Conditional formatting/)!.click();
-    item("Color scale")!.click();
+    await press(/^Conditional formatting/);
+    await press("Color scale");
     await sampled();
     await flush();
     expect(formatted(1)).toBe(false);
@@ -159,8 +167,8 @@ describe("Conditional formatting", () => {
     await setup(TABLE + META('[{"when":["greater",{"value":50}],"format":"redFill"}]'), { "silverware.table.metadata": true });
     await flush();
     at(2, 1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-    item("Conditional formatting…")!.click();
-    dialog()!.querySelector<HTMLElement>(".swt-cf-summary")!.click();
+    await press("Conditional formatting…");
+    await openRule();
     const value = dialog()!.querySelector<HTMLInputElement>('input[aria-label="Value"]')!;
     const type = async (text: string) => {
       value.value = text;
@@ -185,7 +193,7 @@ describe("Conditional formatting", () => {
     await setup(TABLE + META('[{"format":"dataBar"}]'), { "silverware.table.metadata": true });
     await flush();
     rightClick(at(2, 1));
-    item("Conditional formatting…")!.click();
+    await press("Conditional formatting…");
     expect(dialog()!.querySelectorAll(".swt-cf-line")).toHaveLength(1);
     expect(dialog()!.querySelector(".swt-cf-editor")).toBeNull();
     Array.from(dialog()!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Cancel")!.click();
@@ -194,7 +202,7 @@ describe("Conditional formatting", () => {
     await setup(TABLE, { "silverware.table.metadata": true });
     await flush();
     rightClick(at(2, 1));
-    item("Conditional formatting…")!.click();
+    await press("Conditional formatting…");
     expect(dialog()!.querySelectorAll(".swt-cf-line")).toHaveLength(1);
     expect(dialog()!.querySelector<HTMLSelectElement>('select[aria-label="Applies to"]')!.selectedOptions[0]!.textContent).toBe("Column Score");
   });
@@ -204,8 +212,8 @@ describe("Conditional formatting", () => {
     await setup(TABLE + META('[{"when":["greater",{"value":50}],"format":"redFill"}]'), { "silverware.table.metadata": true });
     await flush();
     at(2, 1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-    item("Conditional formatting…")!.click();
-    dialog()!.querySelector<HTMLElement>(".swt-cf-summary")!.click();
+    await press("Conditional formatting…");
+    await openRule();
     const cells = () => Array.from(dialog()!.querySelectorAll<HTMLElement>(".swt-cf-preview-cell")).map((c) => [c.textContent, c.classList.contains("swt-cf-fill")]);
     const count = () => dialog()!.querySelector(".swt-cf-preview > .swt-cf-description")!.textContent;
     expect(cells()).toEqual([
@@ -226,8 +234,8 @@ describe("Conditional formatting", () => {
     await setup(TABLE + META('[{"when":["formula",{"formula":""}],"format":"bold"}]'), { "silverware.table.metadata": true });
     await flush();
     at(2, 1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-    item("Conditional formatting…")!.click();
-    dialog()!.querySelector<HTMLElement>(".swt-cf-summary")!.click();
+    await press("Conditional formatting…");
+    await openRule();
     const field = dialog()!.querySelector<HTMLInputElement>("input.swt-formulafield-text")!;
     // As a key types: its input, then its keyup (which must leave the list open)
     const type = (text: string) => {
@@ -238,29 +246,31 @@ describe("Conditional formatting", () => {
       field.dispatchEvent(new KeyboardEvent("keyup", { key: text[text.length - 1] ?? "", bubbles: true }));
     };
     const offered = () => Array.from(dialog()!.querySelectorAll(".swt-formulafield-choice .swt-formulafield-choice-name")).map((c) => c.textContent);
+    // (What the field shows drawn after what was typed: its component's)
+    const shows = (names: string[]) => vi.waitFor(() => expect(offered()).toEqual(names), { timeout: 5_000 });
     type("[@S");
-    expect(offered()).toEqual(["Score"]);
+    await shows(["Score"]);
     // The caret moved by an arrow: the list closes; typing opens it again
     field.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true }));
-    expect(offered()).toEqual([]);
+    await shows([]);
     type("[@S");
-    expect(offered()).toEqual(["Score"]);
+    await shows(["Score"]);
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     expect(field.value).toBe("[@score]");
     // The dialog stays open (Enter was the list's), the list closed
     expect(dialog()).not.toBeNull();
-    expect(offered()).toEqual([]);
+    await shows([]);
     type("[@Score] > AVE");
-    expect(offered()).toEqual(["AVERAGE", "AVERAGEIFS"]);
+    await shows(["AVERAGE", "AVERAGEIFS"]);
     // Esc closes the list, not the dialog
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    expect(offered()).toEqual([]);
+    await shows([]);
     expect(dialog()).not.toBeNull();
     type("[@Score] > ROUND(");
-    expect(dialog()!.querySelector(".swt-formulafield-syntax b")!.textContent).toBe("number");
+    await vi.waitFor(() => expect(dialog()!.querySelector(".swt-formulafield-syntax b")?.textContent).toBe("number"), { timeout: 5_000 });
     expect(dialog()!.querySelector(".swt-formulafield .swt-formulafield-problem")!.textContent).not.toBe("");
     type("[@Score] > 50");
-    expect(dialog()!.querySelector(".swt-formulafield .swt-formulafield-problem")!.textContent).toBe("");
+    await vi.waitFor(() => expect(dialog()!.querySelector(".swt-formulafield .swt-formulafield-problem")!.textContent).toBe(""), { timeout: 5_000 });
     peek();
     await flush();
     expect([1, 2, 3].map((r) => formatted(r))).toEqual([false, true, true]);
@@ -270,9 +280,9 @@ describe("Conditional formatting", () => {
     await setup(TABLE + META('[{"when":["formula",{"formula":"[@score] &gt; 50"}],"format":"bold"}]'), { "silverware.table.metadata": true });
     await flush();
     at(2, 1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-    item("Conditional formatting…")!.click();
+    await press("Conditional formatting…");
     expect(dialog()!.querySelector(".swt-cf-when")!.textContent).toBe("Formula: [@score] > 50");
-    dialog()!.querySelector<HTMLElement>(".swt-cf-summary")!.click();
+    await openRule();
     // The table's header renamed meanwhile (the dialog put aside): what is offered is its column now
     setText(text.replace("| Name | Score |", "| Name | Points |"));
     renderPage(text, editor, cursorMoves);
@@ -282,15 +292,15 @@ describe("Conditional formatting", () => {
     field.value = "[@p";
     field.setSelectionRange(3, 3);
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(Array.from(dialog()!.querySelectorAll(".swt-formulafield-choice .swt-formulafield-choice-name")).map((c) => c.textContent)).toEqual(["Points"]);
+    await vi.waitFor(() => expect(Array.from(dialog()!.querySelectorAll(".swt-formulafield-choice .swt-formulafield-choice-name")).map((c) => c.textContent)).toEqual(["Points"]), { timeout: 5_000 });
   });
 
   it("clears a column's rules from its menu", async () => {
     await setup(TABLE + META('[{"format":"dataBar"}]'), { "silverware.table.metadata": true });
     await flush();
     openColumnMenu(1);
-    item(/^Conditional formatting/)!.click();
-    item(/^Clear rules of this column/)!.click();
+    await press(/^Conditional formatting/);
+    await press(/^Clear rules of this column/);
     await flush();
     await controller.scan();
     expect(text).toBe(TABLE);

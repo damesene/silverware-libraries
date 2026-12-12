@@ -4,8 +4,8 @@ import { pageTablesOf, parseTable } from "../markdown.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import { decode, encode } from "../store/markdown/codec.ts";
 import { VIEW_CELLS } from "../testing/formulas.ts";
-import { evaluateFormula, FormulaError, Grid, recalculate, referredPages, referredTableNames, viewResult } from "../../../shared/formulas/index.ts";
-import { pageTables, tablesWritten } from "../../../shared/formulas/page.ts";
+import { evaluateFormula, FormulaError, Grid, recalculate, tableReads, viewResult } from "silverware-core/formulas";
+import { pageTables, tablesWritten } from "./page.ts";
 
 const TASKS = [
   "| Name | Assignee | Hours |",
@@ -119,8 +119,8 @@ describe("views in formulas", () => {
 
   it("counts a view's formula among what its table refers to: tables, pages, and so the tables a write recalculates", () => {
     const view = decode(parseTable(VIEW("=SORT(tasks![#Data])")));
-    expect(referredTableNames(VIEW_CELLS, view)).toEqual(new Set(["tasks"]));
-    expect(referredPages(VIEW_CELLS, decode(parseTable(VIEW("=SORT([[Other]]tasks![#Data])"))))).toEqual(new Set(["Other"]));
+    expect(tableReads(VIEW_CELLS, view).tables).toEqual(new Set(["tasks"]));
+    expect(tableReads(VIEW_CELLS, decode(parseTable(VIEW("=SORT([[Other]]tasks![#Data])")))).pages).toEqual(new Set(["Other"]));
     const total = "| Total |\n|---|\n| 0 <meta formulas.f='=SUM(mine![hours])'> |";
     const page = `${TASKS}\n\n${VIEW("=SORT(tasks![#Data])")}\n\n${total}\n`;
     const all = pageTablesOf(page).map((t) => ({ key: String(t.range.from), table: decode(t.table), name: metaName(t.table) }));

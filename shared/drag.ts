@@ -11,6 +11,7 @@
 // An element dragged by itself, not by a handle (`hold`), is taken by a finger
 // only once held still a moment, so a finger's move over the list scrolls it
 // (as a database board's card and a timeline's bar are taken).
+import { dragged } from "./clickordrag.ts";
 
 export type Reorder = {
   // The element dragged
@@ -29,16 +30,21 @@ export type Reorder = {
   readonly done: (to: { readonly container: number; readonly index: number } | undefined) => void;
   // Let go without moving (a click, a tap): told after `done`
   readonly clicked?: () => void;
+  // A finger's press with `hold` never taken (moved before it was held: the list's scroll; or the browser's cancel for
+  // it): no drag, `done` not told; what the caller showed as the press came (a dragging look) ends here
+  readonly notTaken?: () => void;
   // A finger's press takes it only once held still HOLD_MS (moved before: the page's scroll, nothing told; let go
   // before: a tap, `clicked`); the element's CSS lets a finger pan (touch-action), a mouse's and a pen's take it at once
   readonly hold?: boolean;
 };
 
-// How far the pointer goes before it is a drag (a press without it is a click or a focus)
-const THRESHOLD = 4;
-// Near a scrolling container's top or bottom (px), it scrolls, by up to SCROLL_STEP a frame
+// Near a scrolling container's top or bottom (px), it scrolls, by up to SCROLL_SPEED px a millisecond (12 a frame at
+// 60 a second): by the time a frame took, so a slow machine's few frames scroll it as fast as many
 const SCROLL_EDGE = 28;
-const SCROLL_STEP = 12;
+const SCROLL_SPEED = 0.72;
+// A frame's time taken for the first, and the most taken for one (a stall scrolls no further than a frame of 10 a second)
+const FRAME_MS = 1000 / 60;
+const MOST_FRAME_MS = 100;
 // The others sliding aside
 const SLIDE_MS = 150;
 // A finger held this long, moved less than HOLD_PX, takes the element (`hold`)
@@ -57,6 +63,7 @@ export function reorder(e: PointerEvent, options: Reorder): void {
   const lift = (x: number, y: number) => {
     ghost = element.cloneNode(true) as HTMLElement;
     ghost.classList.add(`${base}-ghost`);
+    ghost.dataset.testid = `${base}-ghost`;
     ghost.removeAttribute("id");
     // A picture of it: no second field or button for a screen reader, nor for what counts them
     ghost.setAttribute("aria-hidden", "true");
@@ -81,13 +88,13 @@ export function reorder(e: PointerEvent, options: Reorder): void {
   const move = (m: PointerEvent) => {
     if (m.pointerId !== e.pointerId) return;
     if (!ghost) {
-      const far = Math.hypot(m.clientX - start.x, m.clientY - start.y);
       if (waiting) {
         // Moved before it was held: the page's scroll, not a drag
-        if (far > HOLD_PX) leave();
+        if (Math.hypot(m.clientX - start.x, m.clientY - start.y) > HOLD_PX) notTaken();
         return;
       }
-      if (far < THRESHOLD) return;
+      // (A press without it is a click or a focus)
+      if (!dragged(start, m.clientX, m.clientY)) return;
       lift(m.clientX, m.clientY);
     }
     m.preventDefault();
@@ -102,8 +109,14 @@ export function reorder(e: PointerEvent, options: Reorder): void {
   const scrollerOf = scrollers();
   let last = start;
   let scrolling = 0;
-  const scroll = () => {
+  // The last frame's time, while it scrolls on; none as it starts
+  let scrolled: number | undefined;
+  const scroll = (time?: number) => {
     scrolling = 0;
+    // (A frame's time may be before the move that started it: its frame begun first, taken as a frame)
+    const since = time !== undefined && scrolled !== undefined ? time - scrolled : 0;
+    const took = since > 0 ? Math.min(since, MOST_FRAME_MS) : FRAME_MS;
+    scrolled = undefined;
     if (!ghost) return;
     const found = containerAt(options.containers(), last.x, last.y, scrollerOf);
     const container = found && scrollerOf(found);
@@ -116,8 +129,9 @@ export function reorder(e: PointerEvent, options: Reorder): void {
     // above what shows, scrolled none, and the list stopped short of its top under load)
     const end = by < 0 ? 0 : container.scrollHeight - container.clientHeight;
     if (by < 0 ? container.scrollTop <= end : container.scrollTop >= end - 1) return;
-    container.scrollTop += by * Math.ceil((SCROLL_STEP * Math.min(edge, SCROLL_EDGE)) / SCROLL_EDGE);
+    container.scrollTop += by * Math.ceil((SCROLL_SPEED * took * Math.min(edge, SCROLL_EDGE)) / SCROLL_EDGE);
     place(last.x, last.y);
+    scrolled = time ?? win.performance.now();
     scrolling = win.requestAnimationFrame(scroll);
   };
 
@@ -152,7 +166,7 @@ export function reorder(e: PointerEvent, options: Reorder): void {
     }
   };
 
-  // Its listeners gone, nothing told (a finger's scroll before it was held)
+  // Its listeners gone
   const leave = () => {
     win.clearTimeout(holding);
     win.removeEventListener("pointermove", move, true);
@@ -162,6 +176,12 @@ export function reorder(e: PointerEvent, options: Reorder): void {
     win.removeEventListener("touchmove", keep, true);
     win.removeEventListener("contextmenu", noMenu, true);
     win.cancelAnimationFrame(scrolling);
+  };
+  // A finger's press never taken (its scroll before it was held, or the browser's cancel for it): its listeners gone, the
+  // caller told only that (`notTaken`)
+  const notTaken = () => {
+    leave();
+    options.notTaken?.();
   };
   // A drag is no click: the one the browser sends as the pointer goes up (to what holds both the press and where it was let
   // go: a table's cell, which a click edits) taken before anyone has it; none sent, the catch gone with this turn
@@ -205,7 +225,7 @@ export function reorder(e: PointerEvent, options: Reorder): void {
   const cancel = (c: PointerEvent) => {
     if (c.pointerId !== e.pointerId) return;
     // (The browser took a finger's move not held yet for a scroll: nothing to tell)
-    if (waiting && !ghost) leave();
+    if (waiting && !ghost) notTaken();
     else finish(false);
   };
   // Esc cancels the drag, not the dialog
@@ -224,7 +244,7 @@ export function reorder(e: PointerEvent, options: Reorder): void {
     win.addEventListener("contextmenu", noMenu, true);
     holding = win.setTimeout(() => {
       // (Drawn anew meanwhile: nothing to take)
-      if (!element.isConnected) return leave();
+      if (!element.isConnected) return notTaken();
       lift(last.x, last.y);
       place(last.x, last.y);
     }, HOLD_MS);

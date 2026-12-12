@@ -4,18 +4,19 @@
 // (shared/rendered.ts), each medium framed to be decorated alike.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pageWriter } from "../../../../shared/pages/writer.ts";
-import { type Rendered, RENDERED_VERSION, type RenderedItem } from "../../../../shared/rendered.ts";
-import type { Bridge } from "../../bridge.ts";
+import type { Rendered, RenderedItem } from "../../../../shared/rendered.ts";
+import { testHost } from "silverware-core/testing";
 import { drawnLink, drawnTarget, silverBulletAssetHost } from "./assets.ts";
-import { silverBulletPlatform } from "../../../../shared/silverbullet/platform.ts";
+import { sidePanel } from "../../builtin/panels.tsx";
+import { providePage } from "../../../../silverware-core/src/page.ts";
+import { editorAreaOf } from "../../../../silverware-core/src/host/silverbullet/editorarea.ts";
 
-const bridge = { getText: () => "", getCurrentPage: () => "P", replaceRange: () => undefined, readPage: () => "", writePage: () => undefined, listPages: () => [], flash: () => undefined } as unknown as Bridge;
+const { host: given } = testHost({ pages: { P: "" }, open: "P" });
 
 /** What is drawn outside the editor, told as a test says: its items and ranges, told again by `tell` */
 function renderedOf(items: RenderedItem[] = [], ranges: { from: number; to: number }[] = []) {
   const listeners = new Set<(items: readonly RenderedItem[]) => void>();
   const rendered: Rendered = {
-    version: RENDERED_VERSION,
     items: () => items,
     ranges: (_text: string) => ranges,
     drawInFields: () => () => undefined,
@@ -30,7 +31,7 @@ function renderedOf(items: RenderedItem[] = [], ranges: { from: number; to: numb
   };
   return { rendered, tell };
 }
-const hostOf = (rendered: Rendered = renderedOf().rendered) => silverBulletAssetHost(bridge, pageWriter(silverBulletPlatform(bridge)), document, rendered);
+const hostOf = (rendered: Rendered = renderedOf().rendered) => silverBulletAssetHost(given, pageWriter({ editor: given.platform.editor, space: given.platform.space, writer: given.writer }), document, rendered);
 
 /** A cell as a grid draws it, its elements as the one drawing tells of them */
 function cellOf(html: string) {
@@ -168,3 +169,66 @@ describe("SilverBullet's links found", () => {
   });
 });
 
+describe("the side panel's area", () => {
+  /** SilverBullet's editor, its box on screen (jsdom measures nothing), padded at its bottom as a toolbar docked there pads it */
+  function editor(box: DOMRect): { moved(to: DOMRect): void } {
+    const element = Object.assign(document.createElement("div"), { id: "sb-editor" });
+    element.style.paddingBottom = "40px";
+    element.getBoundingClientRect = () => box;
+    document.body.append(element);
+    stops.push(() => element.remove());
+    return { moved: (to) => void (box = to) };
+  }
+  const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const placed = () => {
+    const panel = document.querySelector<HTMLElement>(".swa-side-panel")!;
+    return [panel.style.top, panel.style.right, panel.style.height, panel.style.maxWidth];
+  };
+  const asset = { kind: "file", path: "Docs/report.pdf", url: ".fs/Docs/report.pdf" } as const;
+
+  afterEach(() => {
+    esc();
+    providePage({});
+    document.documentElement.style.removeProperty("--swa-test");
+  });
+
+  it("is the editor's as Silverware Core's page geometry gives it: the side panel over its right, inside its padding, placed again as it changes", async () => {
+    const side = editorAreaOf(document);
+    const ended = vi.fn();
+    const watch = (listener: () => void) => {
+      const stop = side.watch(listener);
+      return () => {
+        ended();
+        stop();
+      };
+    };
+    providePage({ editorArea: { rect: side.rect, watch } });
+    const box = editor(new DOMRect(200, 50, 600, 700));
+    const area = hostOf().sheetArea;
+    expect([area.rect()?.top, area.rect()?.height]).toEqual([50, 660]);
+    sidePanel.run({ asset, render: async () => {}, open: () => {}, sheetArea: area });
+    await vi.waitFor(() => expect(document.querySelector(".swa-side-panel")).not.toBeNull());
+    expect(placed()).toEqual(["50px", `${window.innerWidth - 800}px`, "660px", "600px"]);
+    // Moved down (a toolbar docked at the editor's top): told as the root's style changes
+    box.moved(new DOMRect(200, 90, 600, 660));
+    document.documentElement.style.setProperty("--swa-test", "1");
+    await vi.waitFor(() => expect(placed()).toEqual(["90px", `${window.innerWidth - 800}px`, "620px", "600px"]), { timeout: 5_000 });
+    esc();
+    expect(document.querySelector(".swa-side-panel")).toBeNull();
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("is none without the core's binding (a test, the playground): the side panel over the window", async () => {
+    editor(new DOMRect(200, 50, 600, 700));
+    const area = hostOf().sheetArea;
+    expect(area.rect()).toBeUndefined();
+    sidePanel.run({ asset, render: async () => {}, open: () => {}, sheetArea: area });
+    await vi.waitFor(() => expect(document.querySelector(".swa-side-panel")).not.toBeNull());
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, `${window.innerWidth}px`]);
+    document.documentElement.style.setProperty("--swa-test", "1");
+    await frame();
+    await frame();
+    expect(placed()).toEqual(["0px", "0px", `${window.innerHeight}px`, `${window.innerWidth}px`]);
+  });
+});

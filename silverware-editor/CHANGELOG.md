@@ -1,5 +1,14 @@
 # Silverware Editor: changelog
 
+## 2.0.0 (2026-12-12)
+
+- **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** `silverware.editor.api` is gone: the other Silverware plugins share the editors among themselves. Silverware Editor has no Space Lua API of its own now.
+- In a field, a file shown drawn (after a press beside it) is deleted whole by one Backspace; a table kept drawn shows its markdown at the first deletion into it.
+- A field's completion takes the shared styling variables (`--sw-*`).
+- Fixes: on Android the keyboard goes away as a press leaves the field; the field keeps the focus while SilverBullet's command palette runs a command, the toolbar acting on it.
+
 ## 1.2.0 (2026-11-18)
 
 - Headings, bold text, inline code, code blocks and `---` drawn as in the page's editor, on every SilverBullet version (their sizes, weight, font, spacing and the code block's inset read from the page).

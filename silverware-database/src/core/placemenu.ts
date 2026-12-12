@@ -1,15 +1,17 @@
-// A place's menu (⋯ in its bar): the shared menu (shared/menu.ts, drawn in
+// A place's menu (⋯ in its bar): the shared menu (shared/menu.tsx, drawn in
 // Silverware Database's look, `swd-menu-…`) of entries put in by what they do
 // (shared/menuslots.ts): the core's (Group by, Edit source), the modules'
 // (Properties) and the view's own, each given this menu's builder as it opens
 // and giving back groups, in its slots or in sections of their own. Where each
 // shows is this menu's. Opened and closed as any tool's menu (`toolMenu`, the
-// sort's too).
-import { el } from "../../../shared/elements.ts";
-import { focusMenu, keepFocus, type MenuBack, type MenuEntry, type MenuLook, type MenuNaming, namingThatCloses, onMenuClose, renderMenu, wrapRuns } from "../../../shared/menu.ts";
+// sort's too): Silverware Core's, in the database's look.
+import { type Menu, type MenuContent, overlays } from "silverware-core";
+import type { MenuBack, MenuEntry, MenuLook, MenuNaming } from "../../../shared/menu.tsx";
 import { customSections, type MenuBuilder, type MenuGroup, menuBuilder, slotEntries } from "../../../shared/menuslots.ts";
-import { liftOut } from "../views/float.ts";
+import { LIFTED_CLASS, PLACE_LOOK } from "../views/float.ts";
 import { ICONS } from "./icons.ts";
+import type { ViewMenuBuilder, ViewMenuEntry, ViewMenuGroup } from "./view.ts";
+import { type ReadonlySignal, signal } from "@preact/signals";
 
 /**
  * The slots of a place's menu, by what their entries do:
@@ -27,14 +29,6 @@ export type PlaceMenuGroup = MenuGroup<PlaceMenuSlot>;
 export type PlaceMenuBuilder = MenuBuilder<PlaceMenuSlot>;
 
 const LOOK: MenuLook = { base: "swd", closeIcon: ICONS.close, renameIcon: ICONS.rename };
-
-export type PlaceMenu = {
-  /** The tool's box: its button and, while open, the menu */
-  readonly box: HTMLElement;
-  close(): void;
-  /** Opened at a submenu, by the labels of the items leading to it (its value after a colon left out): the menu shown, undefined where one is missing */
-  openAt(labels: readonly string[]): HTMLElement | undefined;
-};
 
 /** The menu's entries from the groups given, in its order, a separator between the parts */
 function assembled(groups: readonly PlaceMenuGroup[]): MenuEntry[] {
@@ -64,214 +58,279 @@ export function checkedGroups(made: unknown): PlaceMenuGroup[] | string {
 }
 
 /**
- * A tool of the place's bar opening a menu of the shared menu's (its entries
- * made as it opens: `entries`, given what shows other entries in the menu's
- * place). It lies in the tool's own box, so it moves with the bar; Esc, its ×,
- * a press or the focus elsewhere close it, as does an entry chosen, unless it
- * showed others in the menu's place (a submenu, a way back); the focus then
- * back on the tool where nothing else took it. The sort's and ⋯ alike.
+ * A tool's menu open, handed on to the tool drawn after it for the same place (its place drawn anew by a change made
+ * in it: an eye in Visible properties), so the menu stays, drawn anew in place, not closed and opened again: the tool
+ * it is its own now (`owner`), how many places drawn anew it still waits for (`waiting`: a change each, two made
+ * before the first is drawn waiting for two), the time each of those has left (`timers`, the oldest first: taken
+ * off as a tool takes the menu, so the time of a change drawn already never acts on a later one)
  */
-/** The top on screen of the box `element` scrolls in (the nearest ancestor that scrolls up and down), the window's where none */
-function scrollTop(element: Element): number {
-  const view = element.ownerDocument.defaultView;
-  for (let one = element.parentElement; one && view; one = one.parentElement) {
-    const overflow = view.getComputedStyle(one).overflowY;
-    if ((overflow === "auto" || overflow === "scroll") && one.scrollHeight > one.clientHeight) return Math.max(0, one.getBoundingClientRect().top);
-  }
-  return 0;
+export type HeldMenu = { menu: Menu | undefined; owner: ToolMenu; waiting: number; timers: number[] };
+
+/** No change waits any more: their times stopped */
+function stopWaiting(held: HeldMenu, win: Window | null): void {
+  held.waiting = 0;
+  for (const timer of held.timers.splice(0)) win?.clearTimeout(timer);
 }
 
-export function toolMenu(
-  doc: Document,
-  button: HTMLButtonElement,
-  title: () => string,
-  entries: (open: (heading: string, entries: readonly MenuEntry[]) => void) => readonly MenuEntry[],
-  // What the menu is about named in its title (a pencil: the database's name), the menu closed once it is saved; not in a submenu
-  naming?: () => MenuNaming | undefined,
-  // Told as the user closes it (not as the place closes it, drawn anew)
-  closed?: () => void,
-): PlaceMenu {
-  button.setAttribute("aria-haspopup", "menu");
-  button.setAttribute("aria-expanded", "false");
-  const holder = el(doc, "div", { class: "swd-menu", attrs: { hidden: "" } });
-  const box = el(doc, "span", "swd-tool-box", button, holder);
-  let stop: (() => void) | undefined;
-  // What the menu shows now: an entry run that leaves it so closes it
-  let shown: HTMLElement | undefined;
-  // Where the menu is against its tool (as the style page puts it under it), once measured: it is then held there over the
-  // window (position fixed), so no box around the place clips it (SilverBullet's widget scrolls and cuts what leaves it)
-  // (By the edge the style page aligns it by, the tool's left or right: a submenu of another width keeps that edge)
-  let anchor: { readonly right: boolean; readonly x: number; readonly y: number } | undefined;
-  // Once measured in its box, taken into the body while it shows (views/float.ts: over the other plugins' controls, out of
-  // the page's stacking contexts), put back as it closes; closed where its tool leaves the page meanwhile
-  let lifted: (() => void) | undefined;
-  const inMenu = (node: Node | null) => !!node && (box.contains(node) || holder.contains(node));
-  const view = doc.defaultView;
-  const place = () => {
-    if (holder.hidden || !view) return;
-    const at = button.getBoundingClientRect();
-    if (!anchor) {
-      const was = holder.getBoundingClientRect();
-      const right = Math.abs(was.right - at.right) < Math.abs(was.left - at.left);
-      anchor = { right, x: right ? at.right - was.right : was.left - at.left, y: was.top - at.top };
+// How long a menu handed on waits for the tool drawn after it (the place's write and its drawing anew, loaded): then
+// placed by its own tool again where that is still in the page, else closed
+const HELD_MS = 10_000;
+
+/**
+ * A tool of the place's bar opening a menu of the shared menu's (its entries
+ * made as it opens: `entries`, given what shows other entries in the menu's
+ * place), Silverware Core's menu under its button (from its right edge, or its
+ * left: `align`), following it as the page scrolls; Esc, its ×, a press beside
+ * or Tab past its edges close it, as does an entry chosen, unless it showed
+ * others in the menu's place (a submenu, a way back); the focus then back where
+ * it was. The sort's, the view picker's and ⋯ alike. Its button is drawn by the
+ * place (core/placechrome.tsx), given here as it is drawn (`at`) and pressed
+ * (`toggle`); whether it is open a signal (`expanded`: the button's `aria-expanded`)
+ */
+export class ToolMenu {
+  private menu: Menu | undefined;
+  // The menu open as one that may be handed on: its owner told as it closes
+  private held: HeldMenu | undefined;
+  // Whether it closes as the user closes it (told), not as the place does (drawn anew)
+  private byUser = true;
+  // Its button as last drawn (none while it is not)
+  private button: HTMLElement | undefined;
+  // Its levels walked without drawing them (a menu adopted): the content the last asked to show
+  private later: { shown: MenuContent | undefined } | undefined;
+  // Whether it is open, as its button shows it: set as it opens and as it closes
+  private readonly open$ = signal(false);
+  /** Whether it is open, followed (its button's `aria-expanded`) */
+  readonly expanded: ReadonlySignal<boolean> = this.open$;
+
+  constructor(
+    private readonly doc: Document,
+    private readonly title: () => string,
+    private readonly entries: (open: (heading: string, entries: readonly MenuEntry[]) => void) => readonly MenuEntry[],
+    private readonly options: {
+      // What the menu is about named in its title (a pencil: the database's name), the menu closed once it is saved; not in a submenu
+      readonly naming?: () => MenuNaming | undefined;
+      // Told as the user closes it (not as the place closes it, drawn anew)
+      readonly closed?: () => void;
+      // Which of the tool's edges it lines up with: its right (the tools at the bar's end), its left (the view's picker, at its start)
+      readonly align?: "end" | "start";
+    } = {},
+  ) {}
+
+  /** Whether it is open */
+  get isOpen(): boolean {
+    return !!this.menu?.isOpen && this.owns;
+  }
+
+  // (Not where it was handed on to the tool drawn after it)
+  private get owns(): boolean {
+    return !this.held || this.held.owner === this;
+  }
+
+  /** Its button as drawn (a ref's): the menu lies under it */
+  readonly at = (button: HTMLElement | null): void => {
+    this.button = button ?? undefined;
+  };
+
+  /** Its button pressed: opened, or closed where it is open */
+  toggle(button: HTMLElement): void {
+    this.button = button;
+    if (this.isOpen) this.close(true);
+    else this.open();
+  }
+
+  /** Closed by the place (drawn anew): not told as the user's; not where it is being handed on, to the tool drawn after it */
+  close(told = false): void {
+    if (!this.isOpen) return;
+    if (!told && this.held?.waiting) return;
+    this.byUser = told;
+    this.menu!.close();
+  }
+
+  /**
+   * The menu open handed on, as a change made in it is about to draw its place anew: placed by where its tool is now
+   * (a box: the tool may leave the page), waiting for the tool drawn after it (`adopt`); where none takes it a while,
+   * placed by its own tool again, or closed where that is gone
+   */
+  handOn(): HeldMenu | undefined {
+    const menu = this.menu;
+    const held = this.held;
+    if (!menu || !this.isOpen || held?.menu !== menu) return undefined;
+    held.waiting++;
+    const button = this.button;
+    if (button?.isConnected) menu.place(button.getBoundingClientRect());
+    const win = this.doc.defaultView;
+    if (!win) return held;
+    const timer: number = win.setTimeout(() => {
+      // (Its change drawn already, the menu taken: a later change's time is its own)
+      if (!held.timers.includes(timer)) return;
+      stopWaiting(held, win);
+      const own = held.owner.button;
+      if (own?.isConnected) menu.place(own);
+      else menu.close();
+    }, HELD_MS);
+    held.timers.push(timer);
+    return held;
+  }
+
+  /**
+   * A menu handed on by the tool drawn before it, taken as its own: placed by this tool, drawn anew in place at the
+   * submenu its labels lead to, by this tool's entries (`openAt`'s labels); the menu shown, undefined where it is
+   * closed or a label is missing (closed then)
+   */
+  adopt(held: HeldMenu, labels: readonly string[]): HTMLElement | undefined {
+    const { menu } = held;
+    const button = this.button;
+    if (!menu?.isOpen || !button) return undefined;
+    held.waiting = Math.max(0, held.waiting - 1);
+    const taken = held.timers.shift();
+    if (taken !== undefined) this.doc.defaultView?.clearTimeout(taken);
+    const before = held.owner;
+    held.owner = this;
+    before.told();
+    this.held = held;
+    this.menu = menu;
+    this.byUser = true;
+    menu.place(button);
+    // (Its levels walked by this tool's entries, nothing drawn until the last)
+    this.later = { shown: undefined };
+    try {
+      this.open();
+      for (const label of labels) {
+        const item = this.later.shown?.entries.find((one) => one.kind === "item" && one.label === label);
+        this.later.shown = undefined;
+        // (A submenu's item alone: it shows its entries, runs nothing)
+        if (item?.kind !== "item" || !item.submenu || item.disabled) break;
+        item.run();
+      }
+    } finally {
+      const content = this.later.shown;
+      this.later = undefined;
+      if (content) menu.update(content);
+      else menu.close();
     }
-    // (Its look the place's; its font its own)
-    lifted ??= liftOut(holder, button, () => close(false, false), box);
-    // (Where it was scrolled kept: placed again as the page scrolls, it does not jump back to its top)
-    const scrolled = holder.scrollTop;
-    // Measured at the window's corner, as wide and tall as its content (where it was, near the window's edge, it was squeezed)
-    holder.style.position = "fixed";
-    holder.style.right = "auto";
-    holder.style.bottom = "auto";
-    holder.style.left = "0px";
-    holder.style.top = "0px";
-    const width = holder.offsetWidth;
-    const left = Math.max(8, Math.min(anchor.right ? at.right - anchor.x - width : at.left + anchor.x, view.innerWidth - width - 8));
-    // As tall as its content, at most 60% of the window; under the tool, scrolled where it does not fit there; above it where
-    // it fits whole there, or there is more room there: never past the top of the box the page scrolls in (what is over it,
-    // SilverBullet's bar, would cover it)
-    const most = view.innerHeight * 0.6;
-    const natural = Math.min(most, holder.scrollHeight + holder.offsetHeight - holder.clientHeight);
-    const below = at.top + anchor.y;
-    const roomBelow = view.innerHeight - below - 8;
-    const roomAbove = at.top - 4 - scrollTop(button) - 8;
-    const above = natural > roomBelow && (natural <= roomAbove || roomAbove > roomBelow);
-    const height = Math.max(Math.min(80, natural), Math.min(most, above ? roomAbove : roomBelow));
-    holder.style.left = `${left}px`;
-    holder.style.top = `${above ? at.top - 4 - Math.min(natural, height) : below}px`;
-    holder.style.maxHeight = `${height}px`;
-    holder.scrollTop = scrolled;
-  };
-  // (Placed again as anything but the menu itself scrolls, or the window resizes, once a frame)
-  let queued = false;
-  const follow = (event: Event) => {
-    if (event.target instanceof Node && holder.contains(event.target)) return;
-    if (queued) return;
-    queued = true;
-    view?.requestAnimationFrame(() => {
-      queued = false;
-      // (Its tool gone from the page: closed by liftOut's watch)
-      place();
+    this.told();
+    return menu.isOpen ? menu.element : undefined;
+  }
+
+  /**
+   * Opened at a submenu, by the labels of the items leading to it (its levels walked by its entries, the last alone
+   * shown): the menu's element (its content drawn a moment after: what reads it waits, shared/afterdrawn.ts),
+   * undefined where one is missing (the level reached shown then)
+   */
+  openAt(labels: readonly string[]): HTMLElement | undefined {
+    this.later = { shown: undefined };
+    let reached = true;
+    try {
+      // (Open: walked from its top, as a press on its tool would show it)
+      this.open();
+      for (const label of labels) {
+        const item = this.later.shown?.entries.find((one) => one.kind === "item" && one.label === label);
+        if (item?.kind !== "item" || !item.submenu || item.disabled) {
+          reached = false;
+          break;
+        }
+        this.later.shown = undefined;
+        item.run();
+      }
+    } finally {
+      const content = this.later.shown;
+      this.later = undefined;
+      if (content) this.shown(content);
+    }
+    return reached && this.menu?.isOpen ? this.menu.element : undefined;
+  }
+
+  private show(heading: string, made: readonly MenuEntry[], back?: MenuBack, named?: MenuNaming): void {
+    // (Run, an entry closes the menu first, but one showing others in its place: a submenu's, marked so by the
+    // builder; a name saved closes it too: Silverware Core's menu's rule)
+    const content = { title: heading, entries: made, ...(back ? { back } : {}), ...(named ? { naming: named } : {}) };
+    if (this.later) return void (this.later.shown = content);
+    this.shown(content);
+  }
+
+  /** Content shown: in the menu open in its place, else in a menu opened under its tool */
+  private shown(content: MenuContent): void {
+    if (this.isOpen) return this.menu!.show(content);
+    const button = this.button;
+    if (!button) return;
+    this.byUser = true;
+    // (What it is handed on as, its owner told as it closes: made before the menu, filled after)
+    const held: HeldMenu = { menu: undefined, owner: this, waiting: 0, timers: [] };
+    // (Its classes the database's own, as when it lay in its tool's box; its values the place's, a space-style's too)
+    this.menu = overlays.menu(this.doc, {
+      ...content,
+      look: LOOK,
+      at: button,
+      placement: { align: this.options.align ?? "end" },
+      classes: `swd-menu ${LIFTED_CLASS}`,
+      // (The place's values taken along into the body: a space-style may set them on it)
+      takes: PLACE_LOOK,
+      follows: true,
+      closed: () => {
+        // (Its owner's: the tool drawn after this one where it was handed on)
+        const owner = held.owner;
+        stopWaiting(held, this.doc.defaultView);
+        owner.told();
+        // (Not told where its tool left the page: the place drawn anew, which hands what was open on)
+        if (owner.byUser && owner.button?.isConnected) owner.options.closed?.();
+      },
     });
-  };
-  const close = (refocus = false, byUser = true) => {
-    if (holder.hidden) return;
-    if (byUser) closed?.();
-    holder.hidden = true;
-    anchor = undefined;
-    lifted?.();
-    lifted = undefined;
-    box.append(holder);
-    for (const property of ["position", "left", "top", "right", "bottom", "max-height"]) holder.style.removeProperty(property);
-    holder.replaceChildren();
-    shown = undefined;
-    button.setAttribute("aria-expanded", "false");
-    stop?.();
-    stop = undefined;
-    if (refocus) button.focus({ preventScroll: true });
-  };
-  const show = (heading: string, made: readonly MenuEntry[], back?: MenuBack, named?: MenuNaming) => {
-    // Run, an entry closes the menu, unless it showed others in its place
-    const wrapped = wrapRuns(made, (run) => () => {
-      const before = shown;
-      run();
-      if (shown !== before) return;
-      close();
-      // (The menu gone with the focus in it: back on the tool, where nothing else took it, a dialog the entry opened)
-      if (!doc.activeElement || doc.activeElement === doc.body) button.focus({ preventScroll: true });
-    });
-    const menu = renderMenu(doc, LOOK, heading, wrapped, back, namingThatCloses(named, () => close(true)));
-    keepFocus(menu);
-    onMenuClose(menu, LOOK, () => close(true));
-    holder.replaceChildren(menu);
-    shown = menu;
-    // (A submenu from its top, not where its parent was scrolled)
-    holder.scrollTop = 0;
-    place();
-    focusMenu(menu, LOOK);
-  };
-  const open = () => {
+    held.menu = this.menu;
+    this.held = held;
+    this.told();
+  }
+
+  /** Whether it is open now set where its button shows it */
+  private told(): void {
+    this.open$.value = this.isOpen;
+  }
+
+  private open(): void {
     // A submenu's way back goes to the level it was opened from (Group › Group by: back to Group)
     let level: () => void;
     const top = () => {
       level = top;
-      show(title(), entries(opened), undefined, naming?.());
+      this.show(this.title(), this.entries(opened), undefined, this.options.naming?.());
     };
     const opened = (heading: string, others: readonly MenuEntry[]) => {
       const parent = level;
       const self = () => {
         level = self;
-        show(heading, others, { icon: ICONS.back, run: parent });
+        this.show(heading, others, { icon: ICONS.back, run: parent });
       };
       self();
     };
-    holder.hidden = false;
     top();
-    button.setAttribute("aria-expanded", "true");
-    const beside = (event: Event) => {
-      if (!inMenu(event.target as Node)) close();
-    };
-    doc.addEventListener("pointerdown", beside, true);
-    doc.addEventListener("scroll", follow, true);
-    view?.addEventListener("resize", follow);
-    stop = () => {
-      doc.removeEventListener("pointerdown", beside, true);
-      doc.removeEventListener("scroll", follow, true);
-      view?.removeEventListener("resize", follow);
-    };
-  };
-  button.addEventListener("click", () => (holder.hidden ? open() : close()));
-  // (The menu in the body while it shows: what leaves the tool for it, or it for the tool, stays)
-  const left = (event: FocusEvent) => {
-    if (!inMenu(event.relatedTarget as Node | null) && event.relatedTarget) close();
-  };
-  box.addEventListener("focusout", left);
-  holder.addEventListener("focusout", left);
-  // (Caught on its way down: the menu keeps its keys from going on, Esc too)
-  const escape = (event: KeyboardEvent) => {
-    // (Not in the title's field: Esc there leaves the name as it was, the menu staying)
-    if (event.key !== "Escape" || holder.hidden || (event.target instanceof Element && event.target.closest(".swd-menu-name"))) return;
-    event.preventDefault();
-    event.stopPropagation();
-    close(true);
-  };
-  box.addEventListener("keydown", escape, true);
-  holder.addEventListener("keydown", escape, true);
-  // Tab past the menu's first or last control: the menu closed, the focus back on its tool (in the body the next
-  // control would be none, or anything of SilverBullet's, and the menu stayed open). On its way down: the shared menu
-  // keeps its keys from going up
-  holder.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
-      const controls = [...holder.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((one) => !one.matches(":disabled") && !one.closest("[hidden]"));
-      const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
-      if (edge && doc.activeElement !== edge) return;
-      event.preventDefault();
-      close(true);
-    },
-    true,
-  );
-  return {
-    box,
-    close: () => close(false, false),
-    openAt(labels) {
-      if (holder.hidden) open();
-      for (const label of labels) {
-        const item = [...(shown?.querySelectorAll<HTMLElement>(".swd-menu-item") ?? [])].find((one) => one.querySelector(".swd-label")?.textContent?.split(": ")[0] === label);
-        if (!item) return undefined;
-        item.click();
-      }
-      return shown;
-    },
-  };
+  }
 }
 
 /**
- * A place's ⋯ and its menu, titled `title` (named by `naming`: a pencil after
- * it), its entries asked of `groups` as it opens, in the slots' order
+ * A place's ⋯ menu, titled `title` (named by `naming`: a pencil after it), its
+ * entries asked of `groups` as it opens, in the slots' order
  */
-export function placeMenu(doc: Document, title: () => string, groups: (menu: PlaceMenuBuilder) => readonly PlaceMenuGroup[], naming?: () => MenuNaming | undefined, closed?: () => void): PlaceMenu {
-  const button = el(doc, "button", { class: "swd-tool swd-more", title: "More", attrs: { "aria-label": "More" } }, el(doc, "span", { class: "swd-tool-icon", html: ICONS.more }));
-  return toolMenu(doc, button, title, (open) => assembled(groups(menuBuilder(PLACE_MENU_SLOTS, open))), naming, closed);
+export function placeMenu(doc: Document, title: () => string, groups: (menu: PlaceMenuBuilder) => readonly PlaceMenuGroup[], options: { readonly naming?: () => MenuNaming | undefined; readonly closed?: () => void } = {}): ToolMenu {
+  return new ToolMenu(doc, title, (open) => assembled(groups(menuBuilder(PLACE_MENU_SLOTS, open))), options);
+}
+
+/**
+ * The builder a view's `menu` is given: the place's, its documented members alone (an item's other fields dropped), so
+ * the place's own builders can change without a change of the views' contract
+ */
+export function viewMenuBuilder(menu: PlaceMenuBuilder): ViewMenuBuilder {
+  type Item = Parameters<ViewMenuBuilder["item"]>[0];
+  // (Those given alone: an entry left out is not one given as undefined)
+  const defined = <T extends object>(given: T) => Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as T;
+  const picked = ({ label, icon, run, checked, disabled, hint, danger }: Item) => defined({ label, icon, run, checked, disabled, hint, danger });
+  const entry = (made: MenuEntry) => made as unknown as ViewMenuEntry;
+  const group = (made: PlaceMenuGroup) => made as unknown as ViewMenuGroup;
+  const entries = (given: readonly ViewMenuEntry[]) => given as unknown as readonly MenuEntry[];
+  return {
+    slot: {
+      view: (given) => group(menu.slot.view(entries(given))),
+      custom: (section, given) => group(menu.slot.custom(section, entries(given))),
+    },
+    item: (item) => entry(menu.item(picked(item))),
+    submenu: ({ label, icon, value, disabled, hint }, given) => entry(menu.submenu(defined({ label, icon, value: value === undefined ? undefined : { text: value }, disabled, hint }), () => entries(given()))),
+    separator: () => entry(menu.separator()),
+  };
 }

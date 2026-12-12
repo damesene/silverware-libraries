@@ -17,14 +17,14 @@ async function dragTable(page: Page, dx: number): Promise<void> {
   await expect(table).toBeVisible();
   const b = await boxOf(table);
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
   await page.mouse.move(at.x + dx / 2, at.y + at.height / 2, { steps: 5 });
-  // (The drag begun: the bar pressed, not the table drawn anew under it meanwhile)
-  await expect(page.locator(".swl-handle")).toHaveClass(/swl-handle-dragging/);
+  // (The drag begun: the bar pressed, not the table drawn anew under it meanwhile; the widget marked resized)
+  await expect(page.locator("[data-swl-resizing]")).toHaveCount(1);
   await page.mouse.move(at.x + dx, at.y + at.height / 2, { steps: 5 });
 }
 
@@ -67,13 +67,13 @@ test("SilverBullet's page as Silverware Layout takes it: its content and editor 
 
   // A drag's guides in the scroller, under the table: the table's own box drawn over a guide crossing it
   await dragTable(page, 60);
-  const guides = page.locator(".cm-scroller .swl-handle-guide");
+  const guides = page.locator(".cm-scroller [data-testid='swl-handle-guide']");
   await expect(guides.first()).toBeAttached();
-  expect(await page.locator(".swl-handle-guide-fixed").count(), "no guide over the window: the scroller found").toBe(0);
+  expect(await page.getByTestId("swl-handle-guide").evaluateAll((lines) => lines.filter((line) => getComputedStyle(line).position === "fixed").length), "no guide over the window: the scroller found").toBe(0);
   const under = await page.evaluate(() => {
     const table = document.querySelector(".sb-table-widget")!.getBoundingClientRect();
     // A guide crossing the table: hit-tested as if it took the pointer, it must not be what is on top there
-    const guide = [...document.querySelectorAll<HTMLElement>(".swl-handle-guide")].find((line) => {
+    const guide = [...document.querySelectorAll<HTMLElement>("[data-testid='swl-handle-guide']")].find((line) => {
       const x = line.getBoundingClientRect().left;
       return x > table.left + 2 && x < table.right - 2;
     });
@@ -114,13 +114,13 @@ test("a widget dragged wider than the editor is held at the editor's width less 
   await page.keyboard.press("Escape");
 });
 
-test("the box SilverBullet draws a grid in lets out what lies outside the grid: its cell grips' upper halves above it whole (the style page's `.swl-grid-widget :has(> .swl-grid)`)", async ({ page, space }) => {
+test("the box SilverBullet draws a grid in lets out what lies outside the grid: its cell grips' upper halves above it whole (the style page's rule on the boxes holding a grid)", async ({ page, space }) => {
   await space.open({ Page: "# Page\n\nAbove\n\n<grid>\n<cell>\n\nLeft\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n\nBelow\n" }, "Page");
   await gridsDrawn(page);
   // Every box between SilverBullet's frame and the grid shows what lies outside it: none of them scrolls it away (a
   // new SilverBullet putting another such box there fails here, by name)
-  const clipping = await page.locator("#sb-main .swl-grid").evaluate((grid) => {
-    const frame = grid.closest(".swl-grid-widget");
+  const clipping = await page.locator("#sb-main [data-testid='swl-grid']").evaluate((grid) => {
+    const frame = grid.closest("[data-testid='swl-grid-widget']");
     const boxes: string[] = [];
     for (let box = grid.parentElement; box && box !== frame?.parentElement; box = box.parentElement) {
       const style = getComputedStyle(box);
@@ -129,9 +129,9 @@ test("the box SilverBullet draws a grid in lets out what lies outside the grid: 
     return boxes;
   });
   expect(clipping).toEqual([]);
-  const cell = page.locator("#sb-main .swl-grid-cell").first();
+  const cell = page.locator("#sb-main [data-testid='swl-grid-cell']").first();
   await cell.hover();
-  const grip = cell.locator(".swl-grid-cell-grip");
+  const grip = cell.getByTestId("swl-grid-cell-grip");
   await expect(grip).toHaveCSS("opacity", "1");
   expect(await grip.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -169,5 +169,5 @@ test("SilverBullet's ⋮ beside a widget (its edge): kept from a grid, shown bes
   const grid = "<grid>\n<cell>\n\nLeft text\n\n</cell>\n<cell>\n\nRight text\n\n</cell>\n</grid>\n";
   await space.open({ Page: `# Page\n\n${embedOf(`${space.folder}/Other`)}\n\nBetween\n\n${grid}\nBelow\n`, Other: "# Other\n\nEmbedded.\n" }, "Page");
   await gridsDrawn(page);
-  await expectWidgetMenuKept(page, page.locator("#sb-main .sb-markdown-widget, #sb-main [data-sb-widget-menu]").first(), "Embed", page.locator("#sb-main .swl-grid"));
+  await expectWidgetMenuKept(page, page.locator("#sb-main .sb-markdown-widget, #sb-main [data-sb-widget-menu]").first(), "Embed", page.locator("#sb-main [data-testid='swl-grid']"));
 });

@@ -1,7 +1,7 @@
 // The widget plugins' providers, as they register them through Silverware Layout's API (shared/layout.ts): one per
 // name, a provider registered under a name already there replacing it (Space Lua loaded again runs their init pages
 // again, the API being the same object). Told to whoever lays widgets out as they change.
-import { LAYOUT_VERSION, type Layout, type LayoutProvider } from "../../../shared/layout.ts";
+import type { Layout, LayoutProvider } from "../../../shared/layout.ts";
 
 /** Why something handed over is no provider, as text, undefined where it is one */
 export function validateProvider(given: unknown): string | undefined {
@@ -46,9 +46,9 @@ export class Registry {
     return () => this.listeners.delete(listener);
   }
 
-  /** Silverware Layout's API, as the widget plugins are handed it */
+  /** Silverware Layout's API, as the widget plugins take it (offered through Silverware Core's services by the binding) */
   api(): Layout {
-    return { version: LAYOUT_VERSION, register: (provider) => this.register(provider) };
+    return { register: (provider) => this.register(provider) };
   }
 
   private changed(): void {

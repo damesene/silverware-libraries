@@ -16,6 +16,9 @@ import { type FrontmatterForm, readFrontmatter } from "../../shared/pages/tags/f
 import { hashtagOf } from "../../shared/markdown/inline.ts";
 import { isMetaTag, isWithin, matches, validateName, parentOf, renamedTag } from "../../shared/pages/tags/names.ts";
 import { scanHashtags } from "../../shared/pages/tags/scan.ts";
+import { isObject } from "../../shared/objects.ts";
+import { definitionsOf, LoadDefinitions } from "../../shared/definitions.ts";
+import { errorText } from "../../shared/errors.ts";
 
 /** What a custom operation's functions get to tell the space by: plain lists (a JS module's, Space Lua's alike) */
 export type TagsContext = {
@@ -61,6 +64,7 @@ export const HELPERS = {
   isWithin,
   matches,
   validateName,
+  // old-form: tags-name-problem (docs/silverware-migrations.md)
   // Its name before 2026-11-07, kept for the scripts that call it
   nameProblem: validateName,
   parentOf,
@@ -77,27 +81,9 @@ export function setNewTagsForm(form: FrontmatterForm): void {
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 
-// The custom operations by name, as last defined
-let custom = new Map<string, OperationDefinition>();
-let anew = false;
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-
-/** The definitions given as a flat list, or what failed making them */
-function definitionsOf(value: unknown, problems: string[]): unknown[] {
-  if (isObject(value) && !Array.isArray(value) && "default" in value) return definitionsOf(value.default, problems);
-  if (typeof value === "function") {
-    try {
-      return definitionsOf((value as (helpers: typeof HELPERS) => unknown)(HELPERS), problems);
-    } catch (e) {
-      problems.push(`the definitions failed: ${message(e)}`);
-      return [];
-    }
-  }
-  if (Array.isArray(value)) return value.flatMap((item) => definitionsOf(item, problems));
-  return [value];
-}
+// The custom operations by name over the loads of Space Lua (shared/definitions.ts: those of the load before kept until
+// it gives them again or ends, calls in one load adding up)
+const custom = new LoadDefinitions<OperationDefinition>({ key: (operation) => operation.name });
 
 /** What is wrong with a definition (nothing: undefined) */
 function validateDefinition(d: Partial<OperationDefinition>): string | undefined {
@@ -113,7 +99,7 @@ function validateDefinition(d: Partial<OperationDefinition>): string | undefined
 export function operationsOf(definitions: unknown): { operations: OperationDefinition[]; problems: string[] } {
   const problems: string[] = [];
   const operations: OperationDefinition[] = [];
-  definitionsOf(definitions, problems).forEach((definition, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     if (!isObject(definition)) {
       problems.push(`operation ${i + 1}: not an object`);
       return;
@@ -125,23 +111,23 @@ export function operationsOf(definitions: unknown): { operations: OperationDefin
   return { operations, problems };
 }
 
-/** Custom operations, added to those defined before (one of the same name replaced), or replacing them all after `customOperationsAnew`; the names defined again */
+/** Custom operations, added to those this load defined (one of the same name replaced); the names this load defined already */
 export function defineCustomOperations(operations: readonly OperationDefinition[]): string[] {
-  const before = anew ? new Map<string, OperationDefinition>() : custom;
-  anew = false;
-  const again = operations.filter((o, i) => before.has(o.name) || operations.findIndex((p) => p.name === o.name) < i).map((o) => o.name);
-  custom = new Map([...before, ...operations.map((o) => [o.name, o] as const)]);
-  return [...new Set(again)];
+  return [...new Set(custom.define(operations))];
 }
 
-/** Space Lua loads again: the next definitions replace those of before (kept until then) */
+/** Space Lua loads again: the operations of before kept until this load defines them again or ends */
 export function customOperationsAnew(): void {
-  anew = true;
+  custom.anew();
+}
+
+/** Space Lua has loaded: the operations of before it did not define again taken off */
+export function customOperationsDone(): void {
+  custom.done();
 }
 
 export function resetCustomOperations(): void {
-  custom = new Map();
-  anew = false;
+  custom.clear();
 }
 
 /** The context a definition's functions get, of a catalog */
@@ -173,7 +159,7 @@ export function customOperation(definition: OperationDefinition, context: TagsCo
     try {
       return f();
     } catch (e) {
-      throw new Error(`${name}'s ${fn} failed: ${message(e)}`);
+      throw new Error(`${name}'s ${fn} failed: ${errorText(e)}`);
     }
   };
   const label = definition.title ? String(call("title", () => definition.title!(context))) : `${definition.label} ${hashtagOf(context.tag)}`;
@@ -191,7 +177,7 @@ export function customOperation(definition: OperationDefinition, context: TagsCo
         try {
           return editResultOf(await definition.edit(text, page, context), text);
         } catch (e) {
-          throw new Error(`${name}: ${message(e)}`);
+          throw new Error(`${name}: ${errorText(e)}`);
         }
       }),
     done: (pages, changes) => `${label}: ${counted(changes, "change")} on ${counted(pages, "page")}`,
@@ -200,7 +186,7 @@ export function customOperation(definition: OperationDefinition, context: TagsCo
 
 /** The custom operations as actions on a tag, in the order they were defined */
 export function customActions(): TagAction[] {
-  return [...custom.values()].map((definition) => ({
+  return custom.values().map((definition) => ({
     id: `custom.${definition.name}`,
     label: definition.label,
     ...(definition.danger ? { danger: true } : {}),

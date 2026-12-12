@@ -6,8 +6,12 @@ import { LayoutApp, type LayoutStore } from "./app.ts";
 import { Registry } from "./core/registry.ts";
 import type { PageHost } from "./host/page.ts";
 import { DEFAULT_GUIDES, type Settings, type TextAlign } from "./model/settings.ts";
-import { markSidePanel } from "../../shared/sidepanel.ts";
+import { SIDE_PANEL_ATTRIBUTE } from "../../silverware-core/src/ui/sidepanelmark.ts";
 import { type Width } from "./model/width.ts";
+import { page as pageGeometry } from "silverware-core";
+
+/** What a change draws drawn (Preact draws it in a microtask, a focus after it in the next) */
+const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const SETTINGS: Settings = { textWidth: undefined, textAlign: undefined, minPaneWidth: 600, guides: DEFAULT_GUIDES, fontSize: undefined, fontZoom: true, fontPinch: false, fontScaleFiles: false, alignments: {} };
 
@@ -106,7 +110,7 @@ describe("Silverware Layout's app over a page of no host's", () => {
     expect(aligned()).toBe("center");
     expect(root.style.getPropertyValue("--swl-text-shift")).toBe("0px");
     const panel = document.createElement("aside");
-    markSidePanel(panel, true);
+    panel.setAttribute(SIDE_PANEL_ATTRIBUTE, "");
     document.body.append(panel);
     await vi.waitFor(() => expect(aligned()).toBe("left"));
     // A page of its own at the left, or centred: as it says, the panel open or not
@@ -162,6 +166,27 @@ describe("Silverware Layout's app over a page of no host's", () => {
     store.settings = { ...store.settings, fontZoom: false };
     await app.start(api);
     expect(root.getAttribute("data-swl-font-size")).toBe("20");
+  });
+
+  it("files zoomed with the font: the content's scale this device's zoom over the size of all pages, on Silverware Core's page; off, none", async () => {
+    const { page } = plainPage();
+    const { api, store } = memoryStore({ Page: undefined }, { fontSize: 20, fontScaleFiles: true });
+    store.zoom = 30;
+    const app = new LayoutApp(document, page, new Registry(() => undefined));
+    await app.start(api);
+    const root = document.documentElement;
+    expect(pageGeometry.contentScale.value).toBe(1.5);
+    expect(root.style.getPropertyValue("--sw-content-scale")).toBe("1.5");
+    // (No zoom of this device's: the default size, no scale)
+    store.zoom = undefined;
+    await app.start(api);
+    expect(pageGeometry.contentScale.value).toBe(1);
+    expect(root.style.getPropertyValue("--sw-content-scale")).toBe("");
+    // Asked not to: none, whatever the zoom
+    store.zoom = 30;
+    store.settings = { ...store.settings, fontScaleFiles: false };
+    await app.start(api);
+    expect(pageGeometry.contentScale.value).toBe(1);
   });
 
   it("tells what reads the page's look once its font shows at another size, not when it shows at the same", async () => {
@@ -237,6 +262,7 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const amount = document.querySelector<HTMLInputElement>('[data-swl-row="page"] .swl-dialog-amount')!;
     amount.value = "1000";
     amount.dispatchEvent(new Event("input"));
+    await drawn();
     expect(shown.at(-1)).toEqual({ amount: 1000, unit: "px" });
     store.open = "Second";
     app.pageLoaded("Second", { amount: 700, unit: "px" });
@@ -271,10 +297,12 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const rows = () => [...document.querySelectorAll<HTMLElement>(".swl-dialog-guide-row")];
     const second = rows()[1]!;
     second.querySelector<HTMLButtonElement>('[aria-label="Percent of the editor\'s width"]')!.click();
+    await drawn();
     expect(second.querySelector<HTMLInputElement>(".swl-dialog-guide-amount")!.value).toBe("100");
     const amount = second.querySelector<HTMLInputElement>(".swl-dialog-guide-amount")!;
     amount.value = "80";
     amount.dispatchEvent(new Event("input"));
+    await drawn();
     document.querySelector<HTMLButtonElement>(".swl-dialog-save")!.click();
     await expect.poll(() => store.saved).toEqual(["guides 900 80% full"]);
     // 5 % is no guide: said, Save off
@@ -283,6 +311,7 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const field = again.querySelector<HTMLInputElement>(".swl-dialog-guide-amount")!;
     field.value = "5";
     field.dispatchEvent(new Event("input"));
+    await drawn();
     expect(document.querySelector(".swl-dialog-note")!.textContent).toBe("A guide is a whole number of 10 to 100 %");
     expect(document.querySelector<HTMLButtonElement>(".swl-dialog-save")!.disabled).toBe(true);
   });
@@ -301,6 +330,7 @@ describe("Silverware Layout's app over a page of no host's", () => {
     expect(row.querySelector(".swl-dialog-row-note")!.textContent).toBe("Uses the size of all pages");
     slider.value = "22";
     slider.dispatchEvent(new Event("input"));
+    await drawn();
     expect(amount.value).toBe("22");
     expect(row.querySelector(".swl-dialog-row-note")!.textContent).toBe("");
     expect(document.documentElement.getAttribute("data-swl-font-size")).toBe("22");
@@ -311,8 +341,10 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const typed = document.querySelector<HTMLInputElement>('[aria-label="This device\'s font size in px"]')!;
     typed.value = "26";
     typed.dispatchEvent(new Event("input"));
+    await drawn();
     expect(document.documentElement.getAttribute("data-swl-font-size")).toBe("26");
     document.querySelector<HTMLButtonElement>('[aria-label="Use the size of all pages"]')!.click();
+    await drawn();
     expect(typed.value).toBe("");
     document.querySelector<HTMLButtonElement>(".swl-dialog-save")!.click();
     await expect.poll(() => store.zoom).toBeUndefined();
@@ -333,17 +365,20 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const all = allPages!.querySelector<HTMLInputElement>(".swl-dialog-slider")!;
     all.value = "1000";
     all.dispatchEvent(new Event("input"));
+    await drawn();
     expect(allPages!.classList.contains("swl-dialog-follows")).toBe(false);
     expect(thisPage!.querySelector<HTMLInputElement>(".swl-dialog-slider")!.value).toBe("1000");
     expect(thisPage!.querySelector<HTMLInputElement>(".swl-dialog-amount")!.placeholder).toBe("1000");
     // ↺ on all pages: the theme's width again
     allPages!.querySelector<HTMLButtonElement>('[aria-label="Use your theme\'s width"]')!.click();
+    await drawn();
     expect(allPages!.classList.contains("swl-dialog-follows")).toBe(true);
     expect(allPages!.querySelector<HTMLInputElement>(".swl-dialog-amount")!.value).toBe("");
     // The font's size typed: This device's slider and placeholder with it
     const font = document.querySelector<HTMLInputElement>(".swl-dialog-font-row .swl-dialog-amount")!;
     font.value = "22";
     font.dispatchEvent(new Event("input"));
+    await drawn();
     expect(document.querySelector<HTMLInputElement>('[aria-label="This device\'s font size"]')!.value).toBe("22");
     expect(document.querySelector<HTMLInputElement>('[aria-label="This device\'s font size in px"]')!.placeholder).toBe("22");
   });
@@ -357,11 +392,13 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const dialog = document.querySelector(".swl-dialog")!;
     const preview = document.querySelector<HTMLButtonElement>(".swl-dialog-preview")!;
     preview.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
+    await drawn();
     expect(dialog.classList.contains("swl-dialog-sliding")).toBe(true);
     // The page's width and the guides, a line each side (jsdom lays nothing out: every guide is "reached")
     expect([...document.querySelectorAll(".swl-handle-guide-label")].map((label) => label.textContent)).toContain("Page width");
     expect(document.querySelectorAll(".swl-handle-guide").length).toBeGreaterThan(2);
     window.dispatchEvent(new Event("pointerup"));
+    await drawn();
     expect(dialog.classList.contains("swl-dialog-sliding")).toBe(false);
     expect(document.querySelectorAll(".swl-handle-guide")).toHaveLength(0);
   });
@@ -409,10 +446,12 @@ describe("Silverware Layout's app over a page of no host's", () => {
     expect(empty.hidden).toBe(true);
     full.checked = false;
     full.dispatchEvent(new Event("change"));
+    await drawn();
     expect(empty.hidden).toBe(false);
     expect(empty.textContent).toBe("No guides: a drag does not snap.");
     // A guide added: before Full width, the note gone
     panel.querySelector<HTMLButtonElement>(".swl-dialog-add")!.click();
+    await drawn();
     expect(kinds()).toEqual(["guide", "full"]);
     expect(empty.hidden).toBe(true);
     // Restore defaults: the rows drawn again, Full width still the last
@@ -442,12 +481,16 @@ describe("Silverware Layout's app over a page of no host's", () => {
     await app.openDialog();
     const slider = document.querySelector<HTMLInputElement>('[data-swl-row="page"] .swl-dialog-slider')!;
     slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await drawn();
     slider.value = "1000";
     slider.dispatchEvent(new Event("input"));
+    await drawn();
     expect(shown.at(-1)).toEqual({ amount: 1000, unit: "px" });
     document.querySelector<HTMLButtonElement>(".swl-dialog-cancel")!.click();
+    await drawn();
     expect(shown.at(-1)).toBeUndefined();
     window.dispatchEvent(new Event("pointerup"));
+    await drawn();
     expect(shown.at(-1)).toBeUndefined();
   });
 
@@ -461,10 +504,12 @@ describe("Silverware Layout's app over a page of no host's", () => {
     expect(sliders()).toEqual(["3000", "3000"]);
     const rows = document.querySelectorAll<HTMLElement>(".swl-dialog-guide-row");
     rows[1]!.querySelector<HTMLButtonElement>(".swl-dialog-remove")!.click();
+    await drawn();
     expect(sliders()).toEqual(["1200"]);
     const input = rows[0]!.querySelector<HTMLInputElement>(".swl-dialog-guide-amount")!;
     input.value = "2500";
     input.dispatchEvent(new Event("input"));
+    await drawn();
     expect(sliders()).toEqual(["2500"]);
     expect(rows[0]!.querySelector<HTMLInputElement>(".swl-dialog-guide-slider")!.value).toBe("2500");
   });
@@ -479,15 +524,18 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const slider = row.querySelector<HTMLInputElement>(".swl-dialog-guide-slider")!;
     expect(slider.value).toBe("900");
     slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await drawn();
     expect(document.querySelector(".swl-dialog")!.classList.contains("swl-dialog-sliding")).toBe(true);
     const labels = () => [...document.querySelectorAll(".swl-handle-guide-label")].map((label) => label.textContent);
     expect(labels()).toContain("900 px");
     slider.value = "700";
     slider.dispatchEvent(new Event("input"));
+    await drawn();
     expect(row.querySelector<HTMLInputElement>(".swl-dialog-guide-amount")!.value).toBe("700");
     expect(labels()).toContain("700 px");
     expect(labels()).not.toContain("900 px");
     window.dispatchEvent(new Event("pointerup"));
+    await drawn();
     expect(document.querySelectorAll(".swl-handle-guide")).toHaveLength(0);
   });
 
@@ -500,13 +548,17 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const zoomed = document.querySelector<HTMLInputElement>('[aria-label="This device\'s font size in px"]')!;
     const wheel = (deltaY: number) => document.querySelector(".swl-dialog-backdrop")!.dispatchEvent(new WheelEvent("wheel", { deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
     wheel(-100);
+    await drawn();
     wheel(-100);
+    await drawn();
     expect(zoomed.value).toBe("20");
     expect(document.documentElement.getAttribute("data-swl-font-size")).toBe("20");
     // Ctrl+0: the size of all pages again
     document.querySelector(".swl-dialog")!.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true, bubbles: true, cancelable: true }));
+    await drawn();
     expect(zoomed.value).toBe("");
     wheel(-100);
+    await drawn();
     document.querySelector<HTMLButtonElement>(".swl-dialog-save")!.click();
     await expect.poll(() => store.zoom).toBe(19);
   });
@@ -520,9 +572,11 @@ describe("Silverware Layout's app over a page of no host's", () => {
     const dialog = document.querySelector(".swl-dialog")!;
     const slider = document.querySelector<HTMLInputElement>(".swl-dialog-width-row .swl-dialog-slider")!;
     slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await drawn();
     expect(dialog.classList.contains("swl-dialog-sliding")).toBe(true);
     expect(slider.closest(".swl-dialog-width-controls")!.classList.contains("swl-dialog-held")).toBe(true);
     window.dispatchEvent(new Event("pointerup"));
+    await drawn();
     expect(dialog.classList.contains("swl-dialog-sliding")).toBe(false);
     expect(document.querySelectorAll(".swl-dialog-held")).toHaveLength(0);
   });
@@ -534,13 +588,14 @@ describe("Silverware Layout's app over a page of no host's", () => {
     await app.start(api);
     await app.openDialog();
     const row = (name: string) => document.querySelector<HTMLElement>(`[data-swl-row="${name}"]`)!;
-    const type = (row: HTMLElement, value: string) => {
+    const type = async (row: HTMLElement, value: string) => {
       const amount = row.querySelector<HTMLInputElement>(".swl-dialog-amount")!;
       amount.value = value;
       amount.dispatchEvent(new Event("input"));
+      await drawn();
     };
-    type(row("page"), "1000");
-    type(row("all"), "850");
+    await type(row("page"), "1000");
+    await type(row("all"), "850");
     expect(shown.at(-1)).toEqual({ amount: 1000, unit: "px" });
     document.querySelector<HTMLButtonElement>(".swl-dialog-save")!.click();
     await expect.poll(() => store.saved).toEqual(["textWidth 850", "page Page"]);

@@ -58,7 +58,7 @@ export function panelRows(catalog: Catalog, page?: string, own: ReadonlySet<stri
 // Two clicks of a row this close are a double click (the window opened at it)
 const DOUBLE_CLICK_MS = 400;
 
-/** The panel's own setting (bridge.ts reads it; a module knows nothing of how) */
+/** The panel's own setting (config.ts reads it; a module knows nothing of how) */
 export type PanelSettings = { readonly pageFirst: boolean };
 
 export function panelModule(host: ModuleHost, settings: PanelSettings): TagsModule {

@@ -6,8 +6,10 @@
 // as the module has it (the codec), and what the domain gives back written
 // back as the module writes it.
 import { formulaCellsOf } from "../features/formulas.ts";
-import * as domain from "../../../shared/formulas/index.ts";
-import * as page from "../../../shared/formulas/page.ts";
+import * as domain from "silverware-core/formulas";
+import * as page from "../formulas/page.ts";
+import * as edits from "../formulas/edits.ts";
+import type { IndexMap } from "../../../shared/table/ops.ts";
 import { type ExcelTable, excelFormula as excelFormulaOf } from "../excel/formulas.ts";
 import type { ExcelTemplates } from "../excel/functions.ts";
 import type { PageTable, Table } from "../markdown.ts";
@@ -19,7 +21,6 @@ import { modelCellNames, modelRowNames } from "../../../shared/table/names.ts";
 import { withCellName } from "../names.ts";
 import { decode, decodeCell, encode, encodeCell } from "../store/markdown/codec.ts";
 
-type IndexMap = domain.IndexMap;
 type TableSource = domain.TableSource;
 
 export const CELLS: domain.FormulaCells = formulaCellsOf(
@@ -53,12 +54,8 @@ export const VIEW_CELLS: domain.FormulaCells = {
   },
 };
 
-/** A table of the tests as the domain takes it, and a source of tables (by name) of the tests' as the domain's */
+/** A table of the tests as the domain takes it */
 export const model = (table: Table): TableModel => decode(table);
-export const sourceOf = (tables: (name: string, page?: string) => Table | undefined): TableSource => (name, at) => {
-  const table = tables(name, at);
-  return table && decode(table);
-};
 
 // A text's tables as the domain takes them: each told apart by where it starts (the module gives its key), named
 const named = (tables: readonly PageTable[]) => tables.map((t) => ({ key: String(t.range.from), table: decode(t.table), name: metaName(t.table) }));
@@ -68,35 +65,24 @@ type OtherPages = { readonly tables: (page: string) => readonly PageTable[] | nu
 
 export const formulaOf = (cell: string) => CELLS.formulaOf(decodeCell(cell));
 export const formulaCell = (value: string, formula: string, name?: string) => withCellName(encodeCell(CELLS.formulaCell(value, formula)), name);
-export const hasFormulas = (table: Table) => domain.hasFormulas(CELLS, decode(table));
-export const formulaCount = (table: Table) => domain.formulaCount(CELLS, decode(table));
 export const recalculate = (table: Table, tables?: TableSource) => encode(domain.recalculate(decode(table), { cells: CELLS, tables, name: metaName(table) }), table);
 // Each error as a cell's title says it: its code and why
 export const formulaErrors = (table: Table, tables?: TableSource) =>
   new Map([...domain.formulaErrors(decode(table), { cells: CELLS, tables, name: metaName(table) })].map(([at, error]) => [at, `${error.code} ${error.detail}`]));
-export const totalRows = (table: Table) => domain.totalRows(CELLS, decode(table));
-export const calculatedFormula = (table: Table, column: number, except?: ReadonlySet<number>) => domain.calculatedFormula(CELLS, decode(table), column, except);
-export const withCalculatedCells = (table: Table, row: number, added?: ReadonlySet<number>) => encode(domain.withCalculatedCells(CELLS, decode(table), row, added), table);
-export const withoutFormulas = (table: Table) => encode(domain.withoutFormulas(CELLS, decode(table)), table);
+export const calculatedFormula = (table: Table, column: number, except?: ReadonlySet<number>) => edits.calculatedFormula(CELLS, decode(table), column, except);
+export const withCalculatedCells = (table: Table, row: number, added?: ReadonlySet<number>) => encode(edits.withCalculatedCells(CELLS, decode(table), row, added), table);
 const following = (before: Table, after: Table, rowMap?: IndexMap, columnMap?: IndexMap): domain.Following => ({
   cells: CELLS,
   rowMap,
   columnMap,
   names: { before: metaName(before), after: metaName(after) },
 });
-export const formulasAfterEdit = (before: Table, after: Table, edit: { readonly rowMap?: IndexMap; readonly columnMap?: IndexMap; readonly tables?: TableSource }) =>
-  encode(domain.formulasAfterEdit(decode(before), decode(after), { ...following(before, after, edit.rowMap, edit.columnMap), tables: edit.tables }), after);
-export const shiftReferences = (before: Table, after: Table, rowMap?: IndexMap, columnMap?: IndexMap) =>
-  encode(domain.shiftReferences(decode(before), decode(after), following(before, after, rowMap, columnMap)), after);
+export const followOwnTable = (before: Table, after: Table, rowMap?: IndexMap, columnMap?: IndexMap) =>
+  encode(domain.followOwnTable(decode(before), decode(after), following(before, after, rowMap, columnMap)), after);
 export const followTable = (table: Table, before: Table, after: Table, rowMap?: IndexMap, columnMap?: IndexMap) =>
   encode(domain.followTable(decode(table), decode(before), decode(after), following(before, after, rowMap, columnMap)), table);
-export const followFormula = (formula: string, before: Table, after: Table, rowMap?: IndexMap, columnMap?: IndexMap) =>
-  domain.followFormula(formula, decode(before), decode(after), following(before, after, rowMap, columnMap));
 export const qualifyCellNames = (formula: string, own: Table, tables: TableSource) => domain.qualifyCellNames(formula, { table: decode(own), name: metaName(own) }, tables, CELLS);
-export const cellNamesOf = (table: Table) => domain.cellNamesOf(CELLS, decode(table));
-export const referredPages = (table: Table) => domain.referredPages(CELLS, decode(table));
-export const referredTableNames = (table: Table) => domain.referredTableNames(CELLS, decode(table));
-export const callsCustomFunctions = (table: Table) => domain.callsCustomFunctions(CELLS, decode(table));
+export const tablesRead = (table: Table) => domain.tableReads(CELLS, decode(table)).tables;
 export const pageTables = (
   tables: () => readonly PageTable[],
   here: string,
@@ -120,9 +106,5 @@ export const pageTables = (
       },
     }),
   });
-export const pageNameChoices = (tables: readonly PageTable[]) => page.pageNameChoices(CELLS, named(tables));
-export const ownNameChoices = (table: Table) => page.ownNameChoices(CELLS, decode(table));
-export const tablesWritten = (all: readonly PageTable[], source: string) =>
-  page.tablesWritten(CELLS, named(all), String(all.find((t) => t.range.text === source)?.range.from ?? "")).map((table) => all.find((t) => decode(t.table) === table)?.table ?? table);
 export const excelFormula = (formula: string, table: Table, row: number, column: number, templates?: ExcelTemplates, structured?: ExcelTable["structured"]) =>
   excelFormulaOf(formula, { table: decode(table), name: metaName(table), cells: CELLS, ...(structured ? { structured } : {}) }, row, column, templates);

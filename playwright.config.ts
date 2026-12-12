@@ -41,7 +41,7 @@ const reporter: ReporterDescription[] = process.env.CI ? [["list"], ["github"], 
 
 export default defineConfig({
   // Each plugin's interaction tests, in its own folder (<plugin>/ui-tests/)
-  testMatch: "*/ui-tests/**/*.spec.ts",
+  testMatch: "*/ui-tests/**/*.spec.{ts,tsx}",
   outputDir: `test-results/${target}`,
   // Every test in parallel with the others. One that cannot be (a `lock` of Playwright's, `-exclusive-` alone with
   // nothing else running) only where the user allowed it, said by its comment (root CLAUDE.md, *Interaction tests run
@@ -62,12 +62,14 @@ export default defineConfig({
     // (Against SilverBullet each test's is its worker's server: helpers.ts)
     baseURL: silverbullet ? undefined : "http://127.0.0.1:8010/",
     viewport: { width: 1200, height: 800 },
-    trace: "retain-on-failure",
+    // A trace of the retry alone (a failure retried once, `retries`): recording every test cost a quarter of a run's
+    // time (Silverware Tags' folder against SilverBullet, 3 workers: 151 s against 113 s; docs/silverware-core-work.md, R1a)
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "mouse", testIgnore: /touch\.spec\.ts/ },
-    { name: "touch", testMatch: /touch\.spec\.ts/, use: { ...devices["Pixel 7"] } },
+    { name: "mouse", testIgnore: /touch\.spec\.tsx?$/ },
+    { name: "touch", testMatch: /touch\.spec\.tsx?$/, use: { ...devices["Pixel 7"] } },
   ],
   webServer: silverbullet
     ? {

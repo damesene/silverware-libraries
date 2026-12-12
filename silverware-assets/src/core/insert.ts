@@ -1,4 +1,4 @@
-// Files inserted (docs/silverware-assets-insert.md), what is pure of it: a file's name and path, what SilverBullet would
+// Files inserted (docs/archive/silverware-assets-insert.md), what is pure of it: a file's name and path, what SilverBullet would
 // refuse of a path and the name offered for it, names taken apart in a batch, the markdown written for each, and
 // whether a paste's clipboard is files to take. Pure.
 import { writeMetadata } from "../../../shared/markdown/embed.ts";

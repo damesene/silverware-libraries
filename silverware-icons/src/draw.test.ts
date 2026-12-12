@@ -19,7 +19,7 @@ function setup() {
     await ready;
     return file === "lucide.js" ? DRAW : SEARCH;
   });
-  const registry: Registry = new Registry(ENTRIES, load, (on) => drawing.loading(on), () => drawing.fill());
+  const registry: Registry = new Registry(ENTRIES, load, () => drawing.fill());
   const drawing: Drawing = new Drawing(registry, () => document);
   return { drawing, registry, load, release: async () => {
     release();
@@ -49,15 +49,43 @@ describe("An icon's markup", () => {
     expect(drawing.markup("lucide:dot", "swd")).toContain('<circle cx="12" cy="12" r="1"/>');
   });
 
-  it("a placeholder added to the page while its set loads is filled too", async () => {
+  it("a placeholder put into a page after its set is in, however long after, draws itself; in a shadow root too", async () => {
     const { drawing, release } = setup();
     const made = drawing.markup("lucide:house", "swb");
+    expect(made).toBe('<swi-icon class="swb-icon swi-icon" data-swi-icon="lucide:house" data-swi-state="pending"></swi-icon>');
+    // (Made out of the page, as a view drawn before its widget is shown: no page holds it as its set comes in)
     const later = document.createElement("div");
     later.innerHTML = made;
+    const shadowed = document.createElement("div");
+    shadowed.innerHTML = made;
     await release();
+    expect(later.querySelector("swi-icon")?.getAttribute("data-swi-state")).toBe("pending");
+    vi.useFakeTimers();
+    try {
+      // (Long after: nothing of the drawing's waits on a time)
+      vi.advanceTimersByTime(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
     document.body.append(later);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(later.querySelector("[data-swi-icon]")?.getAttribute("data-swi-state")).toBe("drawn");
+    expect(later.querySelector("swi-icon")?.getAttribute("data-swi-state")).toBe("drawn");
+    expect(later.querySelector("swi-icon path")?.getAttribute("d")).toBe("M3 10h18");
+    const host = document.body.appendChild(document.createElement("div"));
+    host.attachShadow({ mode: "open" }).append(shadowed);
+    expect(shadowed.querySelector("swi-icon")?.getAttribute("data-swi-state")).toBe("drawn");
+    later.remove();
+    host.remove();
+  });
+
+  it("an icon already drawn is not drawn again as it is moved", async () => {
+    const { drawing, release } = setup();
+    drawing.markup("lucide:house", "swb");
+    await release();
+    document.body.innerHTML = drawing.markup("lucide:house", "swb");
+    const svg = document.body.querySelector("svg");
+    document.body.append(document.createElement("p"), document.body.firstElementChild!);
+    expect(document.body.querySelector("svg")).toBe(svg);
+    document.body.replaceChildren();
   });
 
   it("a name it had (an alias) drawn as its icon; one no set has, a stand-in saying why", async () => {
@@ -107,15 +135,20 @@ describe("The user's sets", () => {
     expect(drawing.markup("lucide:house", "swb")).toContain("M9 9");
   });
 
-  it("what is wrong said, an icon left out, a set refused whole; made anew as Space Lua loads again, those of before kept until then", () => {
+  it("what is wrong said, an icon left out, a set refused whole; made anew as Space Lua loads again, those of before kept until it ends", () => {
     const { drawing, registry } = setup();
     expect(registry.define({ name: "Bad Name", label: "x", kind: "svg", icons: [] }).problems[0]).toContain("lower case");
+    // (url:, data: and file: are images in Silverware Assets' icons: no set takes those names)
+    for (const name of ["url", "data", "file"]) expect(registry.define({ name, label: "Images", kind: "svg", icons: [] }).problems).toEqual([`a set cannot be named ${name}: ${name}:… is an image (Silverware Assets' icons: url:, data: and file:)`]);
+    expect(registry.define({ name: "image", label: "Images", kind: "svg", icons: [] }).problems).toEqual([]);
     const { problems } = registry.define({ name: "mine", label: "Mine", kind: "svg", icons: [{ name: "a", nodes: [["image", { href: "x" }]] }, { name: "b", nodes: ["M0 0"] }, { name: "b", nodes: ["M1 1"] }] });
     expect(problems).toEqual(["the set mine: the icon a: <image> is not drawn (only path, circle, rect, line, polyline, polygon, ellipse)", "the set mine: b twice"]);
     expect(registry.define({ name: "mine", label: "Mine", kind: "svg", icons: [{ name: "b", nodes: ["M0 0"] }] }).again).toEqual(["mine"]);
     registry.anewDefinitions();
     expect(drawing.markup("mine:b", "swb")).toContain("M0 0");
     registry.define({ name: "other", label: "Other", kind: "text", icons: [{ name: "★" }] });
+    expect(drawing.markup("mine:b", "swb")).toContain("M0 0");
+    registry.definitionsDone();
     expect(drawing.markup("mine:b", "swb")).toContain("swi-missing");
   });
 });

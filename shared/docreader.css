@@ -1,4 +1,4 @@
-/* A document's reader (shared/docreader.ts): a box of the embed's height in the page (filling a side panel or the
+/* A document's reader (shared/docreader.tsx): a box of the embed's height in the page (filling a side panel or the
    enlarged view), a bar on top (a label at its left, the zoom at its right, clear of a file frame's "…" at its top
    right, Silverware Assets', which lay over it), the document on a quiet ground under it, scrolled inside it */
 .__base__-reader {
@@ -13,6 +13,11 @@
 }
 .__base__-reader.__base__-reader-fills {
   height: 100%;
+}
+/* No browser's tap highlight in a reader (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.__base__-reader {
+  -webkit-tap-highlight-color: transparent;
 }
 .__base__-reader-bar {
   display: flex;

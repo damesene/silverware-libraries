@@ -11,7 +11,7 @@
 // the other modules read them as before. The view's rows are placed here
 // (placeRows), as the box scrolls, and put back when a row is needed
 // (rowNeeded: a cell edited or selected out of view).
-import { SETTINGS } from "../../../bridge.ts";
+import { SETTINGS } from "../../../config.ts";
 import { type AdapterFeature, type TableHost, tablePartsOf, type WidgetInfo } from "../../../core/feature.ts";
 import { UI_CLASS } from "../../../dom.ts";
 import type { TableKey } from "../../../core/tables.ts";

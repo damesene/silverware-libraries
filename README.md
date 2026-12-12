@@ -77,7 +77,11 @@ and switch a plugin installed before from `main` to it: remove it and install it
    `files:` listing the bundle and the pages below), `silverware-<name>-init.md` (which loads
    `Library/damesene/silverware-<name>.js`), `silverware-<name>-api.md` and `silverware-<name>-style.md` where
    it has an API and CSS, and `src/index.ts`.
-2. Its name in the lists of `scripts/build.mjs` and `scripts/deploy.mjs`, and an entry in `REPO.md`.
+2. Its entry in `scripts/plugins.mjs`, the one list every script reads (its folder, prefix, need of Silverware
+   Core and the files beside its bundle), an entry in `REPO.md`, a line under *Plugins* here and a row of the root
+   `CLAUDE.md`'s table (`scripts/plugins.test.ts` fails until they agree with the list); a file bundled beside its
+   bundle is an entry in `knip.jsonc` too, a package's file shipped as is marked in `.gitattributes`, and the shared
+   CSS it draws is named in `scripts/sharedstyles.mjs`.
 3. Its Space Lua API as a field of the shared global: `silverware = silverware or {}`, then
    `silverware.<name> = …`; its settings with `config.define("silverware.<name>", …)`.
 4. Unit tests (`src/**/*.test.ts`) and interaction tests in its own `ui-tests/` (`*.spec.ts`, with a `helpers.ts`

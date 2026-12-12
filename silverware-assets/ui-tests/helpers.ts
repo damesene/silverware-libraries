@@ -7,13 +7,14 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
-import { commandDefined } from "../../scripts/ui-test-helpers.ts";
+import { deflateSync } from "node:zlib";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { appendToPage, commandDefined, editorLoaded, gatherPageErrors, gridsDrawn, notifications, ON_TOP, onTopAt, recordNotifications, reloadSpaceLua, waitForIndex, withLibrary } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { expect };
+export { appendToPage, editorLoaded, expect, gridsDrawn, notifications, ON_TOP, onTopAt, recordNotifications, reloadSpaceLua, waitForIndex };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -39,11 +40,15 @@ export type Space = {
   hasFile(name: string): boolean;
 };
 
-/** Tests get `page` and `space`: an error in the page fails the test */
-export const test = base.extend<{ space: Space }>({
-  page: async ({ page }, use) => {
+/** Tests get `page`, `space` and `library`: an error in the page fails the test */
+export const test = base.extend<{ space: Space; library: (files: Readonly<Record<string, string>>) => Promise<string> }>({
+  // (On `library`: its files removed once the page is closed, never while a client has the space open)
+  page: async ({ page, library }, use) => {
+    void library;
     test.skip(!onSilverBullet, "files are drawn by SilverBullet: tested against SilverBullet only");
     const errors: string[] = [];
+    // (The list `expectNoPageErrorsYet` reads before a known bug's mark)
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {
@@ -103,6 +108,8 @@ export const test = base.extend<{ space: Space }>({
     if (configBefore === undefined) await rm(configPath, { force: true });
     else await writeFile(configPath, configBefore);
   },
+  /** Files of the test's own under `Library/UiAssets/<test's id>/` (a script and its module), Space Lua loading them as it starts (`withLibrary`) */
+  library: async ({}, use) => withLibrary("UiAssets", use),
 });
 
 export const ASSETS_SETTINGS = "Silverware Assets: Settings";
@@ -111,36 +118,39 @@ export const MOVED_PREVIEWS = "UiMovedPreviews";
 // (Silverware Layout's, for the cases where the two meet: a file in a grid, its width by Layout's handle)
 export const LAYOUT_SETTINGS = "Silverware Layout: Settings";
 
-type Client = { runCommandByName(name: string): Promise<void> };
-
-/** A command run as the palette would */
-export async function runCommand(page: Page, name: string): Promise<void> {
-  await commandDefined(page, name);
-  await page.evaluate((command) => void (window as unknown as { client: Client }).client.runCommandByName(command), name);
-}
+export { runCommand } from "../../scripts/ui-test-helpers.ts";
 
 /** A PNG of one pixel: an image of the space, drawn as large as its embed says */
 export const PIXEL_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
-/**
- * Waits until the page shows a grid drawn (`count` of them): SilverBullet's custom syntax is active once the page is
- * loaded again after it is first defined, so a page shown before that has its grid as text: loaded again then
- */
-export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 5000 });
-      // (Still there a moment later: SilverBullet may draw the page anew once more as it loads its scripts, a grid
-      // drawn before its custom syntax is active gone again)
-      await page.waitForTimeout(700);
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 1000 });
-      return;
-    } catch {
-      await page.reload();
-      await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-    }
-  }
-  await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count);
+/** A PNG of a width and height, of one colour: a picture whose shape is not its embed's size */
+export function png(width: number, height: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes: Buffer) => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  // (Each row: no filter, then its pixels' red, green and blue)
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x60)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
 }
 
 /**
@@ -153,4 +163,96 @@ async function keptPath(dir: string, name: string): Promise<string | undefined> 
   const files = await readdir(dir).catch(() => [] as string[]);
   const found = files.find((file) => file.startsWith(`${base}.`) && file.endsWith(`.${extension}`) && /^\d+-\d+$/.test(file.slice(base.length + 1, -extension.length - 1)));
   return found && join(dir, found);
+}
+
+/** How far a file's "…" lies under its medium's top edge and left of its right edge (px, to a tenth): 4 and 4 drawn right */
+export function moreInset(frame: Locator): Promise<[number, number]> {
+  return frame.evaluate((element) => {
+    const more = element.querySelector("[data-testid='swa-more']")!.getBoundingClientRect();
+    const medium = element.querySelector("[data-testid='swa-medium']")!.getBoundingClientRect();
+    const tenth = (n: number) => Math.round(n * 10) / 10;
+    return [tenth(more.top - medium.top), tenth(medium.right - more.right)];
+  });
+}
+
+/**
+ * A preview with its label above in the page and in a grid's first cell, and a full file in the page: each "…" at its
+ * picture's top right, 4 px in; then the cell edited (a click, or a tap with `touch`), its preview's alike. The picture is
+ * 240 × 160 itself: a preview draws a picture no larger than it is
+ */
+export async function previewMoresAtCorner(page: Page, space: Space, touch: boolean): Promise<void> {
+  const preview = `![[${space.folder}/a.png|Photo|240x160|{ view: preview }]]`;
+  await space.open({ Page: `# Page\n\n${preview}\n\n![[${space.folder}/a.png|Full|240x160|{ view: full }]]\n\n<grid>\n<cell>\n\nText\n\n${preview}\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": png(240, 160) });
+  await gridsDrawn(page);
+  await editorLoaded(page);
+  // (The page's own files, not the grid's, which lies in the editor's content too)
+  const inPage = page.locator("#sb-main .cm-content [data-swa-type='image'][data-swa-view='preview']:not([data-testid='swl-grid'] *)");
+  const full = page.locator("#sb-main .cm-content [data-swa-type='image'][data-swa-view='full']:not([data-testid='swl-grid'] *)");
+  const inCell = page.locator("#sb-main [data-testid='swl-grid-cell'] [data-swa-type='image']");
+  for (const frame of [full, inPage, inCell]) await expect.poll(() => moreInset(frame)).toEqual([4, 4]);
+  await expect(inPage.getByTestId("swa-label-above")).toHaveText("Photo");
+  await expect(inCell.getByTestId("swa-label-above")).toHaveText("Photo");
+  const text = page.locator("#sb-main [data-testid='swl-grid-cell']").first().getByText("Text");
+  await (touch ? text.tap() : text.click());
+  const edited = page.locator("#sb-main [data-testid='swl-grid-editor'] [data-testid='swe-embed'] [data-swa-type='image']");
+  await expect(edited.getByTestId("swa-label-above")).toHaveText("Photo");
+  await expect.poll(() => moreInset(edited)).toEqual([4, 4]);
+}
+
+/**
+ * An image of a size (`240x300`) in a grid's first cell, the cell edited and the image settled at that size: its frame
+ * (drawn full), for Silverware Layout's handle placed by it
+ */
+export async function imageInCellEdited(page: Page, space: Space, size: string, touch: boolean): Promise<Locator> {
+  await space.open({ Page: `# Page\n\n<grid>\n<cell>\n\nText\n\n![[${space.folder}/a.png|A|${size}|{ view: full }]]\n\n</cell>\n<cell>\n\nRight\n\n</cell>\n</grid>\n` }, "Page", { "a.png": PIXEL_PNG });
+  await gridsDrawn(page);
+  const field = page.locator("#sb-main [data-testid='swl-grid-editor']");
+  await editorLoaded(page);
+  const text = page.locator("#sb-main [data-testid='swl-grid-cell']").first().getByText("Text");
+  await (touch ? text.tap() : text.click());
+  await expect(field.locator(".cm-content")).toBeVisible();
+  const image = field.locator("[data-testid='swe-embed'] [data-swa-type='image']");
+  const [width, height] = size.split("x").map(Number);
+  await expect.poll(async () => {
+    const box = await image.boundingBox();
+    return box && [Math.round(box.width), Math.round(box.height)];
+  }).toEqual([width, height]);
+  return image;
+}
+
+/**
+ * Silverware Layout's handle against a widget: how far its top is from where it stands `offset` under the widget's
+ * top (0: there, as the handle rounds it), and its height
+ */
+export async function handleAgainst(page: Page, widget: Locator, offset: number): Promise<[number, number] | undefined> {
+  const [box, handle] = await Promise.all([widget.boundingBox(), page.getByTestId("swl-handle").boundingBox()]);
+  return box && handle ? [handle.y - Math.round(box.y + offset), handle.height] : undefined;
+}
+
+/** The insert dialog (a paste, a drop, File: Upload) and its rows, a file each */
+export const insertDialog = (page: Page) => page.getByRole("dialog", { name: /^Insert files?$/ });
+export const insertRows = (page: Page) => insertDialog(page).getByTestId("swa-insert-row");
+
+/** File: Upload as Silverware Assets replaces it: a command of Space Lua, once its init page ran (before: SilverBullet's own) */
+export async function uploadReplaced(page: Page, anew = false): Promise<void> {
+  // (After a load of Space Lua, `anew`: not the command of before, kept by the test as `swOldUpload`)
+  await page.waitForFunction((anew) => {
+    // (As SilverBullet runs a command by its name: the commands its UI was told of last, a moment after Space Lua loads)
+    const w = window as unknown as { client?: { ui?: { viewState?: { commands?: Map<string, { run?: unknown }> } } }; swOldUpload?: unknown };
+    const command = w.client?.ui?.viewState?.commands?.get("File: Upload");
+    // (SilverBullet's own invokes its plug)
+    if (!command || /\binvoke\(/.test(String(command.run))) return false;
+    if (!anew) {
+      w.swOldUpload = command;
+      return true;
+    }
+    return command !== w.swOldUpload;
+  }, anew);
+}
+
+/** The cursor at the end of a line of the page's text */
+export async function cursorAfter(page: Page, text: string): Promise<void> {
+  const line = page.locator("#sb-main .cm-line", { hasText: text });
+  await line.click();
+  await page.keyboard.press("End");
 }

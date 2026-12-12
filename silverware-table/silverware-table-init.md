@@ -3,12 +3,9 @@ tags: meta
 ---
 # Silverware Table init
 
-What starts [Silverware Table](silverware-table.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's editor and config API, the events it follows, its commands, and completion in a formula given to `silverware.table.evaluate` or `evaluateText`. It is installed with the library; its Space Lua API is [silverware-table-api](silverware-table-api.md).
+What starts [Silverware Table](silverware-table.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), its commands, and completion in a formula given to `silverware.table.evaluate` or `evaluateText`. It is installed with the library; its Space Lua API is [silverware-table-api](silverware-table-api.md).
 
 ```space-lua
--- The configuration page, where SilverBullet keeps the space's settings (shared/configpage.ts names it alike)
-local configPage = "Library/Config"
-
 -- Settings, shown in the Configuration Manager (Configuration: Open)
 config.defineCategory {
   name = "Silverware Table",
@@ -99,18 +96,6 @@ config.define("silverware.table", {
         },
       },
     },
-    expressions = {
-      type = "object",
-      additionalProperties = false,
-      properties = {
-        refreshDelay = {
-          type = "number",
-          default = 500,
-          description = "After you edit a table, a cell that holds a Lua expression (${…}) reading the page index (a query, or a formula of a spreadsheet library) shows its new result once SilverBullet has indexed the page again: this is how many milliseconds it waits for that. Raise it if such cells still show old results (a slow device, a large space).",
-          ui = { category = "Silverware Table", label = "Cells with Lua expressions: delay before refreshing (ms)", priority = 0.5 },
-        },
-      },
-    },
     modules = {
       type = "object",
       additionalProperties = false,
@@ -158,7 +143,7 @@ config.define("silverware.table", {
             enabled = {
               type = "boolean",
               default = true,
-              description = "Sources of the space: tables a Space Lua script gives (silverware.table.defineSource), which formulas, views and pivots read as @name (@tasks[due]). Off: no source is read; formulas, views and pivots reading one keep what they show.",
+              description = "Sources of the space: tables a Space Lua script gives (silverware.formulas.defineSource), which formulas, views and pivots read as @name (@tasks[due]). Off: no source is read; formulas, views and pivots reading one keep what they show.",
               ui = { category = "Silverware Table: Modules", label = "Sources of the space", priority = 10.5 },
             },
           },
@@ -465,7 +450,7 @@ config.define("silverware.table", {
             enabled = {
               type = "boolean",
               default = true,
-              description = "A named table shows its name in a small tab at its top right corner, in the page and on the sheet, while it is not hovered.",
+              description = "A named table shows its name in a small tab at its top right corner, in the page and on the sheet, while its toolbar does not show over it.",
               ui = { category = "Silverware Table: Modules", label = "Table labels", priority = 1.8 },
             },
           },
@@ -475,71 +460,15 @@ config.define("silverware.table", {
   },
 })
 
--- Silverware Table only uses the public editor and config API, handed over here
-if js and js.window then
+-- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
+-- events of a page opened and indexed); Silverware Layout's taken from the core's services, where installed; here what
+-- is the table's own
+if js and js.window and not silverware_internal.table.refused then
   local silverwareTableJs = js.importFromSpace("Library/damesene/silverware-table.js")
-  silverwareTableJs.init({
-    getText = editor.getText,
-    replaceRange = editor.replaceRange,
-    moveCursor = editor.moveCursor,
-    getCurrentPage = editor.getCurrentPage,
-    flash = editor.flashNotification,
-    getConfig = config.get,
-    setSelection = editor.setSelection,
-    getCursor = editor.getCursor,
-    undo = editor.undo,
-    redo = editor.redo,
+  silverwareTableJs.start({
+    -- `${…}` cells evaluated again once the page index is up to date
     evalExpression = lua.evalExpression,
-    confirm = editor.confirm,
-    readPage = space.readPage,
-    writePage = space.writePage,
-    listPages = function()
-      local names = {}
-      for _, page in ipairs(space.listPages()) do
-        table.insert(names, page.name)
-      end
-      return names
-    end,
-    -- Tables Silverware Table draws itself (the sheet): cells rendered as SilverBullet's
-    -- tables render them, `${…}` evaluated; their links followed by SilverBullet
-    markdownToHtml = function(text)
-      return markdown.markdownToHtml(text, { expand = true })
-    end,
-    navigate = editor.navigate,
-    -- Silverware Layout, where it is installed (its API page, priority 50, has run by now): the tables laid out at the
-    -- width their metadata keeps
-    layout = silverware.layout and silverware.layout.api,
-    -- The settings dialog: saved as SilverBullet's Configuration Manager saves
-    -- (the configuration page, indexed, the configuration loaded again)
-    saveConfigPage = function(text)
-      space.writePage(configPage, text)
-      -- Written: the rest only loads it; a failure there says so, the page is saved
-      local ok, err = pcall(function()
-        sync.performFileSync(configPage .. ".md")
-        mq.send("indexQueue", configPage .. ".md")
-        mq.awaitEmptyQueue("indexQueue")
-        editor.reloadConfigAndCommands()
-      end)
-      if not ok then
-        editor.flashNotification("Silverware Table: the settings are saved in " .. configPage .. ", but loading them failed (" .. tostring(err) .. "): reload the page", "error")
-      end
-    end,
-    reloadUI = editor.reloadUI,
   })
-  -- Another page in the editor: edits held for the page left (lazy saving) go into its file
-  event.listen {
-    name = "editor:pageLoaded",
-    run = function()
-      silverwareTableJs.pageLoaded()
-    end,
-  }
-  -- Once the page is re-indexed, `${…}` cells show results from the new index
-  event.listen {
-    name = "page:index",
-    run = function(e)
-      silverwareTableJs.pageIndexed(e.data.name)
-    end,
-  }
   command.define {
     name = "Silverware Table: Settings",
     run = function()

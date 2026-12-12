@@ -10,7 +10,7 @@
 // Values are what sorting compares (the column types module's offer: a typed
 // column's value), formulas' results as written; a formula condition is the
 // formulas module's (its offer, `rowValues`). Rules are edited in a dialog
-// (conditionsdialog.ts), from the table's ⋯ menu, its toolbar's icon (a table
+// (conditionsdialog.tsx), from the table's ⋯ menu, its toolbar's icon (a table
 // with rules), a column's menu (quick rules, the column's rules cleared) and
 // the cell menu; every change shows in the table before it is saved.
 import { columnKey, columnName } from "../../../shared/table/columns.ts";
@@ -35,13 +35,13 @@ import {
   type StoredRule,
   styleLook,
 } from "../conditions/index.ts";
-import { FormulaError, isErrorText, type Scalar, scalarText } from "../../../shared/formulas/index.ts";
+import { FormulaError, isErrorText, type Scalar, scalarText } from "silverware-core/formulas";
 import { type FormulasOffer } from "../formulas/offers.ts";
 import { ICONS } from "../icons.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import type { MenuEntry } from "../menu.ts";
-import type { FormulaHelpers } from "../../../shared/formulafield.ts";
-import { openConditionsDialog, type RuleSample, type ScopeColumn } from "./conditionsdialog.ts";
+import type { FormulaHelpers } from "../../../shared/formulafield.tsx";
+import { openConditionsDialog, type RuleSample, type ScopeColumn } from "./conditionsdialog.tsx";
 
 // How a formula condition refers to cells, under its field out of a function: one line
 const CONDITION_REFERENCES = { syntax: "[@column] · [column] · table![column] · cell_name", description: "The row's cell of a column, a whole column, another table's column, a named cell." };

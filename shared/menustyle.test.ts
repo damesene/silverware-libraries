@@ -9,8 +9,10 @@ const read = (path: string) => readFileSync(join(root, path), "utf8").replaceAll
 
 describe("the shared menu's style", () => {
   it("styles every class the shared menu draws", () => {
-    // The classes renderMenu gives, by the base (`${p}-…`); not those that are an attribute's or an id's prefix
-    const drawn = new Set([...read("shared/menu.ts").matchAll(/\$\{p\}-([a-z-]*[a-z])(?![a-z-]*\})/g)].map((m) => m[1]!));
+    // The classes MenuView gives (Silverware Core's, src/ui/menuview.tsx), by the base (`${p}-…`); not those that are an attribute's or an id's prefix, nor its
+    // test ids (no style selects one)
+    const source = read("silverware-core/src/ui/menuview.tsx").replace(/"?data-testid"?(=\{|:\s*)`\$\{p\}-[a-z-]*`\}?/g, "");
+    const drawn = new Set([...source.matchAll(/\$\{p\}-([a-z-]*[a-z])(?![a-z-]*\})/g)].map((m) => m[1]!));
     for (const prefix of ["list", "menu-row", "menu-name-problem-"]) drawn.delete(prefix);
     expect(drawn.size).toBeGreaterThan(25);
     // (Its segmented entry's buttons are styled by shared/segments.css, which goes wherever the menu's style goes)
@@ -30,7 +32,7 @@ describe("the shared menu's style", () => {
     const css = read(menu.template);
     for (const { page, base } of menu.pages as { page: string; base: string }[]) {
       const text = read(page);
-      const block = sharedBlock(css, menu.mark, base);
+      const block = sharedBlock(css, menu.mark, base, "", page);
       expect(text.includes(block), page).toBe(true);
       expect(text.includes("__base__"), page).toBe(false);
     }
@@ -41,5 +43,14 @@ describe("the shared menu's style", () => {
     const page = `before\n${begin}\nold\n/* </m> */\nafter`;
     expect(withSharedBlock(page, "m", sharedBlock(".__base__-x {}", "m", "swq")).text).toBe(`before\n${begin}\n.swq-x {}\n/* </m> */\nafter`);
     expect(withSharedBlock("no marks", "m", "x")).toHaveProperty("problem");
+  });
+});
+
+describe("the shared styles' pages", () => {
+  it("give each block of a page a mark of its own (a style taken for two bases, the second named)", () => {
+    for (const { mark, pages } of SHARED_STYLES as { mark: string; pages: { page: string; mark?: string }[] }[]) {
+      const blocks = pages.map((one) => `${one.page} ${one.mark ?? mark}`);
+      expect(new Set(blocks).size, mark).toBe(blocks.length);
+    }
   });
 });

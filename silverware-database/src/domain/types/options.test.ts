@@ -4,10 +4,10 @@ import { colorsOf, optionColor, validateOptions } from "./options.ts";
 describe("options' colors", () => {
   it("are the one given an option, else its place's, none for a value of no option", () => {
     const params = { options: ["Todo", "Doing", "Done"], colors: { Done: "red" } };
-    expect(["Todo", "Doing", "Done", "Later"].map((one) => optionColor(params, one))).toEqual([0, 1, 5, undefined]);
-    expect(optionColor({ options: Array.from({ length: 10 }, (_, at) => `o${at}`) }, "o9")).toBe(1);
+    expect(["Todo", "Doing", "Done", "Later"].map((one) => optionColor(params, one))).toEqual(["gray", "blue", "red", undefined]);
+    expect(optionColor({ options: Array.from({ length: 10 }, (_, at) => `o${at}`) }, "o9")).toBe("blue");
     // (An option or a value named as an object's own member: no color of Object's, its place's)
-    expect(optionColor({ options: ["constructor", "toString"] }, "toString")).toBe(1);
+    expect(optionColor({ options: ["constructor", "toString"] }, "toString")).toBe("blue");
     expect(optionColor({ options: ["a"] }, "valueOf")).toBeUndefined();
   });
 

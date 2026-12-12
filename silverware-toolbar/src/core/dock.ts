@@ -3,9 +3,10 @@
 // SilverBullet's keyboard bar over it, each changing apart from the page's
 // scroll; and whether the focus is still the editor's (a table's cell edited),
 // so the room kept for the toolbar stays. What it assumes about SilverBullet's
-// DOM is in dom.ts; the controller asks it where and is told when that moved.
-import { CONTENT_SELECTOR, editorBox, inEditor, keyboardBarTop, pinnedViewBottom, viewTopOf } from "../dom.ts";
-import type { Dock } from "./bar.ts";
+// DOM is in its binding's dom.ts (core/page.ts); the controller asks it where and is told when that moved.
+import { page } from "silverware-core";
+import { pageDom } from "./page.ts";
+import type { Dock } from "./bar.tsx";
 
 export class Docking {
   // The last press was in SilverBullet's editor (`stillEditing`)
@@ -14,6 +15,8 @@ export class Docking {
   private readonly watch: MutationObserver;
   private frame = 0;
   private watching = false;
+  // The part of the window seen followed (Silverware Core's one listener of each of its changes)
+  private stopSeen: (() => void) | undefined;
 
   constructor(
     private readonly doc: Document,
@@ -21,6 +24,8 @@ export class Docking {
     private readonly current: () => Dock | undefined,
     // Where it docks may have changed: placed again
     private readonly moved: () => void,
+    // Whether something of another plugin's shows over the whole window keeping room for it (the toolbar shown over it: its field in it)
+    private readonly overWindow: () => boolean = () => false,
   ) {
     this.watch = new MutationObserver(() => {
       if (this.frame) return;
@@ -39,19 +44,17 @@ export class Docking {
   start(): void {
     const win = this.doc.defaultView!;
     win.addEventListener("pointerdown", this.onPointer, { capture: true, passive: true });
-    // The on-screen keyboard coming or going: the docked toolbar stays over it
-    win.visualViewport?.addEventListener("resize", this.moved);
-    win.visualViewport?.addEventListener("scroll", this.moved);
-    // The keyboard overlaying the page (SilverBullet's on a phone): only it tells it came or went
-    virtualKeyboardOf(win)?.addEventListener("geometrychange", this.moved);
+    // The on-screen keyboard coming or going (the visual viewport resized or moved): the docked toolbar stays over it;
+    // the keyboard overlaying the page (SilverBullet's on a phone): only its rectangle tells it came or went
+    this.stopSeen?.();
+    this.stopSeen = page.onSeenChange(this.doc, () => this.moved());
   }
 
   stop(): void {
     const win = this.doc.defaultView!;
     win.removeEventListener("pointerdown", this.onPointer, { capture: true });
-    win.visualViewport?.removeEventListener("resize", this.moved);
-    win.visualViewport?.removeEventListener("scroll", this.moved);
-    virtualKeyboardOf(win)?.removeEventListener("geometrychange", this.moved);
+    this.stopSeen?.();
+    this.stopSeen = undefined;
     this.follow(false);
   }
 
@@ -59,14 +62,17 @@ export class Docking {
    * Where the toolbar docks at an edge: across SilverBullet's editor (else the
    * window), so not over its sidebars; at the top, the editor's top (not its
    * view's: the view is below the room kept for the toolbar); at the bottom,
-   * on the line `line` says, within the editor
+   * on the line `line` says, within the editor. Over what shows over the whole window and keeps room for it (a
+   * sheet), across the window as it is, not the editor under it (moved by SilverBullet's panels beside the page): at
+   * the top, the window's top (it leaves room there, Silverware Core's `page.room`); at the bottom, on the line
    */
   at(edge: Dock["edge"]): Dock {
     const win = this.doc.defaultView!;
-    const box = editorBox(this.doc);
+    if (this.overWindow()) return { edge, line: edge === "top" ? 0 : this.line(), left: 0, width: win.innerWidth };
+    const box = pageDom().editorBox(this.doc);
     const left = box ? Math.max(0, box.left) : 0;
     const width = box ? Math.min(win.innerWidth, box.right) - left : win.innerWidth;
-    if (edge === "top") return { edge, line: box ? box.top : viewTopOf(this.doc.querySelector(CONTENT_SELECTOR)), left, width };
+    if (edge === "top") return { edge, line: box ? box.top : pageDom().viewTopOf(this.doc.querySelector(pageDom().contentSelector)), left, width };
     const line = this.line();
     return { edge, line: box ? Math.min(line, box.bottom) : line, left, width };
   }
@@ -92,7 +98,7 @@ export class Docking {
    * on a touch)
    */
   stillEditing(active: Element | null): boolean {
-    return inEditor(active) || ((!active || active === this.doc.body) && this.pressedInEditor);
+    return pageDom().inEditor(active) || ((!active || active === this.doc.body) && this.pressedInEditor);
   }
 
   /**
@@ -108,11 +114,11 @@ export class Docking {
     const view = win.visualViewport;
     const keyboard = virtualKeyboardOf(win);
     const overlaid = keyboard?.overlaysContent && keyboard.boundingRect && keyboard.boundingRect.height > 0 ? keyboard.boundingRect.top : undefined;
-    return keyboardBarTop(this.doc) ?? pinnedViewBottom(this.doc) ?? overlaid ?? (view ? view.offsetTop + view.height : win.innerHeight);
+    return pageDom().keyboardBarTop(this.doc) ?? pageDom().pinnedViewBottom(this.doc) ?? overlaid ?? (view ? view.offsetTop + view.height : win.innerHeight);
   }
 
   private onPointer = (e: PointerEvent): void => {
-    this.pressedInEditor = e.target instanceof Node && inEditor(e.target);
+    this.pressedInEditor = e.target instanceof Node && pageDom().inEditor(e.target);
   };
 }
 

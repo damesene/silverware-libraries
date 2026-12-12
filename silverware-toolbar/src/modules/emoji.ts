@@ -1,8 +1,8 @@
-// The emoji module: an action (`actions.emoji`) opening Silverware Icons' picker (shared/icons.ts `Icons.pick`), its
+// The emoji module: an action (`actions.emoji`) opening Silverware Icons' picker (shared/icons.tsx `Icons.pick`), its
 // emoji alone, in its panel (core/panel.ts); one picked is written at the cursor (the selection replaced). The emoji
 // are not the popup's actions (too many among the formats): only the picker finds them. Without Silverware Icons the
 // panel says it is needed (its stand-in).
-import { type Icons, iconsOf } from "../../../shared/icons.ts";
+import { type Icons, iconsOf } from "../../../shared/icons.tsx";
 import type { Change, Context, ModuleHost, ToolbarModule } from "../core/action.ts";
 import { cursor } from "../core/cursor.ts";
 import { ICONS } from "../icons.ts";

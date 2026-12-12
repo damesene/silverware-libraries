@@ -1,4 +1,4 @@
-// A grid's cell grips (docs/silverware-layout-grid-handles.md): a small grip at the middle of each cell's top edge,
+// A grid's cell grips (docs/archive/silverware-layout-grid-handles.md): a small grip at the middle of each cell's top edge,
 // half above it, shown as the pointer is over the cell (on a touch screen while the grid has the focus), its click
 // the cell's menu: its markdown, moved, a cell added after it, moved out of the grid. What acts on the whole grid
 // (its columns, its borders, a cell at the end, the grid taken apart) is the grid's handle's (`gridMenu`, the grid's
@@ -7,13 +7,14 @@
 import { el } from "../../../../shared/elements.ts";
 import { ERASER, TRASH } from "../../../../shared/glyphs.ts";
 import type { LayoutMenuEntry } from "../../../../shared/layout.ts";
-import { opensMenu, type PopupItem, type PopupMenu, showPopup } from "../../../../shared/popupmenu.ts";
+import { type MenuEntry, menuItem, menuSections, menuSegmented } from "../../../../shared/menu.tsx";
+import { type Menu, type MenuContent, overlays } from "silverware-core";
 import { columnCount, FIT, fitsColumns, MAX_COLUMNS, MIN_WIDTHS, type MinWidthName, minWidthChoice } from "../model/columns.ts";
 import type { BorderStyle } from "../model/border.ts";
 import { CELL_GRIP } from "./cellparts.ts";
 
-// The popup menu's classes: Silverware Layout's
-const POPUP = { base: "swl" } as const;
+// The menu's classes: Silverware Layout's
+const MENU_LOOK = { base: "swl" } as const;
 
 /** What a cell's menu or the grid's does */
 export type CellAction =
@@ -31,8 +32,8 @@ export type CellAction =
   | { readonly kind: "ungrid" }
   | { readonly kind: "source" };
 
-/** An item of a grid's menus (shared/popupmenu.ts' `PopupItem`) */
-export type GridMenuItem = PopupItem;
+/** An item of a grid's menus: its label, what it does, why it cannot be (disabled), in the danger colour with its icon */
+export type GridMenuItem = { readonly label: string; readonly run: () => void; readonly disabled?: string; readonly danger?: boolean; readonly icon?: string };
 
 /** A grid as its menus show it: its columns attribute (and `min-width`, where they are as many as fit), its borders, its number of cells */
 export type GridMenuState = { readonly columns: string | undefined; readonly minWidth?: string | undefined; readonly border: BorderStyle; readonly cells: number };
@@ -118,18 +119,19 @@ export function gridMenu(now: GridMenuState, act: (action: CellAction) => Promis
  * as the screen), its sections as made now; a choice that keeps it open (Auto) shown anew once it is done
  */
 function showGridMenu(doc: Document, at: HTMLElement, sections: () => readonly (readonly LayoutMenuEntry[])[]): void {
-  let close: (() => void) | undefined;
-  const show = () => {
-    const entries = sections().map((section) =>
-      section.map((entry) =>
-        "kind" in entry
-          ? { ...entry, options: entry.options.map((option) => ({ ...option, run: () => void Promise.resolve(option.run()).then(() => option.keepsOpen && close && (close(), show())) })) }
-          : { ...entry, run: () => void entry.run() },
+  const content = (): MenuContent => ({
+    title: "Grid",
+    entries: menuSections(
+      sections().map((section) =>
+        section.map((entry) =>
+          "kind" in entry
+            ? menuSegmented({ ...entry, options: entry.options.map((option) => ({ ...option, run: () => void Promise.resolve(option.run()).then(() => option.keepsOpen && menu.show(content())) })) })
+            : menuItem({ ...entry, run: () => void entry.run() }),
+        ),
       ),
-    );
-    close = showPopup(doc, POPUP, at, { title: "Grid", sections: entries }, () => (close = undefined));
-  };
-  show();
+    ),
+  });
+  const menu: Menu = overlays.menu(doc, { look: MENU_LOOK, at, ...content() });
 }
 
 /**
@@ -145,12 +147,12 @@ export function addCellGrips(
   gridSections: () => readonly (readonly LayoutMenuEntry[])[] = () => [],
 ): void {
   grid.querySelectorAll<HTMLElement>(":scope > .swl-grid-cell").forEach((cell, index) => {
-    const grip = el(doc, "button", { class: CELL_GRIP, title: "Cell…", attrs: { type: "button", "aria-label": `Cell ${index + 1}: its menu` } });
-    opensMenu(doc, POPUP, grip, (): PopupMenu => {
+    const grip = el(doc, "button", { class: CELL_GRIP, title: "Cell…", attrs: { "data-testid": CELL_GRIP, type: "button", "aria-label": `Cell ${index + 1}: its menu` } });
+    overlays.opensMenu(doc, grip, () => {
       const now = state();
       const sections: GridMenuItem[][] = cellMenu(index, now, (action) => act(index, action));
       if (gridSections().length) sections.splice(sections.length - 1, 0, [{ label: "Grid…", run: () => showGridMenu(doc, grip, gridSections) }]);
-      return { title: `Cell ${index + 1} of ${now.cells}`, sections };
+      return { look: MENU_LOOK, title: `Cell ${index + 1} of ${now.cells}`, entries: menuSections(sections.map((section) => section.map((item): MenuEntry => menuItem(item)))) };
     });
     cell.append(grip);
   });

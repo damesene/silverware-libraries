@@ -32,7 +32,7 @@ function seedPages(seeds: readonly ContractSeed[]): Record<string, string> {
 
 function harness(seeds: readonly ContractSeed[], options: { readonly lagging?: boolean; readonly toldEarly?: boolean } = {}) {
   const memory = memoryPages(seedPages(seeds), options);
-  const store = new PagesStore(memory.platform, { versions: [VERSION_0, VERSION_1] });
+  const store = new PagesStore(memory.platform, pageWriter(memory.platform), { versions: [VERSION_0, VERSION_1] });
   // Another hand on the pages: a writer of its own, as a page edited by hand
   const hand = pageWriter(memory.platform);
   const changeOutside = async (database: string, item: ItemKey, change: { values?: Record<string, unknown>; name?: string; removed?: true }) => {
@@ -498,7 +498,7 @@ describe("the pages store", () => {
   it("keeps the keys a page has outside the schema apart, gives them as asked, takes one off its page, leaves the index's own and `_` keys", async () => {
     const { memory, store } = harness(SEED);
     const fix = (await store.items("tasks")).value[0]!;
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: keep me", "_tool: x"].join(String.fromCharCode(10))));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: keep me", "_tool: x"].join(String.fromCharCode(10))));
     // (Not an item's value: the views see none of it)
     expect((await store.items("tasks")).value[0]!.values).toEqual({ status: "Todo" });
     expect(await store.looseValues("tasks")).toEqual([{ key: "note", values: [{ item: fix.key, value: "keep me" }] }]);
@@ -511,7 +511,7 @@ describe("the pages store", () => {
 
   it("shows a key or a value taken off as gone while the index still has the page as it was", async () => {
     const { memory, store } = harness([{ database: TASKS, items: [{ name: "Fix login", values: { status: "Todo", due: "2026-11-10" }, rank: "a0" }] }], { lagging: true });
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: old"].join(String.fromCharCode(10))));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: old"].join(String.fromCharCode(10))));
     memory.catchUp();
     const read = (await store.items("tasks")).value[0]!;
     await store.apply(await store.plan(changes("tasks", { kind: "setValue", item: read.key, key: "note", value: undefined }, { kind: "setValue", item: read.key, key: "due", value: undefined })));
@@ -525,7 +525,7 @@ describe("the pages store", () => {
   it("keeps a key typed in a page outside the schema from a property's key changed onto it, or a property named so", async () => {
     const withOld: Database = { ...TASKS, properties: [...TASKS.properties, { key: "old", label: "Old", type: "text", params: {}, readonly: false }] };
     const { memory, store } = harness([{ database: withOld, items: [{ name: "Fix login", values: { status: "Todo", old: "was" }, rank: "a0" }] }]);
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: typed by hand"].join(String.fromCharCode(10))));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: typed by hand"].join(String.fromCharCode(10))));
     const core = new DatabaseCore(store, new TypeRegistry(), { notify: () => {}, ask: () => true });
     expect(await core.rekeyProperty("tasks", "old", "note")).toHaveProperty("problem");
     expect(memory.pages.get("db-tasks/Fix login")).toContain("note: typed by hand");
@@ -539,19 +539,19 @@ describe("the pages store", () => {
 
   it("lets a page it wrote go once the index has it, its keys outside the schema a map and a list of numbers", async () => {
     const { memory, store } = harness(SEED);
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "meta: { a: 1 }", "nums: [1, 2]"].join(String.fromCharCode(10))));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "meta: { a: 1 }", "nums: [1, 2]"].join(String.fromCharCode(10))));
     const read = (await store.items("tasks")).value[0]!;
     await store.apply(await store.plan(changes("tasks", { kind: "setValue", item: read.key, key: "status", value: "Done" })));
     // Changed by hand right after: shown once the index has it (the store's hold let go as caught up)
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Done", "status: Todo"));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Done", "status: Todo"));
     expect((await store.items("tasks")).value[0]!.values.status).toBe("Todo");
   });
 
   it("refuses to take a key off a page changed by hand since it was read, the key's value too", async () => {
     const { memory, store } = harness(SEED);
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: first"].join(String.fromCharCode(10))));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("status: Todo", ["status: Todo", "note: first"].join(String.fromCharCode(10))));
     const read = (await store.items("tasks")).value[0]!;
-    await memory.platform.space.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("note: first", "note: second"));
+    await memory.platform.writer.write("db-tasks/Fix login", memory.pages.get("db-tasks/Fix login")!.replace("note: first", "note: second"));
     const report = await store.apply(await store.plan({ ...changes("tasks", { kind: "setValue", item: read.key, key: "note", value: undefined }), expects: { items: { [read.key]: read.revision } } }));
     expect(report.written).toHaveLength(0);
     expect(memory.pages.get("db-tasks/Fix login")).toContain("note: second");
@@ -615,7 +615,7 @@ describe("the pages store's system properties", () => {
   // (Its tag given by hand, as a user adds one to the page)
   const tagged = async (made: ReturnType<typeof harness>) => {
     const text = made.memory.pages.get("db-tasks/B")!;
-    await made.memory.platform.space.write("db-tasks/B", text.replace("tags: [db]", "tags: [db, work]"));
+    await made.memory.platform.writer.write("db-tasks/B", text.replace("tags: [db]", "tags: [db, work]"));
     made.memory.catchUp();
     return made;
   };
@@ -665,7 +665,7 @@ describe("the pages store's system properties", () => {
     await store.items("tasks");
     await store.items("tasks");
     expect(asked).toBe(1);
-    await memory.platform.space.write("db-tasks/A", memory.pages.get("db-tasks/A")!.replace("- [ ] two", "- [x] two"));
+    await memory.platform.writer.write("db-tasks/A", memory.pages.get("db-tasks/A")!.replace("- [ ] two", "- [x] two"));
     expect((await store.items("tasks")).value[0]!.values.task_progress).toBe(1);
     expect(asked).toBe(2);
   });

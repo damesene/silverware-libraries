@@ -1,8 +1,8 @@
 // The properties module: a database's schema changed from where it is shown
 // (Properties in every place's menu, its slot `data`), in its dialog.
 import type { ModuleDefinition } from "../../core/module.ts";
-import { svg } from "../../views/icons.ts";
-import { PropertiesDialog } from "./dialog.ts";
+import { svg } from "../../views/icons.tsx";
+import { PropertiesDialog } from "./dialog.tsx";
 
 // Its entry's icon: a list of properties
 const PROPERTIES_ICON = svg('<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.75" cy="4" r=".75"/><circle cx="2.75" cy="8" r=".75"/><circle cx="2.75" cy="12" r=".75"/>');
@@ -25,11 +25,14 @@ export const PROPERTIES_MODULE: ModuleDefinition = {
     const dialogs = new Map<string, PropertiesDialog>();
     const dialogOf = (id: string) => dialogs.get(id) ?? dialogs.set(id, new PropertiesDialog(host, id, () => host.refreshPlaces())).get(id)!;
     host.offer({ open: (database, at) => dialogOf(database).open(at) } satisfies PropertiesOffer);
+    // A database changed (elsewhere too: a place shows it without being drawn anew), its open dialog follows, as the peek
+    const stopChanged = host.onChanged((database) => void dialogs.get(database)?.follow());
     return {
-      // A place drawn anew (a change made elsewhere, an Undo): its open dialog follows
+      // A place drawn anew (an Undo): its open dialog follows
       placeDrawn: (place) => void dialogs.get(place.database.id)?.follow(),
       placeMenu: (place, menu) => [menu.slot.data([menu.item({ label: "Properties", icon: PROPERTIES_ICON, hint: "The database's properties", run: () => void dialogOf(place.database.id).open() })])],
       stop: () => {
+        stopChanged();
         for (const dialog of dialogs.values()) dialog.close();
         dialogs.clear();
       },

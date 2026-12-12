@@ -1,5 +1,5 @@
 // What a grid asks of SilverBullet (src/grid/grids.ts, `GridHost`): a cell's markdown rendered as SilverBullet renders
-// a page (`markdown.markdownToHtml`, handed over by the init page: on 2.12.1 there is no `renderToDom`), the page's
+// a page (`markdown.markdownToHtml`, the core's host's `renderMarkdown`: on 2.12.1 there is no `renderToDom`), the page's
 // text, and the button bar (Reload, Copy, Edit) of the frame SilverBullet draws a custom syntax's widget in hidden, as
 // Silverware Chart and Database leave theirs out. Set inline and important: on a touch screen SilverBullet shows it by
 // a rule naming `#sb-main`, also important, whose specificity no rule of a style page naming no SilverBullet element
@@ -12,17 +12,19 @@ import type { FieldDrawing, LinkOpening } from "../../../../shared/editor.ts";
 import type { FieldDrawer } from "../../../../shared/rendered.ts";
 import { followLink } from "../../../../shared/silverbullet/links.ts";
 import { pageChanges } from "../../../../shared/pages/changes.ts";
+import { gridInsertion } from "../../../../shared/markdown/gridbuild.ts";
 import type { PageWriter } from "../../../../shared/pages/writer.ts";
-import type { Bridge } from "../../bridge.ts";
-import { documentUrl } from "../../../../shared/silverbullet/platform.ts";
+import type { LayoutHost, Own } from "../../host.ts";
+import { documentUrl } from "../../../../shared/silverbullet/space.ts";
 import { withImages } from "../../../../shared/silverbullet/embedimage.ts";
-import { editorSampleLook } from "../../../../shared/silverbullet/editorsample.ts";
 import { highlightCodeIn } from "./codeblocks.ts";
 import { afterPress, HANDS_ALT_PRESS_TO_FIELD, SILVERBULLET_EDITORS, textForDrawing } from "./behaviour.ts";
 import { focusPage, isPageText, pressBesideGrid } from "./dom.ts";
-import { positionOf } from "../../../../shared/silverbullet/position.ts";
 import { ownTasks } from "./tasks.ts";
 import { keepUndrawn } from "./undrawn.ts";
+import { confirmed } from "../../../../shared/ask.ts";
+import { writeClipboard } from "../../../../shared/clipboard.ts";
+import { errorText } from "../../../../shared/errors.ts";
 
 // SilverBullet's frame of a grid (its custom syntax's, the class the init page gives it), and its widget menu's bar in it
 const GRID_FRAME = ".swl-grid-widget";
@@ -65,31 +67,35 @@ type IntoGridWrite = {
 };
 
 /** SilverBullet's grid host; `drawer`: what draws in a cell's field as another plugin registered it (Silverware Assets), none: images alone */
-export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer: () => FieldDrawer | undefined = () => undefined) {
+export function silverBulletGridHost(host: LayoutHost, own: Own, writer: PageWriter, drawer: () => FieldDrawer | undefined = () => undefined) {
+  const { editor, ui } = host.platform;
   // SilverBullet's shortcuts a cell's field keeps from it, told in its notification (shared/silverbullet/keptkeys.ts)
-  const keyKept = keptKeys(bridge.listCommands, (message) => void bridge.flash(message, "info"));
-  // A cell edited in Silverware Editor's editor where the init page hands its API over, else a `<textarea>`
-  const editors = editorsOf(bridge.editor, SILVERBULLET_EDITORS);
+  const keyKept = keptKeys(() => host.commands(), (message) => ui.notify(message, { type: "info" }));
+  // A cell edited in Silverware Editor's editor where its API was taken, else a `<textarea>`
+  const editors = editorsOf(own.editor, SILVERBULLET_EDITORS);
   // Where a grid drawn is in the page's text, as SilverBullet's editor says (its region's end): which of grids alike it is
-  const position = positionOf(bridge.posAtDOM);
+  const position = host.positionOf;
   return {
     editors,
     // (A cell's code blocks highlighted by it too, where it highlights: SilverBullet's rendering highlights none)
     highlightCode: (grid: HTMLElement) => highlightCodeIn(grid, editors),
     ...(keyKept ? { keyKept } : {}),
-    // (The page's editor's look of headings, code, a rule: shared/silverbullet/editorsample.ts)
-    pageEditorLook: () => editorSampleLook(document),
+    // (The page's look, Silverware Core's: its editor's of headings, code, a rule; what it renders read in a cell)
+    pageEditorLook: () => host.look.editor(),
+    lookAt: (place: HTMLElement) => host.look.at(place),
     renderMarkdown: async (text: string): Promise<string> => {
-      if (!bridge.renderMarkdown) throw new Error("the init page hands over no renderMarkdown");
       // (An embed SilverBullet's HTML draws none of, a PDF, a zip, kept as a place: the page's widget draws it)
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const kept = keepUndrawn(text, (embed) => documentUrl(resolvedTarget(embed, page)));
+      // Rendered as a page, its embeds expanded, each element marked with its offset in the text
+      const html = await host.renderMarkdown(kept.text, { expand: true, positions: true });
+      if (html === undefined) throw new Error("SilverBullet rendered no markdown");
       // (Its tasks the page's own, not a query's: no link to their ref)
-      return ownTasks(kept.restore(String(await bridge.renderMarkdown(kept.text))));
+      return ownTasks(kept.restore(html));
     },
-    pageText: async (): Promise<string> => String(await bridge.getText()),
+    pageText: async (): Promise<string> => String(await editor.text()),
     // How SilverBullet behaves, allowed for (./behaviour.ts)
-    textForDrawing: (body: string): Promise<string> => textForDrawing(async () => String(await bridge.getText()), body),
+    textForDrawing: (body: string): Promise<string> => textForDrawing(async () => String(await editor.text()), body),
     afterPress,
     handsAltPressToField: HANDS_ALT_PRESS_TO_FIELD,
     focusPage,
@@ -97,7 +103,7 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     isPageText,
     pressBesideGrid,
     pageSelection: async (): Promise<{ readonly from: number; readonly to: number } | undefined> => {
-      const selection = (await bridge.getSelection?.()) as { from?: unknown; to?: unknown } | undefined;
+      const selection = await editor.selection?.();
       const from = Number(selection?.from);
       const to = Number(selection?.to);
       return Number.isFinite(from) && Number.isFinite(to) ? { from: Math.min(from, to), to: Math.max(from, to) } : undefined;
@@ -105,22 +111,22 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     // What a cell's field draws as the page draws it: by the plugin drawing files where one registered (Silverware
     // Assets: every file and a file's link as in the page), else an embedded image alone, as SilverBullet draws it
     fieldDrawing: async (): Promise<FieldDrawing> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       return withImages(drawer()?.(page), page);
     },
-    // A link pressed in a cell's field followed as SilverBullet follows one in the page (none where the init page hands over no `navigate`)
-    ...(bridge.navigate
+    // A link pressed in a cell's field followed as SilverBullet follows one in the page (none where the editor opens none)
+    ...(editor.open
       ? {
           followLink: async (markdown: string, how: LinkOpening): Promise<void> => {
-            const page = String(await bridge.getCurrentPage());
-            const navigate = bridge.navigate!;
+            const page = String(await editor.documentName());
+            const navigate = (ref: string) => editor.open!(ref);
             followLink(markdown, page, how, { navigate, openTab: (url) => void globalThis.open?.(url, "_blank", "noopener") });
           },
         }
       : {}),
     // A move as one change of the page (one edit, one undo): the text taken out first, then each grid's cells
     writeMove: async (move: MoveWrite): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(
         pageChanges()
           .page(page, (p) => {
@@ -133,7 +139,7 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     },
     // Taken out of the page and put into the grid as one change (one edit, one undo)
     moveIntoGrid: async (write: IntoGridWrite): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(
         pageChanges()
           .page(page, (p) => p.grids.moveInto(write.from, write.to, write.was, write.body, write.mode, write.place, { occurrence: write.occurrence, of: write.of }))
@@ -143,34 +149,42 @@ export function silverBulletGridHost(bridge: Bridge, writer: PageWriter, drawer:
     },
     // Through the page writer (the page open: one replaceRange, one undo step)
     writeCell: async (write: CellWrite): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(pageChanges().page(page, (p) => p.grids.replaceCell(write.body, write.cell, write.content, { occurrence: write.occurrence, of: write.of })).build());
       return report.skipped[0]?.reason;
     },
     writeAttributes: async (write: AttributesWrite): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(pageChanges().page(page, (p) => p.grids.setAttributes(write.body, write.attributes, { occurrence: write.occurrence, of: write.of })).build());
       return report.skipped[0]?.reason;
     },
     changeCells: async (write: CellsWrite): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(pageChanges().page(page, (p) => p.grids.changeCells(write.body, write.cells, { occurrence: write.occurrence, of: write.of })).build());
       return report.skipped[0]?.reason;
     },
     moveCursor: (at: number): void => {
-      if (bridge.moveCursor) void bridge.moveCursor(at, true);
+      if (editor.moveCursor) void editor.moveCursor(at, true);
     },
-    problem: (message: string): void => void bridge.flash(message, "error"),
-    // Asked in SilverBullet's prompt (the init page's `prompt`), else the browser's
+    // (A cell's text not written: kept until closed, its button copying it; not copied, said, the notice still there)
+    problem: (message: string, typed?: string): void =>
+      ui.notify(
+        message,
+        typed === undefined
+          ? { type: "error" }
+          : {
+              type: "error",
+              timeout: 0,
+              actions: [{ name: "Copy my text", run: () => writeClipboard(document, typed).catch((error: unknown) => ui.notify(`Silverware Layout: your text was not copied: ${errorText(error)}`, { type: "error" })) }],
+            },
+      ),
+    // Asked in SilverBullet's prompt
     ask: async (question: string, value: string): Promise<string | undefined> => {
-      const answer = bridge.prompt ? await bridge.prompt(question, value) : globalThis.prompt?.(question, value);
+      const answer = await host.prompt(question, value);
       return typeof answer === "string" ? answer : undefined;
     },
-    // Asked in SilverBullet's dialog, its OK button the danger's (the init page's `confirmDelete`), else its plain one
-    confirmDelete: async (question: string): Promise<boolean> => {
-      const ask = bridge.confirmDelete ?? bridge.confirm;
-      return ask ? !!(await ask(question)) : (globalThis.confirm?.(question) ?? false);
-    },
+    // Asked in SilverBullet's dialog, its OK button the danger's, else the browser's
+    confirmDelete: (question: string): Promise<boolean> => confirmed(ui, question, { destructive: true }),
     settle: (element: HTMLElement): void => settleGridFrames(element.ownerDocument),
   };
 }
@@ -197,6 +211,9 @@ function settleGridFrames(doc: Document): void {
       if (!bar.closest(".swl-grid") && bar.style.getPropertyValue("display") !== "none") bar.style.setProperty("display", "none", "important");
     }
     for (const box of root.querySelectorAll<HTMLInputElement>(TASK_BOXES)) if (box.disabled) box.disabled = false;
+    // (A frame found by a test as the grid's widget)
+    if (root instanceof Element && root.matches(GRID_FRAME)) root.setAttribute("data-testid", "swl-grid-widget");
+    for (const frame of root.querySelectorAll(GRID_FRAME)) frame.setAttribute("data-testid", "swl-grid-widget");
   };
   settle(doc);
   new win.MutationObserver((records) => {
@@ -217,28 +234,48 @@ function settleGridFrames(doc: Document): void {
 const watched = new WeakSet<Document>();
 
 /** What Wrap in grid asks of SilverBullet (src/grid/build.ts' `PutHost`): its selection, its filter box, the page writer */
-export function silverBulletPutHost(bridge: Bridge, writer: PageWriter) {
+/**
+ * `/grid`: a new grid put at the cursor through the page writer (the page as read: one changed meanwhile is left alone,
+ * said), the cursor in its first cell
+ */
+export async function insertGridAtCursor(host: LayoutHost, writer: PageWriter): Promise<void> {
+  const { editor, ui } = host.platform;
+  if (!editor.cursor) return;
+  const [page, text, at] = await Promise.all([editor.documentName(), editor.text(), editor.cursor()]);
+  const [read, place] = [String(text), Number(at) || 0];
+  let problem: string | undefined;
+  try {
+    problem = (await writer.write(pageChanges().page(String(page), (p) => p.grids.insert(place, read)).build())).skipped[0]?.reason;
+  } catch (error) {
+    problem = errorText(error);
+  }
+  if (problem) return void ui.notify(`Silverware Layout: ${problem}: no grid was put in`, { type: "error" });
+  await editor.moveCursor?.(gridInsertion(read, place).cursor);
+}
+
+export function silverBulletPutHost(host: LayoutHost, writer: PageWriter) {
+  const { editor, ui } = host.platform;
   return {
     selection: async (): Promise<{ readonly from: number; readonly to: number }> => {
-      const selection = (await bridge.getSelection?.()) as { from?: unknown; to?: unknown } | undefined;
+      const selection = await editor.selection?.();
       const from = Number(selection?.from);
       const to = Number(selection?.to);
       if (Number.isFinite(from) && Number.isFinite(to)) return { from, to };
-      const cursor = Number(await bridge.getCursor?.());
+      const cursor = Number(await editor.cursor?.());
       return { from: cursor, to: cursor };
     },
-    pageText: async (): Promise<string> => String(await bridge.getText()),
+    pageText: async (): Promise<string> => String(await editor.text()),
+    // SilverBullet's filter box, its hint; the option picked given back by its index
     pick: async (label: string, options: readonly { readonly name: string; readonly description: string }[]): Promise<number | undefined> => {
-      if (!bridge.filterBox) return undefined;
-      const picked = (await bridge.filterBox(label, options.map((option, index) => ({ ...option, index })))) as { index?: unknown } | undefined;
+      if (!ui.pick) return undefined;
+      const picked = await ui.pick(label, options.map((option, index) => ({ ...option, index })), { hint: "Type to filter" });
       return typeof picked?.index === "number" ? picked.index : undefined;
     },
     put: async (from: number, to: number, was: string, mode: "gallery" | "split", columns: number | "auto"): Promise<string | undefined> => {
-      const page = String(await bridge.getCurrentPage());
+      const page = String(await editor.documentName());
       const report = await writer.write(pageChanges().page(page, (p) => p.grids.put(from, to, was, mode, columns)).build());
       return report.skipped[0]?.reason;
     },
-    problem: (message: string): void => void bridge.flash(message, "error"),
+    problem: (message: string): void => ui.notify(message, { type: "error" }),
   };
 }
-

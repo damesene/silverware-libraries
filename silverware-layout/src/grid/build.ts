@@ -1,4 +1,4 @@
-// Wrap in grid (docs/silverware-layout-grid.md, *Building a grid from the page*): the blocks the selection touches
+// Wrap in grid (docs/archive/silverware-layout-grid.md, *Building a grid from the page*): the blocks the selection touches
 // (none selected: the block at the cursor) put into a grid by a mode, the user asked the mode where it is not given (a
 // toolbar's button gives it) and the number of columns. The blocks are read and the grid written by the page writer
 // (`grids.put`, shared/markdown/gridbuild.ts); what is asked of the host is here.
@@ -66,7 +66,7 @@ export const MOVE_MODES: readonly { readonly mode: MoveMode; readonly name: stri
 ];
 
 /**
- * Move to grid (docs/silverware-layout-grid.md, *Moving text into a grid*): the blocks the selection touches (none
+ * Move to grid (docs/archive/silverware-layout-grid.md, *Moving text into a grid*): the blocks the selection touches (none
  * selected: the block at the cursor) moved into a grid of the page, together or a cell each (asked where there are
  * several and no mode is given), at the place the user picks in a grid; one edit
  */

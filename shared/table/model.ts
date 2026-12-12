@@ -1,7 +1,7 @@
-// A table apart from where it is kept (docs/silverware-table-store-plan.md,
+// A table apart from where it is kept (docs/archive/silverware-table-store-plan.md,
 // *The model*): columns, body rows and cells, each with its content and its
 // attributes; what Silverware Table works on and formulas read
-// (docs/silverware-formulas-shared.md), whoever's rows it holds. Nothing of a
+// (docs/archive/silverware-formulas-shared.md), whoever's rows it holds. Nothing of a
 // store's form is here (escapes, hidden tags, a metadata row, lines, places):
 // a store reads its form into a model and writes a model back (Silverware
 // Table's markdown codec, silverware-table/src/store/markdown/codec.ts).
@@ -26,7 +26,7 @@ export const CORE: Owner = "core";
  */
 export type Attributes = ReadonlyMap<Owner, ReadonlyMap<string, string>>;
 
-export const NO_ATTRIBUTES: Attributes = new Map();
+export const NO_ATTRIBUTES: ReadonlyMap<Owner, ReadonlyMap<string, string>> = new Map();
 
 /** A cell: its content in the cell language (inline markdown, unescaped: `|` is `|`), and its attributes */
 export type ModelCell = { readonly content: string; readonly attributes: Attributes };
@@ -84,7 +84,7 @@ export function withAttributeIn(attributes: Attributes, owner: Owner, key: strin
 /**
  * As withAttributeIn, but a new set recorded as the change even where the
  * value stays: an attribute an edit sets explicitly (a formula typed again),
- * which the rules of an edit tell from one the edit left (rules.ts)
+ * which the rules of an edit tell from one the edit left (Silverware Table's model/rules.ts)
  */
 export function withAttributeSet(attributes: Attributes, owner: Owner, key: string, value: string | undefined): Attributes {
   const changed = withAttributeIn(attributes, owner, key, value);

@@ -5,6 +5,7 @@
 import { BLOCK_READING_ORDER, BUILT_IN_DEFINITIONS } from "./builtin/index.ts";
 import { formatsOf } from "./custom.ts";
 import type { Format } from "./format.ts";
+import { LoadDefinitions } from "../../../shared/definitions.ts";
 
 const built = formatsOf(BUILT_IN_DEFINITIONS);
 // A mistake in a built-in format is a bug (a test checks there is none)
@@ -12,10 +13,9 @@ export const BUILT_IN_PROBLEMS: readonly string[] = built.problems;
 const BUILT_IN: readonly Format[] = built.formats;
 const BUILT_IN_NAMES = new Set(BUILT_IN.map((f) => f.name));
 
-// The custom formats by name, as last defined
-let custom = new Map<string, Format>();
-// Defined after Space Lua loaded again: the custom formats of before are replaced by the first definitions
-let anew = false;
+// The custom formats by name over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it
+// gives them again or ends, calls in one load adding up)
+const custom = new LoadDefinitions<Format>({ key: (format) => format.name });
 
 /** The formats of a scope, in the order they are offered */
 export function formatsIn(scope: Format["scope"]): Format[] {
@@ -38,22 +38,22 @@ export function formatById(id: string): Format | undefined {
   return name === undefined ? undefined : (custom.get(name) ?? BUILT_IN.find((f) => f.name === name));
 }
 
-/** Custom formats, added to those defined before (one of the same name replaced), or replacing them all after `customFormatsAnew`; the names defined again, for a notification */
+/** Custom formats, added to those this load defined (one of the same name replaced); the names this load defined already, for a notification */
 export function defineCustomFormats(formats: readonly Format[]): string[] {
-  const before = anew ? new Map<string, Format>() : custom;
-  anew = false;
-  const again = formats.filter((f, i) => before.has(f.name) || formats.findIndex((g) => g.name === f.name) < i).map((f) => f.name);
-  custom = new Map([...before, ...formats.map((f) => [f.name, f] as const)]);
-  return [...new Set(again)];
+  return [...new Set(custom.define(formats))];
 }
 
-/** Space Lua is loaded again: the next definitions replace the custom formats (kept until then) */
+/** Space Lua is loaded again: the custom formats of before kept until this load defines them again or ends */
 export function customFormatsAnew(): void {
-  anew = true;
+  custom.anew();
+}
+
+/** Space Lua has loaded: the custom formats of before it did not define again taken off */
+export function customFormatsDone(): void {
+  custom.done();
 }
 
 /** Forgets the custom formats */
 export function resetCustomFormats(): void {
-  custom = new Map();
-  anew = false;
+  custom.clear();
 }

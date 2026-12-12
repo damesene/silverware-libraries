@@ -1,29 +1,36 @@
-// Silverware Table's Space Lua API, SilverBullet's binding's (docs/silverware-table-store-plan.md, step 6): what the
-// init and API pages' Lua call (`init`, `evaluated`, `defineFunctions`, `tables`…), exported by the entry (index.ts)
+// Silverware Table's Space Lua API, SilverBullet's binding's (docs/archive/silverware-table-store-plan.md, step 6): what the
+// init and API pages' Lua call (`start`, `evaluated`, `defineTypes`, `tables`…), exported by the entry (index.ts)
 // under these names, which the Lua calls them by:
-//   js.importFromSpace("Library/damesene/silverware-table.js").init({ ... editor functions ... })
-import { applyLayers } from "../../../../shared/layers.ts";
-import { customSeries, customSeriesAnew, defineCustomSeries } from "../../autofill/index.ts";
-import { type Bridge, listOf, missingBridgeFunctions } from "../../bridge.ts";
-import { tablePlatform } from "./platform.ts";
+//   js.importFromSpace("Library/damesene/silverware-table.js").start({ ... what is the table's own ... })
+// SilverBullet's API is the core's host (`start`); the playground hands a platform of its own (`init`).
+import { customSeries, customSeriesAnew, customSeriesDone, defineCustomSeries } from "../../autofill/index.ts";
+import { listOf } from "../../../../shared/objects.ts";
+import { hostTablePlatform, type Own, tablePageWriter } from "./platform.ts";
+import { ICONS } from "../../../../shared/icons.tsx";
+import { LAYOUT } from "../../../../shared/layout.ts";
+import { takeIcons } from "../../definedicons.ts";
+import { followedOnce, startPlugin, windowSlot } from "../../../../shared/entry.ts";
+import { TABLE } from "../../../../shared/tables.ts";
+import type { TablePlatform } from "../../core/platform.ts";
+import type { DocumentWriter } from "../../../../shared/platform.ts";
 import { silverBulletBinding } from "./binding.ts";
 import { Controller } from "../../controller.ts";
 import { customTypes } from "../../columntypes/custom.ts";
-import { customTypesAnew, defineCustomTypes } from "../../columntypes/registry.ts";
-import { checkedConditions, checkedFormats, customDefinitionsAnew, defineCustomConditions, defineCustomFormats } from "../../conditions/index.ts";
-import { customFunctions } from "../../../../shared/formulas/custom.ts";
-import { cellResult, choiceText, functionNamed, givesList, scalarText, withEquals } from "../../../../shared/formulas/index.ts";
+import { customTypesAnew, customTypesDone, defineCustomTypes } from "../../columntypes/registry.ts";
+import { checkedConditions, checkedFormats, customDefinitionsAnew, customDefinitionsDone, defineCustomConditions, defineCustomFormats } from "../../conditions/index.ts";
+import { cellResult, choiceText, functionNamed, givesList, scalarText, withEquals } from "silverware-core/formulas";
 import { type FormulasOffer } from "../../formulas/offers.ts";
 import type { KeyedModel } from "../../../../shared/table/model.ts";
 import { defineFormulaPlaces as defineFormulaPlacesIn, type FormulaPlaces } from "../../store/markdown/pageformulas.ts";
-import { isError, isRange, type Scalar, single, TimeValue, type Value } from "../../../../shared/formulas/values.ts";
-import { customFunctionsAnew, defineCustomFunctions } from "../../../../shared/formulas/registry.ts";
-import { addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
+import { isError, isRange, type Scalar, single, TimeValue, type Value } from "silverware-core/formulas";
+import { onFunctionsDefined } from "silverware-core/formulas";
+import { type Host, host as coreHost, readSources, services } from "silverware-core";
+import { addOfferedWriteListener, addWriteListener, type WriteListener, writeListenersAnew } from "../../store/markdown/writelisteners.ts";
 import { cellSourceOffset, findTables, pageTablesOf } from "../../markdown.ts";
 import { decode, decodeCell } from "../../store/markdown/codec.ts";
 import { metaName } from "../../meta.ts";
 import { type TableData, tableData } from "../../tabledata.ts";
-import { customMenuEntries, customMenuEntriesAnew, defineCustomMenuEntries } from "../../menus/custom.ts";
+import { customMenuEntries, customMenuEntriesAnew, customMenuEntriesDone, defineCustomMenuEntries } from "../../menus/custom.ts";
 import { LuaSources } from "./sources.ts";
 import type { SourceProvider } from "../../sources.ts";
 import { tablesIn } from "../../store/markdown/store.ts";
@@ -32,46 +39,51 @@ import { TableRegister } from "../../core/tables.ts";
 export const version = "0.1.0";
 
 // One controller per window, even if the module is loaded again (e.g. after an update)
-const GLOBAL_KEY = "__silverwareTable";
+const slot = windowSlot<Controller>("__silverwareTable");
 
-// The sources Space Lua defines (silverware.table.defineSource), SilverBullet's provider of them
+// The sources Space Lua defines (silverware.formulas.defineSource, kept by the core),
+// SilverBullet's provider of them
 const spaceSources = new LuaSources();
+readSources(spaceSources);
+// Tables are checked again as custom functions are defined (silverware.formulas.defineFunctions);
+// subscribed once per window: a module evaluated again (an update) stops the listener of before
+followedOnce("__silverwareTableFunctions", () => onFunctionsDefined(() => definitionsChanged()));
 
-/** Called by the init page on SilverBullet's `page:index` event */
-export function pageIndexed(name: string): void {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+/** A page indexed, the index whole (the core's host: told once no page is half indexed) */
+function pageIndexed(name: string): void {
+  const controller = slot.get();
   void controller?.pageIndexed(name);
   // The index the space's sources read may have changed
   spaceSources.indexed();
 }
 
-/** Called by the init page on SilverBullet's `editor:pageLoaded` event */
-export function pageLoaded(): void {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+/** Another page opened in the editor (the core's host: SilverBullet's `editor:pageLoaded`) */
+function pageLoaded(): void {
+  const controller = slot.get();
   void controller?.pageLoaded();
 }
 
 /** The "Silverware Table: Settings" command */
 export function openSettings(): void {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   void controller?.openSettings();
 }
 
 /** The modules' commands (those turned on), for the init page to define them and their slash commands, once the modules started */
 export async function commandList(): Promise<{ name: string; description: string; slash?: string }[]> {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   return ((await controller?.commands()) ?? []).map(({ name, description, slash }) => ({ name, description, ...(slash ? { slash } : {}) }));
 }
 
 /** A module's command run (its command or slash command) */
 export async function runCommand(name: string): Promise<void> {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   await (await controller?.commands())?.find((command) => command.name === name)?.run();
 }
 
 /** The "Silverware Table: Remove table metadata" command */
 export function removeAllMetadata(): void {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   void controller?.removeAllMetadata();
 }
 
@@ -103,7 +115,7 @@ function modelsOfText(controller: Controller, text: string, page = controller.cu
 }
 
 async function calculated(formula: string, text?: string, page?: string): Promise<{ readonly value: Value; readonly pages: readonly string[] } | undefined> {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   const formulas = controller?.offered<FormulasOffer>("formulas");
   if (!controller || !formulas) return undefined;
   const written = String(formula);
@@ -172,11 +184,11 @@ export type FormulaErrorRecord = {
  * (the API page's Lua knows no attribute of it). None with the module off.
  */
 export function formulaPagesIn(rows: unknown): string[] {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   const formulas = controller?.offered<FormulasOffer>("formulas");
   if (!controller || !formulas) return [];
   const pages = new Set<string>();
-  for (const row of listOf(rows)) {
+  for (const row of listOf(rows) ?? []) {
     if (!row || typeof row !== "object") continue;
     const { page } = row as { page?: unknown };
     if (typeof page !== "string" || pages.has(page)) continue;
@@ -194,12 +206,12 @@ export function formulaPagesIn(rows: unknown): string[] {
  * formulas module off: `error`, and no records.
  */
 export async function formulaErrorsIn(pages: unknown): Promise<{ readonly errors: readonly FormulaErrorRecord[]; readonly error?: EvaluatedError; readonly pages: readonly string[] }> {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   const formulas = controller?.offered<FormulasOffer>("formulas");
   if (!controller || !formulas) return { errors: [], error: FORMULAS_OFF, pages: [] };
   const errors: FormulaErrorRecord[] = [];
   const read = new Set<string>();
-  for (const item of listOf(pages)) {
+  for (const item of listOf(pages) ?? []) {
     const { page, text } = (item ?? {}) as { page?: unknown; text?: unknown };
     if (typeof page !== "string" || typeof text !== "string") continue;
     const found = await formulas.errors(modelsOfText(controller, text, page), page);
@@ -247,7 +259,7 @@ export type FormulaCompletion = {
  * nothing completes there.
  */
 export function completions(formula: string, text: string, caret?: number): { readonly typed: number; readonly choices: readonly FormulaCompletion[] } | undefined {
-  const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+  const controller = slot.get();
   const formulas = controller?.offered<FormulasOffer>("formulas");
   if (!controller || !formulas) return undefined;
   const written = String(formula);
@@ -306,6 +318,13 @@ export function tables(text: string): TableOfText[] {
 }
 
 /**
+ * What Silverware Table offers the other plugins through Silverware Core's services (shared/tables.ts `TABLE`), as the
+ * module is evaluated, once per window: a text's tables, and its writes told (a listener kept until its plugin takes it
+ * off, not made anew as Space Lua loads again)
+ */
+services.offer(TABLE, { tables, onWrite: addOfferedWriteListener });
+
+/**
  * What a notification says of definitions refused: which and why (the API
  * page's Lua adds where they come from: the definitions do not say)
  */
@@ -314,21 +333,7 @@ function notDefined(what: string, problems: readonly string[]): string | undefin
 }
 
 /**
- * `silverware.table.defineFunctions` (the API page's Space Lua): custom functions
- * for formulas, a list (or a function given the helpers that
- * returns one), usually a JS module of the space. The others defined, what is
- * wrong with any of them, which the API page shows as a notification (an
- * error there would stop the rest of the user's script).
- */
-export function defineFunctions(definitions: unknown): string | undefined {
-  const { functions, problems } = customFunctions(definitions);
-  defineCustomFunctions(functions);
-  definitionsChanged();
-  return notDefined("custom functions", problems);
-}
-
-/**
- * `silverware.table.defineTypes`: custom column types, as `defineFunctions` takes
+ * `silverware.table.defineTypes`: custom column types, as `silverware.formulas.defineFunctions` takes
  * functions. Tables rendered from now on show them (Space Lua defines them
  * before a page shows); what is wrong with any of them, for a notification.
  */
@@ -341,7 +346,7 @@ export function defineTypes(definitions: unknown): string | undefined {
 
 /**
  * `silverware.table.defineSeries`: custom series for AutoFill (lists of words to go
- * round, or series as the built-in ones), as `defineFunctions` takes
+ * round, or series as the built-in ones), as `defineTypes` takes
  * functions. The next fill uses them (no table shows them); what is wrong with
  * any of them, for a notification.
  */
@@ -383,23 +388,21 @@ export function defineMenuEntries(definitions: unknown): string | undefined {
 }
 
 /**
- * `silverware.table.defineSource({ name, data, columns })`: a source of the space, its rows what the Lua function `data`
- * gives (a query's), read now and again as SilverBullet indexes pages; formulas read it as `@name`. Why not,
- * for a notification
+ * Space Lua is loaded (again): the custom definitions are made anew, replacing those of before (the formulas' functions
+ * and sources by the core's API page)
  */
-export function defineSource(definition: unknown): string | undefined {
-  return spaceSources.define(definition);
-}
-
-/** Space Lua is loaded (again): the custom definitions are made anew, replacing those of before */
 export function resetDefinitions(): void {
-  spaceSources.anew();
   customMenuEntriesAnew();
-  customFunctionsAnew();
   customTypesAnew();
   customSeriesAnew();
   customDefinitionsAnew();
   writeListenersAnew();
+}
+
+/** Space Lua has loaded (the API page's block at -900): the definitions of before it did not give again taken off, the tables checked again where any were */
+export function definitionsDone(): void {
+  const gone = [customMenuEntriesDone(), customTypesDone(), customSeriesDone(), customDefinitionsDone()];
+  if (gone.some(Boolean)) definitionsChanged();
 }
 
 // Tables are checked again once for definitions made in one go (a script's calls one after another)
@@ -409,31 +412,56 @@ function definitionsChanged(): void {
   checkQueued = true;
   setTimeout(() => {
     checkQueued = false;
-    const controller = (globalThis as unknown as Record<string, Controller | undefined>)[GLOBAL_KEY];
+    const controller = slot.get();
     controller?.tablesChanged();
   });
 }
 
-/** Silverware Table started on the bridge the host hands over; `sources` the space's (SilverBullet's: those Space Lua defines) */
-export function init(bridge: Bridge, sources: SourceProvider = spaceSources): void {
-  // The layers its style page lays its elements in (shared/layers.ts)
-  applyLayers(document);
-  const missing = missingBridgeFunctions(bridge);
-  if (missing.length) {
-    console.error(`Silverware Table: missing editor functions: ${missing.join(", ")}`);
-    return;
-  }
+/**
+ * Started in SilverBullet as Space Lua loads: its API the core's host (`given`), the table's own handed over (`own`);
+ * the host's events followed once per window
+ */
+export function start(own: Own, given: Host | undefined = coreHost()): void {
+  void startPlugin({
+    title: "Silverware Table",
+    host: given,
+    services,
+    // Silverware Layout's and Icons' APIs, where they are offered (started again where one is offered later)
+    wants: { layout: LAYOUT, icons: ICONS },
+    // SilverBullet's events, from the core's host
+    events: {
+      key: "__silverwareTableEvents",
+      follow: (host) => {
+        const stops = [host.platform.editor.onOpened!(() => pageLoaded()), host.platform.index.onChanged((change) => !change.deleted && !change.early && pageIndexed(change.document))];
+        return () => stops.forEach((stop) => stop());
+      },
+    },
+    start: (host, { layout, icons }) => (takeIcons(icons), begin(hostTablePlatform(host, own, layout), host.writer, (message) => host.platform.ui.notify(message, { type: "error" }), spaceSources)),
+  });
+}
+
+/**
+ * Started on a platform of its own (the playground's; SilverBullet's is the core's host, through `start`) and what writes
+ * its pages; `sources` the space's (SilverBullet's: those Space Lua defines)
+ */
+export function init(platform: TablePlatform, documents: DocumentWriter, sources: SourceProvider = spaceSources): void {
+  begin(platform, documents, (message) => platform.ui.notify(message, { type: "error" }), sources);
+}
+
+/**
+ * Started on a platform: one controller per window, a new platform handed to it as Space Lua loads again, with the page
+ * writer made over it (the binding's, the markdown store's alone)
+ */
+function begin(platform: TablePlatform, documents: DocumentWriter, error: (message: string) => void, sources: SourceProvider): void {
+  const pages = tablePageWriter(platform, documents);
   // A source that failed is said once until it changes (SilverBullet's sources: another host gives its own)
-  if (sources === spaceSources) spaceSources.connect((message) => void bridge.flash(message, "error"));
-  // What the core asks of SilverBullet, made of the bridge (host/silverbullet/platform.ts)
-  const platform = tablePlatform(bridge, document);
-  const global = globalThis as unknown as Record<string, Controller | undefined>;
-  const existing = global[GLOBAL_KEY];
+  if (sources === spaceSources) spaceSources.connect(error);
+  const existing = slot.get();
   if (existing) {
-    existing.setPlatform(platform);
+    existing.setPlatform(platform, pages);
     return;
   }
-  const controller = new Controller(document, platform, silverBulletBinding, sources);
-  global[GLOBAL_KEY] = controller;
+  const controller = new Controller(document, platform, pages, silverBulletBinding, sources);
+  slot.set(controller);
   controller.start();
 }

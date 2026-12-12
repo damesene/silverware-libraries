@@ -8,10 +8,14 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
-import { silverbulletServer } from "../../scripts/silverbullet-servers.ts";
+import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
+import { appendToPage, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 
-export { expect };
+export { appendToPage, expect, ON_TOP, onTopAt, reloadSpaceLua };
+
+/** The space's configuration page as saved */
+export const savedConfig = () => readFile(configFile(server().space), "utf8");
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -26,6 +30,8 @@ export const test = base.extend<{ open: (text: string) => Promise<void> }>({
   page: async ({ page }, use) => {
     test.skip(!onSilverBullet, "charts are drawn by SilverBullet's code widgets: tested against SilverBullet only");
     const errors: string[] = [];
+    // (Read by `expectNoPageErrorsYet` too, before a known bug's mark)
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {
@@ -40,6 +46,8 @@ export const test = base.extend<{ open: (text: string) => Promise<void> }>({
       await rm(join(server().space, FOLDER), { recursive: true, force: true });
       // (A test's own page of Space Lua, under the real Library/)
       await rm(join(server().space, "Library", FOLDER), { recursive: true, force: true });
+      // The settings a test saved go with it (Library/Config, written once the page is closed)
+      await writeFile(configFile(server().space), "");
     }
   },
   open: async ({ page }, use) => {
@@ -69,7 +77,7 @@ export function charts(page: Page): Promise<{ type: string; labels: unknown[]; d
   return page.evaluate(async () => {
     const url = "/.fs/Library/damesene/silverware-chart-chartjs.js";
     const { Chart } = (await import(url)) as { Chart: { getChart(canvas: HTMLCanvasElement): { config: { type: string }; data: { labels?: unknown[]; datasets: { data: unknown[] }[] } } | undefined } };
-    return [...document.querySelectorAll<HTMLCanvasElement>(".swc-chart canvas")].flatMap((canvas) => {
+    return [...document.querySelectorAll<HTMLCanvasElement>('[data-testid="swc-chart"] canvas')].flatMap((canvas) => {
       const chart = Chart.getChart(canvas);
       return chart ? [{ type: chart.config.type, labels: chart.data.labels ?? [], data: chart.data.datasets.map((d) => d.data) }] : [];
     });

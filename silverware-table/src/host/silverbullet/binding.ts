@@ -3,8 +3,10 @@
 // the modules (turned on or off by `silverware.table.modules.<name>.enabled`)
 // and those always there. The controller creates those turned on from this
 // list and knows none of them.
-import { keepFromWidgetMenu } from "../../../../shared/silverbullet/widgetmenu.ts";
-import type { FeatureName } from "../../bridge.ts";
+import { ownWidget } from "silverware-core";
+// SilverBullet's page told to the core as this binding loads (the page's marks, core/page.ts)
+import "./dom.ts";
+import type { FeatureName } from "../../config.ts";
 import type { AdapterFeature, Feature, TableHost } from "../../core/feature.ts";
 import type { FeatureEntry, TableBinding } from "../../core/binding.ts";
 import { markTable, renderedModel, SilverBulletAdapter } from "./adapter.ts";
@@ -86,7 +88,8 @@ function featureEntries(metadata: Feature, sources: SourceTables, store: Markdow
     optional("export", (host) => new Export(host)),
     optional("excel", (host) => new Excel(host)),
     optional("sheet", (host) => new Sheet(host, store)),
-    // Its part in a table's menu: Add to sheet…, Remove from sheet
+    // Its part in a table's names in the toolbar: the sheet it is on, a sheet's name typed (Put this table on a sheet,
+    // Remove from sheet)
     optional("sheet", (host) => new Sheets(host)),
     // Its icon last in the toolbar, before the menu
     optional("fullScreen", (host) => new FullScreen(host)),
@@ -104,12 +107,13 @@ function featureEntries(metadata: Feature, sources: SourceTables, store: Markdow
 /** Silverware Table bound to SilverBullet: what the Space Lua API's `init` (api.ts) hands the controller */
 export const silverBulletBinding: TableBinding<MarkdownStore> = {
   // The tables kept as markdown in pages, read through the platform as it is now (a new one comes with Space Lua loaded again)
-  store: (context) => new MarkdownStore(context.platform, context.register, () => serializerOf(context.setting), context.beforeWrite),
+  store: (context) => new MarkdownStore(context.platform, context.writer, context.register, () => serializerOf(context.setting), context.beforeWrite),
   adapter: (doc, rows, context, store) => new SilverBulletAdapter(doc, rows, context, store),
   features: featureEntries,
   markRendered: (widget, rows, look) => markTable(widget, look(renderedModel(rows))),
   // (SilverBullet's ⋮ beside a table offers what Silverware Table's own menus do: kept from it as it is found, registered
-  // before it is in the page; shared/silverbullet/widgetmenu.ts)
-  tableFound: (widget) => keepFromWidgetMenu(widget),
+  // before it is in the page; the core's `ownWidget`, silverware-core/src/host/silverbullet/widgetmenu.ts. Its cell's
+  // field revealed above the on-screen keyboard by the table itself, under the header it holds: core/touch-keyboard.ts)
+  tableFound: (widget) => ownWidget(widget, { revealsOwnFields: true }),
   layoutProvider: tablesLayoutProvider,
 };

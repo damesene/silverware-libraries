@@ -2,6 +2,7 @@
 // the user defines (custom.ts), which replace a built-in one of their name;
 // and how a column's header names its type: a hashtag, `#name`, `#name-param`
 // (its parameters read here, so a type gets them as values), or an alias.
+import { LoadDefinitions } from "../../../shared/definitions.ts";
 import { headerHashtags, withoutHashtagsWhere } from "../../../shared/table/columns.ts";
 import { BUILT_IN_TYPES } from "./builtin/index.ts";
 import type { ColumnType, Params, ParamSpec, ParamSpecs } from "./type.ts";
@@ -30,11 +31,10 @@ function knownOf(custom: readonly ColumnType[]): Known {
   };
 }
 
-// The custom types, as last defined
-let custom: readonly ColumnType[] = [];
-let known = knownOf(custom);
-// Space Lua is loaded again: the next definitions replace those of before
-let anew = false;
+// The custom types over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it gives them
+// again or ends, calls in one load adding up), and every type known with them
+const custom = new LoadDefinitions<ColumnType>({ key: (type) => type.name, changed: () => (known = knownOf(custom.values())) });
+let known = knownOf([]);
 
 /** Every column type, in the order the Type menu lists them */
 export function allTypes(): readonly ColumnType[] {
@@ -46,27 +46,27 @@ export function typeNamed(name: string): ColumnType | undefined {
   return known.byName.get(name);
 }
 
-/** Custom types, added to those defined before (one of the same name replaced, in its place: the last of a name), or replacing them all after `customTypesAnew` */
+/** Custom types, added to those this load defined (one of the same name replaced: the last of a name) */
 export function defineCustomTypes(types: readonly ColumnType[]): void {
-  custom = Array.from(new Map([...(anew ? [] : custom), ...types].map((t) => [t.name, t])).values());
-  known = knownOf(custom);
-  anew = false;
+  custom.define(types);
 }
 
 /**
  * Space Lua is loaded again: the scripts define the types anew. Those of
- * before are kept until then; when no script defines any any more, they stay
- * until a reload.
+ * before are kept until this load defines them again or ends.
  */
 export function customTypesAnew(): void {
-  anew = true;
+  custom.anew();
+}
+
+/** Space Lua has loaded: the types of before it did not define again taken off; whether there were any */
+export function customTypesDone(): boolean {
+  return custom.done();
 }
 
 /** Forgets the custom types */
 export function clearCustomTypes(): void {
-  custom = [];
-  known = knownOf(custom);
-  anew = false;
+  custom.clear();
 }
 
 /** A column's type: the type, its parameters, and the hashtag that gave it (as written, without #) */

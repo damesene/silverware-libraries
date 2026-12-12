@@ -1,4 +1,4 @@
-// A grid's cells' code blocks highlighted as the page's editor highlights them (docs/silverware-look-fixes.md):
+// A grid's cells' code blocks highlighted as the page's editor highlights them (docs/archive/silverware-look-fixes.md):
 // SilverBullet's rendering highlights none (`markdownToHtml`: `<pre data-lang="csharp">`, its lines between `<br>`s),
 // so each is highlighted by Silverware Editor's API where it is there (`Editors.highlightCode`), else left as rendered.
 // Its parts are drawn between the same `<br>`s, its text as it was: what a press in it finds of its markdown (its

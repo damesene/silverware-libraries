@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LONG_PRESS_MS, TAP_MOVE, TAP_MS, watchPress } from "./press.ts";
+import { DOUBLE_TAP_MS, doubleTaps, LONG_PRESS_MS, TAP_MOVE, TAP_MS, watchPress } from "./press.ts";
 
 const pointer = (type: string, x = 0, y = 0) => new PointerEvent(type, { bubbles: true, clientX: x, clientY: y });
 
@@ -50,5 +50,27 @@ describe("watchPress", () => {
     window.dispatchEvent(pointer("pointerup"));
     expect(tap).not.toHaveBeenCalled();
     expect(longPress).not.toHaveBeenCalled();
+  });
+});
+
+describe("doubleTaps", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("is a double tap for a second tap on the same thing in time, and over once told", () => {
+    const taps = doubleTaps();
+    expect(taps.tapped("a")).toBe(false);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(taps.tapped("a")).toBe(true);
+    expect(taps.tapped("a")).toBe(false);
+  });
+
+  it("is none for a second tap too late or on something else", () => {
+    const taps = doubleTaps();
+    taps.tapped("a");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
+    expect(taps.tapped("a")).toBe(false);
+    expect(taps.tapped("b")).toBe(false);
+    expect(taps.tapped("b")).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearCustomMenuEntries, customMenuEntries, customMenuEntriesAnew, defineCustomMenuEntries, menuEntriesDefinitions } from "./custom.ts";
+import { clearCustomMenuEntries, customMenuEntries, customMenuEntriesAnew, customMenuEntriesDone, defineCustomMenuEntries, menuEntriesDefinitions } from "./custom.ts";
 
 describe("Custom menu entries' definitions", () => {
   afterEach(() => clearCustomMenuEntries());
@@ -14,10 +14,12 @@ describe("Custom menu entries' definitions", () => {
       "b: has no lineMenu(context, menu)",
       "is no definition (an object with a name and a lineMenu)",
     ]);
-    expect(customMenuEntries("x").problems).toEqual(["the definitions are not a list of menu entries' definitions"]);
+    // (One shape everywhere, shared/definitions.ts: a value alone is one definition, checked as one; nothing said)
+    expect(customMenuEntries("x").problems).toEqual(["is no definition (an object with a name and a lineMenu)"]);
+    expect(customMenuEntries(undefined).problems).toEqual(["nothing was given to define"]);
   });
 
-  it("adds up calls (a plugin's and the user's), a name again replacing its definition; Space Lua loaded anew starts over at its first call", () => {
+  it("adds up calls (a plugin's and the user's), a name again replacing its definition; Space Lua loaded anew keeps them until it ends", () => {
     const first = { name: "a", lineMenu };
     const again = { name: "a", lineMenu };
     defineCustomMenuEntries([first]);
@@ -25,10 +27,12 @@ describe("Custom menu entries' definitions", () => {
     defineCustomMenuEntries([again]);
     expect(menuEntriesDefinitions().map((d) => d.name)).toEqual(["a", "b"]);
     expect(menuEntriesDefinitions()[0]).toBe(again);
-    // Kept until the first call of the next load
+    // Kept until the next load ends, those it did not give again taken off then
     customMenuEntriesAnew();
     expect(menuEntriesDefinitions().map((d) => d.name)).toEqual(["a", "b"]);
     defineCustomMenuEntries([{ name: "c", lineMenu }]);
+    expect(menuEntriesDefinitions().map((d) => d.name)).toEqual(["a", "b", "c"]);
+    customMenuEntriesDone();
     expect(menuEntriesDefinitions().map((d) => d.name)).toEqual(["c"]);
   });
 });

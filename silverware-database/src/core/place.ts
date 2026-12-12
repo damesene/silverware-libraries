@@ -4,37 +4,38 @@
 // core's writes), the view's own data (its meta) kept in the place's state
 // under its name. What makes a place and when it goes is the binding's
 // (docs/silverware-database.md, *The core*).
-import { revealItem, takeFocus, viewLimit, type LimitKey } from "./limit.ts";
-import { byTouch } from "../../../shared/pointer.ts";
+import { takeFocus } from "./limit.ts";
+import { byTouch } from "../views/pointer.ts";
 import { pageSize, settingValue } from "./general.ts";
-import { type Icons, iconsOf, isReference } from "../../../shared/icons.ts";
-import { writeClipboard } from "../../../shared/clipboard.ts";
-import { el } from "../../../shared/elements.ts";
+import { definedIconMarkup, type Icons, iconsOf } from "../../../shared/icons.tsx";
 import { markOverWindow } from "../../../shared/overwindow.ts";
 import type { Editor, Settings, UserInterface } from "../../../shared/platform.ts";
-import { type Filter, listItems, type SortKey, textOf, typeOf, validateCondition } from "../domain/listing.ts";
 import type { TypeRegistry } from "../domain/types/registry.ts";
-import type { GroupArrangement } from "../domain/grouping.ts";
 import type { Database, Item, Property } from "../model/database.ts";
-import { type DatabaseCore, isRefused } from "./core.ts";
-import { documentsHost, type DocumentsSource } from "./documents.ts";
+import type { DatabaseCore } from "./core.ts";
+import type { DocumentsSource } from "./documents.ts";
 import { type Media, mediaHost, type MediaSource } from "./media.ts";
-import { mentionsHost } from "./mentions.ts";
-import { arrangedGroups, focusGroupList, type GroupFocus, groupedBy, groupEntry } from "./groupmenu.ts";
-import { appliedToViews, type LookOf, type LookPart, type ToAll } from "./applyall.ts";
-import { arrangementEntries, groupEntries, hidesByDefault, propertyEntries, STATE_KEYS } from "./statekeys.ts";
-import { focusPropertyList, propertiesEntry, type PropertiesFocus } from "./propertiesmenu.ts";
-import { drawGrouped } from "./groups.ts";
-import { ICONS } from "./icons.ts";
-import { type ColorBy, colorable, itemIcon, itemLook, ownIconElement } from "./look.ts";
+import { groupedBy, groupSourceOf } from "./groupmenu.tsx";
+import { Grouped } from "./groups.tsx";
+import { ViewFrame } from "./viewframe.tsx";
 import type { ItemOpening, OpenedFrom, OpenedView, PlaceContext, PlaceTool } from "./module.ts";
 import { PlaceOpener } from "./opener.ts";
-import type { MenuEntry, MenuNaming } from "../../../shared/menu.ts";
-import { checkedGroups, type PlaceMenu, type PlaceMenuBuilder, type PlaceMenuGroup, placeMenu, toolMenu } from "./placemenu.ts";
+import { PlaceUi } from "./placeui.ts";
+import type { MenuEntry } from "../../../shared/menu.tsx";
+import { Part } from "../../../shared/part.tsx";
+import { type PlaceMenuBuilder, type PlaceMenuGroup, ToolMenu, viewMenuBuilder } from "./placemenu.ts";
+import { PlaceChrome, type PlaceShown, type PickerShown } from "./placechrome.tsx";
+import { type DrawnView, drawnView, type PlaceHost, placeHost, typingIn } from "./placehost.ts";
+import { drawnNow, FilterFields, PlaceTools } from "./placetools.ts";
+import { h, render } from "preact";
 import type { DatabaseStore, ViewStateStore } from "./store.ts";
+import { type Data, type DatabaseData, DatabasesData, type DataState } from "./data.ts";
+import { batch, effect, type ReadonlySignal, type Signal, signal, untracked } from "@preact/signals";
 import type { ConverterDefinition } from "./converter.ts";
-import type { ViewDefinition, ViewHost, ViewInstance } from "./view.ts";
+import type { ViewDefinition, ViewHost } from "./view.ts";
+import { HOST_TOOLS, type WithTools } from "../views/hosttools.ts";
 import type { ViewRegistry } from "./views.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** The place's own key in its state: the view shown (the views' keys are `<view>.<key>`) */
 export const VIEW_KEY = "view";
@@ -44,6 +45,13 @@ export type PlaceOptions = {
   readonly database: string;
   readonly state: ViewStateStore;
   readonly store: DatabaseStore;
+  /** Each database's data, read once for every place showing it (core/data.ts); none: the place's own, over `store` */
+  readonly data?: DatabasesData;
+  /**
+   * What the views, types and modules defined and the settings saved are (a signal of definitions): the place drawn
+   * whole as it changes
+   */
+  readonly definitions?: ReadonlySignal<unknown>;
   readonly core: DatabaseCore;
   readonly types: TypeRegistry;
   readonly views: ViewRegistry;
@@ -71,12 +79,14 @@ export type PlaceOptions = {
    * says. `from`: the view it was opened from, followed live; `how`: one just added is opened so too (its name to give)
    */
   readonly openItem?: (item: Item, database: string, from?: OpenedFrom, how?: ItemOpening) => boolean;
+  /** What it has open (core/placeui.ts), kept on its block as shown; none: its own */
+  readonly placeUi?: PlaceUi;
   /**
    * What the place drawn before for the same block hands over (`handOver`: the
    * binding knows which place wrote the text this one is drawn for), asked once,
    * as the place is first in the page
    */
-  readonly takeOver?: () => PlaceKept | undefined;
+  readonly takeOver?: () => PlaceUi | undefined;
   /** Shown over the whole window from its first drawing (the place before it for the same block was: no frame in the page between) */
   readonly overWindow?: boolean;
 };
@@ -84,41 +94,18 @@ export type PlaceOptions = {
 /** The settings' path of a view's setting */
 export const viewSettingPath = (view: string, key: string) => `silverware.database.views.${view}.${key}`;
 
-// The database and its items as last read
-type Data = { readonly database: Database; readonly items: readonly Item[] };
-
-// A view drawn: its own host, made for it (its name and settings fixed in it), the data it was last given, what it gave back, whether it has gone
-type Drawn = {
+// A view drawn (core/placehost.ts' `DrawnView`): its own host, made for it (its name and settings fixed in it), its
+// tools, what it gave back, how it was grouped as drawn
+type Drawn = DrawnView & {
   readonly view: ViewDefinition;
-  data: Data;
-  instance: ViewInstance | void;
-  ended: boolean;
-  syncTools?: () => void;
-  stopTools?: () => void;
-  keptTools?: () => PlaceKept;
-  host?: ViewHost;
+  tools?: PlaceTools;
+  made?: PlaceHost;
   grouped?: string;
-  // How many items it draws at first of each group, as the settings said as it was drawn
-  pageSize: number;
-  // Where what it draws of each group is kept (its database, view and listing), once its host is made
-  limit?: LimitKey;
-  // Conditions of the filter being typed, by key ("" none), shown at once and kept only once the field is left: the view
-  // filters by them meanwhile, nothing written (a write draws the block anew in SilverBullet, the field going with it, and
-  // keys typed before the next one was focused were lost)
-  typed?: Record<string, string>;
 };
-
-/** Whether a field has the focus, typed in (text, a number, a select, an editor): what it types is the user's */
-function typingIn(doc: Document): boolean {
-  const active = doc.activeElement;
-  if (!(active instanceof HTMLElement) || !active.isConnected) return false;
-  if (active.isContentEditable || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return true;
-  return active instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "reset", "file", "color", "range"].includes(active.type);
-}
 
 /** The property a view is drawn once per group by (Group by picked, of a type it is grouped by, else the first where it always is; none where the view draws its own groups) */
 function groupingOf(view: ViewDefinition, host: ViewHost): Property | undefined {
-  return view.groupBy && view.groupBy.draws ? undefined : groupedBy(view, host);
+  return view.groupBy && view.groupBy.draws ? undefined : groupedBy(view, groupSourceOf(host));
 }
 
 /** What decides how a view is drawn grouped: the property and its type, its values lists or not (a select's Multiple turned) (changed, the view drawn anew) */
@@ -134,38 +121,52 @@ const groupingKey = (view: ViewDefinition, host: ViewHost) => {
 // drawn anew (a change), or a new place of the same block (the editor drew it anew after a write), has them put back.
 const scrolled = new Map<string, Map<string, readonly [number, number]>>();
 
+// The settings as last read, by what they were read of: a place's first drawing draws by them at once, nothing awaited
+// that is not there already, so the place drawn for a block a write changed is drawn before the next frame, no frame of
+// the block empty (its database's data held by the place before it, core/data.ts); read anew after it
+const settingsRead = new WeakMap<object, Map<string, unknown>>();
+const MISSED = new Error("A setting not read yet");
 
-/**
- * What a place has open, handed to the place drawn after it for the same
- * block (SilverBullet draws a block anew, a new place, from the text a place
- * wrote into it; the place itself drawn anew keeps it too): the filter's panel
- * open, the field typed in (its text as typed, which the block may not hold
- * yet, and its selection: read from the field as it is handed over), ⋯ open
- * at Group with the focus in its list
- */
-export type PlaceKept = {
-  readonly filterOpen: boolean;
-  // Shown over the whole window: the place drawn after it for the same block (a write of the block) shown so too
-  readonly overWindow?: boolean;
-  readonly typing?: { readonly key: string; readonly value: string; readonly start: number; readonly end: number };
-  readonly group?: GroupFocus;
-  readonly properties?: PropertiesFocus;
-  // Where items were opened from: the place drawn after it follows it on (an item's peek marking what the view hides)
-  readonly opener?: PlaceOpener;
+/** `settings` read, what each gave kept */
+function remembering(settings: Pick<Settings, "get">): Pick<Settings, "get"> {
+  return {
+    get: async (path, fallback) => {
+      const value = await settings.get(path, fallback);
+      let kept = settingsRead.get(settings);
+      if (!kept) settingsRead.set(settings, (kept = new Map()));
+      kept.set(path, value);
+      return value;
+    },
+  };
+}
+
+/** `settings` as last read, nothing awaited; a setting not read yet throws */
+function remembered(settings: Pick<Settings, "get">): Pick<Settings, "get"> {
+  return {
+    get: (path) => {
+      const kept = settingsRead.get(settings);
+      if (!kept?.has(path)) throw MISSED;
+      return kept.get(path);
+    },
+  };
+}
+
+/** What a drawing reads before it shows anything: the data, the views on, the one shown, its settings, how many items a group shows at first */
+type Read = {
+  readonly data: Data | undefined;
+  readonly on: readonly ViewDefinition[];
+  readonly named: unknown;
+  readonly view: ViewDefinition | undefined;
+  readonly settings: ReadonlyMap<string, unknown> | undefined;
+  readonly size: number;
 };
 
-/** Color by in ⋯: the properties of options a view may color its items by, None, the one picked checked */
-function colorEntry(host: ViewHost, menu: PlaceMenuBuilder, toAll?: ToAll): MenuEntry {
-  const eligible = colorable(host.database.properties, (one) => host.type(one));
-  const by = eligible.find((one) => one.key === host.look.colorBy);
-  const none = eligible.length ? {} : { disabled: "No property of options (a select, a multi-select)" };
-  const option = (key: string | undefined, label: string) => menu.item({ label, checked: by?.key === key, run: () => void host.look.setColorBy(key) });
-  return menu.submenu({ label: "Color by", icon: ICONS.color, value: { text: by?.label ?? "None" }, ...none }, () => [
-    option(undefined, "None"),
-    ...eligible.map((property) => option(property.key, property.label)),
-    ...(toAll ? [menu.separator(), menu.item({ label: "Apply to all views", hint: "Every other view of this block colored so", ...toAll })] : []),
-  ]);
+/** Whether two reads show alike: the same data, views and settings */
+function sameRead(one: Read, other: Read): boolean {
+  const settings = (read: Read) => JSON.stringify(read.settings ? [...read.settings] : null);
+  return one.data === other.data && one.view === other.view && one.named === other.named && one.size === other.size && one.on.length === other.on.length && one.on.every((view, at) => view === other.on[at]) && settings(one) === settings(other);
 }
+
 
 export class DatabasePlace {
   private drawn: Drawn | undefined;
@@ -175,30 +176,55 @@ export class DatabasePlace {
   private readonly media: Media | undefined;
   // The views on as the place was last drawn (its picker's): those Apply to all views gives to
   private on: readonly ViewDefinition[] = [];
-  // The view picker's menu: closed as the place is drawn anew (its box goes, an open menu's listeners with it)
-  private picker: PlaceMenu | undefined;
+  // The view picker's menu: closed as the place is drawn anew
+  private picker: ToolMenu | undefined;
+  // What it shows (core/placechrome.tsx, drawn from these signals): its bar, its view's body (each drawing of a view a
+  // body of its own), its notes, its notes after its view's body, not in it (said while no view's body was live: a
+  // failure as it is drawn anew), its tools (the last drawing's, until another draws), an undo from it being written,
+  // how far (`of` 0: not told yet)
+  private readonly shown = signal<Omit<PlaceShown, "tools"> | undefined>(undefined);
+  private readonly notes = signal<readonly string[]>([]);
+  private readonly notesAfter = signal(false);
+  private readonly tools = signal<PlaceTools | undefined>(undefined);
+  private readonly undoing = signal<{ readonly done: number; readonly of: number } | undefined>(undefined);
+  // The filter's fields' texts and focus, from one drawing to the next (Preact keeps the fields)
+  private readonly fields = new FilterFields();
+  private bodies = 0;
+  // Whether it drew in its element (what was there before, a place's before it, taken away first: its root made) and
+  // whether it drew any view (its first drawing takes the settings as last read)
+  private painted = false;
+  private drewOnce = false;
   // A module's tool pressed: focused again once the place is drawn anew (it draws its pressed state so)
   private pressedTool: string | undefined;
-  // Shown over the whole window (a module asked: full screen), Esc ending it; its listener while so
-  private overWindow = false;
+  // What it has open (core/placeui.ts): its filter's panel and field typed in, ⋯ at a list, over the window (a module
+  // asked: full screen, Esc ending it), where its items were opened from; handed itself to the place drawn after it (a
+  // signal: its tools show the one it has now)
+  private readonly uiNow: Signal<PlaceUi>;
+  // Esc's listener while it is over the window
   private stopOverWindow: (() => void) | undefined;
   private body: HTMLElement | undefined;
   // Drawings one after another: a change while one is drawn waits for it, and changes meanwhile are one refresh
   private drawing: Promise<void> = Promise.resolve();
   private pending: Promise<void> | undefined;
-  private readonly stopListening: () => void;
+  // Its database's data (core/data.ts), the store's own where none was given (stopped with the place), and its following
+  private readonly data: DatabaseData;
+  private readonly ownData: DatabasesData | undefined;
+  private readonly stopFollowing: () => void;
+  // What its own last read left (the data's state then): told of it, nothing to show; and the failure last said (its own
+  // read's, or one told): said once
+  private seen: DataState | undefined;
+  private failed: DataState | undefined;
   private gone = false;
-  // An undo from this place being written, how far (`of` 0: not told yet), and its Undo shown so as the tools are drawn
-  private undoing: { readonly done: number; readonly of: number } | undefined;
-  private undoShown: (() => void) | undefined;
+  // A filter's condition being written, and each field left meanwhile (by its key, the last left of each, with the view
+  // it was left in): the place's, not a drawing's, so a field left as a write draws the view anew is written too
+  private filterWriting = false;
+  private readonly filterAgain = new Map<string, { readonly view: string; readonly input: HTMLInputElement }>();
   // The view's scroll being put back: its boxes' scroll events then are not the user's
   private puttingBack = false;
   // What it had open handed to the place drawn after it for its block: it writes nothing of its tools any more
   private handedOver = false;
   // Whether it asked the place before it for what that had open (once)
   private tookOver = false;
-  // Where its items were opened from (made as the first is), told as the place is drawn or its view's state changes
-  private opener: PlaceOpener | undefined;
 
   /** The id of the database the place shows */
   get database(): string {
@@ -206,75 +232,154 @@ export class DatabasePlace {
   }
 
   constructor(private readonly options: PlaceOptions) {
+    this.uiNow = signal(options.placeUi ?? new PlaceUi());
     this.icons = iconsOf(options.ui.icons);
     this.media = mediaHost(options.media, options.store, options.ui, options.element.ownerDocument);
-    this.stopListening = options.store.onChanged((change) => {
-      if (change.database === options.database) void this.refresh();
-    });
+    this.ownData = options.data ? undefined : new DatabasesData(options.store);
+    this.data = (options.data ?? this.ownData!).use(options.database);
+    // The data read anew (a change the store told, another place's read) shown, and the place drawn whole as the
+    // definitions change; neither as it starts (its first drawing is asked by who made it)
+    let started = false;
+    const followed = [
+      effect(() => {
+        const told = this.data.state.value;
+        if (started) untracked(() => this.follow(told));
+      }),
+    ];
+    const { definitions } = options;
+    if (definitions)
+      followed.push(
+        effect(() => {
+          void definitions.value;
+          if (started) untracked(() => void this.render());
+        }),
+      );
+    started = true;
+    this.stopFollowing = () => followed.forEach((stop) => stop());
     if (options.overWindow) this.layOverWindow(true);
+  }
+
+  private get ui(): PlaceUi {
+    return this.uiNow.value;
+  }
+
+  private set ui(ui: PlaceUi) {
+    this.uiNow.value = ui;
   }
 
   /** Whether it is shown over the whole window (the place drawn after it for the same block shown so from its start) */
   get isOverWindow(): boolean {
-    return this.overWindow;
+    return this.ui.overWindow;
   }
 
   /** The place drawn whole: the switcher and the view its state names */
   render(): Promise<void> {
-    return this.queue(() => this.draw());
+    return this.queue(() => this.present());
   }
 
-  /** The data read anew: the view told (`update`), or drawn anew where it has none; asked again before it starts, one refresh */
+  /** The data read anew and given to the view drawn (its source set); asked again before it starts, one refresh */
   refresh(): Promise<void> {
     if (this.pending) return this.pending;
     const pending = this.queue(async () => {
       this.pending = undefined;
       const drawn = this.drawn;
-      if (!drawn?.instance?.update) return this.draw();
+      if (!drawn) return this.present();
       const data = await this.read();
       if (this.gone || drawn !== this.drawn) return;
-      if (!data) return this.draw();
-      drawn.data = data;
-      // (Grouped otherwise now: by another property, its type changed, or none: drawn anew)
-      if (drawn.host && groupingKey(drawn.view, drawn.host) !== drawn.grouped) return this.draw();
-      try {
-        const focused = this.focusedItem();
-        drawn.syncTools?.();
-        drawn.instance.update();
-        this.putScroll();
-        this.focusLoaded();
-        this.focusAgain(focused);
-      } catch (error) {
-        this.note(`The view "${drawn.view.label}" failed: ${message(error)}`);
-      }
+      if (!data) return this.present();
+      return this.showData(drawn, data);
     });
     this.pending = pending;
     return pending;
   }
 
   /**
-   * What it draws as it is now, copied (nothing of it listening): what the place drawn after it for the same block shows
-   * until its first drawing, so the block is never empty between them (SilverBullet's element for the block's new text
-   * comes before that place has read anything)
+   * The data read anew elsewhere (a change the store told, another place's read: core/data.ts) shown, as `refresh` shows
+   * what it reads itself; nothing where the view has it already, or where a later read is told after it
    */
-  stillCopy(): Node[] {
-    return [...this.options.element.childNodes].map((node) => node.cloneNode(true));
+  private follow(told: DataState | undefined): void {
+    if (!told) return;
+    void this.queue(async () => {
+      // (Read anew since, its own telling after this; or what it read itself, shown by the drawing that read it)
+      if (this.data.state.peek() !== told || this.seen === told) return;
+      if (told.problem !== undefined) {
+        // (Its own read's failure is said by the drawing that read it)
+        if (this.failed === told) return;
+        this.failed = told;
+        throw new Error(told.problem);
+      }
+      const drawn = this.drawn;
+      if (drawn?.source.peek() === told.data) return;
+      if (!drawn || !told.data) return this.present();
+      return this.showData(drawn, told.data);
+    });
+  }
+
+  /** A drawing given its data anew (its source set: what read it drawn again), or drawn anew where it is grouped otherwise now */
+  private async showData(drawn: Drawn, data: Data): Promise<void> {
+    const focused = this.focusedItem();
+    // (Its data, and the block's state read again: written elsewhere meanwhile, as SilverBullet's write of another block)
+    batch(() => {
+      drawn.source.value = data;
+      drawn.kept.value++;
+    });
+    // (Its tools and count as the data are now)
+    drawn.tools?.sync();
+    // (Grouped otherwise now: by another property, its type changed, or none: drawn anew)
+    if (drawn.made && groupingKey(drawn.view, drawn.made.host) !== drawn.grouped) return this.present();
+    await this.settle(drawn, focused);
+  }
+
+  /** Load more pressed in a drawing: the first item it draws focused, at once where drawn already, else once drawn */
+  private pressedMore(drawn: Drawn): void {
+    if (this.gone || drawn !== this.drawn) return;
+    this.focusLoaded();
+    void this.queue(() => this.settle(drawn, undefined));
+  }
+
+  /** Once what a drawing's sources changed is drawn: its scroll, the focus Load more gives and the focus it had put back */
+  private async settle(drawn: Drawn, focused: ReturnType<DatabasePlace["focusedItem"]>): Promise<void> {
+    await drawnNow();
+    if (this.gone || drawn !== this.drawn) return;
+    this.putScroll();
+    this.focusLoaded();
+    this.focusAgain(focused);
   }
 
   /**
-   * What it has open, handed to the place drawn after it for the same block:
-   * its tools stopped (a filter typed and not applied yet is the next place's
-   * to apply), so it writes nothing of them after
+   * What it has open, handed itself to the place drawn after it for the same
+   * block: its tools stopped (a filter typed and not applied yet is the next
+   * place's to apply), so it writes nothing of them after, and what it keeps of
+   * itself from then on another's (over the window as it was, nothing open)
    */
-  handOver(): PlaceKept | undefined {
+  handOver(): PlaceUi | undefined {
     if (this.handedOver) return undefined;
-    const kept = this.drawn?.keptTools?.();
+    // (Gone already: its tools with it, where its items were opened from alone handed on)
+    if (this.gone) {
+      this.handedOver = true;
+      const opener = this.ui.opener;
+      this.ui.opener = undefined;
+      return opener ? Object.assign(new PlaceUi(), { opener }) : undefined;
+    }
+    this.drawn?.tools?.settle();
     this.handedOver = true;
-    this.drawn?.stopTools?.();
-    const opener = this.opener;
-    this.opener = undefined;
-    if (!kept && !opener && !this.overWindow) return undefined;
-    return { filterOpen: false, ...kept, ...(this.overWindow ? { overWindow: true } : {}), ...(opener ? { opener } : {}) };
+    this.filterAgain.clear();
+    this.drawn?.tools?.stop();
+    const ui = this.ui;
+    this.ui = Object.assign(new PlaceUi(), { overWindow: ui.overWindow });
+    return ui;
+  }
+
+  /** The next field left while a filter's condition was written, written by the drawing of its view there is now (one that writes nothing, the next) */
+  private nextFilter(): void {
+    // (Over a copy, one write at a time: a field queued again meanwhile waits for the write it would go after)
+    for (const [key, left] of [...this.filterAgain]) {
+      if (this.filterWriting) return;
+      this.filterAgain.delete(key);
+      const now = this.drawn;
+      if (this.gone || this.handedOver || !now || now.ended || now.view.name !== left.view) continue;
+      if (now.tools?.apply(left.input)) return;
+    }
   }
 
   /** The place gone: its view told, nothing listened to any more, nothing drawn after */
@@ -282,16 +387,99 @@ export class DatabasePlace {
     // (Its opener keeps the view as it last was, told nothing: SilverBullet lets the place go before the one drawn after it
     // for its block takes the opener over, and an item's peek marked nothing for that moment, then marked it all again)
     const last = this.openedView();
-    this.opener?.follow(() => last, { quiet: true });
+    this.ui.opener?.follow(() => last, { quiet: true });
     this.gone = true;
-    this.stopListening();
+    this.filterAgain.clear();
+    this.stopFollowing();
+    this.data.release();
+    this.ownData?.stop();
     this.layOverWindow(false);
     this.endView();
+    // What it drew stays until a place is drawn anew in its element (a reload of Space Lua, an element back after
+    // writing, an element given back by the widget cache), so no frame of it is empty: a copy, nothing of it listening,
+    // the root unmounted under it
+    const { element } = this.options;
+    if (!this.painted) return;
+    const still = [...element.childNodes].map((node) => node.cloneNode(true));
+    render(null, element);
+    element.append(...still);
+  }
+
+  /**
+   * Its root made, once, as it first shows something: drawn at once from its signals (what was in its element before, a
+   * place's before it left as a still copy, replaced in the same step), and again by Preact as they change
+   */
+  private mount(): void {
+    if (this.painted || this.gone) return;
+    this.painted = true;
+    const { element } = this.options;
+    render(null, element);
+    element.replaceChildren();
+    render(h(Part, { part: () => this.chrome() }), element);
+  }
+
+  /** What it shows, read from its signals (the chrome's subscriptions) */
+  private chrome() {
+    const shown = this.shown.value;
+    const tools = this.tools.value;
+    return h(PlaceChrome, { shown: shown && { ...shown, tools: tools?.shown() }, notes: this.notes.value, inBody: !this.notesAfter.value });
+  }
+
+  /** What its tools are given of it */
+  private toolsPlace(): ConstructorParameters<typeof PlaceTools>[0] {
+    const place = this;
+    return {
+      options: this.options,
+      icons: this.icons,
+      get ui() {
+        return place.ui;
+      },
+      get handedOver() {
+        return place.handedOver;
+      },
+      get on() {
+        return place.on;
+      },
+      fields: this.fields,
+      filterWrites: {
+        get writing() {
+          return place.filterWriting;
+        },
+        set writing(writing: boolean) {
+          place.filterWriting = writing;
+        },
+        again: this.filterAgain,
+        next: () => this.nextFilter(),
+      },
+      undoing: this.undoing,
+      undo: (host) => void this.undo(host),
+      pressed: (key) => void (this.pressedTool = key),
+      render: () => this.render(),
+      counted: (count) => {
+        const shown = this.shown.peek();
+        if (shown && shown.count !== count) this.shown.value = { ...shown, count };
+      },
+      context: (doc, database) => this.context(doc, database),
+    };
+  }
+
+  /** The database's last change undone from this place, how far it is shown on its Undo (one at a time) */
+  private async undo(host: ViewHost & WithTools): Promise<void> {
+    if (this.undoing.peek()) return;
+    this.undoing.value = { done: 0, of: 0 };
+    const drawn = this.drawn;
+    try {
+      await host[HOST_TOOLS].undo((done, of) => void (this.undoing.value = { done, of }));
+      // (Drawn anew meanwhile: the view the undo was asked from ended, so it showed nothing of it; the one drawn since shows it)
+      if (this.drawn !== drawn && !this.gone) await this.refresh();
+    } finally {
+      this.undoing.value = undefined;
+    }
   }
 
   /** What a module is told of the place: its database, whether it is over the window and the way to put it so */
   private context(doc: Document, database: Database): PlaceContext {
-    const isOver = () => this.overWindow;
+    const isOver = () => this.ui.overWindow;
     return {
       document: doc,
       database,
@@ -309,7 +497,7 @@ export class DatabasePlace {
    * (a menu, a field's editor: theirs)
    */
   private async setOverWindow(on: boolean): Promise<void> {
-    if (on === this.overWindow || this.gone) return;
+    if (on === this.ui.overWindow || this.gone) return;
     this.layOverWindow(on);
     await this.render();
   }
@@ -322,7 +510,7 @@ export class DatabasePlace {
    */
   private layOverWindow(on: boolean): void {
     const { element } = this.options;
-    this.overWindow = on;
+    this.ui.overWindow = on;
     element.classList.toggle("swd-over-window", on);
     // (And the mark every plugin knows: shared/overwindow.ts, the others stand back while it shows)
     markOverWindow(element, on);
@@ -342,84 +530,169 @@ export class DatabasePlace {
   }
 
   private queue(work: () => Promise<void>): Promise<void> {
-    this.drawing = this.drawing.then(() => (this.gone ? undefined : work().then(() => this.opener?.changed()))).catch((error: unknown) => this.note(`The database could not be shown: ${message(error)}`));
+    this.drawing = this.drawing.then(() => (this.gone ? undefined : work().then(() => this.ui.opener?.changed()))).catch((error: unknown) => this.note(`The database could not be shown: ${errorText(error)}`));
     return this.drawing;
   }
 
-  private async draw(): Promise<void> {
-    const { element, state } = this.options;
+  /** The place drawn whole: what it shows read anew, the view its state names drawn */
+  private async present(): Promise<void> {
+    const { element } = this.options;
     const doc = element.ownerDocument;
-    // (Drawn anew itself: what its tools had open shown again)
-    const own = this.handedOver ? undefined : this.drawn?.keptTools?.();
+    // (Drawn anew itself: what its tools had open shown again, the field typed in where the focus went nowhere else)
+    this.drawn?.tools?.settle();
+    const own = !this.handedOver && !!this.drawn;
+    // (Drawn anew itself, the same view: the condition of the field still typed in shown by the drawing after it too, as
+    // it was; another typed and left without being kept, one that does not read, goes with the drawing)
+    const typing = this.ui.typing;
+    const typedNow = own && typing ? this.drawn?.typed.peek()[typing.key] : undefined;
+    const typedBefore = typing && typedNow !== undefined ? { view: this.drawn!.view.name, typed: { [typing.key]: typedNow } } : undefined;
+    const viewBefore = own ? this.drawn?.view.name : undefined;
+    // (Nothing drawn before it, its tools none: what they had open let go, as a drawing of no view shows none of it)
+    if (!own) Object.assign(this.ui, { filterOpen: false, typing: undefined, menu: undefined });
     const focused = this.focusedItem();
     this.endView();
     this.body = undefined;
-    const data = await this.read();
-    const on = await this.viewsOn();
-    const named = state.get(VIEW_KEY);
-    const view = typeof named === "string" ? on.find((one) => one.name === named) : on[0];
+    // (Its first drawing by what is there already, its database's data held and the settings as last read, so the
+    // block is drawn before the next frame: read anew after it, drawn again only where that differs)
+    const quick = this.drewOnce ? undefined : await this.readQuickly();
     // (All it reads read before what shows is taken away: what was drawn, or what stands for it, replaced in one step, no
     // frame of it empty)
-    const settings = data && view ? await this.settingsOf(view) : undefined;
-    const size = data && view ? await pageSize(this.options.settings) : 0;
+    const read = quick ?? (await this.readAll(this.options.settings));
     if (this.gone) return;
+    this.drewOnce = true;
+    await this.showRead(read, own, focused, doc, typedBefore, viewBefore);
+    // (The settings of every view on read and kept, nothing awaited: a view picked, written into the block, is drawn by
+    // the place drawn for it before the next frame too)
+    if (read.data) void Promise.all(read.on.map((view) => this.settingsOf(view, remembering(this.options.settings)))).catch(() => {});
+    if (!quick) return;
+    const now = await this.readAll(this.options.settings);
+    if (this.gone || sameRead(now, quick)) return;
+    return this.present();
+  }
+
+  /** What a drawing reads, the settings read through `settings` */
+  private async readAll(settings: Pick<Settings, "get">): Promise<Read> {
+    const data = await this.read();
+    const on = await this.viewsOn(remembering(settings));
+    const named = this.options.state.get(VIEW_KEY);
+    const view = typeof named === "string" ? on.find((one) => one.name === named) : on[0];
+    const viewSettings = data && view ? await this.settingsOf(view, remembering(settings)) : undefined;
+    const size = data && view ? await pageSize(remembering(settings)) : 0;
+    return { data, on, named, view, settings: viewSettings, size };
+  }
+
+  /** What a drawing reads as it is there already (its database's data held, the settings as last read); none where any is not */
+  private async readQuickly(): Promise<Read | undefined> {
+    const told = this.data.state.peek();
+    if (!told?.data) return undefined;
+    const settings = remembered(this.options.settings);
+    try {
+      const on = await this.viewsOn(settings);
+      const named = this.options.state.get(VIEW_KEY);
+      const view = typeof named === "string" ? on.find((one) => one.name === named) : on[0];
+      const viewSettings = view ? await this.settingsOf(view, settings) : undefined;
+      const size = view ? await pageSize(settings) : 0;
+      // (What it shows is what it read: told of it, nothing to follow)
+      this.seen = told;
+      return { data: told.data, on, named, view, settings: viewSettings, size };
+    } catch (error) {
+      if (error === MISSED) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * What was read shown: the bar, the tools and the view, the view drawn into its body as the body is drawn (in the
+   * same step: nothing sees it empty); once drawn, its tools as they were open, its scroll and focus put back
+   */
+  private async showRead({ data, on, named, view, settings, size }: Read, own: boolean, focused: ReturnType<DatabasePlace["focusedItem"]>, doc: Document, typedBefore?: { readonly view: string; readonly typed: Readonly<Record<string, string>> }, viewBefore?: string): Promise<void> {
     this.on = on;
-    element.replaceChildren();
-    if (!data) return this.note(`No database "${this.options.database}"`);
+    // (Another view picked: the field typed in was the view's before, its text and the condition it shows none of this one's)
+    if (own && viewBefore !== undefined && viewBefore !== view?.name) this.ui.typing = undefined;
+    this.notes.value = [];
+    this.notesAfter.value = false;
+    this.tools.value = undefined;
+    if (!data) {
+      this.shown.value = undefined;
+      return this.note(`No database "${this.options.database}"`);
+    }
     // One bar: the database's name and how many items show, quietly, then the view shown (its picker), the tools
     // at its end (a note, not a heading: a heading over it is the page's own, written in its markdown)
-    const count = el(doc, "span", { class: "swd-place-count", text: String(data.items.length) });
-    const head = el(doc, "span", "swd-place-head", el(doc, "span", { class: "swd-place-name", text: data.database.name, title: data.database.name }), count);
-    const bar = el(doc, "nav", { class: "swd-place-bar", attrs: { "aria-label": `${data.database.name}: views and tools` } }, head, this.switcher(doc, on, view?.name));
-    element.append(bar);
-    this.body = el(doc, "div", "swd-place-body");
-    element.append(this.body);
-    // (A scroll does not bubble: caught on its way down)
-    this.body.addEventListener("scroll", (event) => this.keepScroll(event.target), { capture: true, passive: true });
-    if (!view || !settings) return this.note(typeof named === "string" ? `No view "${named}" is on here: pick one above` : "No view is on: turn one on in the settings");
-    const drawn: Drawn = { view, data, instance: undefined, ended: false, pageSize: size };
+    const body = ++this.bodies;
+    const bodyRef = (element: HTMLDivElement | null) => {
+      if (!element || body !== this.bodies) return;
+      this.body = element;
+      // (A scroll does not bubble: caught on its way down)
+      element.addEventListener("scroll", (event) => this.keepScroll(event.target), { capture: true, passive: true });
+    };
+    const shown = { name: data.database.name, count: String(data.items.length), picker: this.switcher(doc, on, view?.name), body, bodyRef, view: null };
+    if (!view || !settings) {
+      this.shown.value = shown;
+      this.mount();
+      return this.note(typeof named === "string" ? `No view "${named}" is on here: pick one above` : "No view is on: turn one on in the settings");
+    }
+    const drawn: Drawn = Object.assign(drawnView(view, data, size, typedBefore && typedBefore.view === view.name ? typedBefore.typed : undefined), { view });
     this.drawn = drawn;
-    const host = this.host(drawn, settings);
-    drawn.host = host;
-    // (A condition being typed shown at once: the view drawn anew by it, nothing written until the field is left)
-    const tools = this.tools(doc, host, count, view, (key, condition) => {
-      if (drawn.ended) return;
-      (drawn.typed ??= {})[key] = condition;
-      void this.refresh();
-    });
-    drawn.syncTools = tools.sync;
-    drawn.stopTools = tools.stop;
-    drawn.keptTools = tools.kept;
-    bar.append(tools.bar);
-    this.body.before(tools.panel);
+    const made = placeHost({ options: this.options, icons: this.icons, media: this.media, data: this.data, refresh: () => this.refresh(), render: () => this.render(), pressed: () => this.pressedMore(drawn), openerOf: () => this.openerOf() }, drawn, settings);
+    drawn.made = made;
+    const { host } = made;
+    const tools = new PlaceTools(this.toolsPlace(), host, view, () => drawn.source.peek(), (key, condition) => {
+      // (Shown so already: nothing drawn anew, its tools then showing the field as typed again, which would draw it again)
+      if (drawn.ended || drawn.typed.peek()[key] === condition) return false;
+      // (Drawn in the place's turn, as its data are: not at the key itself, its tools' badge with it)
+      void this.queue(async () => {
+        if (this.gone || drawn !== this.drawn || drawn.typed.peek()[key] === condition) return;
+        const focused = this.focusedItem();
+        drawn.typed.value = { ...drawn.typed.peek(), [key]: condition };
+        drawn.tools?.sync();
+        await this.settle(drawn, focused);
+      });
+      return true;
+    }, (menu) => view.menu?.(made.host, viewMenuBuilder(menu)));
+    drawn.tools = tools;
+    this.tools.value = tools;
+    // The view drawn in its body as the body is drawn, in the same step (nothing sees it empty): once per group where it
+    // is grouped by the place, each group in a frame of its own
+    const grouping = groupingOf(view, host);
+    drawn.grouped = groupingKey(view, host);
+    const content = grouping
+      ? h(Grouped, { view, made, property: grouping, sources: drawn.sources })
+      : h(ViewFrame, { label: view.label, sources: drawn.sources }, h(view.component, { host: made.host }));
+    this.shown.value = { ...shown, view: content };
+    // (Its count and controls as the view's state has them, over what was shown first)
+    tools.sync();
+    this.mount();
+    // (The bar and the view's body drawn, the view in it: the tools' buttons and fields are there)
+    await drawnNow();
+    if (this.gone || this.drawn !== drawn) return;
     // (The module's tool pressed has the focus again, drawn anew: the keys go on from there)
     if (this.pressedTool !== undefined) {
-      tools.bar.querySelector<HTMLElement>(`.swd-tool[data-tool="${CSS.escape(this.pressedTool)}"]`)?.focus({ preventScroll: true });
+      tools.focusTool(this.pressedTool);
       this.pressedTool = undefined;
     }
-    if (own) tools.restore(own);
-    else if (!this.tookOver && this.options.takeOver) {
+    if (own) {
+      if (!this.handedOver) await tools.restore(this.ui);
+    } else if (!this.tookOver && this.options.takeOver) {
       // The place before it for this block: what it had open, once this one is in the page (SilverBullet renders a block twice,
       // one element never put in the page: that one asks nothing)
       this.tookOver = true;
-      whenInPage(element, () => {
-        if (drawn !== this.drawn || this.gone) return;
+      whenInPage(this.options.element, () => {
+        // (Drawn anew meanwhile, its first drawing's read anew differing: shown by the drawing there is now, or the next)
+        if (this.gone) return;
         const kept = this.options.takeOver?.();
-        if (kept) tools.restore(kept);
-        if (kept?.opener) {
-          this.opener = kept.opener;
-          kept.opener.follow(() => this.openedView());
-        }
-        if (kept?.overWindow) void this.setOverWindow(true);
+        if (!kept) return;
+        // (Taken itself: over the window as this one is now, put so where the one before was; where its items were
+        // opened from that one's, else this one's)
+        const wanted = kept.overWindow;
+        kept.overWindow = this.ui.overWindow;
+        kept.opener ??= this.ui.opener;
+        this.ui = kept;
+        kept.opener?.follow(() => this.openedView());
+        // (Shown as it was open first, then over the window: drawn anew then, it shows what it took)
+        void (this.drawn?.tools?.restore(kept) ?? Promise.resolve()).then(() => (wanted ? this.setOverWindow(true) : undefined));
       });
     }
-    try {
-      const grouping = groupingOf(view, host);
-      drawn.grouped = groupingKey(view, host);
-      drawn.instance = grouping ? drawGrouped(view, host, this.body, grouping) : view.render(host, this.body);
-    } catch (error) {
-      this.note(`The view "${view.label}" failed: ${message(error)}`);
-    }
+    if (this.gone || this.drawn !== drawn) return;
     this.putScroll();
     this.focusLoaded();
     this.focusAgain(focused);
@@ -453,14 +726,14 @@ export class DatabasePlace {
 
   /** Where its items are opened from: one for the place, made as the first is */
   private openerOf(): PlaceOpener {
-    return (this.opener ??= new PlaceOpener(() => this.openedView()));
+    return (this.ui.opener ??= new PlaceOpener(() => this.openedView()));
   }
 
   /** The view shown, as an item opened from it sees it (its label, the properties it hides); none where none is drawn */
   private openedView(): OpenedView | undefined {
     const drawn = this.drawn;
-    if (this.gone || !drawn?.host || drawn.ended) return undefined;
-    return { label: drawn.view.label, hidden: drawn.host.look.hiddenProperties };
+    if (this.gone || !drawn?.made || drawn.ended) return undefined;
+    return { label: drawn.view.label, hidden: drawn.made.host.look.peek().hiddenProperties };
   }
 
   /**
@@ -558,68 +831,31 @@ export class DatabasePlace {
     if (!view) this.puttingBack = false;
   }
 
+  /**
+   * Its database's data read anew (with every other place's of it: core/data.ts) to be shown: what it leaves is the
+   * drawing's to show, told of it nothing to follow
+   */
   private async read(): Promise<Data | undefined> {
-    const { store, database } = this.options;
-    const read = await store.database(database);
-    return read && { database: read.value, items: (await store.items(database)).value };
-  }
-
-  /**
-   * The items shown, as the view orders them, written by a converter onto the clipboard (*Copy as …*), what it gave
-   * said. Copied at once, nothing awaited first, so a page over http may still copy from the click (shared/clipboard.ts)
-   */
-  private copyAs(converter: ConverterDefinition, doc: Document, items: readonly Item[], database: Database): void {
-    if (!items.length) return void this.options.ui.notify("No item shown: nothing copied");
-    let text: string;
     try {
-      text = converter.write!(items, database.properties);
-      if (typeof text !== "string") throw new Error("its write gave no text");
+      return await this.data.read();
     } catch (error) {
-      this.options.ui.notify(`The converter "${converter.name}" did not write: ${message(error)}`, { type: "error" });
-      return;
+      this.failed = this.data.state.peek();
+      throw error;
+    } finally {
+      this.seen = this.data.state.peek();
     }
-    const count = `${items.length} ${items.length === 1 ? "item" : "items"}`;
-    writeClipboard(doc, text).then(
-      () => this.options.ui.notify(`${count} copied as ${converter.label.toLowerCase()}`),
-      (error) => this.options.ui.notify(`Not copied: ${message(error)}`, { type: "error" }),
-    );
-  }
-
-  /**
-   * A part of how `view` shows its items (its host's now) given to every other
-   * view on in this place (as its picker offers them), as each keeps it and where it takes it
-   * (core/applyall.ts), in one write of the block; what was given and what was
-   * left said
-   */
-  private async applyToAll(part: LookPart, view: ViewDefinition, host: ViewHost): Promise<void> {
-    const { entries, given, left } = this.givenToAll(part, view, host);
-    const what = part === "properties" ? "Visible properties" : part === "group" ? "Grouping" : "Color by";
-    const why = left.map((one) => `${one.view.label} (${one.why})`).join(", ");
-    if (!given.length) return void this.options.ui.notify(`${what} of ${view.label}: no other view takes it${why ? `: ${why}` : ""}`);
-    try {
-      await this.options.state.set(entries);
-    } catch (error) {
-      return void this.options.ui.notify(`${what} of ${view.label} could not be given to the other views: ${message(error)}`, { type: "error" });
-    }
-    this.options.ui.notify(`${what} of ${view.label} given to ${given.map((one) => one.label).join(", ")}${why ? `; left: ${why}` : ""}`);
-  }
-
-  /** What Apply to all views gives of `part` of `view` (its host's now) to the views on in this place, and leaves */
-  private givenToAll(part: LookPart, view: ViewDefinition, host: ViewHost): ReturnType<typeof appliedToViews> {
-    const look: LookOf = { shown: host.look.shownProperties.map((one) => one.key), colorBy: host.look.colorBy, group: groupedBy(view, host), arrangement: host.listing.groupArrangement };
-    return appliedToViews(part, view, look, this.on, host.database.properties, (one) => host.type(one).name);
   }
 
   /** The views registered and on (`silverware.database.views.<view>.enabled`) */
-  private async viewsOn(): Promise<ViewDefinition[]> {
+  private async viewsOn(settings: Pick<Settings, "get">): Promise<ViewDefinition[]> {
     const on: ViewDefinition[] = [];
-    for (const view of this.options.views.all()) if ((await this.options.settings.get(viewSettingPath(view.name, "enabled"), true)) !== false) on.push(view);
+    for (const view of this.options.views.all()) if ((await settings.get(viewSettingPath(view.name, "enabled"), true)) !== false) on.push(view);
     return on;
   }
 
-  private async settingsOf(view: ViewDefinition): Promise<ReadonlyMap<string, unknown>> {
+  private async settingsOf(view: ViewDefinition, settings: Pick<Settings, "get">): Promise<ReadonlyMap<string, unknown>> {
     const values = new Map<string, unknown>();
-    for (const setting of view.settings ?? []) values.set(setting.key, await settingValue(this.options.settings, setting, viewSettingPath(view.name, setting.key)));
+    for (const setting of view.settings ?? []) values.set(setting.key, await settingValue(settings, setting, viewSettingPath(view.name, setting.key)));
     return values;
   }
 
@@ -628,350 +864,19 @@ export class DatabasePlace {
    * shown: Pick a view); pressed, the views on in a menu (the shared one, as
    * Sort and ⋯), the one shown checked, a view picked shown
    */
-  private switcher(doc: Document, views: readonly ViewDefinition[], current: string | undefined): HTMLElement {
+  private switcher(doc: Document, views: readonly ViewDefinition[], current: string | undefined): PickerShown {
     const shown = views.find((view) => view.name === current);
     // (None on: nothing to pick, said why)
     const title = shown ? `View: ${shown.label} (pick another)` : views.length ? "Pick a view" : "No view is on: turn one on in the settings";
-    const button = el(
+    // (Its menu under it from its left edge: the picker is at the bar's start, the tools' menus open from their right one)
+    const menu = new ToolMenu(
       doc,
-      "button",
-      { class: "swd-view-picker", title, attrs: { "data-view": shown?.name, "aria-disabled": views.length ? undefined : "true" } },
-      ...(shown ? [el(doc, "span", { class: "swd-view-picker-icon", html: shown.icon, attrs: { "aria-hidden": "true" } })] : []),
-      el(doc, "span", { class: "swd-view-picker-label", text: shown?.label ?? "Pick a view" }),
-      el(doc, "span", { class: "swd-view-picker-mark", html: ICONS.dropdown, attrs: { "aria-hidden": "true" } }),
+      () => "Views",
+      () => views.map((view): MenuEntry => ({ kind: "item", label: view.label, icon: definedIconMarkup(this.icons, view.icon, "swd-own"), checked: view.name === current, run: () => void (view.name === current ? undefined : this.show(view.name)) })),
+      { align: "start" },
     );
-    const menu = toolMenu(doc, button, () => "Views", () =>
-      views.map((view): MenuEntry => ({ kind: "item", label: view.label, icon: isReference(view.icon) ? this.icons.markup(view.icon, "swd-own") : view.icon, checked: view.name === current, run: () => void (view.name === current ? undefined : this.show(view.name)) })),
-    );
-    menu.box.classList.add("swd-view-picker-box");
-    if (!views.length) button.disabled = true;
     this.picker = menu;
-    return menu.box;
-  }
-
-  /**
-   * What every view has beside its picker, as icons: the view's filter (a
-   * condition a property, in a panel under the bar: Silverware Table's filter
-   * syntax; how many shown on it), its sort (a menu: a property and its
-   * direction, or the order by hand; the property shown on it), Undo of the
-   * database's last change, and ⋯ with what the modules add (Properties).
-   * Kept in the view's own state (`<view>.filter`, `<view>.sort`), as the
-   * host's listing keeps them.
-   */
-  /** The database's last change undone from this place, how far it is shown on its Undo (one at a time) */
-  private async undo(host: ViewHost): Promise<void> {
-    if (this.undoing) return;
-    this.undoing = { done: 0, of: 0 };
-    this.undoShown?.();
-    const drawn = this.drawn;
-    try {
-      await host.undo((done, of) => {
-        this.undoing = { done, of };
-        this.undoShown?.();
-      });
-      // (Drawn anew meanwhile: the view the undo was asked from ended, so it showed nothing of it; the one drawn since shows it)
-      if (this.drawn !== drawn && !this.gone) await this.refresh();
-    } finally {
-      this.undoing = undefined;
-      this.undoShown?.();
-    }
-  }
-
-  private tools(
-    doc: Document,
-    host: ViewHost,
-    count: HTMLElement,
-    view: ViewDefinition,
-    typing: (key: string, condition: string) => void,
-  ): { readonly bar: HTMLElement; readonly panel: HTMLElement; readonly sync: () => void; readonly stop: () => void; readonly kept: () => PlaceKept; readonly restore: (kept: PlaceKept) => void } {
-    const { listing, database } = host;
-    const columns = [{ key: "name", label: "Name" }, ...database.properties.map((one) => ({ key: one.key, label: one.label }))];
-    const labelOf = (key: string) => columns.find((one) => one.key === key)?.label ?? key;
-    const filters = () => Object.keys(listing.filter).length;
-    // A field's condition shown as it is typed (`typing`: the view filters by it, nothing written), where it reads
-    const preview = (input: HTMLInputElement): void => {
-      const problem = listing.validateCondition(input.value);
-      input.classList.toggle("swd-invalid", !!problem);
-      input.title = problem ?? "";
-      if (!problem) typing(input.dataset.key!, input.value);
-    };
-    // The field typed in last (the focus in it, or gone with the place drawn anew), and one shown as typed, not kept yet
-    // (left as it is by `sync`, which shows the conditions kept)
-    let lastField: HTMLInputElement | undefined;
-    let held: HTMLInputElement | undefined;
-    // A condition being written, and the field to apply after it (one write at a time: each builds on the block as the last left it)
-    let writing = false;
-    let again: HTMLInputElement | undefined;
-
-    const filterButton = el(doc, "button", { class: "swd-tool swd-filter-button", attrs: { "aria-expanded": "false" } });
-    const filterLabel = () => {
-      const n = filters();
-      filterButton.replaceChildren(el(doc, "span", { class: "swd-tool-icon", html: ICONS.filter }), ...(n ? [el(doc, "span", { class: "swd-tool-badge", text: String(n) })] : []));
-      filterButton.title = n ? `Filter: ${Object.keys(listing.filter).map(labelOf).join(", ")}` : "Filter";
-      filterButton.setAttribute("aria-label", n ? `Filter (${n})` : "Filter");
-      filterButton.classList.toggle("swd-tool-on", n > 0);
-    };
-    filterLabel();
-    const panel = el(
-      doc,
-      "div",
-      { class: "swd-filter", attrs: { hidden: "" } },
-      ...columns.map((column) => {
-        const input = el(doc, "input", { attrs: { type: "text", placeholder: "any", "data-key": column.key, "aria-label": `Filter ${column.label}` } });
-        input.value = listing.filter[column.key] ?? "";
-        // Shown as it is typed; kept (written) once the field is left, by Enter or Esc too: no write, and so no block drawn
-        // anew, while it is typed in
-        input.addEventListener("input", () => {
-          held = input;
-          preview(input);
-        });
-        // (Changed and left: `change`; left with a condition shown as handed over by the place before, which no change of
-        // this field's own typed: `blur`. Either a second time writes nothing, kept so already)
-        input.addEventListener("change", () => apply(input));
-        input.addEventListener("blur", () => apply(input));
-        input.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") apply(input);
-          // (Esc leaves the field, applied as it is left, and goes no further: not out of full screen)
-          if (event.key === "Escape") {
-            event.preventDefault();
-            input.blur();
-          }
-        });
-        return el(doc, "label", "swd-filter-row", el(doc, "span", { text: column.label }), input);
-      }),
-    );
-    // A field's condition kept (written) where it reads (`setFilter` writes nothing where it is kept so already); not by a
-    // place that handed over (the next place keeps what was typed), nor from a field gone with its place
-    const apply = (input: HTMLInputElement): void => {
-      if (this.handedOver || !input.isConnected) return;
-      const key = input.dataset.key!;
-      const problem = listing.validateCondition(input.value);
-      input.classList.toggle("swd-invalid", !!problem);
-      input.title = problem ?? "";
-      if (problem) return;
-      if (writing) return void (again = input);
-      writing = true;
-      void listing.setFilter(key, input.value).finally(() => {
-        writing = false;
-        filterLabel();
-        if (held === input && input.value === (listing.filter[key] ?? "")) held = undefined;
-        const next = again;
-        again = undefined;
-        if (next) apply(next);
-      });
-    };
-    const showPanel = (open: boolean) => {
-      panel.hidden = !open;
-      filterButton.setAttribute("aria-expanded", String(open));
-    };
-    filterButton.addEventListener("click", () => {
-      showPanel(panel.hidden !== false);
-      if (!panel.hidden) panel.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-    });
-    panel.addEventListener("focusin", (event) => {
-      if (event.target instanceof HTMLInputElement) lastField = event.target;
-    });
-    // The focus gone elsewhere by the user (not with the place, drawn anew: no element then): no typing to go on with
-    panel.addEventListener("focusout", (event) => {
-      const next = event.relatedTarget as Node | null;
-      if (next && !panel.contains(next)) lastField = undefined;
-    });
-
-    // The sort: a menu of the order by hand and the properties, each way
-    const sortButton = el(doc, "button", { class: "swd-tool swd-sort-button" });
-    const sortLabel = () => {
-      const now = listing.sort[0];
-      sortButton.replaceChildren(el(doc, "span", { class: "swd-tool-icon", html: now ? (now.direction === "desc" ? ICONS.down : ICONS.up) : ICONS.sort }), ...(now ? [el(doc, "span", { class: "swd-tool-text", text: labelOf(now.key) })] : []));
-      sortButton.title = now ? `Sorted by ${labelOf(now.key)}, ${now.direction === "desc" ? "descending" : "ascending"}` : "Sort (now in the order by hand)";
-      sortButton.setAttribute("aria-label", sortButton.title);
-      sortButton.classList.toggle("swd-tool-on", !!now);
-    };
-    sortLabel();
-    // The order by hand, or a property (checked where sorted by), each way: the shared menu, as ⋯ (toolMenu)
-    const sort = toolMenu(doc, sortButton, () => "Sort", () => {
-      const now = listing.sort[0];
-      const choose = (key: string, direction: "asc" | "desc") => void listing.setSort(key ? [{ key, direction }] : []).then(sortLabel);
-      const option = (key: string, label: string): MenuEntry => ({ kind: "item", label, checked: (now?.key ?? "") === key, run: () => choose(key, key && now?.key === key ? now.direction : "asc") });
-      return [
-        option("", "Order by hand"),
-        { kind: "separator" },
-        ...columns.map((column) => option(column.key, column.label)),
-        { kind: "separator" },
-        {
-          kind: "segmented",
-          label: "Direction",
-          key: "direction",
-          options: (["asc", "desc"] as const).map((direction) => ({
-            icon: direction === "asc" ? ICONS.up : ICONS.down,
-            title: direction === "asc" ? "Ascending" : "Descending",
-            active: now?.direction === direction,
-            run: () => now && choose(now.key, direction),
-            ...(now ? {} : { disabled: "In the order by hand: pick a property first" }),
-          })),
-        },
-      ];
-    });
-
-    // Undo, and how far it is while it writes (many pages), kept by the place as it is drawn anew meanwhile
-    const undoText = el(doc, "span", { class: "swd-tool-text swd-undo-progress" });
-    const undo = el(doc, "button", { class: "swd-tool swd-undo", title: "Undo this database's last change", attrs: { "aria-label": "Undo this database's last change" }, run: () => void this.undo(host) }, el(doc, "span", { class: "swd-tool-icon", html: ICONS.undo }), undoText);
-    this.undoShown = () => {
-      const at = this.undoing;
-      undo.setAttribute("aria-busy", String(!!at));
-      undoText.hidden = !at?.of;
-      undoText.textContent = at?.of ? `${at.done.toLocaleString("en-US")} / ${at.of.toLocaleString("en-US")}` : "";
-      undo.title = at ? "Undoing: keep this window open until it is done" : "Undo this database's last change";
-    };
-    this.undoShown();
-
-    // ⋯: the place's menu (core/placemenu.ts): the core's entries (Group where the view is grouped, Edit source), the
-    // modules' (Properties) and the view's own, each in a slot by what it does
-    const { editSource } = this.options;
-    // ⋯ open at Group, what has the focus in its list as it changed something (handed over: the place drawn after it opens it so)
-    let groupFocus: GroupFocus | undefined;
-    // (Where the properties' list had the focus as it wrote: put back there in the menu opened again on the place drawn anew)
-    let propertiesFocus: PropertiesFocus | undefined;
-    const coreGroups = (menu: PlaceMenuBuilder): PlaceMenuGroup[] => {
-      const groups: PlaceMenuGroup[] = [];
-      // (One list's focus at a time: the menu opened again at the list changed last)
-      // A part of how this view shows given to the others of the block (Apply to all views), where there are others
-      // (Its menu not opened again as the block is drawn anew by it: what the lists had the focus of let go first)
-      const toAll = (part: LookPart): ToAll | undefined => {
-        if (this.on.length < 2) return undefined;
-        const { given, left } = this.givenToAll(part, view, host);
-        const run = () => {
-          groupFocus = propertiesFocus = undefined;
-          void this.applyToAll(part, view, host);
-        };
-        return given.length ? { run } : { run, disabled: `No other view takes it: ${left.map((one) => `${one.view.label} (${one.why})`).join(", ")}` };
-      };
-      const properties = propertiesEntry(view, host, menu, (focus) => {
-        propertiesFocus = focus;
-        groupFocus = undefined;
-      }, toAll("properties"));
-      if (properties) groups.push(menu.slot.view([properties]));
-      const group = groupEntry(view, host, menu, (focus) => {
-        groupFocus = focus;
-        propertiesFocus = undefined;
-      }, toAll("group"));
-      if (group) groups.push(menu.slot.view([group]));
-      if (view.colors !== false) groups.push(menu.slot.view([colorEntry(host, menu, toAll("colorBy"))]));
-      const copies = (this.options.converters?.() ?? []).filter((one) => one.write);
-      if (copies.length) groups.push(menu.slot.data(copies.map((one) => menu.item({ label: `Copy as ${one.label.toLowerCase()}`, icon: ICONS.copy, hint: `The items listed (those Load more has not drawn yet too), as ${one.label.toLowerCase()} on the clipboard`, run: () => this.copyAs(one, doc, host.items, database) }))));
-      if (editSource) groups.push(menu.slot.source([menu.item({ label: "Edit source", icon: ICONS.source, hint: "Show the block's text, to edit it as markdown", run: editSource })]));
-      const remove = this.options.deleteDatabase;
-      if (remove) groups.push(menu.slot.remove([menu.item({ label: "Delete database…", icon: ICONS.remove, hint: "The database, its items and its views, asked first", danger: true, run: () => remove(database.id, database.name) })]));
-      return groups;
-    };
-    // The view's own (the user's too): asked as the menu opens, what it gives checked; failing, said and left out, the others shown
-    const viewGroups = (menu: PlaceMenuBuilder): readonly PlaceMenuGroup[] => {
-      if (!view.menu) return [];
-      let made: unknown;
-      try {
-        made = view.menu(host, menu);
-      } catch (error) {
-        this.options.ui.notify(`The view "${view.label}": its menu failed: ${message(error)}`, { type: "error" });
-        return [];
-      }
-      const checked = checkedGroups(made);
-      if (typeof checked === "string") {
-        this.options.ui.notify(`The view "${view.label}": ${checked}`, { type: "error" });
-        return [];
-      }
-      return checked;
-    };
-    const moduleGroups = (menu: PlaceMenuBuilder) => this.options.moduleMenu?.(this.context(doc, database), menu) ?? [];
-    // The database named in the menu's title: a pencil (its name only, in its record: its id, by which blocks show it, stays)
-    const naming = (): MenuNaming => ({
-      name: database.name,
-      label: "Rename the database",
-      save: async (name) => {
-        const result = await this.options.core.renameDatabase(database.id, name);
-        // (Drawn whole: the name is in the place's head, which a view's update leaves)
-        if (!isRefused(result)) await this.render();
-        return isRefused(result) && result.cause === "invalid" ? result.problem : undefined;
-      },
-    });
-    // (Always there: the database's name at least)
-    const more = placeMenu(doc, () => database.name, (menu) => [...coreGroups(menu), ...moduleGroups(menu), ...viewGroups(menu)], naming, () => (groupFocus = propertiesFocus = undefined));
-    this.options.placeDrawn?.(this.context(doc, database));
-
-    // The controls as the view's state has them now (a header's sort, a filter set by the view itself), and how many items show
-    const sync = () => {
-      sortLabel();
-      filterLabel();
-      count.textContent = host.items.length === host.total ? String(host.total) : `${host.items.length} of ${host.total}`;
-      for (const input of panel.querySelectorAll<HTMLInputElement>("input[data-key]")) {
-        if (doc.activeElement === input || held === input) continue;
-        input.value = listing.filter[input.dataset.key!] ?? "";
-        // (What it shows now is the condition kept, which reads: a mark of one typed before goes)
-        input.classList.remove("swd-invalid");
-        input.title = "";
-      }
-    };
-    sync();
-    // The place drawn anew: what is open closed, its listeners with it
-    const stop = () => {
-      // (What was typed and not kept yet is the next place's to keep, handed over as typed)
-      sort.close();
-      more.close();
-    };
-    // What is open: the field typed in only while the focus is in it, or went with the place (to nothing)
-    const kept = (): PlaceKept => {
-      const active = doc.activeElement;
-      const typing = lastField && (active === lastField || !active || active === doc.body || !lastField.isConnected) ? lastField : undefined;
-      return {
-        filterOpen: !panel.hidden,
-        ...(typing ? { typing: { key: typing.dataset.key!, value: typing.value, start: typing.selectionStart ?? typing.value.length, end: typing.selectionEnd ?? typing.value.length } } : {}),
-        ...(groupFocus ? { group: groupFocus } : {}),
-        ...(propertiesFocus ? { properties: propertiesFocus } : {}),
-      };
-    };
-    // Shown as handed over: the panel open, the field as typed (the focus and the selection in it; shown as typed where it
-    // differs from the condition kept, kept once the field is left), ⋯ open at Group, the focus where it was
-    const restore = (from: PlaceKept) => {
-      if (from.filterOpen) showPanel(true);
-      const typing = from.typing;
-      const input = typing && [...panel.querySelectorAll<HTMLInputElement>("input[data-key]")].find((one) => one.dataset.key === typing.key);
-      if (typing && input) {
-        input.value = typing.value;
-        lastField = input;
-        if (input.isConnected) {
-          input.focus({ preventScroll: true });
-          input.setSelectionRange(typing.start, typing.end);
-        }
-        if (typing.value !== (listing.filter[typing.key] ?? "")) {
-          held = input;
-          preview(input);
-        }
-      }
-      if (from.group) {
-        const shown = more.openAt(["Group"]);
-        if (shown) {
-          groupFocus = from.group;
-          focusGroupList(shown, from.group);
-        }
-      }
-      if (from.properties) {
-        const shown = more.openAt(["Visible properties"]);
-        if (shown) {
-          propertiesFocus = from.properties;
-          focusPropertyList(shown, from.properties);
-        }
-      }
-    };
-    // The modules' icons, after Undo and before ⋯ (pressed, the place drawn anew: what they show follows)
-    const moduleTools = (this.options.moduleTools?.(this.context(doc, database)) ?? []).map((tool) =>
-      el(
-        doc,
-        "button",
-        { class: `swd-tool${tool.pressed ? " swd-tool-on" : ""}`, html: tool.icon, title: tool.label, attrs: { "aria-label": tool.label, "aria-pressed": tool.pressed === undefined ? undefined : String(tool.pressed), "data-tool": tool.key }, run: () => {
-          this.pressedTool = tool.key;
-          tool.run();
-        } },
-      ),
-    );
-    return { bar: el(doc, "span", "swd-tools", filterButton, sort.box, undo, ...moduleTools, more.box), panel, sync, stop, kept, restore };
+    return { shown: shown && { name: shown.name, label: shown.label, icon: definedIconMarkup(this.icons, shown.icon, "swd-own") }, title, disabled: !views.length, menu };
   }
 
   /** Another view picked: written into the place's state, drawn */
@@ -981,240 +886,6 @@ export class DatabasePlace {
     await this.render();
   }
 
-  /**
-   * The host made for one view drawn: its name and settings fixed in it, so a
-   * view gone (a save it put off, a drag ending after a switch) still writes
-   * its own meta, never another's; what it reads of the data is read live, so
-   * a view told `update` reads the data as it is now. The core's writes go
-   * through whether it is shown or not: an edit is never lost.
-   */
-  private host(drawn: Drawn, settings: ReadonlyMap<string, unknown>): ViewHost {
-    const { core, types, database: id, state, store, editor, ui } = this.options;
-    const place = this;
-    // The data this view was last given: a view gone reads what it had, never what another drawing found (none, maybe)
-    const data = () => drawn.data;
-    const prefixed = (key: string) => `${drawn.view.name}.${key}`;
-    // The filter kept, and as shown: with the conditions being typed over it
-    const keptFilter = () => filterOf(state.get(prefixed(STATE_KEYS.filter)));
-    const shownFilter = (): Filter => {
-      const filter: Record<string, string> = { ...keptFilter() };
-      for (const [key, condition] of Object.entries(drawn.typed ?? {})) {
-        if (condition.trim()) filter[key] = condition;
-        else delete filter[key];
-      }
-      return filter;
-    };
-    const listing = () => ({ filter: shownFilter(), sort: sortOf(state.get(prefixed(STATE_KEYS.sort))) });
-    const group = () => {
-      const kept = state.get(prefixed(STATE_KEYS.groupBy));
-      return typeof kept === "string" && kept ? kept : undefined;
-    };
-    const keys = (value: unknown) => (Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []);
-    const arrangement = (): GroupArrangement => ({ order: keys(state.get(prefixed(STATE_KEYS.groupOrder))), hidden: keys(state.get(prefixed(STATE_KEYS.groupHidden))), hideEmpty: state.get(prefixed(STATE_KEYS.groupHideEmpty)) === true });
-    // The items as listed, made once per data read and listing
-    let listed: { data: Data; key: string; items: readonly Item[] } | undefined;
-    const items = () => {
-      const now = listing();
-      const key = JSON.stringify(now);
-      if (listed?.data !== data() || listed.key !== key) listed = { data: data(), key, items: listItems(data().items, data().database, types, now) };
-      return listed.items;
-    };
-    // Shown anew where this view is still the one shown
-    const shownAgain = () => (drawn.ended ? Promise.resolve() : place.refresh());
-    // A write through the core shows at once, whether the store tells it or not
-    const refreshed = async <T>(result: Promise<T>): Promise<T> => {
-      const done = await result;
-      await shownAgain();
-      return done;
-    };
-    const setMeta = (values: Readonly<Record<string, unknown>>) => state.set(Object.fromEntries(Object.entries(values).map(([key, value]) => [prefixed(key), value])));
-    // What the view colors its items by (Color by in ⋯): the property kept, where it is still one of options
-    const colorKey = () => {
-      const kept = state.get(prefixed(STATE_KEYS.colorBy));
-      return typeof kept === "string" && kept ? kept : undefined;
-    };
-    // (Found once per data read and key kept: asked for every item drawn)
-    let colored: { data: Data; key: string | undefined; by: ColorBy | undefined } | undefined;
-    const colorBy = (): ColorBy | undefined => {
-      const key = colorKey();
-      if (colored?.data !== data() || colored.key !== key) {
-        const property = key === undefined ? undefined : colorable(data().database.properties, (one) => typeOf(types, one)).find((one) => one.key === key);
-        colored = { data: data(), key, by: property && { property, type: typeOf(types, property) } };
-      }
-      return colored.by;
-    };
-    // The properties the view hides (Properties in ⋯), as kept: keys only
-    // (A view hiding its properties by default keeps those it shows: a property added stays hidden there)
-    const byDefault = hidesByDefault(drawn.view);
-    const keptKey = prefixed(byDefault ? STATE_KEYS.shownProperties : STATE_KEYS.hiddenProperties);
-    // What the view shows and hides, worked out once per data read and value kept (read for every item drawn)
-    let visible: { data: Data; kept: unknown; hidden: readonly string[]; shown: readonly Property[] } | undefined;
-    const visibility = () => {
-      const kept = state.get(keptKey);
-      if (visible?.data !== data() || visible.kept !== kept) {
-        const { properties } = data().database;
-        const listed = new Set(keys(kept));
-        const hidden = byDefault ? properties.filter((one) => !listed.has(one.key)).map((one) => one.key) : [...listed];
-        const off = new Set(hidden);
-        visible = { data: data(), kept, hidden, shown: properties.filter((one) => !off.has(one.key)) };
-      }
-      return visible;
-    };
-    const hiddenKeys = (): readonly string[] => visibility().hidden;
-    // How much of each group it draws: kept by database, view and the listing it was pressed in
-    const limitKey: LimitKey = (drawn.limit = { key: `${id}\u0000${drawn.view.name}`, signature: () => JSON.stringify([keptFilter(), listing().sort, group() ?? ""]) });
-    const limit = viewLimit({ ...limitKey, size: drawn.pageSize, document: this.options.element.ownerDocument, refresh: () => void shownAgain() });
-    const shownProperties = (): readonly Property[] => visibility().shown;
-    return {
-      document: this.options.element.ownerDocument,
-      get database() {
-        return data().database;
-      },
-      get items() {
-        return items();
-      },
-      get total() {
-        return data().items.length;
-      },
-      limit,
-      get grouping() {
-        const property = groupedBy(drawn.view, this);
-        return property && { property, groups: arrangedGroups(this, property).shown };
-      },
-      listing: {
-        get filter() {
-          return listing().filter;
-        },
-        get sort() {
-          return listing().sort;
-        },
-        async setFilter(key, condition) {
-          // (Kept, so no longer typed: what was shown of it is what is written)
-          const typed = drawn.typed && key in drawn.typed;
-          if (typed) delete drawn.typed![key];
-          const filter: Record<string, string> = { ...keptFilter() };
-          if (condition?.trim()) filter[key] = condition;
-          else delete filter[key];
-          // The same filter again writes nothing and draws nothing (a view setting it as it draws would draw itself forever)
-          if (JSON.stringify(filter) === JSON.stringify(keptFilter())) {
-            // (Typed back to what is kept: nothing written, the view as kept)
-            if (typed) await shownAgain();
-            return;
-          }
-          await setMeta({ [STATE_KEYS.filter]: Object.keys(filter).length ? filter : undefined });
-          await shownAgain();
-        },
-        async setSort(sort) {
-          if (JSON.stringify(sort) === JSON.stringify(listing().sort)) return;
-          await setMeta({ [STATE_KEYS.sort]: sort.length ? sort : undefined });
-          await shownAgain();
-        },
-        get group() {
-          return group();
-        },
-        async setGroup(key) {
-          if (key === group()) return;
-          // (The order and the hiding were of the groups of the property before: its values)
-          await setMeta(groupEntries(key));
-          await shownAgain();
-        },
-        get groupArrangement() {
-          return arrangement();
-        },
-        async setGroupArrangement(change) {
-          const next = { ...arrangement(), ...change };
-          if (JSON.stringify(next) === JSON.stringify(arrangement())) return;
-          await setMeta(arrangementEntries(next));
-          await shownAgain();
-        },
-        validateCondition,
-      },
-      look: {
-        icon: (item) => itemIcon(this.options.element.ownerDocument, item, this.icons),
-        ownIcon: (value, className) => ownIconElement(this.options.element.ownerDocument, value, this.icons, className),
-        item: (item, element) => itemLook(item, element, colorBy()),
-        get shownProperties() {
-          return shownProperties();
-        },
-        get hiddenProperties() {
-          return hiddenKeys();
-        },
-        async setHiddenProperties(keys) {
-          // (Of keys only, each once, in the order given)
-          const next = [...new Set(keys.filter((one) => typeof one === "string"))];
-          if (JSON.stringify(next) === JSON.stringify(hiddenKeys())) return;
-          // (As the schema has them now, kept as the view keeps them: a key kept of a property gone from it is let go)
-          const off = new Set(next);
-          const { properties } = data().database;
-          await setMeta(propertyEntries(drawn.view, properties.filter((one) => !off.has(one.key)).map((one) => one.key), properties));
-          await shownAgain();
-        },
-        get colorBy() {
-          return colorBy()?.property.key;
-        },
-        async setColorBy(key) {
-          if (key === colorKey()) return;
-          await setMeta({ [STATE_KEYS.colorBy]: key });
-          // (Drawn whole: its head says what the colors are of)
-          if (!drawn.ended) await place.render();
-        },
-      },
-      type: (property) => typeOf(types, property),
-      text: (item, key) => textOf(item, key, data().database, types),
-      // (An item changed, or renamed, shown wherever it lands, past what the view draws too: a sort's or a group's)
-      update: (item, key, value) => {
-        revealItem(limitKey, item.key);
-        return refreshed(core.update(id, item, key, value));
-      },
-      // An item added, or moved, shown wherever it lands, past what the view draws too; one added as the user's (`open`)
-      // opened by a module's own way (the peek), its name to give (the module gives the focus back to it as it closes):
-      // not where something is typed in meanwhile (another item's name, a field), which it would take the keys of
-      create: async (draft, where, how) => {
-        const result = await refreshed(
-          core.create(id, draft, where).then((result) => {
-            if (!("problem" in result) && result.key !== undefined) revealItem(limitKey, result.key);
-            return result;
-          }),
-        );
-        if (!how?.open || "problem" in result || result.key === undefined || drawn.ended || !this.options.openItem) return result;
-        const added = (await store.items(id)).value.find((one) => one.key === result.key);
-        if (!added || drawn.ended || typingIn(this.options.element.ownerDocument)) return result;
-        this.options.openItem(added, id, place.openerOf(), { added: true });
-        return result;
-      },
-      rename: (item, name) => {
-        revealItem(limitKey, item.key);
-        return refreshed(core.rename(id, item, name));
-      },
-      // (The files the items alone named offered for deletion with them, where the host deletes files)
-      remove: (items) => refreshed(core.remove(id, items, this.media?.remove ? { remove: this.media.remove } : undefined)),
-      move: (item, where) => {
-        revealItem(limitKey, item.key);
-        return refreshed(core.move(id, item, where));
-      },
-      undo: (progress) => refreshed(core.undo(id, progress)),
-      current: async (item) => (await store.items(id)).value.find((one) => one.key === item.key),
-      open: async (item) => {
-        if (this.options.openItem?.(item, id, place.openerOf())) return;
-        const document = store.documentOf(item.key);
-        if (!document || !editor?.open) return;
-        try {
-          await editor.open(document);
-        } catch (error) {
-          ui.notify(`"${item.name}" could not be opened: ${message(error)}`, { type: "error" });
-        }
-      },
-      ...documentsHost(this.options.documents, core.noun, ui),
-      ...mentionsHost(editor, ui),
-      ...(this.media ? { media: this.media } : {}),
-      getMeta: (key) => state.get(prefixed(key)),
-      setMeta,
-      setting: (key) => settings.get(key),
-      refresh: shownAgain,
-      notify: (text) => ui.notify(text, { type: "error" }),
-    };
-  }
-
   private endView(): void {
     this.picker?.close();
     this.picker = undefined;
@@ -1222,19 +893,15 @@ export class DatabasePlace {
     this.drawn = undefined;
     if (!drawn) return;
     drawn.ended = true;
-    drawn.stopTools?.();
+    drawn.tools?.stop();
     // What it drew stays until the place is drawn anew, taking no presses meanwhile: its writes would go on, unseen
     this.body?.setAttribute("inert", "");
-    try {
-      drawn.instance?.destroy?.();
-    } catch {
-      // A view failing as it goes takes nothing else down
-    }
   }
 
   private note(text: string): void {
-    const doc = this.options.element.ownerDocument;
-    (this.body ?? this.options.element).append(el(doc, "p", { class: "swd-place-note", text }));
+    if (!this.body) this.notesAfter.value = true;
+    this.notes.value = [...this.notes.peek(), text];
+    this.mount();
   }
 }
 
@@ -1246,20 +913,4 @@ function whenInPage(element: HTMLElement, run: () => void, frames = 20): void {
     if (!view || frames <= 0) return;
     view.requestAnimationFrame(() => whenInPage(element, run, frames - 1));
   });
-}
-
-/** A view's filter as kept: conditions by key (anything else none) */
-function filterOf(value: unknown): Filter {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-}
-
-/** A view's sort as kept: keys and directions (anything else none) */
-function sortOf(value: unknown): readonly SortKey[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((one): one is SortKey => !!one && typeof one.key === "string" && (one.direction === "asc" || one.direction === "desc"));
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

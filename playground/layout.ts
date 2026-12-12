@@ -3,7 +3,6 @@
 // code widget). The provider keeps each widget's entries in memory and, written, draws the widget anew (a new element,
 // as SilverBullet does after an edit); "Refuse writes" makes it refuse them, as a table with its metadata setting off.
 // Its style page's CSS applied as SilverBullet would.
-import { applyLayers } from "../shared/layers.ts";
 import stylePage from "../silverware-layout/silverware-layout-style.md";
 import type { LayoutChanges, LayoutEntries, LayoutProvider } from "../shared/layout.ts";
 import { layoutOf } from "../shared/layout.ts";
@@ -16,11 +15,10 @@ import { markNarrow, paneWidth, showPaneWidth } from "../silverware-layout/src/h
 import { silverBulletPage } from "../silverware-layout/src/host/silverbullet/dom.ts";
 import { DEFAULT_MIN_PANE_WIDTH, DEFAULT_GUIDES, type Guide } from "../silverware-layout/src/model/settings.ts";
 import { layOutWidgets } from "../silverware-layout/src/widgetlayout.ts";
+import { silverBulletPage as overlaysKnowPage } from "silverware-core/testing";
 import { flash, setUpTheme } from "./common.ts";
 
 setUpTheme();
-// The layers its style page lays its elements in, as Silverware Layout's init sets them
-applyLayers(document);
 const style = document.createElement("style");
 style.textContent = /```space-style\r?\n([\s\S]*?)```/.exec(stylePage)?.[1] ?? "";
 document.head.append(style);
@@ -78,6 +76,9 @@ const provider: LayoutProvider = {
 const registry = new Registry((message) => flash(message, "error"));
 // The page as SilverBullet's (the playground's editor imitates it)
 const page = silverBulletPage(document);
+// (Its page laid out as SilverBullet's: the overlays' stack knows its editor, an Esc there the top overlay's at once, as
+// the core's binding tells it in SilverBullet)
+overlaysKnowPage(document);
 const enabled = () => paneWidth(page) >= DEFAULT_MIN_PANE_WIDTH;
 // The pane's width and whether it is narrow, as the app gives them to the style page
 const paneShown = () => {
@@ -90,11 +91,11 @@ window.addEventListener("resize", paneShown);
 const asked = new URLSearchParams(location.search).get("guides");
 const guides: readonly Guide[] = asked ? asked.split(",").map((guide): Guide => (guide === "full" ? "full" : guide.endsWith("%") ? (guide as Guide) : Number(guide))) : DEFAULT_GUIDES;
 layOutWidgets(document, page, registry, { guides: () => guides, enabled, problem: (message) => flash(message, "error") });
-// Registered as a widget plugin does, through the API its init page hands over
+// Registered as a widget plugin does, through the API Silverware Core's services give it
 layoutOf(registry.api()).register(provider);
 showKept();
 
-// A grid (docs/silverware-layout-grid.md) as SilverBullet draws one: its body handed to the renderer, its cells'
+// A grid (docs/archive/silverware-layout-grid.md) as SilverBullet draws one: its body handed to the renderer, its cells'
 // markdown rendered by the host (here a few of markdown's forms, each element marked with its offset as SilverBullet's
 // renderer marks it), its columns read from the page's text
 const GRID_BODY = "<cell>\n\n**Left** column, with a [[Link]].\n\nA second paragraph.\n\n</cell>\n<cell>\n\nThe **right** column.\n\n</cell>";

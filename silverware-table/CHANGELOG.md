@@ -1,5 +1,22 @@
 # Silverware Table: changelog
 
+## 4.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** `silverware.table.defineFunctions` and `silverware.table.defineSource` are gone: call `silverware.formulas.defineFunctions` and `silverware.formulas.defineSource` (Silverware Core's) instead, which take the same definitions.
+- **Breaking:** the setting *Cells with Lua expressions: delay before refreshing (ms)* (`silverware.table.expressions.refreshDelay`) is gone: cells with `${…}` reading the index refresh as soon as the page is indexed. A value set in your configuration is ignored; remove it at will.
+- **Breaking:** the theme variables `--swt-color`, `--swt-font` and `--swt-border` are `--swt-cell-color`, `--swt-cell-font` and `--swt-line-color`, and the sheet view's `--swt-invalid` and `--swt-line` are `--swt-sheet-invalid` and `--swt-sheet-handle-line`: rename them in your themes and styles.
+- Styling by CSS variables: a `space-style` block sets Silverware Table's colors and fonts (see *Styling*), or every Silverware plugin's at once by `--sw-*`. Its classes are internal and may change. A theme's selector is now written `[data-swt-theme="sand"]` alone (the form with `.sb-table-widget` still works).
+- A conditionally formatted cell keeps its fill, color, bar, icon, bold and italic against a theme's rules on cells, hover and stripes.
+- Your own functions work in Silverware Database's formula properties too; the list of functions is on Silverware Core's page.
+- On a touch screen: a column's width is dragged by a handle on its tapped header (a double tap fits it to its content); a whole row's or column's selection keeps its corners, and a tap on its rings opens the selection's menu.
+- A table's toolbar with no room above the header folds to its ⋯, unfolded by pointing at it or a tap; a dot on ⋯ says something in it asks for attention.
+- The sheet view: a table moved alone goes onto a new sheet, with its column widths; row lines are drawn through its tables as its column lines are.
+- *Maximum table height* takes text in px (`600px`) too.
+- A column type's and a menu entry's `icon` take an icon of Silverware Icons (`lucide:thermometer`) or an emoji too.
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling the function with a button opening each; when SilverBullet loads Space Lua again, your definitions stay until it has loaded, those no script gives again taken off then.
+- Fixes: a header held at the view's top as the page scrolls past its table; the sheet's tabs and toolbar clear of a docked bar and of the space tree; the on-screen keyboard and a cell's edit on a phone; a large pivot's question asked as SilverBullet's dialog; a conditional format's Color and Style no longer pressed by a click on their name; many smaller fixes to selection, menus and the formula help on a phone.
+
 ## 3.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

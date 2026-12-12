@@ -1,5 +1,5 @@
 // What a markdown table stores beyond its content, as Remove metadata sees it
-// (core/metadata.ts asks; docs/silverware-table-store-plan.md, step 6): its
+// (core/metadata.ts asks; docs/archive/silverware-table-store-plan.md, step 6): its
 // metadata row and the hidden tags in its cells (tags.ts: formulas, whose
 // cells keep their results, names), whatever module keeps them, those of no
 // column too, which no model holds. A part of a table is cells (a header

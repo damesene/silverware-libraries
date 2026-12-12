@@ -71,7 +71,7 @@ export const widestWidth = (pane: number, anchor: LayoutAnchor = "center", text?
   anchor !== "center" && text !== undefined ? Math.floor((pane + text) / 2 - PANE_GUTTER / 2) : pane - PANE_GUTTER;
 
 /**
- * With the text at the pane's left (docs/silverware-layout-text-align.md), `start` px from its left edge: the widest a
+ * With the text at the pane's left (docs/archive/silverware-layout-text-align.md), `start` px from its left edge: the widest a
  * widget is shown, as far as the pane's right edge less half the gutter (a widget wider than the text grows from the
  * text's start to the right alone, however it stands)
  */
@@ -132,7 +132,7 @@ export const draggedRoomWidth = (start: number, moved: number, room: number, anc
 
 /**
  * The snap targets in a room of a widget's own (a cell): its quarters, each kept as its share (`50%`), so the widget
- * follows its room as it changes (a grid's columns, the window: docs/silverware-layout-room-handles.md); a width not
+ * follows its room as it changes (a grid's columns, the window: docs/archive/silverware-layout-room-handles.md); a width not
  * snapped, its pixels
  */
 export function roomTargets(room: number): SnapTarget[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Editor, Space } from "../platform.ts";
+import type { DocumentWriter, Editor, Space } from "../platform.ts";
 import { type PageBuilder, type PageSections, pageChanges } from "./changes.ts";
 import { diffLines, minimalEdit } from "./diff.ts";
 import { PageHistory } from "./history.ts";
@@ -17,11 +17,14 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       return open;
     },
     text: () => map.get(open!) ?? "",
+  };
+  const documents: DocumentWriter = {
     replace: (from, to, insert) => {
       const text = map.get(open!) ?? "";
       map.set(open!, text.slice(0, from) + insert + text.slice(to));
       edits.push(`${from}-${to} ${insert}`);
     },
+    write: (name, text) => void map.set(name, text),
   };
   const space: Space = {
     read: (name) => {
@@ -29,7 +32,6 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       if (text === undefined) throw new Error(`no page ${name}`);
       return text;
     },
-    write: (name, text) => void map.set(name, text),
     list: () => [...map.keys()],
     remove: (name) => void map.delete(name),
     rename: (from, to) => {
@@ -40,7 +42,7 @@ function memory(pages: Record<string, string>, open?: string, writerOf: typeof p
       return {};
     },
   };
-  return { map, edits, writer: writerOf({ editor, space }), openPage: (name: string) => void (open = name) };
+  return { map, edits, writer: writerOf({ editor, space, writer: documents }), openPage: (name: string) => void (open = name) };
 }
 
 describe("the page writer", () => {
@@ -159,7 +161,7 @@ describe("the page writer", () => {
       map.delete(from);
       return {};
     };
-    const renaming = pageWriter({ editor: { documentName: () => "", text: () => "", replace: () => undefined }, space: { read: (name) => map.get(name)!, write: (name, text) => void map.set(name, text), list: () => [...map.keys()], rename } });
+    const renaming = pageWriter({ editor: { documentName: () => "", text: () => "" }, space: { read: (name) => map.get(name)!, list: () => [...map.keys()], rename }, writer: { replace: () => undefined, write: (name, text) => void map.set(name, text) } });
     const report = await renaming.write(pageChanges().page("Old", (p) => p.rename("New").properties.set("status", "x")).build());
     expect(report.written.map((page) => [page.page, page.renamedTo, page.changes])).toEqual([["Old", "New", 1]]);
     expect(map.get("New")).toBe("see [[New]]");
@@ -290,7 +292,9 @@ describe("the page writer", () => {
     const report = await writer.write(pageChanges().create("projects/plan", (p) => p.body("x")).build());
     expect(report.written).toEqual([]);
     expect([...map.keys()]).toEqual(["Projects/Plan"]);
-  });  it("takes a map off by its key, and leaves a key under none as it is", async () => {
+  });
+
+  it("takes a map off by its key, and leaves a key under none as it is", async () => {
     const { map, writer } = memory({ A: "---\n_database:\n  rank: a1\ntitle: x\n---\nbody", B: "---\n_database: { rank: a1 }\n---\n", C: "---\n_database: ~ # keep\n---\n" });
     const report = await writer.write(
       pageChanges()
@@ -327,7 +331,9 @@ describe("the page writer", () => {
     await writer.write(pageChanges().page("A", (p) => p.properties.set(["_database", "rank"], "a")).page("B", (p) => p.body("x")).build());
     expect(map.get("A")).toBe("---\r\n_database:\r\n  rank: a\r\n---\r\nline1\r\nline2");
     expect(map.get("B")).toBe("---\r\na: 1\r\n---\r\nx");
-  });  it("writes a code block of a language and text anew, the one of its kind asked, and leaves a page whose block changed", async () => {
+  });
+
+  it("writes a code block of a language and text anew, the one of its kind asked, and leaves a page whose block changed", async () => {
     const page = "# Tasks\n```silverware-database\nid: tasks\n```\ntext\n```silverware-database\nid: tasks\n```\n```silverware-database\n```\n";
     const { map, writer } = memory({ A: page, Crlf: "```silverware-database\r\nid: x\r\n```\r\n", End: "x\n```silverware-database" });
     const report = await writer.write(
@@ -381,6 +387,52 @@ describe("the page writer", () => {
     // A block changed since it was read: the page left alone
     const gone = await writer.plan(pageChanges().page("A", (p) => p.codeBlocks.remove("silverware-database", "id: other")).build());
     expect(gone.skipped.map((one) => one.reason)).toEqual(["its silverware-database block changed since it was read: left alone"]);
+  });
+
+  it("writes a code block anew whole, its fences too, the one asked of those alike; leaves a page whose block changed or is indented", async () => {
+    const block = "```chart\ntype: bar\n```";
+    const { map, writer } = memory({ A: `# A\n\n${block}\n\n${block}\nAfter.\n`, Crlf: "a\r\n```chart\r\ntype: bar\r\n```\r\nb\r\n", List: "- item\n  ```chart\n  type: bar\n  ```\n" });
+    const report = await writer.write(
+      pageChanges()
+        .page("A", (p) => p.codeBlocks.rewrite("chart", "type: bar", "```mermaid\nxychart\n```", { occurrence: 1, of: 2 }))
+        .page("Crlf", (p) => p.codeBlocks.rewrite("chart", "type: bar", "```mermaid\nxychart\n```\n"))
+        .build(),
+    );
+    expect(report.skipped).toEqual([]);
+    expect(map.get("A")).toBe(`# A\n\n${block}\n\n\`\`\`mermaid\nxychart\n\`\`\`\nAfter.\n`);
+    expect(map.get("Crlf")).toBe("a\r\n```mermaid\r\nxychart\r\n```\r\nb\r\n");
+    const back = await writer.apply(await writer.planUndo(report));
+    expect([back.skipped, map.get("A")]).toEqual([[], `# A\n\n${block}\n\n${block}\nAfter.\n`]);
+    const gone = await writer.plan(pageChanges().page("A", (p) => p.codeBlocks.rewrite("chart", "type: pie", "x")).build());
+    expect(gone.skipped.map((one) => one.reason)).toEqual(["its chart block changed since it was read: left alone"]);
+    const listed = await writer.plan(pageChanges().page("List", (p) => p.codeBlocks.rewrite("chart", "  type: bar", "x")).build());
+    expect(listed.skipped.map((one) => one.reason)).toEqual(["its chart block is indented (in a list item): it is written by hand only"]);
+  });
+
+  it("puts a new block where the page was read, a blank line around it; leaves a page changed since it was read", async () => {
+    const block = "```chart\ntype: bar\n```";
+    const pages = { Mid: "a\nb\n", Blank: "a\n\nb\n", Empty: "", End: "a", Last: "a\n", Crlf: "a\r\nb\r\n" };
+    const { map, writer } = memory(pages);
+    const report = await writer.write(
+      pageChanges()
+        .page("Mid", (p) => p.codeBlocks.insert(2, block, pages.Mid))
+        .page("Blank", (p) => p.codeBlocks.insert(2, block, pages.Blank))
+        .page("Empty", (p) => p.codeBlocks.insert(0, block, pages.Empty))
+        .page("End", (p) => p.codeBlocks.insert(1, block, pages.End))
+        .page("Last", (p) => p.codeBlocks.insert(1, block, pages.Last))
+        .page("Crlf", (p) => p.codeBlocks.insert(3, block, pages.Crlf))
+        .build(),
+    );
+    expect(report.skipped).toEqual([]);
+    expect(map.get("Mid")).toBe(`a\n\n${block}\n\nb\n`);
+    expect(map.get("Blank")).toBe(`a\n\n${block}\n\nb\n`);
+    expect(map.get("Empty")).toBe(`${block}\n`);
+    expect(map.get("End")).toBe(`a\n\n${block}\n`);
+    // (The page's last line break the block's: no blank line left at the end)
+    expect(map.get("Last")).toBe(`a\n\n${block}\n`);
+    expect(map.get("Crlf")).toBe("a\r\n\r\n```chart\r\ntype: bar\r\n```\r\n\r\nb\r\n");
+    const changed = await writer.plan(pageChanges().page("Mid", (p) => p.codeBlocks.insert(2, block, pages.Mid)).build());
+    expect(changed.skipped.map((one) => one.reason)).toEqual(["the page changed since it was read: left alone"]);
   });
 
   it("writes a grid's cell with a blank line before and after its content, the grid of those alike asked, and leaves a grid changed", async () => {
@@ -470,6 +522,24 @@ describe("the page writer", () => {
     expect(map.get("A")).toBe("Top\n\n<grid>\n<cell>\n\nOne\n\nTwo\n\n</cell>\n<cell>\n\nThree\n\n</cell>\n</grid>\n");
     const stale = await writer.plan(pageChanges().page("A", (p) => p.grids.put(from, to, "something else", "gallery", 3)).build());
     expect(stale.skipped.map((one) => one.reason)).toEqual(["the text changed since it was read: left alone"]);
+  });
+
+  it("puts a new grid at a place of the page as read, where a block may start; a page changed since left alone", async () => {
+    const text = "Para\nmore\n";
+    const { map, writer } = memory({ A: text });
+    await writer.write(pageChanges().page("A", (p) => p.grids.insert(4, text)).build());
+    expect(map.get("A")).toBe("Para\n\n<grid>\n<cell>\n\n\n\n</cell>\n<cell>\n\n\n\n</cell>\n</grid>\n\nmore\n");
+    const stale = await writer.plan(pageChanges().page("A", (p) => p.grids.insert(4, text, 3)).build());
+    expect(stale.skipped.map((one) => one.reason)).toEqual(["the page changed since it was read: left alone"]);
+    const { map: other, writer: three } = memory({ B: "" });
+    await three.write(pageChanges().page("B", (p) => p.grids.insert(0, "", 3)).build());
+    expect(other.get("B")!.match(/<cell>/g)).toHaveLength(3);
+    const outside = await writer.plan(pageChanges().page("A", (p) => p.grids.insert(999, map.get("A")!)).build());
+    expect(outside.skipped.map((one) => one.reason)).toEqual(["its place is not in the page"]);
+    // A page of CRLF lines: its lines written with CRLF
+    const { map: crlf, writer: windows } = memory({ C: "Para\r\nmore\r\n" });
+    await windows.write(pageChanges().page("C", (p) => p.grids.insert(4, "Para\r\nmore\r\n")).build());
+    expect(crlf.get("C")).toBe("Para\r\n\r\n<grid>\r\n<cell>\r\n\r\n\r\n\r\n</cell>\r\n<cell>\r\n\r\n\r\n\r\n</cell>\r\n</grid>\r\n\r\nmore\r\n");
   });
 
   it("moves a selection's blocks into a grid as one edit, the text and the grid as read alone", async () => {

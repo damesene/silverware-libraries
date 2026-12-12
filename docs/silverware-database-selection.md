@@ -1,6 +1,14 @@
 # Silverware Database: selecting items, editing and removing them together
 
+Status: planned
+
 Status (2026-11-23): planned and agreed with the user, nothing built; built only once the user says so.
+
+**Redesign on step V's contract before building** (2026-12-11): *How it fits* was designed on the view contract before
+step V (docs/archive/silverware-database-views-preact.md). A view no longer hands the core an item's element: it
+spreads `host.itemProps(item, own)` (core/view.ts, `ItemProps`, `OwnItemProps`) on the element it draws, so the core
+draws nothing into it and takes no press at it; the box, the marks and the presses below need a way of their own
+through that contract. The names below are V's where they only moved.
 
 Several items of a database selected in a view, then edited or removed together: properties set, values added to a
 multi-select, text replaced (by a regular expression too), several changes at once in one batch. On a computer by Ctrl and
@@ -93,16 +101,17 @@ Shift as every list does; on a phone at least partly, through ⋯.
 
 ## How it fits
 
-- **The state** (core/place.ts, at module level as Load more's and `scrolled`: a block written makes a new place): by
-  database, the set of keys, the last item clicked (Shift's anchor), whether the phone's mode is on, *Selected only*.
-  Items gone from the store leave it as the place is drawn.
+- **The state** (at module level as Load more's, core/limit.ts `shownByView`, and core/place.ts `scrolled`: a block
+  written makes a new place): by database, the set of keys, the last item clicked (Shift's anchor), whether the phone's
+  mode is on, *Selected only*. Items gone from the store leave it as the place is drawn.
 - **Selected only** narrows the listing in the core, not in the block (never written: the filter's state is, this is
   not); part of the listing's signature, so Load more's state of the listing without it is kept apart.
 - **The core selects, not the views** (decided with the user, 2026-11-23): every view hands each item's element to the
-  core already (`host.look.item(item, element)`, which draws Color by), so the core does the selection there, in every
-  view at once (the table, the list, the board, the calendar, the timeline, views of the user's):
-  - **The item's box** is the core's, drawn as the element's first child, or where the view says
-    (`look.item(item, element, { box })`: the table its name's cell, by the grip; a row of a table takes no child but
+  core already (`host.look.item(item, element)` before V; `host.itemProps(item, own)` since, the attributes the view
+  spreads: to redesign), so the core does the selection there, in every view at once (the table, the list, the board,
+  the calendar, the timeline, views of the user's):
+  - **The item's box** is the core's, drawn as the element's first child, or where the view says (`look.item(item,
+    element, { box })` as planned before V: the table its name's cell, by the grip; a row of a table takes no child but
     its cells). Shown as the element is hovered or has the focus, always once anything is selected.
   - **The element marked** (`swd-selected`) as the selection changes, without the view drawn anew; for assistive
     technology the box says it (`aria-checked` of a checkbox, its label the item's name): `aria-selected` belongs to
@@ -114,21 +123,22 @@ Shift as every list does; on a phone at least partly, through ⋯.
     press.
   - **One item, several elements** (a timeline's name and its bar; an item over days of a calendar): each marked, the
     box in the first alone.
-  - **Shift's range** by the elements' order in the page (every element `look.item` was given, in the place:
+  - **Shift's range** by the elements' order in the page (every element drawn with `itemProps`, in the place:
     `compareDocumentPosition`), so a view tells nothing: a table's rows across groups, a calendar's days one after
     another, a timeline's rows down; an element not shown (a folded group's row: `checkVisibility()`) skipped, an
     item of several elements by its first.
-  - **A group's box**: in the heads the core draws (core/groups.ts) and in `groupHead` (views/groups.ts, the table's
-    heads): the group's items, those not drawn too.
+  - **A group's box**: in `GroupHead` (views/groups.tsx), the head of every group, drawn by the core's `Grouped`
+    (core/groups.tsx) and by the views drawing their groups themselves (the table, the timeline): the group's items,
+    those not drawn too.
   - **The header's box** (the items drawn): the core's element, `host.selection.headBox()`, put by the view where it has
     a header (the table's `<thead>`); a view with none has Select all in the bar and Ctrl+A.
-  - **`ViewDefinition.selects: false`**: a view of the user's taking no part (its elements given to `look.item` for
+  - **`ViewDefinition.selects: false`**: a view of the user's taking no part (its elements given `itemProps` for
     their look alone).
 - **`ViewHost.selection`** (a public type, small): `has(item)`, `size`, `headBox()`, for a view drawing something of
   its own by it; the rest is the core's.
-- **The selection's bar** is the place's (core/place.ts): a row under its bar while `size > 0` or the phone's mode is
-  on; Select all of the items the view shows (the listing's, a hidden group's left out: the grouping's shown groups,
-  not `host.items`, which holds them).
+- **The selection's bar** is the place's (core/place.ts; its bar drawn by core/placechrome.tsx since V): a row under its
+  bar while `size > 0` or the phone's mode is on; Select all of the items the view shows (the listing's, a hidden
+  group's left out: the grouping's shown groups, not `host.items`, which holds them).
 - **Items the filter hides** are in the selection by their keys alone: Edit…, Remove and Copy read them from the
   store's items (the calculating store's, as the places do) as they start, never from the listing.
 - **The batch's writes** (core/core.ts): `edit(database, items, changes)`, one transaction through `onItems`, its part
@@ -191,7 +201,8 @@ Each a commit with its tests, UI tests where a user sees it.
 1. **The state**: the set, the anchor, Select all adding the items shown, items gone dropped, cleared as the page is
    left. Unit tests: toggle, the union of two filters' Select all, an item made later not selected, a filter changed
    keeping it, a hidden group's items left out.
-2. **The core's selection on the items and the table on a computer**: `look.item`'s box and marks, the presses (their
+2. **The core's selection on the items and the table on a computer**: the item's box and marks (through `itemProps` or
+   what replaces `look.item`), the presses (their
    start too), Shift's range by the page's order, the group's and the header's boxes, the keys, the selection's bar
    under the place's (count, Select all N, Selected only, Copy as…, Remove, ✕), `ViewHost.selection`, `selects: false`.
    UI tests: Shift + click a range across groups, the header and Select all N past Load more, Ctrl+A, Delete asked,

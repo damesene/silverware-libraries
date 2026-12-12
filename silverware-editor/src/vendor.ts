@@ -1,5 +1,5 @@
 // CodeMirror as a file of its own beside Silverware Editor's bundle (silverware-editor-codemirror.js, built by
-// scripts/build.mjs), loaded as Space Lua starts, once the browser is idle (src/index.ts `loadCodeMirror`): never imported by the bundle
+// scripts/build.mjs), loaded as Space Lua starts, once the browser is idle (src/host/silverbullet/index.ts `loadCodeMirror`): never imported by the bundle
 // itself, only its types (src/codemirror.ts).
 import { cssLanguage } from "@codemirror/lang-css";
 import { htmlLanguage } from "@codemirror/lang-html";
@@ -31,7 +31,7 @@ import { vhdl } from "@codemirror/legacy-modes/mode/vhdl";
 import { xml } from "@codemirror/legacy-modes/mode/xml";
 import { yaml } from "@codemirror/legacy-modes/mode/yaml";
 
-export { Compartment, EditorSelection, EditorState, Prec, StateField, Transaction } from "@codemirror/state";
+export { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from "@codemirror/state";
 export { Decoration, drawSelection, EditorView, keymap, placeholder, WidgetType } from "@codemirror/view";
 export { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from "@codemirror/commands";
 export { insertNewlineContinueMarkupCommand, markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";

@@ -2,20 +2,20 @@
 // follow it): the core creates only those turned on, and knows none of them.
 // The custom actions (actions.ts) join theirs.
 import { withCustomActions } from "./actions.ts";
-import type { ModuleName } from "./bridge.ts";
+import type { ModuleName } from "./config.ts";
 import type { Action, ModuleHost, ToolbarModule } from "./core/action.ts";
 import type { ItemKind } from "./core/items.ts";
 import { OWN_ICON } from "./core/favorites.ts";
-import { type Icons, iconsOf, isReference } from "../../shared/icons.ts";
+import { definedIconMarkup, type Icons, iconsOf } from "../../shared/icons.tsx";
 import { blocksModule } from "./modules/blocks.ts";
 import { clearModule } from "./modules/clear.ts";
 import { commandsModule } from "./modules/commands.ts";
 import { emojiModule } from "./modules/emoji.ts";
-import { gesturesModule } from "./modules/gestures.ts";
+import { gesturesModule } from "./modules/gestures.tsx";
 import { inlineModule } from "./modules/inline.ts";
 import { keyboardModule } from "./modules/keyboard.ts";
 import { slashModule } from "./modules/slash.ts";
-import { snippetsModule } from "./modules/snippets.ts";
+import { snippetsModule } from "./modules/snippets.tsx";
 
 const FACTORIES: readonly (readonly [ModuleName, (host: ModuleHost) => ToolbarModule])[] = [
   ["inline", inlineModule],
@@ -47,10 +47,10 @@ export function createModules(on: ReadonlySet<ModuleName>, host: ModuleHost = {}
 
 /**
  * An action whose icon (or a choice's) is an icon of Silverware Icons (`icon = "lucide:rocket"` of a custom action
- * or format) with it drawn, as an own icon is; an SVG or none as it is
+ * or format) or a short text (an emoji) with it drawn, as an own icon is; an SVG or none as it is
  */
 function drawnIcons(action: Action, icons: Icons): Action {
-  const icon = isReference(action.icon) ? icons.markup(action.icon, OWN_ICON) : action.icon;
+  const icon = action.icon ? definedIconMarkup(icons, action.icon, OWN_ICON) : action.icon;
   const choices = action.choices?.map((choice) => drawnIcons(choice, icons));
   return icon === action.icon && !choices?.some((choice, i) => choice !== action.choices![i]) ? action : { ...action, icon, ...(choices ? { choices } : {}) };
 }

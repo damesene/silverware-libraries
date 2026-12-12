@@ -11,8 +11,8 @@
 import { validateAttributeName, writeAttributes } from "../markdown/attributes.ts";
 import { embedAsLink, type EmbedChanges, linkAsEmbed, linkAsText, linkWithText, readEmbeds, readLinks, writeEmbed } from "../markdown/embed.ts";
 import { readGrids } from "../markdown/grid.ts";
-import { blocksIn, type GridColumns, type GridMode, gridOfBlocks, type GridPlace, type MoveMode, movedIntoGrid, ungridded } from "../markdown/gridbuild.ts";
-import { codeBlocksOf, sameBody } from "./blocks.ts";
+import { blocksIn, type GridColumns, type GridMode, gridInsertion, gridOfBlocks, type GridPlace, type MoveMode, movedIntoGrid, ungridded } from "../markdown/gridbuild.ts";
+import { codeBlocksAlike, sameBody } from "./blocks.ts";
 import type { PageBuilder } from "./changes.ts";
 import { type FrontmatterValue, readFrontmatter, readKey, validateFrontmatterKey, writeKey } from "./frontmatter.ts";
 import { addPageTags, applyEdits, type EditResult, removeTags, type RemoveHow, renameTags } from "./tags/edit.ts";
@@ -21,6 +21,7 @@ import { isWithin, matches, renamedTag } from "./tags/names.ts";
 import type { TagContext } from "./tags/scan.ts";
 import { readScalar } from "../yaml/scalar.ts";
 import { emptyMap, isYamlMap, readYamlMap, validateYamlValue, writeYamlEntry, type YamlMap, type YamlValue } from "../yaml/tree.ts";
+import { errorText } from "../errors.ts";
 
 // What may stand before an embed on its line and go with it: nothing but a list's, a task's or a quote's markers
 const ONLY_MARKERS = /^\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|>\s*)*$/;
@@ -57,6 +58,11 @@ export interface PageChangeKinds {
   readonly replaceCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly text: string };
   // Such a block taken out of the page whole, its fences with it
   readonly removeCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number };
+  // Such a block written anew whole, its fences with it (another language, another fence): `text` the new block
+  readonly rewriteCodeBlock: { readonly language: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly text: string };
+  // A new block (`text`, its fences with it) put at a place of the page's text as the plugin read it (`read`), a
+  // blank line between it and what is around it
+  readonly insertCodeBlock: { readonly at: number; readonly text: string; readonly read: string };
   // A cell of a grid (Silverware Layout's columns, shared/markdown/grid.ts) given new content: the grid of that body
   // (the `occurrence`-th of those alike), its `cell`-th cell counted from 0
   readonly replaceGridCell: { readonly body: string; readonly occurrence: number; readonly of?: number; readonly cell: number; readonly content: string };
@@ -70,6 +76,8 @@ export interface PageChangeKinds {
   readonly putIntoGrid: { readonly from: number; readonly to: number; readonly was: string; readonly mode: GridMode; readonly columns: GridColumns };
   // The blocks of a range moved into a grid (found as a cell's grid is) at a place, by a mode
   readonly moveIntoGrid: { readonly from: number; readonly to: number; readonly was: string; readonly body: string; readonly occurrence: number; readonly of?: number; readonly mode: MoveMode; readonly place: GridPlace };
+  // A new grid of `cells` empty cells put at a place of the page's text as the plugin read it (`read`)
+  readonly insertGrid: { readonly at: number; readonly read: string; readonly cells: number };
   // An embed (shared/markdown/embed.ts) given an alt text, a size or metadata: the embed of that text (the
   // `occurrence`-th of those alike), written in its own style
   readonly setEmbed: { readonly text: string; readonly occurrence: number; readonly of?: number; readonly changes: EmbedChanges };
@@ -130,6 +138,18 @@ export interface PageSections {
      * it: none so, the page left alone
      */
     remove(language: string, body: string, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * Such a block written anew whole (`block`: its fences with it, of
+     * another language or fence), found as `replace` finds it: none so, the
+     * page left alone
+     */
+    rewrite(language: string, body: string, block: string, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * A new block (`block`: its fences with it) put at `at` of the page's text
+     * as the plugin read it (`read`), a blank line between it and what is
+     * around it; the page changed since (its text not `read`): left alone
+     */
+    insert(at: number, block: string, read: string): PageBuilder;
   };
   readonly grids: {
     /**
@@ -166,6 +186,12 @@ export interface PageSections {
      * or the grid, is left alone
      */
     moveInto(from: number, to: number, was: string, body: string, mode: MoveMode, place: GridPlace, where?: { readonly occurrence?: number; readonly of?: number }): PageBuilder;
+    /**
+     * A new grid of `cells` empty cells (2 where not given) put at `at` of the page's text as the plugin read it
+     * (`read`), where a block may start, a blank line after it (shared/markdown/gridbuild.ts `gridInsertion`, which
+     * also says where its first cell's content is); a page changed since is left alone
+     */
+    insert(at: number, read: string, cells?: number): PageBuilder;
   };
   readonly embeds: {
     /**
@@ -245,6 +271,18 @@ const pathOf = (path: PropertyPath): readonly string[] => (typeof path === "stri
 
 /** The line break a page's text uses (a page of none: "\n") */
 const lineBreakOf = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
+
+/** A new block put at a place of a text as it was read, a blank line between it and what is around it; the text changed since: left alone */
+function withBlockAt(text: string, at: number, block: string, read: string): EditResult {
+  if (text !== read || at < 0 || at > text.length) return { text, changes: 0, problem: "the page changed since it was read: left alone" };
+  const nl = lineBreakOf(text);
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  const lead = before === "" ? "" : before.endsWith(nl + nl) ? "" : before.endsWith(nl) ? nl : nl + nl;
+  // (The page's last line break the block's own: no blank line left at the page's end)
+  const trail = after === "" ? nl : after === nl || after.startsWith(nl + nl) ? "" : after.startsWith(nl) ? nl : nl + nl;
+  return { text: before + lead + sameBody(block).replace(/\n/g, nl) + trail + after, changes: 1 };
+}
 
 /**
  * A property's change: a key of scalars or a list written in the page's
@@ -352,7 +390,7 @@ function nestedEdit(text: string, frontmatter: ReturnType<typeof readFrontmatter
   try {
     entry = after === undefined ? "" : writeYamlEntry(key, after);
   } catch (error) {
-    return { text, changes: 0, problem: `its frontmatter's ${path.join(".")}: ${error instanceof Error ? error.message : String(error)}` };
+    return { text, changes: 0, problem: `its frontmatter's ${path.join(".")}: ${errorText(error)}` };
   }
   // In the line breaks the page has, the fences too
   const nl = lineBreakOf(text);
@@ -437,22 +475,31 @@ const BUILT_IN: readonly Part[] = [
   // A user's script editing the text itself: the page builder's own `editText`, no section
   definePart({ kinds: ["editText"], write: (text, change) => change.edit(text) }),
   definePart({
-    kinds: ["replaceCodeBlock", "removeCodeBlock"],
+    kinds: ["replaceCodeBlock", "removeCodeBlock", "rewriteCodeBlock", "insertCodeBlock"],
     section: {
       name: "codeBlocks",
       make: (add) => ({
         replace: (language, body, text, where = {}) => add({ kind: "replaceCodeBlock", language, body, text, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
         remove: (language, body, where = {}) => add({ kind: "removeCodeBlock", language, body, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        rewrite: (language, body, block, where = {}) => add({ kind: "rewriteCodeBlock", language, body, text: block, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        insert: (at, block, read) => add({ kind: "insertCodeBlock", at, text: block, read }),
       }),
     },
     write: (text, change) => {
-      const alike = codeBlocksOf(text).filter((block) => block.language === change.language && sameBody(block.body) === sameBody(change.body));
+      if (change.kind === "insertCodeBlock") return withBlockAt(text, change.at, change.text, change.read);
+      const alike = codeBlocksAlike(text, change.language, change.body);
       const block = alike[change.occurrence];
       if (!block || (change.of !== undefined && alike.length !== change.of)) return { text, changes: 0, problem: `its ${change.language} block changed since it was read: left alone` };
       // A block indented (in a list item) has its lines indented: a line written without it would end the item and leave the fence open
       if (block.indent) return { text, changes: 0, problem: `its ${change.language} block is indented (in a list item): it is written by hand only` };
       if (change.kind === "removeCodeBlock") return { text: withoutBlock(text, block.from, block.to), changes: 1 };
       const nl = lineBreakOf(text);
+      if (change.kind === "rewriteCodeBlock") {
+        // (Its closing fence's own line break kept: the block ends before it, but for its CR)
+        const was = text.slice(block.from, block.to);
+        const whole = sameBody(change.text).replace(/\n/g, nl) + (was.endsWith("\r") ? "\r" : "");
+        return was === whole ? { text, changes: 0 } : { text: text.slice(0, block.from) + whole + text.slice(block.to), changes: 1 };
+      }
       const body = sameBody(change.text).replace(/\n/g, nl);
       // A block's text ends before the line break of its closing fence (its CR kept); an empty block has none, so a text
       // written into one brings its own
@@ -465,7 +512,7 @@ const BUILT_IN: readonly Part[] = [
     },
   }),
   definePart({
-    kinds: ["replaceGridCell", "replaceGridCells", "setGridAttributes", "changeGridCells", "putIntoGrid", "moveIntoGrid"],
+    kinds: ["replaceGridCell", "replaceGridCells", "setGridAttributes", "changeGridCells", "putIntoGrid", "moveIntoGrid", "insertGrid"],
     section: {
       name: "grids",
       make: (add) => ({
@@ -477,11 +524,19 @@ const BUILT_IN: readonly Part[] = [
         put: (from, to, was, mode, columns) => add({ kind: "putIntoGrid", from, to, was, mode, columns }),
         moveInto: (from, to, was, body, mode, place, where = {}) =>
           add({ kind: "moveIntoGrid", from, to, was, body, mode, place: { ...place }, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
+        insert: (at, read, cells = 2) => add({ kind: "insertGrid", at, read, cells }),
         replaceCells: (body, contents, where = {}) =>
           add({ kind: "replaceGridCells", body, contents: { ...contents }, occurrence: where.occurrence ?? 0, ...(where.of === undefined ? {} : { of: where.of }) }),
       }),
     },
     write: (text, change) => {
+      if (change.kind === "insertGrid") {
+        if (text !== change.read) return { text, changes: 0, problem: "the page changed since it was read: left alone" };
+        if (change.at < 0 || change.at > text.length) return { text, changes: 0, problem: "its place is not in the page" };
+        // (Its lines written with the page's line break)
+        const edit = gridInsertion(text, change.at, change.cells);
+        return { text: text.slice(0, edit.from) + edit.insert.replace(/\n/g, lineBreakOf(text)) + text.slice(edit.to), changes: 1 };
+      }
       if (change.kind === "putIntoGrid") {
         if (text.slice(change.from, change.to) !== change.was) return { text, changes: 0, problem: "the text changed since it was read: left alone" };
         const edit = gridOfBlocks(text, blocksIn(text, change.from, change.to, readGrids(text)), change.mode, change.columns);

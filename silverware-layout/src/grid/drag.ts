@@ -1,4 +1,4 @@
-// Text dragged into a grid's cells and out of them, always moved (docs/silverware-layout-grid.md, *Dragging text*):
+// Text dragged into a grid's cells and out of them, always moved (docs/archive/silverware-layout-grid.md, *Dragging text*):
 // where a drag began (the page's own text, as the host tells it; a cell's rendering, its markdown carried; a cell's
 // field) is kept as it begins; dropped on a cell not edited, its text is written there where it was let go and taken
 // out of where it came from as one edit where the host writes moves; dropped elsewhere, it is taken out of the cell or
@@ -228,6 +228,11 @@ export class GridDrag {
         }
         grids.push({ body: found.grid.body, occurrence: found.occurrence, of: found.of, contents: { [index]: into(cell.content, offset) } });
       }
+      // (A field's grid, where it is another, followed as it is drawn anew too: its place among the grids drawn read
+      // before the write draws it anew, another's edit may have moved it since the field opened)
+      const fieldGrid = source?.kind === "field" && source.place.grid !== place.grid ? source.place : undefined;
+      const fieldAt = fieldGrid ? this.grids.drawn().indexOf(fieldGrid.grid) : -1;
+      const fieldNth = fieldAt >= 0 ? fieldAt : (fieldGrid?.nth ?? -1);
       const write = this.grids.host().writeMove;
       let problem: string | undefined;
       if (write) problem = await write({ ...(takeOut ? { takeOut } : {}), grids });
@@ -238,7 +243,7 @@ export class GridDrag {
       if (problem) return problem;
       // A field's text taken out of it too, as its cell has it now
       if (source?.kind === "field" && source.editor.getText().slice(source.from, source.to) === source.text) source.editor.replaceRange(source.from, source.to, "");
-      await this.grids.redrawn(place.grid, place.nth);
+      await Promise.all([this.grids.redrawn(place.grid, place.nth), ...(fieldGrid ? [this.grids.redrawn(fieldGrid.grid, fieldNth)] : [])]);
       return undefined;
     }, fail);
   }

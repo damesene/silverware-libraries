@@ -3,7 +3,7 @@
 // on the area's edge, marked with the sides it draws. Pieces in the cells,
 // not a box over the table, so they scroll, stick and are cut with their cells.
 import { OUT_OF_LINE_CLASS, UI_CLASS } from "../dom.ts";
-import type { Side } from "./feature.ts";
+import type { OutlinePiece, Side } from "./feature.ts";
 
 export type { Side } from "./feature.ts";
 
@@ -11,12 +11,12 @@ export class Outline {
   private pieces: HTMLElement[] = [];
 
   /**
-   * `classes` gives the classes of the pieces a cell on the edge gets for the
-   * sides it is on: one piece per string (e.g. one for all its sides, or one per side)
+   * `pieces` gives the pieces a cell on the edge gets for the sides it is on
+   * (e.g. one for all its sides, or one per side): their classes and test ids
    */
   constructor(
     private readonly doc: Document,
-    private readonly classes: (sides: readonly Side[]) => readonly string[],
+    private readonly piecesOf: (sides: readonly Side[]) => readonly OutlinePiece[],
   ) {}
 
   /**
@@ -38,9 +38,11 @@ export class Outline {
         if (j === width - 1) sides.push("right");
         const cell = cellAt(i, j);
         if (!cell) continue;
-        for (const classes of this.classes(sides)) {
+        for (const { className, testId, sides: on } of this.piecesOf(sides)) {
           const piece = this.doc.createElement("span");
-          piece.className = `${UI_CLASS} ${OUT_OF_LINE_CLASS} ${classes}`;
+          piece.className = `${UI_CLASS} ${OUT_OF_LINE_CLASS} ${className}`;
+          piece.dataset.testid = testId;
+          piece.dataset.swtSides = on.join(" ");
           cell.append(piece);
           this.pieces.push(piece);
           made?.(piece, i, j);

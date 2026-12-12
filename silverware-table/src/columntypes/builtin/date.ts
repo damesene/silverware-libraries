@@ -1,4 +1,4 @@
-import { parseDate } from "../../../../shared/formulas/dates.ts";
+import { parseDate } from "silverware-core/formulas";
 import { lineIcon } from "../../icons.ts";
 import { dateTimeFormat } from "../../../../shared/intl.ts";
 import { columnType } from "../type.ts";

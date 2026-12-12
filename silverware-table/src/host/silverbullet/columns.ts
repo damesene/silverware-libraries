@@ -11,7 +11,7 @@
 // written: one layout for every table. What a table's widths and box came to
 // is kept and shown at once when it is rendered anew (every write): the pass
 // then finds nothing to change, and the table is laid out once.
-import { WIDGET_SELECTOR } from "../../dom.ts";
+import { WIDGET_SELECTOR } from "./dom.ts";
 import { oncePerFrame } from "../../core/frame.ts";
 
 // A table laid out by its columns' widths: its colgroup and the table both have the class
@@ -125,6 +125,7 @@ export class ColumnLayouts {
     if (!colgroup) {
       colgroup = this.doc.createElement("colgroup");
       colgroup.className = FIXED_COLUMNS_CLASS;
+      colgroup.dataset.testid = FIXED_COLUMNS_CLASS;
       table.prepend(colgroup);
     }
     while (colgroup.children.length < widths.length) colgroup.append(this.doc.createElement("col"));

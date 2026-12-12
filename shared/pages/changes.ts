@@ -14,7 +14,7 @@ import { builtInParts, isPart, type PageChange, type PageSections, type PluginPa
 import type { EditResult } from "./tags/edit.ts";
 
 // The changes' types are their parts', given here to whoever builds them
-export type { PageChange, PageSections, PluginChange, PluginPart, PropertyPath, PropertyValue, TagsFrom, TagsRemoval } from "./parts.ts";
+export type { PageChange, PageSections, PluginPart, TagsFrom } from "./parts.ts";
 
 /**
  * A page's changes: its content's in the order made, and its new name (made

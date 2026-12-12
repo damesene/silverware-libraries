@@ -11,8 +11,11 @@
 // parameters (`params`), their values set by the favourite holding it
 // (`args`, given to its functions), named by them (`describe`).
 import type { Action, ActionArgs, ActionEditor, ActionParam, Change, Context } from "./core/action.ts";
-import { HELPERS, message } from "./formats/index.ts";
+import { errorText } from "../../shared/errors.ts";
+import { HELPERS } from "./formats/index.ts";
 import { letters } from "./icons.ts";
+import { isObject } from "../../shared/objects.ts";
+import { definitionsOf, LoadDefinitions } from "../../shared/definitions.ts";
 
 /** What a custom action gives: the text replacing from..to of the page */
 export type Edit = { readonly from: number; readonly to: number; readonly text: string };
@@ -50,30 +53,18 @@ export type ParamDefinition = {
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 
-// The custom actions by name, as last defined
-let custom = new Map<string, Action>();
-let anew = false;
-
-/** The definitions given as a flat list, or what failed making them */
-function definitionsOf(value: unknown, problems: string[]): unknown[] {
-  if (isObject(value) && !Array.isArray(value) && "default" in value) return definitionsOf(value.default, problems);
-  if (typeof value === "function") {
-    try {
-      return definitionsOf((value as (helpers: typeof HELPERS) => unknown)(HELPERS), problems);
-    } catch (e) {
-      problems.push(`the definitions failed: ${message(e)}`);
-      return [];
-    }
-  }
-  if (Array.isArray(value)) return value.flatMap((item) => definitionsOf(item, problems));
-  return [value];
-}
+// The custom actions by id over the loads of Space Lua (shared/definitions.ts: those of the load before kept until it
+// gives them again or ends, calls in one load adding up)
+const custom = new LoadDefinitions<Action>({ key: (action) => action.id });
+// The other plugins' actions (shared/toolbar.ts), by who defined them: kept as Space Lua loads again, replaced as it
+// defines them again
+const offered = new Map<string, readonly Action[]>();
 
 /** The actions defined, and what is wrong with the others */
 export function actionsOf(definitions: unknown): { actions: Action[]; problems: string[] } {
   const problems: string[] = [];
   const actions: Action[] = [];
-  definitionsOf(definitions, problems).forEach((definition, i) => {
+  definitionsOf(definitions, problems, HELPERS).forEach((definition, i) => {
     const action = actionOf(definition);
     if (typeof action === "string") problems.push(`action ${isObject(definition) && typeof definition.name === "string" ? definition.name : i + 1}: ${action}`);
     else actions.push(action);
@@ -129,7 +120,7 @@ function actionOf(definition: unknown): Action | string {
         try {
           await perform(context, editor, args);
         } catch (e) {
-          throw new Error(`${name}'s perform failed: ${message(e)}`);
+          throw new Error(`${name}'s perform failed: ${errorText(e)}`);
         }
       },
     };
@@ -214,35 +205,52 @@ function call<T>(name: string, fn: string, f: () => T): T {
     if (isObject(value) && typeof value.then === "function") throw new Error("it returned a promise: it gives its result at once");
     return value;
   } catch (e) {
-    throw new Error(`${name}'s ${fn} failed: ${message(e)}`);
+    throw new Error(`${name}'s ${fn} failed: ${errorText(e)}`);
   }
 }
 
-/** Custom actions, added to those defined before (one of the same name replaced), or replacing them all after `customActionsAnew`; the names defined again */
+/** Custom actions, added to those this load defined (one of the same name replaced); the names this load or another plugin defined already */
 export function defineCustomActions(actions: readonly Action[]): string[] {
-  const before = anew ? new Map<string, Action>() : custom;
-  anew = false;
-  const again = actions.filter((a, i) => before.has(a.id) || actions.findIndex((b) => b.id === a.id) < i).map((a) => a.id.slice(8));
-  custom = new Map([...before, ...actions.map((a) => [a.id, a] as const)]);
+  // (Of a name another plugin's actions have too: said as defined again, the user's counting)
+  const offeredIds = new Set([...offered.values()].flat().map((a) => a.id));
+  const again = [...custom.define(actions), ...actions.filter((a) => offeredIds.has(a.id)).map((a) => a.id)].map((id) => id.slice(8));
   return [...new Set(again)];
 }
 
+/** Space Lua is loaded again: the custom actions of before kept until this load defines them again or ends */
 export function customActionsAnew(): void {
-  anew = true;
+  custom.anew();
+}
+
+/** Space Lua has loaded: the custom actions of before it did not define again taken off */
+export function customActionsDone(): void {
+  custom.done();
 }
 
 export function resetCustomActions(): void {
-  custom = new Map();
-  anew = false;
+  custom.clear();
+  offered.clear();
 }
 
-/** The modules' actions with the custom ones: one of a built-in action's id in its place, the others after them */
+/**
+ * Actions another plugin (or an extension) defined through Silverware Core's services, replacing those it defined
+ * before (its now the last: of one name, the one defined last counts); the names another plugin or the user's custom
+ * actions defined too (the user's win)
+ */
+export function defineOfferedActions(by: string, actions: readonly Action[]): string[] {
+  offered.delete(by);
+  offered.set(by, actions);
+  const others = new Set([...[...offered].filter(([who]) => who !== by).flatMap(([, list]) => list.map((a) => a.id)), ...custom.values().map((a) => a.id)]);
+  return [...new Set(actions.filter((a) => others.has(a.id)).map((a) => a.id.slice(8)))];
+}
+
+/**
+ * The modules' actions with the other plugins' and the custom ones (the user's last: one of an id before it replaces
+ * it): one of a built-in action's id in its place, the others after them
+ */
 export function withCustomActions(actions: readonly Action[]): Action[] {
-  const own = actions.map((a) => custom.get(a.id) ?? a);
+  const defined = new Map<string, Action>([...[...offered.values()].flat(), ...custom.values()].map((a) => [a.id, a] as const));
+  const own = actions.map((a) => defined.get(a.id) ?? a);
   const ids = new Set(actions.map((a) => a.id));
-  return [...own, ...[...custom.values()].filter((a) => !ids.has(a.id))];
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return [...own, ...[...defined.values()].filter((a) => !ids.has(a.id))];
 }

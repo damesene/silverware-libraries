@@ -6,50 +6,55 @@ tags: meta
 The look of [Silverware Tags](silverware-tags.md): its window, the review of a change and the settings. It is installed with the library.
 
 ```space-style
-/* Silverware Tags (prefix swg-): its dialogs, one over another (the preview
-   over the manager), over the page and SilverBullet's top bar, in the
-   page's colors */
+/* No browser's tap highlight on the names offered as a tag is typed (a phone's grey or blue box over what a finger
+   taps): what a tap does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited,
+   so set on the plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep
+   theirs) */
+.swg-suggest {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Silverware Tags (prefix swg-): its dialogs (Silverware Core's, base swg-dialog), one over another (the preview
+   over the manager): their frame the template's, their size and what is in them their own */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swg-dialog` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swg-dialog-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swg-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swg-dialog-backdrop,
+.swg-dialog {
+  -webkit-tap-highlight-color: transparent;
 }
 .swg-dialog {
-  --swg-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swg-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  --swg-accent: var(--ui-accent-color, #464cfc);
-  --swg-danger: var(--danger-color, #c62828);
+  --swg-dialog-line: var(--swg-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swg-dialog-card: color-mix(in srgb, var(--swg-color, var(--sw-color, var(--root-color))) 4%, var(--swg-background, var(--sw-background, var(--root-background-color))));
   display: flex;
   flex-direction: column;
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(820px, calc(100vw - 24px));
-  max-height: min(760px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--swg-line);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--swg-color, var(--sw-color, var(--root-color)));
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swg-dialog-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
   font-size: 14px;
   overflow: hidden;
-}
-.swg-dialog.swg-small {
-  width: min(480px, calc(100vw - 24px));
-}
-.swg-dialog.swg-workspace {
-  height: min(760px, calc(var(--sw-view-height, 100dvh) - 32px));
-}
-.swg-dialog *,
-.swg-dialog *::before,
-.swg-dialog *::after {
-  box-sizing: border-box;
 }
 .swg-dialog:focus {
   outline: none;
@@ -59,12 +64,8 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   color: inherit;
   cursor: pointer;
 }
-.swg-dialog svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
 .swg-dialog-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -78,14 +79,14 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   margin: 0;
   font-size: 17px;
   line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 .swg-dialog-subtitle {
   margin: 2px 0 0;
   font-size: 12px;
-  opacity: 0.7;
+  opacity: 0.65;
 }
-.swg-dialog-close {
+.swg-dialog-close,
+.swg-dialog-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -93,19 +94,105 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   border-radius: 6px;
   opacity: 0.65;
 }
-.swg-dialog-close:hover {
+.swg-dialog-close:hover,
+.swg-dialog-peek:hover,
+.swg-dialog-peek[aria-pressed="true"] {
   opacity: 1;
-  background: var(--swg-card);
+  background: var(--swg-dialog-card);
+}
+.swg-dialog-close svg,
+.swg-dialog-peek svg {
+  width: 16px;
+  height: 16px;
+}
+.swg-dialog-peek {
+  touch-action: none;
 }
 .swg-dialog-body {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swg-dialog-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swg-dialog-backdrop.swg-dialog-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swg-dialog-backdrop.swg-dialog-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swg-dialog-peeking > .swg-dialog {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swg-dialog-peek-back {
+  display: none;
+}
+.swg-dialog-peeking > .swg-dialog-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swg-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swg-dialog-peeking > .swg-dialog-peek-back:focus-visible {
+  outline: 2px solid var(--swg-color, var(--sw-color, var(--root-color, #000)));
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swg-dialog {
+  --swg-line-now: var(--swg-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swg-card: color-mix(in srgb, var(--swg-color, var(--sw-color, var(--root-color))) 4%, var(--swg-background, var(--sw-background, var(--root-background-color))));
+  --swg-accent-now: var(--swg-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  --swg-danger-now: var(--swg-danger, var(--sw-danger, var(--danger-color, #c62828)));
+  width: min(820px, calc(100vw - 24px));
+  max-height: min(760px, calc(var(--sw-view-height, 100dvh) - 32px));
+}
+.swg-dialog.swg-small {
+  width: min(480px, calc(100vw - 24px));
+}
+.swg-dialog.swg-workspace {
+  height: min(760px, calc(var(--sw-view-height, 100dvh) - 32px));
+}
+.swg-dialog *,
+.swg-dialog *::before,
+.swg-dialog *::after {
+  box-sizing: border-box;
+}
+.swg-dialog svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.swg-dialog-title {
+  overflow-wrap: anywhere;
+}
+.swg-dialog-subtitle {
+  opacity: 0.7;
+}
+.swg-dialog-body {
   overflow: auto;
   padding: 4px 16px 12px;
 }
 .swg-dialog-foot {
   padding: 10px 16px;
-  border-top: 1px solid var(--swg-line);
+  border-top: 1px solid var(--swg-line-now);
 }
 .swg-buttons {
   display: flex;
@@ -123,11 +210,11 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   gap: 6px;
   padding: 6px 12px;
   background: var(--swg-card);
-  border: 1px solid var(--swg-line);
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
 }
 .swg-button:hover:not(:disabled) {
-  border-color: var(--swg-accent);
+  border-color: var(--swg-accent-now);
 }
 .swg-button:disabled {
   opacity: 0.5;
@@ -135,16 +222,16 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 }
 .swg-dialog .swg-primary {
   color: #fff;
-  background: var(--swg-accent);
-  border-color: var(--swg-accent);
+  background: var(--swg-accent-now);
+  border-color: var(--swg-accent-now);
 }
 .swg-dialog .swg-danger {
-  color: var(--swg-danger);
+  color: var(--swg-danger-now);
 }
 .swg-dialog .swg-danger.swg-primary {
   color: #fff;
-  background: var(--swg-danger);
-  border-color: var(--swg-danger);
+  background: var(--swg-danger-now);
+  border-color: var(--swg-danger-now);
 }
 .swg-field,
 .swg-chips {
@@ -152,18 +239,18 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   padding: 6px 8px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--swg-line);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
 }
 .swg-field:focus,
 .swg-chips:focus-within {
-  outline: 2px solid color-mix(in srgb, var(--swg-accent) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--swg-accent-now) 45%, transparent);
   outline-offset: -1px;
 }
 .swg-field[aria-invalid="true"],
 .swg-chips-input[aria-invalid="true"] {
-  color: var(--swg-danger);
+  color: var(--swg-danger-now);
 }
 .swg-count {
   margin-left: auto;
@@ -179,7 +266,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   opacity: 0.75;
 }
 .swg-error {
-  color: var(--swg-danger);
+  color: var(--swg-danger-now);
   opacity: 1;
 }
 .swg-section {
@@ -202,8 +289,8 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   margin: 0;
   padding: 3px;
   list-style: none;
-  background: var(--root-background-color);
-  border: 1px solid var(--swg-line);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 }
@@ -218,7 +305,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 }
 .swg-suggest-item:hover,
 .swg-suggest-item[aria-selected="true"] {
-  background: color-mix(in srgb, var(--swg-accent) 15%, transparent);
+  background: color-mix(in srgb, var(--swg-accent-now) 15%, transparent);
 }
 .swg-chips {
   display: flex;
@@ -248,7 +335,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   align-items: center;
   gap: 2px;
   padding: 1px 2px 1px 8px;
-  background: color-mix(in srgb, var(--swg-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--swg-accent-now) 14%, transparent);
   border-radius: 999px;
   overflow-wrap: anywhere;
 }
@@ -256,14 +343,14 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 .swg-chip.swg-chip-text {
   padding-right: 8px;
   background: transparent;
-  border: 1px dashed var(--swg-line);
+  border: 1px dashed var(--swg-line-now);
   opacity: 0.8;
 }
 .swg-form-row[hidden] {
   display: none;
 }
 .swg-chips[data-swg-kind="remove"] .swg-chip {
-  background: color-mix(in srgb, var(--swg-danger) 14%, transparent);
+  background: color-mix(in srgb, var(--swg-danger-now) 14%, transparent);
 }
 .swg-chip-remove {
   display: inline-flex;
@@ -363,7 +450,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   background: var(--swg-card);
 }
 .swg-tag-item[aria-selected="true"] > .swg-tag-row {
-  background: color-mix(in srgb, var(--swg-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--swg-accent-now) 16%, transparent);
 }
 .swg-tree-toggle {
   display: inline-flex;
@@ -419,7 +506,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   padding: 0 12px;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--swg-line);
+  border-bottom: 1px solid var(--swg-line-now);
 }
 .swg-views[hidden] {
   display: none;
@@ -439,7 +526,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 .swg-view-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--swg-accent);
+  border-bottom-color: var(--swg-accent-now);
 }
 .swg-workspace .swg-dialog-body {
   display: flex;
@@ -469,7 +556,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   gap: 2px;
   padding: 2px;
   background: var(--swg-card);
-  border: 1px solid var(--swg-line);
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
 }
 .swg-segment {
@@ -484,7 +571,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 .swg-segment[aria-pressed="true"] {
   opacity: 1;
   font-weight: 600;
-  background: var(--root-background-color);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 /* The tag's name, a field renaming it: as a heading until it is edited */
@@ -513,8 +600,8 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 }
 .swg-dialog .swg-name-field:hover,
 .swg-dialog .swg-name-field:focus {
-  border-color: var(--swg-line);
-  background: var(--root-background-color);
+  border-color: var(--swg-line-now);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
 }
 .swg-name-actions {
   display: flex;
@@ -535,7 +622,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 .swg-cleanup-group {
   padding: 8px 10px;
   margin: 0 0 8px;
-  border: 1px solid var(--swg-line);
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
 }
 .swg-cleanup-group .swg-form-label {
@@ -574,7 +661,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
    accent color */
 .sb-nav-row.swg-here .sb-nav-icon,
 .sb-nav-row.sb-nav-folder.swg-here > .sb-nav-icon {
-  color: var(--ui-accent-color);
+  color: var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
   opacity: 1;
 }
 /* Several tags picked: them as chips, an action asking for a name under its buttons */
@@ -598,7 +685,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   opacity: 0.65;
 }
 .swg-chip.swg-removing {
-  background: color-mix(in srgb, var(--swg-danger) 14%, transparent);
+  background: color-mix(in srgb, var(--swg-danger-now) 14%, transparent);
 }
 .swg-chip.swg-removing .swg-chip-name {
   text-decoration: line-through;
@@ -652,21 +739,22 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--swg-line);
+  border-top: 1px solid var(--swg-line-now);
 }
 .swg-pages li {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 4px 0;
-  border-bottom: 1px solid var(--swg-line);
+  border-bottom: 1px solid var(--swg-line-now);
 }
-.swg-page-link {
+/* (Within the dialog: over its rule giving every button its text's color) */
+.swg-dialog .swg-page-link {
   padding: 0;
   text-align: left;
   background: none;
   border: 0;
-  color: var(--swg-accent) !important;
+  color: var(--swg-accent-now);
   overflow-wrap: anywhere;
 }
 .swg-page-link:hover {
@@ -683,7 +771,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 }
 .swg-progress {
   width: 100%;
-  accent-color: var(--swg-accent);
+  accent-color: var(--swg-accent-now);
 }
 .swg-foot-row .swg-undo {
   max-width: 100%;
@@ -719,7 +807,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   min-height: 0;
   overflow: auto;
   margin-bottom: 12px;
-  border: 1px solid var(--swg-line);
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
   padding: 4px;
 }
@@ -727,7 +815,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 /* The review: each page's lines before and after */
 .swg-preview-page {
   margin: 0 0 6px;
-  border: 1px solid var(--swg-line);
+  border: 1px solid var(--swg-line-now);
   border-radius: 6px;
 }
 .swg-preview-summary {
@@ -742,17 +830,17 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   overflow-wrap: anywhere;
 }
 /* <shared-diff> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A document's change as a review shows it (shared/diffview.ts): its runs of lines, each its first line's number, the
+/* A document's change as a review shows it (shared/diffview.tsx): its runs of lines, each its first line's number, the
    lines removed and added */
 .swg-diff {
   padding: 4px 10px 8px;
-  font: 12px/1.5 var(--editor-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font: 12px/1.5 var(--editor-monospace-font, monospace);
 }
 .swg-diff-run + .swg-diff-run {
   margin-top: 6px;
 }
 .swg-diff-line-number {
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swg-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
   font-size: 11px;
   opacity: 0.55;
 }
@@ -764,7 +852,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   border-radius: 3px;
 }
 .swg-diff-removed {
-  background: color-mix(in srgb, var(--danger-color, #c62828) 14%, transparent);
+  background: color-mix(in srgb, var(--swg-danger, var(--sw-danger, var(--danger-color, #c62828))) 14%, transparent);
 }
 .swg-diff-removed::before {
   content: "− ";
@@ -787,7 +875,8 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 /* A phone: the whole screen, one part under the other */
 @media (max-width: 640px) {
   .swg-dialog,
-  .swg-dialog.swg-small {
+  .swg-dialog.swg-small,
+  .swg-dialog.swg-workspace {
     width: 100vw;
     max-height: none;
     height: var(--sw-view-height, 100dvh);
@@ -803,34 +892,41 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 
 /* The settings dialog ("Silverware Tags: Settings", the window's gear):
    the toolbar's settings' look: tabs, rows in cards, switches; of one height, so switching tabs moves nothing */
-/* Over the part of the window an on-screen keyboard leaves (shared/dialog.ts sets where it is) */
+/* <shared-dialog-settings> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swg-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swg-settings-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swg-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swg-settings-backdrop,
+.swg-settings {
+  -webkit-tap-highlight-color: transparent;
 }
 .swg-settings {
-  --swg-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swg-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
+  --swg-settings-line: var(--swg-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swg-settings-card: color-mix(in srgb, var(--swg-color, var(--sw-color, var(--root-color))) 4%, var(--swg-background, var(--sw-background, var(--root-background-color))));
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 32px));
-  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--swg-color, var(--sw-color, var(--root-color)));
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swg-settings-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
@@ -846,6 +942,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   cursor: pointer;
 }
 .swg-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -865,7 +962,8 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   font-size: 12px;
   opacity: 0.65;
 }
-.swg-settings-close {
+.swg-settings-close,
+.swg-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -873,13 +971,74 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   border-radius: 6px;
   opacity: 0.65;
 }
-.swg-settings-close:hover {
+.swg-settings-close:hover,
+.swg-settings-peek:hover,
+.swg-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swg-settings-card);
 }
-.swg-settings-close svg {
+.swg-settings-close svg,
+.swg-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swg-settings-peek {
+  touch-action: none;
+}
+.swg-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swg-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swg-settings-backdrop.swg-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swg-settings-backdrop.swg-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swg-settings-peeking > .swg-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swg-settings-peek-back {
+  display: none;
+}
+.swg-settings-peeking > .swg-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swg-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swg-settings-peeking > .swg-settings-peek-back:focus-visible {
+  outline: 2px solid var(--swg-color, var(--sw-color, var(--root-color, #000)));
+  outline-offset: 2px;
+}
+/* </shared-dialog-settings> */
+.swg-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 560px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 32px));
+  height: min(560px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swg-settings-tabs {
@@ -909,12 +1068,9 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
 .swg-settings-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--ui-accent-color);
+  border-bottom-color: var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swg-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swg-settings-panel[hidden] {
@@ -964,7 +1120,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   flex: none;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swg-settings-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -976,7 +1132,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   width: 6.5em;
 }
 .swg-settings-row input.swg-settings-invalid {
-  border-color: var(--danger-color, #c62828);
+  border-color: var(--swg-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* A switch: the checkbox (invisible, still focusable) drawn as a track and a knob */
 .swg-settings-switch {
@@ -998,7 +1154,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--root-color) 22%, var(--root-background-color));
+  background: color-mix(in srgb, var(--swg-color, var(--sw-color, var(--root-color))) 22%, var(--swg-background, var(--sw-background, var(--root-background-color))));
   transition: background 0.15s;
   pointer-events: none;
 }
@@ -1015,13 +1171,13 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   transition: transform 0.15s;
 }
 .swg-settings-switch input:checked + .swg-settings-knob {
-  background: var(--ui-accent-color);
+  background: var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swg-settings-switch input:checked + .swg-settings-knob::after {
   transform: translateX(14px);
 }
 .swg-settings-switch input:focus-visible + .swg-settings-knob {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 2px;
 }
 .swg-settings-switch input:disabled + .swg-settings-knob {
@@ -1055,12 +1211,13 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swg-settings-line);
-  background: var(--root-background-color);
+  background: var(--swg-background, var(--sw-background, var(--root-background-color)));
 }
-.swg-settings-save {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color) */
+.swg-settings .swg-settings-save {
+  color: #fff;
+  background: var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swg-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swg-settings-save:disabled {
   opacity: 0.45;
@@ -1111,7 +1268,7 @@ The look of [Silverware Tags](silverware-tags.md): its window, the review of a c
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swg-detail, .swg-dialog-body, .swg-review, .swg-settings-body, .swg-tags, .swg-tree-box-list, .swg-views) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swg-color, var(--sw-color, var(--root-color, #333))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

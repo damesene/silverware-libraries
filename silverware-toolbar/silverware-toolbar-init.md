@@ -3,12 +3,9 @@ tags: meta
 ---
 # Silverware Toolbar init
 
-What starts [Silverware Toolbar](silverware-toolbar.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded and handed SilverBullet's editor and config API, and its commands. It is installed with the library; its Space Lua API is [silverware-toolbar-api](silverware-toolbar-api.md).
+What starts [Silverware Toolbar](silverware-toolbar.md) in SilverBullet: its settings (shown in the Configuration Manager), the JavaScript loaded (SilverBullet's API it takes from Silverware Core), and its commands. It is installed with the library; its Space Lua API is [silverware-toolbar-api](silverware-toolbar-api.md).
 
 ```space-lua
--- The configuration page, where SilverBullet keeps the space's settings (shared/configpage.ts names it alike)
-local configPage = "Library/Config"
-
 -- Settings, shown in the Configuration Manager (Configuration: Open)
 config.defineCategory {
   name = "Silverware Toolbar",
@@ -22,7 +19,7 @@ config.define("silverware.toolbar", {
   properties = {
     -- No default: left out they are told as not set (SilverBullet would copy a default in, client/config.ts
     -- applySchemaDefaults); the toolbar's own defaults apply then, Float and Docked (the library page says them)
-    favorites = {
+    toolbars = {
       type = "array",
       items = {
         type = "object",
@@ -64,7 +61,7 @@ config.define("silverware.toolbar", {
     -- No default: left out, the settings are of the first model (1), which the toolbar migrates (its migrations/)
     version = {
       type = "number",
-      description = "The version of the model the toolbar's settings are written in (2: toolbars): settings of an older one are migrated once and written back with it. The settings dialog writes it; set it yourself (2) with toolbars you write by hand.",
+      description = "The version of the model the toolbar's settings are written in (3: toolbars under silverware.toolbar.toolbars): settings of an older one are migrated once and written back with it. The settings dialog writes it; set it yourself (3) with toolbars you write by hand.",
     },
     shortcut = {
       type = "string",
@@ -96,49 +93,15 @@ config.define("silverware.toolbar", {
   },
 })
 
--- Silverware Toolbar only uses the public editor and config API, handed over here
-if js and js.window then
+-- Silverware Toolbar takes SilverBullet's API from Silverware Core; here what is its own
+if js and js.window and not silverware_internal.toolbar.refused then
   local silverwareToolbarJs = js.importFromSpace("Library/damesene/silverware-toolbar.js")
-  silverwareToolbarJs.init({
-    getSelection = editor.getSelection,
-    setSelection = editor.setSelection,
-    replaceRange = editor.replaceRange,
-    getText = editor.getText,
-    flash = editor.flashNotification,
-    focus = editor.focus,
-    getConfig = config.get,
-    confirm = editor.confirm,
-    readPage = space.readPage,
-    -- The settings dialog: saved as SilverBullet's Configuration Manager saves
-    -- (the configuration page, indexed, the configuration loaded again)
-    saveConfigPage = function(text)
-      space.writePage(configPage, text)
-      -- Written: the rest only loads it; a failure there says so, the page is saved
-      local ok, err = pcall(function()
-        sync.performFileSync(configPage .. ".md")
-        mq.send("indexQueue", configPage .. ".md")
-        mq.awaitEmptyQueue("indexQueue")
-        editor.reloadConfigAndCommands()
-      end)
-      if not ok then
-        editor.flashNotification("Silverware Toolbar: the settings are saved in " .. configPage .. ", but loading them failed (" .. tostring(err) .. "): reload the page", "error")
-      end
-    end,
-    reloadUI = editor.reloadUI,
-    -- The commands module: SilverBullet's commands, run on the editor's selection
-    listCommands = system.listCommands,
-    invokeCommand = editor.invokeCommand,
-    -- Actions that open a page (custom ones' perform)
-    navigate = editor.navigate,
-    -- Silverware Icons, where it is installed (its API page, priority 50, has run by now): the icons and emoji of
-    -- the favourites drawn and picked
-    icons = silverware.icons and silverware.icons.api,
-    -- Silverware Editor, where it is installed: the toolbar over its editors too (a grid's cell, a database's peek)
-    editor = silverware.editor and silverware.editor.api,
+  -- SilverBullet's editor, space, config and UI API is Silverware Core's, handed over once by its API page (with the
+  -- event of SilverBullet ready); Silverware Icons' taken from the core's services, where installed; here what is the
+  -- toolbar's own
+  silverwareToolbarJs.start({
     -- The slash module: SilverBullet's completion started at the cursor (its slash commands after a "/")
     startCompletion = editor.startCompletion,
-    -- Whether SilverBullet's keyboard bar is on (the settings offer to turn it off on a phone)
-    getUiOption = editor.getUiOption,
     -- SilverBullet's own toolbar by a selection (its markup bar's bubble, a space's setting), which the style page hides:
     -- the settings offer turning it off, so it is not drawn at all
     hostSelectionBar = {
@@ -162,13 +125,6 @@ if js and js.window then
     name = "Silverware Toolbar: Settings",
     run = function()
       silverwareToolbarJs.openSettings()
-    end,
-  }
-  -- Every script loaded (the toolbar started before the scripts after it): their commands read, as actions
-  event.listen {
-    name = "system:ready",
-    run = function()
-      silverwareToolbarJs.scriptsLoaded()
     end,
   }
   -- The key is the command's: SilverBullet handles it (and shows it in the command palette)

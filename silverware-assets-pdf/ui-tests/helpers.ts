@@ -7,11 +7,11 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-import { commandDefined } from "../../scripts/ui-test-helpers.ts";
+import { appendToPage, commandDefined, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { expect };
+export { appendToPage, expect, reloadSpaceLua };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
@@ -142,8 +142,4 @@ async function keptPath(dir: string, name: string): Promise<string | undefined> 
   return found && join(dir, found);
 }
 
-/** A command run as the palette would, once Space Lua has defined it */
-export async function runCommand(page: Page, name: string): Promise<void> {
-  await commandDefined(page, name);
-  await page.evaluate((command) => void (window as unknown as { client: { runCommandByName(name: string): Promise<void> } }).client.runCommandByName(command), name);
-}
+export { runCommand } from "../../scripts/ui-test-helpers.ts";

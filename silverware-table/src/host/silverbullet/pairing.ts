@@ -1,4 +1,4 @@
-// A table SilverBullet rendered paired with a table of the page (docs/silverware-table-store-plan.md,
+// A table SilverBullet rendered paired with a table of the page (docs/archive/silverware-table-store-plan.md,
 // step 6, A2): found in the page's text by where SilverBullet says it starts
 // (`data-pos`, which may be stale: the shape decides among the tables near it)
 // and its rendered shape (rows, columns, headers), its key the register's

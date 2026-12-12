@@ -1,27 +1,28 @@
-// The layers' boundaries (docs/silverware-table-isolation.md): the modules in
+// The layers' boundaries (docs/archive/silverware-table-isolation.md): the modules in
 // src/features/ work in model terms only, nothing of the rendering; the core and
 // the adapter name no module. The compiler holds most of it (ModelHost,
 // TableInfo); this holds what types cannot: imports and selectors.
 import { describe, expect, it } from "vitest";
+import { preactIn } from "../../scripts/preactlayers.ts";
 
 // (Vite reads the options as written: a literal each time)
-const features = import.meta.glob(["./features/*.ts", "!./features/*.test.ts"], { query: "?raw", import: "default", eager: true });
-const core = import.meta.glob(["./controller.ts", "./core/**/*.ts", "!./core/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const features = import.meta.glob(["./features/*.{ts,tsx}", "!./features/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
+const core = import.meta.glob(["./controller.ts", "./core/**/*.{ts,tsx}", "!./core/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // SilverBullet's binding (host/silverbullet/): its adapter's modules, and the rest of it but its composition (binding.ts,
 // which names the modules in their order by design)
-const adapterModules = import.meta.glob(["./host/silverbullet/modules/*.ts", "!./host/silverbullet/modules/*.test.ts"], { query: "?raw", import: "default", eager: true });
-const adapter = import.meta.glob(["./host/silverbullet/*.ts", "!./host/silverbullet/*.test.ts", "!./host/silverbullet/binding.ts"], { query: "?raw", import: "default", eager: true });
+const adapterModules = import.meta.glob(["./host/silverbullet/modules/*.{ts,tsx}", "!./host/silverbullet/modules/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
+const adapter = import.meta.glob(["./host/silverbullet/*.{ts,tsx}", "!./host/silverbullet/*.test.{ts,tsx}", "!./host/silverbullet/binding.ts"], { query: "?raw", import: "default", eager: true });
 // The stores (the markdown store writes through the page writer)
-const stores = import.meta.glob(["./store/**/*.ts", "!./store/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const stores = import.meta.glob(["./store/**/*.{ts,tsx}", "!./store/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 // The domains the modules hand data to: their own pure code
 const domains = import.meta.glob(
-  ["../../shared/formulas/**/*.ts", "!../../shared/formulas/**/*.test.ts","./calculated/**/*.ts", "./pivot/**/*.ts", "./sheet/**/*.ts", "./excel/**/*.ts", "./export/**/*.ts", "./columntypes/**/*.ts", "./conditions/**/*.ts", "./autofill/**/*.ts", "!./**/*.test.ts"],
+  ["./calculated/**/*.{ts,tsx}", "./pivot/**/*.{ts,tsx}", "./sheet/**/*.{ts,tsx}", "./excel/**/*.{ts,tsx}", "./export/**/*.{ts,tsx}", "./columntypes/**/*.{ts,tsx}", "./conditions/**/*.{ts,tsx}", "./autofill/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"],
   { query: "?raw", import: "default", eager: true },
 );
-// The model: what a table is, kept by no store in particular (shared: docs/silverware-formulas-shared.md)
-const model = import.meta.glob(["../../shared/table/**/*.ts", "!../../shared/table/**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+// The model: what a table is, kept by no store in particular (shared: docs/archive/silverware-formulas-shared.md)
+const model = import.meta.glob(["../../shared/table/**/*.{ts,tsx}", "!../../shared/table/**/*.test.{ts,tsx}", "./model/*.ts", "!./model/*.test.ts"], { query: "?raw", import: "default", eager: true });
 // The pivot module's domain, and what it shares with views (calculated tables)
-const pivot = import.meta.glob(["./pivot/**/*.ts", "./calculated/**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const pivot = import.meta.glob(["./pivot/**/*.{ts,tsx}", "./calculated/**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 
 /** The lines of each file that match, as `file:line: text` */
 function matches(files: Record<string, string>, pattern: RegExp): string[] {
@@ -81,8 +82,8 @@ describe("isolation", () => {
   });
 
   it("the domains and the model work on the model too: nothing of the markdown's form, no cell escaped or unescaped", () => {
-    expect(Object.keys(domains)).toEqual(expect.arrayContaining(["../../shared/formulas/help.ts", "./columntypes/registry.ts", "./conditions/rule.ts", "./autofill/series.ts", "./pivot/pivot.ts"]));
-    expect(Object.keys(model)).toContain("../../shared/table/rules.ts");
+    expect(Object.keys(domains)).toEqual(expect.arrayContaining(["./columntypes/registry.ts", "./conditions/rule.ts", "./autofill/series.ts", "./pivot/pivot.ts"]));
+    expect(Object.keys(model)).toContain("./model/rules.ts");
     // (The markdown's files are the folder above: the model has an ops.ts of its own)
     expect(matches({ ...domains, ...model }, /from "(\.\.\/)+(markdown|tags|ops)\.ts"|\b(escapeCell|unescapeCell)\b/)).toEqual([]);
   });
@@ -102,31 +103,31 @@ describe("isolation", () => {
     expect(matches(pivot, /from "[./]*(features|core)\//)).toEqual([]);
   });
 
-  it("the modules and the pivot's domain use the formulas through their API (shared/formulas/index.ts), not their files", () => {
+  it("the modules and the pivot's domain use the formulas through their API (Silverware Core's, silverware-core/formulas), not their files", () => {
     // (The formulas module is theirs: it uses their parts)
     const users = Object.fromEntries(Object.entries({ ...features, ...pivot }).filter(([path]) => path !== "./features/formulas.ts"));
     expect(Object.keys(users)).toContain("./pivot/definition.ts");
-    // (And what the table's modules offer each other about them, formulas/offers.ts)
-    expect(matches(users, /from "[./]*(shared\/)?formulas\/(?!index\.ts"|offers\.ts")/)).toEqual([]);
+    // (And what the table's modules offer each other about them, formulas/offers.ts, and its page of tables on that
+    // API, formulas/page.ts: which tables a write reaches, read by the pageLinks module)
+    expect(matches(users, /from "[./]*(shared\/)?formulas\/(?!index\.ts"|offers\.ts"|page\.ts")/)).toEqual([]);
     // (Where they use them at all: the rule reaches the formulas where they are)
-    expect(matches(users, /from "[./]*shared\/formulas\/index\.ts"/)).not.toEqual([]);
+    expect(matches(users, /from "silverware-core\/formulas"/)).not.toEqual([]);
   });
 
   it("SilverBullet's side (its platform, its binding, the sources of the space) is the entry's only: no other file imports host/, no domain the sources", () => {
-    // (The tests' page stands for the entry: it makes the platform of its bridge and binds the core as the entry does; the core is
+    // (The tests' page stands for the entry: it makes the platform of the core's test host and binds the core as the entry does; the core is
     // handed its binding, core/binding.ts)
     expect(Object.keys(adapterModules)).toContain("./host/silverbullet/modules/sheet.ts");
     expect(Object.keys(adapter)).toContain("./host/silverbullet/adapter.ts");
-    const all = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./index.ts", "!./host/**", "!./testing/**"], { query: "?raw", import: "default", eager: true });
+    const all = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./index.ts", "!./host/**", "!./testing/**"], { query: "?raw", import: "default", eager: true });
     expect(Object.keys(all)).toContain("./features/sources.ts");
     expect(matches(all, /from "[./]*host\//)).toEqual([]);
     // (The domains get tables, never the provider nor the offer)
     expect(matches({ ...domains, ...pivot }, /from "[./]*(sources|features\/sources)\.ts"/)).toEqual([]);
   });
 
-  it("no module reaches the platform: what it needs is a host function (docs/silverware-table-store-plan.md, step 1)", () => {
-    // (bridge.ts' settings and module names are no part of the bridge: imported by name, the file's name allowed)
-    expect(matches(features, /\bbridge\b(?!\.ts")|\bBridge\b|core\/platform\.ts"|shared\/platform\.ts"/)).toEqual([]);
+  it("no module reaches the platform: what it needs is a host function (docs/archive/silverware-table-store-plan.md, step 1)", () => {
+    expect(matches(features, /\bTablePlatform\b|core\/platform\.ts"|shared\/platform\.ts"/)).toEqual([]);
   });
 
   it("modules get tables through the host, never from a page's text: no markdown read, no table's place (store plan, step 2)", () => {
@@ -139,5 +140,12 @@ describe("isolation", () => {
     const named = { ...core, ...adapter, ...adapterModules };
     expect(matches(named, /from "[./]*features\//)).toEqual([]);
     expect(matches(named, /moduleOn\("/)).toEqual([]);
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-table/src/store", "silverware-table/src/formulas", "silverware-table/src/columntypes", "silverware-table/src/conditions", "silverware-table/src/calculated", "silverware-table/src/autofill", "silverware-table/src/excel", "silverware-table/src/export", "silverware-table/src/pivot", "silverware-table/src/sheet", ...["markdown", "meta", "metanames", "names", "tagvalues", "columns", "filter"].map((name) => `silverware-table/src/${name}.ts`)])).toEqual([]);
   });
 });

@@ -2,15 +2,16 @@
 // down (CSS zoom) to the preview's height, cut to its own size, in a shadow root of its own (src/documents.ts). A box of
 // the preview's room at once, the type's icon and the file's name in it until the page is drawn, and where it cannot be
 // (the renderer not loaded, a file it cannot read: said in its title). Where Silverware Assets keeps previews in the
-// space (`stored`, docs/silverware-assets-stored-previews.md), the first page and its styles are kept as HTML (its
+// space (`stored`, docs/archive/silverware-assets-stored-previews.md), the first page and its styles are kept as HTML (its
 // images made smaller), read back and made safe after: the document not read nor laid out again.
 import type { StoredPreview } from "../../shared/assets.ts";
 import { el } from "../../shared/elements.ts";
-import { fileVersion } from "../../shared/reads.ts";
+import { fileVersion, keptReads } from "../../shared/reads.ts";
 import { safeHtml } from "../../shared/safehtml.ts";
 import { drawn, showDocument } from "./documents.ts";
 import { DOCX_CLASS, pageSize } from "./load.ts";
 import { scaledNumber, scaledPx } from "../../shared/contentscale.ts";
+import { errorText } from "../../shared/errors.ts";
 
 /** The room a preview has, in CSS pixels */
 export type PreviewBox = { readonly width: number; readonly height: number };
@@ -24,8 +25,7 @@ type FirstPage = { readonly styles: HTMLElement; readonly page: HTMLElement; rea
 // An image of a page kept: its longer side at most this (px), as a preview shows it
 const STORED_IMAGE_SIDE = 600;
 // The first pages kept in memory (by file and version: a preview drawn anew shows at once), the oldest let go past this many
-const KEPT = 20;
-const kept = new Map<string, Promise<FirstPage>>();
+const kept = keptReads<FirstPage>(20);
 
 /** A document's first page as docx-preview draws it */
 async function drawnFirst(doc: Document, url: string, again = false): Promise<FirstPage> {
@@ -89,9 +89,7 @@ function parsed(doc: Document, html: string): FirstPage | undefined {
 /** A document's first page as kept in the space: read back where kept for this version, else drawn and kept (`anew`: drawn) */
 async function storedFirst(doc: Document, url: string, stored: StoredPreview): Promise<FirstPage> {
   const key = `${await fileVersion(new URL(url, doc.baseURI).href, doc.baseURI)} ${url}`;
-  const known = stored.anew ? undefined : kept.get(key);
-  if (known) return known;
-  const made = (async () => {
+  return kept(key, stored.anew, async () => {
     const text = await (await stored.read("text/html"))?.text();
     const own = text ? parsed(doc, text) : undefined;
     if (own) return own;
@@ -101,17 +99,12 @@ async function storedFirst(doc: Document, url: string, stored: StoredPreview): P
       .then((html) => stored.write(new Blob([html], { type: "text/html" })))
       .catch(() => undefined);
     return first;
-  })();
-  kept.delete(key);
-  kept.set(key, made);
-  made.catch(() => kept.get(key) === made && kept.delete(key));
-  while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-  return made;
+  });
 }
 
 /** A document's preview: a box at once (its icon and name), its first page drawn smaller in it once read */
 export function docxPreview(doc: Document, url: string, name: string, icon: string, box: PreviewBox, signal: AbortSignal, stored?: StoredPreview): HTMLElement {
-  const preview = el(doc, "div", { class: "swa-docx-preview", attrs: { "data-swa-docx-state": "drawing", title: name } }, el(doc, "span", { class: "swa-docx-preview-icon", html: icon }), el(doc, "span", { class: "swa-docx-preview-name", text: name }));
+  const preview = el(doc, "div", { class: "swa-docx-preview", attrs: { "data-swa-docx-state": "drawing", title: name, "data-testid": "swa-docx-preview" } }, el(doc, "span", { class: "swa-docx-preview-icon", html: icon }), el(doc, "span", { class: "swa-docx-preview-name", text: name, attrs: { "data-testid": "swa-docx-preview-name" } }));
   // (Its sizes as the content's scale makes them, at once as it changes: shared/contentscale.ts)
   preview.style.setProperty("--swa-docx-box-width", scaledPx(Math.round(box.width)));
   preview.style.setProperty("--swa-docx-box-height", scaledPx(Math.round(box.height)));
@@ -120,9 +113,11 @@ export function docxPreview(doc: Document, url: string, name: string, icon: stri
       if (signal.aborted) return;
       const scale = previewScale(size, box);
       // (docx-preview's wrapper's class kept: its rules are scoped by it)
-      const wrapper = el(doc, "div", { class: `${DOCX_CLASS}-wrapper` }, first.cloneNode(true));
+      const shownPage = first.cloneNode(true) as HTMLElement;
+      shownPage.setAttribute("data-testid", "swa-docx-page");
+      const wrapper = el(doc, "div", { class: `${DOCX_CLASS}-wrapper` }, shownPage);
       wrapper.style.zoom = scaledNumber(scale);
-      const page = el(doc, "div", { class: "swa-docx-preview-page" });
+      const page = el(doc, "div", { class: "swa-docx-preview-page", attrs: { "data-testid": "swa-docx-preview-page" } });
       page.style.width = scaledPx(Math.round(size.width * scale));
       page.style.height = scaledPx(Math.round(size.height * scale));
       showDocument(page, styles, [wrapper], "previewing");
@@ -132,7 +127,7 @@ export function docxPreview(doc: Document, url: string, name: string, icon: stri
     .catch((error: unknown) => {
       if (signal.aborted) return;
       preview.dataset.swaDocxState = "failed";
-      preview.title = `${name}: ${error instanceof Error ? error.message : String(error)}`;
+      preview.title = `${name}: ${errorText(error)}`;
     });
   return preview;
 }

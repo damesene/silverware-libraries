@@ -47,3 +47,10 @@ export function composedClosest<E extends Element = Element>(element: Element, s
 export function inShadow(node: Node): boolean {
   return hostOf(node) !== undefined;
 }
+
+/** The element with the focus, within open shadow roots too (an editor's text in its own root) */
+export function deepActiveElement(doc: Document): Element | null {
+  let active: Element | null = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}

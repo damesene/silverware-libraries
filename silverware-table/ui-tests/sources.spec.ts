@@ -1,20 +1,16 @@
-// Sources of the space: tables a space-lua block gives (silverware.table.defineSource),
+// Sources of the space: tables a space-lua block gives (silverware.formulas.defineSource),
 // read in formulas as @name. The playground has fixed sources (tasks, projects),
 // SilverBullet those a script of the test defines alike; a query's source read anew
 // as a page is indexed: SilverBullet only.
-import { cell, defineSources, expect, hoverCell, markdown, reload, rendersAnew, setOtherPage, setPage, startingOn, tableIcon, target, test } from "./helpers.ts";
+import { barButton, cell, expect, hoverCell, markdown, reload, rendersAnew, setOtherPage, setPage, startingOn, tableIcon, target, test, withSources } from "./helpers.ts";
 
 const PAGE = "| Open | Note |\n|---|---|\n| | x |\n";
 
-test.describe("Sources of the space", () => {
-  test.beforeEach(async ({ page }) => {
-    await defineSources(page);
-  });
-
+test.describe("Sources of the space", withSources(), () => {
   test("@ offers the sources as a formula is typed, and their columns in their brackets; the formula reads them", startingOn(PAGE), async ({ page }) => {
     await expect(cell(page, 1, 1)).toHaveText("x");
-    const field = page.locator(".swt-cell-editor");
-    const choices = page.locator(".swt-formula-choice code");
+    const field = page.getByTestId("swt-cell-editor");
+    const choices = page.locator("[data-testid='swt-formula-choice'] code");
     await cell(page, 1, 0).dblclick();
     await expect(field).toBeFocused();
     await page.keyboard.type('=COUNTIFS(@');
@@ -41,15 +37,15 @@ test.describe("Sources of the space", () => {
     await expect(cell(page, 1, 0)).toHaveText("Tasks by page");
     await hoverCell(page, cell(page, 1, 0));
     await (await tableIcon(page, "Insert pivot table…")).click();
-    const dialog = page.locator(".swt-pivot-dialog");
+    const dialog = page.getByRole("dialog", { name: "Pivot table", exact: true });
     const source = dialog.locator('select[aria-label="Source"]');
     await expect(source.locator('optgroup[label="Sources of the space"] option')).toHaveText(["@projects", "@tasks"]);
     await source.selectOption("@tasks");
     await dialog.locator('select[aria-label="Row 1 column"]').selectOption("page");
     await dialog.locator('select[aria-label="Value 1 column"]').selectOption("name");
     await dialog.locator('select[aria-label="Value 1 function"]').selectOption("COUNTA");
-    await expect(dialog.locator(".swt-pivot-table tr").nth(1)).toHaveText(/Projects\/Atlas\s*2/);
-    await dialog.locator(".swt-dialog-primary").click();
+    await expect(dialog.locator("[data-testid='swt-pivot-table'] tr").nth(1)).toHaveText(/Projects\/Atlas\s*2/);
+    await dialog.getByTestId("swt-dialog-primary").click();
     await expect.poll(() => markdown(page)).toContain("pivot.source='@tasks'");
     await expect(cell(page, 1, 1, 1)).toHaveText("2");
   });
@@ -65,7 +61,7 @@ test.describe("Sources of the space", () => {
         "local function uiprojects()",
         '  return query[[from p = index.tag "uiproject" select { name = p.name }]]',
         "end",
-        'silverware.table.defineSource({ name = "uiprojects", data = uiprojects })',
+        'silverware.formulas.defineSource({ name = "uiprojects", data = uiprojects })',
         "```",
         "",
       ].join("\n"),
@@ -73,15 +69,15 @@ test.describe("Sources of the space", () => {
     await reload(page);
     await setPage(page, "| Count |\n|---|\n| 1 <meta formulas.f='=COUNTA(@uiprojects[name])'> |\n");
     await expect(cell(page, 1, 0)).toHaveText("1");
-    const recalc = page.locator('.swt-bar button[aria-label="Recalculate"]');
+    const recalc = page.locator('[data-testid="swt-bar"] button[aria-label="Recalculate"]');
     await cell(page, 1, 0).hover();
-    await expect(recalc).not.toHaveClass(/swt-attention/);
+    await expect(recalc).not.toHaveAttribute("data-swt-attention");
     // A page of the tag made: the source gives it once indexed, the table out of date
     await setOtherPage(page, "UiTests/Beta", "#uiproject\n");
     await cell(page, 1, 0).hover();
-    await expect(recalc).toHaveClass(/swt-attention/, { timeout: 10_000 });
+    await expect(recalc).toHaveAttribute("data-swt-attention", { timeout: 10_000 });
     expect(await markdown(page)).toContain("| 1 <meta");
-    await rendersAnew(page, () => recalc.click());
+    await rendersAnew(page, async () => (await barButton(page, "Recalculate")).click());
     await expect(cell(page, 1, 0)).toHaveText("2");
   });
 });

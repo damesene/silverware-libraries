@@ -10,10 +10,56 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 
-import { boxOf, commandDefined, runSilverBulletCommand } from "../../scripts/ui-test-helpers.ts";
+import {
+  boxOf,
+  commandDefined,
+  editorLoaded,
+  expectNoPageErrorsYet,
+  focusedFieldAndSeen,
+  followPageScroll,
+  gatherPageErrors,
+  gridsDrawn,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  laidAboveWindowBottom,
+  ON_TOP,
+  onTopAt,
+  reloadSpaceLua,
+  runSilverBulletCommand,
+  scrollPage,
+  scrollPageBy,
+  standInKeyboardDown,
+  standInKeyboardRisen,
+  STAND_IN_KEYBOARD,
+  standInVirtualKeyboard,
+  windowResizedBy,
+} from "../../scripts/ui-test-helpers.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
-export { boxOf, runSilverBulletCommand };
+export {
+  boxOf,
+  editorLoaded,
+  expectNoPageErrorsYet,
+  focusedFieldAndSeen,
+  followPageScroll,
+  gridsDrawn,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  laidAboveWindowBottom,
+  ON_TOP,
+  onTopAt,
+  reloadSpaceLua,
+  runSilverBulletCommand,
+  scrollPage,
+  scrollPageBy,
+  standInKeyboardDown,
+  standInKeyboardRisen,
+  STAND_IN_KEYBOARD,
+  standInVirtualKeyboard,
+  windowResizedBy,
+};
 
 /**
  * A widget's width as SilverBullet draws it at the text's width, checked against the text's line: SilverBullet's
@@ -30,6 +76,12 @@ export async function textWidthOf(page: Page, widget: Locator): Promise<number> 
 export { expect };
 
 export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
+
+/** A chart's widget: the frame SilverBullet draws a code widget in */
+export const chartWidget = (page: Page): Locator => page.getByTestId("swc-widget");
+/** The guide a grid's divider dragged is near: the one whose name shows (the others' are hidden) */
+export const nearGuide = (page: Page): Locator =>
+  page.locator("#sb-main").getByTestId("swl-grid-guide").filter({ has: page.getByTestId("swl-grid-guide-label").filter({ visible: true }) });
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
 const FOLDER = "UiLayout";
 
@@ -49,6 +101,7 @@ export const test = base.extend<{ space: Space }>({
   page: async ({ page }, use) => {
     test.skip(!onSilverBullet, "the text's width is SilverBullet's own: tested against SilverBullet only");
     const errors: string[] = [];
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {
@@ -105,13 +158,7 @@ export const test = base.extend<{ space: Space }>({
 
 export const LAYOUT_SETTINGS = "Silverware Layout: Settings";
 
-type Client = { runCommandByName(name: string): Promise<void> };
-
-/** A command run as the palette would */
-export async function runCommand(page: Page, name: string): Promise<void> {
-  await commandDefined(page, name);
-  await page.evaluate((command) => void (window as unknown as { client: Client }).client.runCommandByName(command), name);
-}
+export { runCommand } from "../../scripts/ui-test-helpers.ts";
 
 /** The text's width (px) and the top bar's (its page name lines up with the text), as shown */
 export function widths(page: Page): Promise<{ text: number; topBar: number }> {
@@ -140,42 +187,18 @@ export async function waitForIndexedLayout(page: Page, name: string): Promise<vo
 /** A PNG of one pixel: an image of the space, drawn as large as its embed says */
 export const PIXEL_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
-/**
- * Waits until the page shows a grid drawn (`count` of them): SilverBullet's custom syntax is active once the page is
- * loaded again after it is first defined, so a page shown before that has its grid as text: loaded again then
- */
-export async function gridsDrawn(page: Page, count = 1): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 5000 });
-      // (Still there a moment later: SilverBullet may draw the page anew once more as it loads its scripts, a grid
-      // drawn before its custom syntax is active gone again)
-      await page.waitForTimeout(700);
-      await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count, { timeout: 1000 });
-      return;
-    } catch {
-      await page.reload();
-      await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-    }
-  }
-  await expect(page.locator("#sb-main .swl-grid:not(.swl-grid-shown)")).toHaveCount(count);
-}
-
 /** Where SilverBullet's cursor is (an offset of the page's text) */
 export function cursorAt(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { client: { editorView: { state: { selection: { main: { head: number } } } } } }).client.editorView.state.selection.main.head);
 }
 
-/** The page's text in the editor now */
-export function editorText(page: Page): Promise<string> {
-  return page.evaluate(() => (window as unknown as { client: { editorView: { state: { doc: { toString(): string } } } } }).client.editorView.state.doc.toString());
-}
+export { editorText } from "../../scripts/ui-test-helpers.ts";
 
 /**
  * A grid's cell's field as it is edited, whoever draws it: the stand-in's `<textarea>`, or Silverware Editor's editor
  * where it is installed (the tests' spaces have every plugin), its element marked by the same class
  */
-export const cellField = (page: Page) => page.locator("#sb-main .swl-grid-editor");
+export const cellField = (page: Page) => page.locator("#sb-main [data-testid='swl-grid-editor']");
 
 /** The cell's field's text, its selection (offsets in its text) and whether it has the focus, read either way */
 export function fieldState(page: Page): Promise<{ readonly text: string; readonly from: number; readonly to: number; readonly focused: boolean }> {

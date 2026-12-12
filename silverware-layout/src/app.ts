@@ -1,9 +1,9 @@
 // Silverware Layout over a host's page, whatever the host: the page's text width (its own, the default setting's, none
 // in a narrow pane), where its text stands (its own, the default's; at the left while a side panel is open, where so set:
-// docs/silverware-layout-text-align.md) and its font size (this device's zoom, the setting's, the host's) shown as pages open and change,
+// docs/archive/silverware-layout-text-align.md) and its font size (this device's zoom, the setting's, the host's) shown as pages open and change,
 // the widgets laid out with their handle (widgetlayout.ts), the font zoom, and the settings dialog. What it asks of
 // the page is a PageHost (host/page.ts); what it reads and saves (settings, a page's own width, this device's zoom) a
-// LayoutStore. SilverBullet's binding (index.ts) gives both; another host would give its own.
+// LayoutStore. SilverBullet's binding (host/silverbullet/index.ts) gives both; another host would give its own.
 import { fontSizeShown } from "./core/fontsize.ts";
 import type { Registry } from "./core/registry.ts";
 import { textAlignShown } from "./core/textalign.ts";
@@ -13,15 +13,14 @@ import { editorFontSize, inEditor, markNarrow, paneWidth, showFontSize, showPane
 import { markAlongText, TextPlacement } from "./host/textplacement.ts";
 import type { PageHost } from "./host/page.ts";
 import { DEFAULT_GUIDES, type Guide, type Settings, type TextAlign } from "./model/settings.ts";
-import { sidePanelOpen, watchSidePanel } from "../../shared/sidepanel.ts";
 import type { Width } from "./model/width.ts";
 import { FontZoom } from "./ui/fontzoom.ts";
-import { showContentScale } from "../../shared/contentscale.ts";
+import { overlays, page as pageGeometry } from "silverware-core";
 import { edgesFrom, GuideLines } from "./ui/guidelines.ts";
-import { type DialogTabPart, PageDialog, type Preview } from "./ui/pagedialog.ts";
+import { type DialogTabPart, PageDialog, type Preview } from "./ui/pagedialog.tsx";
 import { layOutWidgets, type WidgetLayout } from "./widgetlayout.ts";
 import type { LayoutAlign } from "../../shared/layout.ts";
-import { alignTab } from "./ui/aligntab.ts";
+import { alignTab } from "./ui/aligntab.tsx";
 
 // How long the page is still before its own width is read again after an edit
 const EDITED_MS = 300;
@@ -149,8 +148,10 @@ export class LayoutApp {
     });
     // A side panel opened or closed: the text placed again (at the left while one is open, where so set)
     this.stopPanel?.();
-    this.panelOpen = sidePanelOpen(this.doc);
-    this.stopPanel = watchSidePanel(this.doc, (open) => {
+    // (Silverware Core's signal: told as it changes, not as the subscription starts)
+    this.panelOpen = overlays.sidePanel.peek();
+    this.stopPanel = overlays.sidePanel.subscribe((open) => {
+      if (open === this.panelOpen) return;
       this.panelOpen = open;
       this.showAlign();
     });
@@ -272,7 +273,7 @@ export class LayoutApp {
     this.tellFontShown(changed);
     // The files grown or shrunk with this device's zoom, where asked: by its share of the size of all pages (the
     // theme's where none), so a page at its default shows them at theirs
-    showContentScale(this.doc, shown.scaleFiles && zoomed !== undefined ? zoomed / (shown.fontSize ?? (this.themeSizeKept ??= this.themeSize())) : 1);
+    pageGeometry.setContentScale(shown.scaleFiles && zoomed !== undefined ? zoomed / (shown.fontSize ?? (this.themeSizeKept ??= this.themeSize())) : 1);
     // (Placed last, its width and font set: centred, it is centred at the width they give it)
     this.showAlign();
   }
@@ -319,7 +320,7 @@ export class LayoutApp {
     this.dialog ??= new PageDialog(this.doc);
     // (Where each kind of widget stands: a tab of the kinds the providers registered now name)
     const kinds = this.registry.providers.flatMap((provider) => (provider.kinds ?? []).map((kind) => ({ key: `${provider.name}/${kind.id}`, kind })));
-    const alignment = alignTab(this.doc, kinds, state.settings.alignments, async (alignments) => {
+    const alignment = alignTab(kinds, state.settings.alignments, async (alignments) => {
       await store.saveAlignments(alignments);
       state.settings = { ...state.settings, alignments };
       this.widgetLayout?.widgets.layOutAll();

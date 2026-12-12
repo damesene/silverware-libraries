@@ -3,19 +3,124 @@ tags: meta
 ---
 # Silverware Table API
 
-The Space Lua API of [Silverware Table](silverware-table.md): `silverware.table.defineFunctions`, `defineTypes`, `defineSeries`, `defineConditions` and `defineFormats` (your own functions, column types, AutoFill series, and conditions and formats of conditional formatting), `silverware.table.defineSource` (a table of the space formulas read as \@name, from a query), `silverware.table.evaluate` and `evaluateText` (a formula calculated from Space Lua: its values for a script, its text for a page), with `silverware.table.evaluateAlias` and `evaluateTextAlias` giving them shorter names, `silverware.table.errors` and `errorsText` (the formula errors of a page or the space), and for other plugins `silverware.table.tables` (a text's tables as data) and `silverware.table.onWrite` (edits of the page written with the tables' writes). It is loaded before your scripts, so they can call it. It is installed with the library; see its page for how each is used, and [silverware-table-init](silverware-table-init.md) for what starts Silverware Table.
+The Space Lua API of [Silverware Table](silverware-table.md): `silverware.table.defineTypes`, `defineSeries`, `defineConditions` and `defineFormats` (column types, AutoFill series, and conditions and formats of conditional formatting; your own functions and a table of the space formulas read as \@name are given by `silverware.formulas.defineFunctions` and `defineSource` of [Silverware Core](silverware-core-api.md)), `silverware.table.evaluate` and `evaluateText` (a formula calculated from Space Lua: its values for a script, its text for a page), with `silverware.table.evaluateAlias` and `evaluateTextAlias` giving them shorter names, `silverware.table.errors` and `errorsText` (the formula errors of a page or the space), and for other plugins `silverware.table.tables` (a text's tables as data) and `silverware.table.onWrite` (edits of the page written with the tables' writes). It is loaded before your scripts, so they can call it. It is installed with the library; see its page for how each is used, and [silverware-table-init](silverware-table-init.md) for what starts Silverware Table.
+
+```space-lua
+-- A mistake in a definition, told alike by every Silverware plugin (written by scripts/definenotice.mjs: edit it there,
+-- never here): its define… functions hand it what was wrong, shown until it is closed with the pages calling the
+-- function and a way there; no error of Lua's, which would stop the rest of the user's script
+-- priority: 55
+silverware_internal = silverware_internal or {}
+silverware_internal.table = silverware_internal.table or {}
+-- The pages whose space-lua blocks call the function (a definition does not say where it comes from), each with its
+-- first such block's ref (Page@123)
+local function callers(name)
+  local pages = {}
+  local seen = {}
+  for _, block in ipairs(query[[from index.tag "space-lua"]]) do
+    -- (A call with parentheses, or with a table alone, Lua's `f { … }`)
+    local calls = string.find(block.script, name .. "(", 1, true) or string.find(block.script, name .. " {", 1, true) or string.find(block.script, name .. "{", 1, true)
+    local defines = string.find(block.script, "function " .. name, 1, true)
+    local page = block.ref
+    local at = string.find(page, "@", 1, true)
+    while at do
+      local next = string.find(page, "@", at + 1, true)
+      if not next then break end
+      at = next
+    end
+    if at then page = string.sub(page, 1, at - 1) end
+    if calls and not defines and not seen[page] then
+      seen[page] = true
+      pages[#pages + 1] = { name = page, ref = block.ref }
+    end
+  end
+  return pages
+end
+-- What a define… function's JS said was wrong (nothing: all is well), name the function's whole name
+function silverware_internal.table.definitionProblem(problem, name)
+  if not problem then return end
+  local pages = callers(name)
+  local names = {}
+  local actions = {}
+  for i, page in ipairs(pages) do
+    names[i] = page.name
+    if i <= 3 then
+      actions[#actions + 1] = { name = "Open " .. page.name, run = function() editor.navigate(page.ref) end }
+    end
+  end
+  if #pages > 0 then
+    problem = problem .. " Called on " .. table.concat(names, ", ") .. "."
+  else
+    problem = problem .. " Search the space for " .. name .. " to find the script."
+  end
+  -- (No actions where no page was found: an empty Lua table reaches SilverBullet as an object, not a list)
+  local options = { timeout = 0 }
+  if #actions > 0 then options.actions = actions end
+  editor.flashNotification(problem, "error", options)
+end
+```
+
+```space-lua
+-- Silverware Core's gate (written by scripts/coregate.mjs: edit it there, never here), before the plugin's own blocks (priority
+-- 55: after the core's API page, 60, before the plugins' API pages, 50): Silverware Table starts only with a core of major
+-- 1, minor 0 or later; else it says so once, its API's functions say the same, its blocks do nothing
+-- priority: 55
+silverware = silverware or {}
+silverware_internal = silverware_internal or {}
+silverware_internal.table = silverware_internal.table or {}
+silverware_internal.table.refused = nil
+if js and js.window then
+  local ok, core = pcall(js.importFromSpace, "Library/damesene/silverware-core.js")
+  local installed = ok and core and core.VERSION or nil
+  local problem = nil
+  if not installed then
+    problem = "Silverware Table needs Silverware Core 1.0 or later (not installed): run Library: Update All, then reload the page"
+  else
+    local major, minor = string.match(installed, "^(%d+)%.(%d+)%.")
+    major, minor = tonumber(major), tonumber(minor)
+    if not major or not minor or major < 1 or (major == 1 and minor < 0) then
+      problem = "Silverware Table needs Silverware Core 1.0 or later (installed " .. installed .. "): run Library: Update All, then reload the page"
+    elseif major > 1 then
+      problem = "Silverware Table works with Silverware Core 1.x only (installed " .. installed .. "): update Silverware Table: run Library: Update All, then reload the page"
+    end
+  end
+  if problem then
+    silverware_internal.table.refused = problem
+    editor.flashNotification(problem, "error")
+    -- Its API's functions refuse with the same message, so a script calling one says why
+    local function refused() error(problem) end
+    silverware.table = {}
+    silverware.table.defineTypes = refused
+    silverware.table.defineSeries = refused
+    silverware.table.defineConditions = refused
+    silverware.table.defineFormats = refused
+    silverware.table.defineMenuEntries = refused
+    silverware.table.evaluate = refused
+    silverware.table.evaluateText = refused
+    silverware.table.errors = refused
+    silverware.table.errorsText = refused
+    silverware.table.tables = refused
+    silverware.table.onWrite = refused
+    silverware.table.evaluateAlias = refused
+    silverware.table.evaluateTextAlias = refused
+    -- The core missing, its own API with it: silverware.formulas' functions refuse alike (the first gate's message)
+    if not installed and not silverware.formulas then
+      silverware.formulas = { defineFunctions = refused, defineSource = refused }
+    end
+  end
+end
+```
 
 ```space-lua
 -- priority: 50
 -- Silverware Table's Space Lua API, loaded before your scripts (they have priority 0
--- unless they say otherwise): silverware.table.defineFunctions, silverware.table.defineTypes and
--- silverware.table.defineSeries, see "Custom functions", "Custom column types" and "Custom series";
+-- unless they say otherwise): silverware.table.defineTypes and
+-- silverware.table.defineSeries, see "Custom column types" and "Custom series";
 -- silverware.table.defineMenuEntries, see "Custom menu entries";
--- silverware.table.defineSource, see "Sources of the space";
 -- silverware.table.defineConditions and silverware.table.defineFormats, see "Custom conditions and formats";
 -- silverware.table.evaluate, evaluateText, evaluateAlias, evaluateTextAlias, errors and errorsText, see
 -- "Formulas from Space Lua";
--- silverware.table.tables and silverware.table.onWrite, see "For other plugins"
+-- silverware.table.tables and silverware.table.onWrite, see "For scripts"
 silverware = silverware or {}
 silverware.table = silverware.table or {}
 -- What Silverware Table's Lua shares between its blocks (this page's and the init page's) and keeps across
@@ -23,89 +128,38 @@ silverware.table = silverware.table or {}
 silverware_internal = silverware_internal or {}
 silverware_internal.table = silverware_internal.table or {}
 local internal = silverware_internal.table
-if js and js.window then
+if js and js.window and not silverware_internal.table.refused then
   local silverwareTableJs = js.importFromSpace("Library/damesene/silverware-table.js")
-  -- Space Lua is loaded (again): the scripts' definitions replace those of before (kept until then)
+  -- Space Lua is loaded (again): the definitions of before kept until a script gives them again, those not given again
+  -- taken off once Space Lua has loaded (the block at -900)
   silverwareTableJs.resetDefinitions()
-  -- The pages whose space-lua blocks call silverware.table.<api> (the definitions do not say where they come from),
-  -- each with its first such block's ref (Page@123)
-  local function callers(api)
-    local pages = {}
-    local seen = {}
-    for _, block in ipairs(query[[from index.tag "space-lua"]]) do
-      local calls = string.find(block.script, "silverware.table." .. api .. "(", 1, true)
-      local defines = string.find(block.script, "function silverware.table." .. api, 1, true)
-      -- Its ref is the page and where the block starts (Page@123)
-      local page = block.ref
-      local at = string.find(page, "@", 1, true)
-      while at do
-        local next = string.find(page, "@", at + 1, true)
-        if not next then break end
-        at = next
-      end
-      if at then page = string.sub(page, 1, at - 1) end
-      if calls and not defines and not seen[page] then
-        seen[page] = true
-        pages[#pages + 1] = { name = page, ref = block.ref }
-      end
-    end
-    return pages
-  end
-  -- The others are defined; a mistake is shown until it is closed, with where it may come from and a way there,
-  -- the rest of the script goes on
-  local function shown(problem, api)
-    if problem then
-      local pages = callers(api)
-      local names = {}
-      local actions = {}
-      for i, page in ipairs(pages) do
-        names[i] = page.name
-        if i <= 3 then
-          actions[#actions + 1] = { name = "Open " .. page.name, run = function() editor.navigate(page.ref) end }
-        end
-      end
-      if #pages > 0 then
-        problem = problem .. " Called on " .. table.concat(names, ", ") .. "."
-      else
-        problem = problem .. " Search the space for silverware.table." .. api .. " to find the script."
-      end
-      editor.flashNotification(problem, "error", { timeout = 0, actions = actions })
-    end
-  end
-  --- Your own functions for formulas, written in JavaScript in your space; they replace those defined before.
-  --- A mistake in one is shown in a notification, the others are defined.
-  --- @param definitions table a JS module's functions, e.g. js.importFromSpace("Library/me/functions.js")
-  --- @see Library/damesene/silverware-table#Custom functions
-  function silverware.table.defineFunctions(definitions)
-    shown(silverwareTableJs.defineFunctions(definitions), "defineFunctions")
-  end
   --- Your own column types (a header's hashtag), written in JavaScript in your space; they replace those
   --- defined before. A mistake in one is shown in a notification, the others are defined.
   --- @param definitions table a JS module's types, e.g. js.importFromSpace("Library/me/types.js")
   --- @see Library/damesene/silverware-table#Custom column types
   function silverware.table.defineTypes(definitions)
-    shown(silverwareTableJs.defineTypes(definitions), "defineTypes")
+    internal.definitionProblem(silverwareTableJs.defineTypes(definitions), "silverware.table.defineTypes")
   end
   --- Your own AutoFill series (words to go round, or a JS series), written in JavaScript in your space; they
   --- replace those defined before. A mistake in one is shown in a notification, the others are defined.
   --- @param definitions table a JS module's series, e.g. js.importFromSpace("Library/me/series.js")
   --- @see Library/damesene/silverware-table#Custom series
   function silverware.table.defineSeries(definitions)
-    shown(silverwareTableJs.defineSeries(definitions), "defineSeries")
+    internal.definitionProblem(silverwareTableJs.defineSeries(definitions), "silverware.table.defineSeries")
   end
   --- Your own conditions for conditional formatting (which cells a rule formats), written in JavaScript in
   --- your space; they replace those defined before. A mistake in one is shown in a notification.
   --- @param definitions table a JS module's conditions, e.g. js.importFromSpace("Library/me/conditions.js")
   --- @see Library/damesene/silverware-table#Custom conditions and formats
   function silverware.table.defineConditions(definitions)
-    shown(silverwareTableJs.defineConditions(definitions), "defineConditions")
+    internal.definitionProblem(silverwareTableJs.defineConditions(definitions), "silverware.table.defineConditions")
   end
   --- Your own formats for conditional formatting (how the cells a rule picks look: one style, levels, a
   --- look of each cell), written in JavaScript in your space; they replace those defined before.
   --- @param definitions table a JS module's formats, e.g. js.importFromSpace("Library/me/formats.js")
   --- @see Library/damesene/silverware-table#Custom conditions and formats
   function silverware.table.defineFormats(definitions)
-    shown(silverwareTableJs.defineFormats(definitions), "defineFormats")
+    internal.definitionProblem(silverwareTableJs.defineFormats(definitions), "silverware.table.defineFormats")
   end
   --- Your own entries in a row's or a column's menu (another plugin's too), written in JavaScript: each a
   --- name and its lineMenu(context, menu), given the menu's line and its table as data and the menu's builder.
@@ -113,18 +167,7 @@ if js and js.window then
   --- @param definitions table a JS module's definitions, e.g. js.importFromSpace("Library/me/menus.js")
   --- @see Library/damesene/silverware-table#Custom menu entries
   function silverware.table.defineMenuEntries(definitions)
-    shown(silverwareTableJs.defineMenuEntries(definitions), "defineMenuEntries")
-  end
-  --- A source of the space: a table formulas, views and pivots read as @name (@tasks[due], @tasks[#Data]).
-  --- Its data function gives its rows (a query's, usually); it runs now and again a moment after SilverBullet
-  --- indexes a page. A mistake is shown, the source keeping the rows it had.
-  --- @param definition table { name = "tasks", data = function() … end, columns = { "name", "due" } }:
-  --- name the source's, as a table's (letters, digits and _); data a function giving a list of records (each a row)
-  --- or of values (one column, value), e.g. function() return query[[from t = index.tag "task" select { name = t.name, due = t.due }]] end;
-  --- columns (optional) its columns in this order, or some of them
-  --- @see Library/damesene/silverware-table#Sources of the space
-  function silverware.table.defineSource(definition)
-    shown(silverwareTableJs.defineSource(definition), "defineSource")
+    internal.definitionProblem(silverwareTableJs.defineMenuEntries(definitions), "silverware.table.defineMenuEntries")
   end
   -- A formula calculated by the JS's function `calculate` (evaluated or evaluatedText) on the page it is on
   -- (a ${…}'s, else the page shown), its result as that function gives it.
@@ -231,7 +274,7 @@ if js and js.window then
   --- per column.
   --- @param text string the text, e.g. editor.getText()
   --- @return table a list of { name, from, to, columns = { { name, key } }, rows = { { cell, … } } }
-  --- @see Library/damesene/silverware-table#For other plugins
+  --- @see Library/damesene/silverware-table#For scripts
   function silverware.table.tables(text)
     return silverwareTableJs.tables(text)
   end
@@ -242,7 +285,7 @@ if js and js.window then
   --- that name before, tableAt(offset) the table written at that offset of the text, each with its name now
   --- (.name) and column(name) a column's name now (nil: deleted); nil where the write wrote no such table.
   --- @param fn function the function, given the text and the context
-  --- @see Library/damesene/silverware-table#For other plugins
+  --- @see Library/damesene/silverware-table#For scripts
   function silverware.table.onWrite(fn)
     silverwareTableJs.onWrite(fn)
   end
@@ -256,12 +299,12 @@ if js and js.window then
   -- A global function `name` calling `calls` (made by the API function `maker`, which a refusal names)
   local function alias(maker, name, calls)
     if type(name) ~= "string" or not string.match(name, "^[%a_][%w_]*$") then
-      shown("Silverware Table: " .. maker .. ' needs a name a Lua function can have, not "' .. tostring(name) .. '".', maker)
+      internal.definitionProblem("Silverware Table: " .. maker .. ' needs a name a Lua function can have, not "' .. tostring(name) .. '".', "silverware.table." .. maker)
       return
     end
     local existing = _G[name]
     if existing ~= nil and existing ~= made[name] then
-      shown("Silverware Table: " .. maker .. " did not make " .. name .. ": that name is taken by something else.", maker)
+      internal.definitionProblem("Silverware Table: " .. maker .. " did not make " .. name .. ": that name is taken by something else.", "silverware.table." .. maker)
       return
     end
     local fn = function(formula)
@@ -289,15 +332,13 @@ if js and js.window then
   function silverware.table.evaluateTextAlias(name)
     alias("evaluateTextAlias", name, function(formula) return silverware.table.evaluateText(formula) end)
   end
-else
+elseif not silverware_internal.table.refused then
   -- Space Lua without a window (no tables to show): nothing to define
-  function silverware.table.defineFunctions() end
   function silverware.table.defineTypes() end
   function silverware.table.defineSeries() end
   function silverware.table.defineConditions() end
   function silverware.table.defineFormats() end
   function silverware.table.defineMenuEntries() end
-  function silverware.table.defineSource() end
   function silverware.table.evaluate() return nil, { code = "#N/A", detail = "formulas are off" } end
   function silverware.table.evaluateText() return "\\#N/A" end
   function silverware.table.evaluateAlias() end
@@ -306,5 +347,14 @@ else
   function silverware.table.errorsText() return "No formula errors" end
   function silverware.table.tables() return {} end
   function silverware.table.onWrite() end
+end
+```
+
+```space-lua
+-- priority: -900
+-- Space Lua has loaded (after your scripts, unless they say otherwise): what Silverware Table defined before that no
+-- script defined again taken off
+if js and js.window and not silverware_internal.table.refused then
+  js.importFromSpace("Library/damesene/silverware-table.js").definitionsDone()
 end
 ```

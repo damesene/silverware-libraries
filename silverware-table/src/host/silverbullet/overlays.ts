@@ -4,12 +4,18 @@
 // part of a whole row or column in view), and what a pointer is on among
 // them. Pieces and handles are Silverware Table's own elements in the cells
 // (UI_CLASS, OUT_OF_LINE_CLASS), so they scroll, stick and are cut with them.
-import { OUT_OF_LINE_CLASS, UI_CLASS, WIDGET_SELECTOR } from "../../dom.ts";
-import type { HandlePlace, PointerTarget, Side, WidgetInfo } from "../../core/feature.ts";
-import { intersect, isEmpty, shownRect, viewBounds } from "../../core/geometry.ts";
+import { OUT_OF_LINE_CLASS, UI_CLASS } from "../../dom.ts";
+import { WIDGET_SELECTOR } from "./dom.ts";
+import type { HandlePlace, OutlinePiece, PointerTarget, Side, WidgetInfo } from "../../core/feature.ts";
+import { heldBounds, intersect, isEmpty, shownRect, viewBounds } from "../../core/geometry.ts";
 import { Outline } from "../../core/outline.ts";
 import type { TableRows } from "../../core/rows.ts";
 import type { TableKey } from "../../core/tables.ts";
+
+// A finger's room, in px, between a handle in the middle of a whole row (column) and its line's ends
+const MID_CLEAR = 40;
+// Half such a handle's size (its 40px area, the style page's swt-select-mid): what centres it, with no layout read
+const MID_HALF = 20;
 
 type PieceOf = { readonly layer: string; readonly key: TableKey; readonly row: number; readonly column: number };
 type HandleOf = { readonly layer: string; readonly key: TableKey; readonly className: string; readonly row: number; readonly column: number };
@@ -26,7 +32,7 @@ export class Overlays {
     private readonly rows: TableRows,
   ) {}
 
-  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly string[]): void {
+  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly OutlinePiece[]): void {
     let outline = this.outlines.get(name);
     if (!outline) this.outlines.set(name, (outline = new Outline(this.doc, pieces)));
     const [from, to] = columns;
@@ -62,12 +68,17 @@ export class Overlays {
       if (!handle) {
         handle = this.doc.createElement("div");
         handle.className = `${UI_CLASS} ${OUT_OF_LINE_CLASS} ${place.className}`;
+        handle.dataset.testid = place.testId;
         made.set(place.className, handle);
       }
       placed.add(place.className);
       if (place.title !== undefined) handle.title = place.title;
       handle.classList.toggle("swt-active", !!place.active);
+      handle.toggleAttribute("data-swt-active", !!place.active);
       handle.classList.remove("swt-at-mid", "swt-at-top", "swt-at-bottom", "swt-at-left", "swt-at-right", "swt-under-head");
+      // (Its state, as tests read it: a whole line's handle in the middle of its edge, placed there)
+      handle.toggleAttribute("data-swt-mid", !!place.mid);
+      handle.removeAttribute("data-swt-at-mid");
       handle.style.left = handle.style.top = handle.style.right = handle.style.bottom = "";
       this.handleOf.set(handle, { layer: name, key: info.key, className: place.className, row: place.row, column: place.column });
       // (A whole column's in its middle: by the row it is put in, placeMid)
@@ -80,8 +91,11 @@ export class Overlays {
         handle.classList.toggle("swt-at-left", place.column === 0);
         handle.classList.toggle("swt-at-right", place.column === info.columns - 1);
       }
-      if (place.mid && this.placeMid(info, handle, place, underHead)) continue;
-      if (place.mid === "column") handle.classList.toggle("swt-under-head", place.row === underHead);
+      // Where no room is left for it in view, none: the corners' handles are there
+      if (place.mid) {
+        if (!this.placeMid(info, handle, place, underHead)) handle.remove();
+        continue;
+      }
       const cell = this.rows.cellAt(info, place, true);
       if (!cell) {
         handle.remove();
@@ -104,7 +118,9 @@ export class Overlays {
   /**
    * A handle on a whole row (column) in the middle of what is in view of the
    * table, at the cell of the line the middle is in: in reach however far the
-   * page or the table scrolled. False when no cell of the line is in view there.
+   * page or the table scrolled. Kept a finger's room from the line's ends,
+   * where the corners' handles are, and a column's below its header, where the
+   * header's own are. False when no room is left in view.
    */
   private placeMid(info: WidgetInfo, handle: HTMLElement, place: HandlePlace, underHead: number | undefined): boolean {
     const widget = info.table.closest<HTMLElement>(WIDGET_SELECTOR);
@@ -112,25 +128,38 @@ export class Overlays {
     const shown = intersect(shownRect(widget, info), viewBounds(widget));
     if (isEmpty(shown)) return false;
     const axis = place.mid!;
-    const middle = axis === "row" ? (shown.left + shown.right) / 2 : (shown.top + shown.bottom) / 2;
-    const line =
+    const line = (
       axis === "row"
         ? Array.from({ length: info.columns }, (_, column) => this.rows.cellAt(info, { row: place.row, column }, true))
-        : this.rows.shownRows(info).map((tr) => tr.cells[place.column]);
+        : this.rows.shownRows(info).map((tr) => tr.cells[place.column])
+    ).filter((cell): cell is HTMLTableCellElement => !!cell?.isConnected);
+    if (!line.length) return false;
+    const first = line[0]!.getBoundingClientRect();
+    const last = line[line.length - 1]!.getBoundingClientRect();
+    // What is held over the body (the header, pinned rows and columns): a handle there would lie under it
+    const held = heldBounds(info);
+    // Along the line, the room left for the handle's middle: a row's between its ends' corners and clear of pinned
+    // columns; a column's below its header (the first of its cells: its width handle at least 40px tall, centred) and
+    // pinned rows, and clear of its last corner
+    const [low, high] =
+      axis === "row"
+        ? [Math.max(first.left + MID_CLEAR, held.left + MID_HALF, shown.left), Math.min(last.right - MID_CLEAR, held.right - MID_HALF, shown.right)]
+        : [Math.max(first.bottom + Math.max(MID_HALF, MID_CLEAR - first.height / 2), held.top + MID_HALF, shown.top), Math.min(last.bottom - MID_CLEAR, held.bottom - MID_HALF, shown.bottom)];
+    if (low > high) return false;
+    const middle = (low + high) / 2;
     for (const cell of line) {
-      if (!cell?.isConnected) continue;
       const r = cell.getBoundingClientRect();
-      const [from, to] = axis === "row" ? [r.left, r.right] : [r.top, r.bottom];
-      if (middle < from || middle >= to) continue;
-      const half = handle.offsetWidth / 2 || 14;
+      const [start, end] = axis === "row" ? [r.left, r.right] : [r.top, r.bottom];
+      if (middle < start || middle >= end) continue;
       handle.classList.add("swt-at-mid");
+      handle.setAttribute("data-swt-at-mid", "");
       // (On the first row under the header: over the header, as a handle in a cell of that row)
       if (axis === "column") handle.classList.toggle("swt-under-head", underHead !== undefined && cell.parentElement instanceof HTMLTableRowElement && this.rows.rowOf(info, cell.parentElement) === underHead);
       if (axis === "row") {
-        handle.style.left = `${middle - from - half}px`;
+        handle.style.left = `${middle - start - MID_HALF}px`;
         handle.style.right = "auto";
       } else {
-        handle.style.top = `${middle - from - half}px`;
+        handle.style.top = `${middle - start - MID_HALF}px`;
         handle.style.bottom = "auto";
       }
       cell.append(handle);

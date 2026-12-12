@@ -2,11 +2,11 @@
 // Silverware Assets DOCX's preview and reader where docx-preview is not loaded (as in a test: it is a file beside the built
 // bundle, not beside src/), and the sizes they draw by. The document drawn is tested in SilverBullet (ui-tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSET_WIDE_ATTRIBUTE, ASSETS_VERSION, type AssetType } from "../../shared/assets.ts";
-import { init } from "./index.ts";
+import { ASSET_WIDE_ATTRIBUTE } from "../../shared/assets.ts";
+import { types } from "./index.ts";
 import { pageSize } from "./load.ts";
 import { docxPreview, previewScale } from "./preview.ts";
-import { docxReader, fittedZoom } from "./reader.ts";
+import { docxReader, fittedZoom } from "./reader.tsx";
 
 describe("a document's page", () => {
   it("is sized by docx-preview's inline width and least height, in pt or px", () => {
@@ -48,18 +48,10 @@ describe("where docx-preview cannot be loaded", () => {
 });
 
 describe("Silverware Assets DOCX", () => {
-  it("registers its type with Silverware Assets' API once while the same API is handed over, again with another", () => {
-    const registered: AssetType[] = [];
-    const off = vi.fn();
-    const api = () => ({ version: ASSETS_VERSION, types: { register: (type: AssetType) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
-    const assets = api();
-    init({ assets });
-    init({ assets });
-    expect(registered.map((type) => type.name)).toEqual(["docx"]);
-    expect(registered[0]!.match.ext).toEqual(["docx"]);
-    init({ assets: api() });
-    expect(registered).toHaveLength(2);
-    expect(off).toHaveBeenCalledTimes(1);
-    expect(() => init({})).not.toThrow();
+  it("gives Silverware Assets' defineTypes its type, the same object at each load of Space Lua (kept as it is, no file drawn anew)", () => {
+    const given = types();
+    expect(given.map((type) => type.name)).toEqual(["docx"]);
+    expect(given[0]!.match.ext).toEqual(["docx"]);
+    expect(types()).toBe(given);
   });
 });

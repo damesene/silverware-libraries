@@ -1,33 +1,33 @@
 // The layers kept apart, by what they import (a guard against a slip, as the other plugins' isolation tests are):
 // `model/` (widths, settings) imports nothing outside it; `core/` (the providers' registry, which width applies) the
-// model and the contract (shared/layout.ts) alone; `ui/` (the dialog, the handle, the zoom) the model and shared UI,
-// never the host nor the bridge; `host/` (the page as any host has it: page.ts, marks.ts, widgets.ts) and the app
+// model and the contract (shared/layout.ts) alone; `ui/` (the dialog, the handle, the zoom) the model, shared UI and
+// Silverware Core's overlays alone (as `grid/ui/`), never the host nor the core's host as taken (host.ts); `host/` (the page as any host has it: page.ts, marks.ts, widgets.ts) and the app
 // (app.ts, widgetlayout.ts) know no SilverBullet; `host/silverbullet/` alone knows SilverBullet's page, and only
-// index.ts, SilverBullet's binding, uses it and the bridge. No plugin's code but its own (another plugin only through
-// its API, handed over by the init page). And no name of SilverBullet's page (its elements, its theme's variable) in
+// its index.ts, SilverBullet's binding composing the rest, uses it and the core's host as taken (host.ts). No plugin's code but its own (another plugin only through
+// its API, taken from Silverware Core's services). And no name of SilverBullet's page (its elements, its theme's variable) in
 // the code or the style page's rules but host/silverbullet/'s: Silverware Layout could be carried to another host.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { beyondOverlays, overlayNames } from "../../scripts/coreoverlays.ts";
+import { preactIn } from "../../scripts/preactlayers.ts";
+import { ROOT, importsOf, sourceFiles } from "../../scripts/sourcecode.ts";
 
 const SRC = import.meta.dirname;
 
-function files(dir: string): string[] {
-  // (A folder not made yet, an area planned: no files)
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return files(path);
-    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
-  });
-}
+/** The source files under a folder (tests and test helpers aside), as absolute paths; none in a folder not made yet (an area planned) */
+const files = (dir: string): string[] => (existsSync(dir) ? sourceFiles(dir).map((file) => join(ROOT, file)) : []);
 
-/** What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written) */
+/**
+ * What a file imports, as paths from src/ (outside src/: from the repository's root, `shared/…`, or as written; a
+ * module by its name, `silverware-core`, as written)
+ */
 function imports(file: string): string[] {
   const text = readFileSync(file, "utf8");
-  return [...text.matchAll(/^import[^"']*["']([^"']+)["']/gm)].map(([, spec]) => {
-    const path = relative(SRC, join(file, "..", spec!)).replace(/\\/g, "/");
-    return path.startsWith("../../") ? path.slice("../../".length) : path.startsWith("..") ? spec! : path;
+  return importsOf(text).map(({ spec }) => {
+    if (!spec.startsWith(".")) return spec;
+    const path = relative(SRC, join(file, "..", spec)).replace(/\\/g, "/");
+    return path.startsWith("../../") ? path.slice("../../".length) : path.startsWith("..") ? spec : path;
   });
 }
 
@@ -40,16 +40,16 @@ describe("isolation", () => {
   it("keeps the core to the model and the contract", () => {
     for (const [file, list] of of("core")) expect(list.filter((path) => !path.startsWith("model/") && !path.startsWith("core/") && path !== "shared/layout.ts"), file).toEqual([]);
   });
-  it("keeps the dialog off the host and the bridge", () => {
-    for (const [file, list] of of("ui")) expect(list.filter((path) => path.startsWith("host/") || path === "bridge.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/")), file).toEqual([]);
+  it("keeps the dialog off the host and the core's host", () => {
+    for (const [file, list] of of("ui")) expect(list.filter((path) => path.startsWith("host/") || path === "host.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/")), file).toEqual([]);
   });
   it("leaves SilverBullet to the host and the root, a page's text to the page writer", () => {
-    for (const [file, list] of [...of("model"), ...of("core"), ...of("ui")]) expect(list.filter((path) => path === "bridge.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/") || path === "shared/platform.ts"), file).toEqual([]);
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("ui")]) expect(list.filter((path) => path === "host.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/") || path === "shared/platform.ts"), file).toEqual([]);
   });
   it("keeps SilverBullet to its host and its binding: the host's other parts, the app and the widgets' layout know none", () => {
     const generic = [...of("host").filter(([file]) => !file.startsWith("host/silverbullet/")), ...of(".").filter(([file]) => file === "app.ts" || file === "widgetlayout.ts")];
     expect(generic.length).toBeGreaterThan(3);
-    for (const [file, list] of generic) expect(list.filter((path) => path.startsWith("host/silverbullet/") || path === "bridge.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/") || path === "shared/platform.ts"), file).toEqual([]);
+    for (const [file, list] of generic) expect(list.filter((path) => path.startsWith("host/silverbullet/") || path === "host.ts" || path.startsWith("shared/pages/") || path.startsWith("shared/silverbullet/") || path === "shared/platform.ts"), file).toEqual([]);
     // (SilverBullet's host used by its binding alone)
     for (const [file, list] of of(".").filter(([file]) => !file.startsWith("host/silverbullet/") && file !== "index.ts")) expect(list.filter((path) => path.startsWith("host/silverbullet/")), file).toEqual([]);
   });
@@ -65,14 +65,15 @@ describe("isolation", () => {
     expect(code(rules).match(sbNames)?.[0], "silverware-layout-style.md").toBeUndefined();
   });
 
-  // Areas (docs/silverware-layout-grid.md): a part of Silverware Layout with Layout's layers inside, under the same
+  // Areas (docs/archive/silverware-layout-grid.md): a part of Silverware Layout with Layout's layers inside, under the same
   // rules; Layout's own layers know no area, and no area knows another
   const AREAS = ["grid"];
   it("keeps an area's model to itself, and Layout's layers off every area", () => {
     for (const area of AREAS) {
       for (const [file, list] of of(`${area}/model`)) expect(list.filter((path) => !path.startsWith(`${area}/model/`)), file).toEqual([]);
     }
-    for (const [file, list] of [...of("model"), ...of("core"), ...of("ui"), ...of("host")]) {
+    // (But the binding's index.ts, which composes the areas with the rest as the entry did)
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("ui"), ...of("host").filter(([file]) => file !== "host/silverbullet/index.ts")]) {
       expect(list.filter((path) => AREAS.some((area) => path.startsWith(`${area}/`))), file).toEqual([]);
     }
   });
@@ -83,7 +84,25 @@ describe("isolation", () => {
     }
   });
 
-  it("imports no other plugin's code", () => {
-    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!layout\/)/.test(path)), file).toEqual([]);
+  // Silverware Core's page geometry (its panels over the page, the content's scale) read where the page is laid out:
+  // the app, the widgets' layout and SilverBullet's host. The model and the core are pure; the dialog, the handle and
+  // the zoom ask their host (`HandleHost.view`, `watchView`), which another host gives its own way. Its overlays (a
+  // dialog, a menu: host-free, one stack per window) are the UI's to draw by, nothing else of it
+  it("reads Silverware Core in the app, the widgets' layout and the host alone, the UI its overlays", () => {
+    for (const [file, list] of [...of("model"), ...of("core"), ...of("grid/model"), ...of("grid/core")]) expect(list.filter((path) => path === "silverware-core"), file).toEqual([]);
+    const overlays = overlayNames();
+    expect(overlays).toContain("overlays");
+    for (const [file] of [...of("ui"), ...of("grid/ui")]) expect(beyondOverlays(readFileSync(join(SRC, file), "utf8"), overlays), file).toEqual([]);
+  });
+
+  it("imports no other plugin's code (Silverware Core's public module is every plugin's)", () => {
+    for (const [file, list] of of(".")) expect(list.filter((path) => /^silverware-(?!layout\/|core$)/.test(path)), file).toEqual([]);
+  });
+});
+
+// Preact only in the layers that draw (scripts/preactlayers.ts): none in those drawing nothing
+describe("Preact", () => {
+  it("is in no layer that draws nothing", () => {
+    expect(preactIn(["silverware-layout/src/model", "silverware-layout/src/core", "silverware-layout/src/grid/model", "silverware-layout/src/grid/core"])).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@
 // small. Maps are objects of no prototype, so a key named `constructor` or
 // `__proto__` is a key as any.
 import { readScalar, stripComment, type YamlScalar, yamlString } from "./scalar.ts";
+import { errorText } from "../errors.ts";
 
 export type YamlMap = { readonly [key: string]: YamlValue };
 export type YamlValue = YamlScalar | readonly YamlValue[] | YamlMap;
@@ -71,7 +72,7 @@ export function readYamlMap(block: string): YamlRead {
     if (next < lines.length) throw new Error(`"${lines[next]!.text}" is out of place`);
     return { value };
   } catch (error) {
-    return { problem: error instanceof Error ? error.message : String(error) };
+    return { problem: errorText(error) };
   }
 }
 
@@ -128,7 +129,7 @@ export function readYamlInline(text: string): YamlRead {
   try {
     return { value: inline(text.trim()) };
   } catch (error) {
-    return { problem: error instanceof Error ? error.message : String(error) };
+    return { problem: errorText(error) };
   }
 }
 

@@ -1,4 +1,4 @@
-// Files & media (docs/silverware-database-files.md): files of the space and of the web, kept in a list, each a wiki
+// Files & media (docs/archive/silverware-database-files.md): files of the space and of the web, kept in a list, each a wiki
 // link to a file of the space (`[[Databases/db-ab12/files/sunset.jpg]]`) or an address of the web as written
 // (`https://example.com/cat.png`). Wiki links, so the space keeps them as links: the file lists the item among its
 // links, and a rename of the file, or of the database's folder, is written into the value by the space (SilverBullet

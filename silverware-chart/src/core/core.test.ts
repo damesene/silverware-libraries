@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MODULE_NAMES, type ModuleName } from "../bridge.ts";
+import { type SilverBulletApi, testHost } from "silverware-core/testing";
+import { MODULE_NAMES, type ModuleName } from "../config.ts";
 import { customFormatsAnew, defineCustomFormats, formatsOf } from "../custom.ts";
-import { render, start } from "../index.ts";
+import { init, languages, render, startOn as start } from "../index.ts";
 import { tablesOf } from "../sources/markdown.ts";
-import type { Controller } from "./controller.ts";
+import { Controller } from "./controller.ts";
+import type { ChartHost } from "../host.ts";
 import type { NamedTable, TableApi, TextEdit, WriteContext, WrittenTable } from "./module.ts";
 import type { ChartConfig } from "./type.ts";
-import type { LayoutProvider } from "../../../shared/layout.ts";
-import type { PositionOf } from "../../../shared/placed.ts";
+import type { Layout, LayoutProvider } from "../../../shared/layout.ts";
+import type { Tables } from "../../../shared/tables.ts";
 
 // Chart.js stood in for: what it was made with, and each update
 type Made = { canvas: HTMLCanvasElement; config: ChartConfig; updates: number; destroyed: boolean; data: unknown };
@@ -62,26 +64,39 @@ const TABLE_API: TableApi = {
 const NOTHING_RENAMED: WriteContext = { renamed: () => false, table: () => undefined, tableAt: () => undefined };
 
 const writes: TextEdit[] = [];
-function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES, table: TableApi | null = TABLE_API, positionOf?: PositionOf): Controller {
-  return start(
-    document,
-    { modules: new Set(modules), height: "300px" },
-    {
-      getText: async () => text,
-      getCurrentPage: async () => "Sales",
-      readPage: async (name) => (name === "Other" ? "## Costs\n\n| Month | Cost |\n|---|---|\n| Oct | 5 |\n" : text),
-      replaceRange: async (from, to, inserted) => void writes.push({ from, to, text: inserted }),
-      loadChart: async () => FakeChart as never,
-      table: table ?? undefined,
-      ...(positionOf ? { positionOf } : {}),
+// Who follows the page's look (the core's, in SilverBullet), told as a test switches the theme
+const lookListeners = new Set<() => void>();
+
+/**
+ * The core's test host over a page open (`page`, its text as `text` gives it, another page read by `readPage`; the page
+ * itself by default): the open page's edits kept in `writes` (the text itself not changed: each test reads them), the
+ * page's look followed by `lookListeners`
+ */
+function hostOf(text: () => string, page = "Sales", readPage: (name: string) => string = text, overrides: Partial<SilverBulletApi> = {}): ChartHost {
+  const made = testHost({
+    overrides: {
+      getText: async () => text(),
+      getCurrentPage: async () => page,
+      readPage: async (name) => readPage(name),
+      replaceRange: async (from, to, text) => void writes.push({ from, to, text }),
+      ...overrides,
     },
-  );
+  });
+  return { ...made.host, look: { ...made.host.look, onChanged: (listener) => (lookListeners.add(listener), () => void lookListeners.delete(listener)) } };
 }
 
-/** Where each chart's element is in the page's text, as SilverBullet's editor would say: the block it was put in for */
-function placesOf(): { readonly positionOf: PositionOf; readonly place: (element: Element, at: number | undefined) => void } {
+function controller(text: string, modules: readonly ModuleName[] = MODULE_NAMES, table: TableApi | null = TABLE_API, posAtDOM?: SilverBulletApi["posAtDOM"]): Controller {
+  const other = (name: string) => (name === "Other" ? "## Costs\n\n| Month | Cost |\n|---|---|\n| Oct | 5 |\n" : text);
+  return start(document, { modules: new Set(modules), height: "300px" }, hostOf(() => text, "Sales", other, posAtDOM ? { posAtDOM } : {}), {
+    loadChart: async () => FakeChart as never,
+    table: table ?? undefined,
+  });
+}
+
+/** Where each chart's element is in the page's text, as SilverBullet's editor would say (`posAtDOM`): the block it was put in for */
+function placesOf(): { readonly posAtDOM: SilverBulletApi["posAtDOM"]; readonly place: (element: Element, at: number | undefined) => void } {
   const places = new Map<Element, number | undefined>();
-  return { positionOf: async (element) => places.get(element), place: (element, at) => void places.set(element, at) };
+  return { posAtDOM: async (element) => places.get(element), place: (element, at) => void places.set(element, at) };
 }
 
 const dataOf = (i = 0) => made[i]?.config.data.datasets.map((d) => d.data);
@@ -149,21 +164,12 @@ describe("the core", () => {
   it("two charts written alike: each written as its own block by its place in the text, none guessed where its place is not told", async () => {
     const block = 'pie title Pets\n  "Dogs" : 3\n  "Cats" : 1';
     const text = `# Pets\n\n\`\`\`mermaid\n${block}\n\`\`\`\n\nBetween\n\n\`\`\`mermaid\n${block}\n\`\`\`\n`;
-    const { positionOf, place } = placesOf();
+    const { posAtDOM, place } = placesOf();
     let provider: LayoutProvider | undefined;
-    const core = start(
-      document,
-      { modules: new Set(MODULE_NAMES), height: "300px" },
-      {
-        getText: async () => text,
-        getCurrentPage: async () => "Pets",
-        readPage: async () => text,
-        replaceRange: async (from, to, inserted) => void writes.push({ from, to, text: inserted }),
-        loadChart: async () => FakeChart as never,
-        layout: { register: (one: LayoutProvider) => void (provider = one) } as never,
-        positionOf,
-      },
-    );
+    const core = start(document, { modules: new Set(MODULE_NAMES), height: "300px" }, hostOf(() => text, "Pets", undefined, { posAtDOM }), {
+      loadChart: async () => FakeChart as never,
+      layout: { register: (one: LayoutProvider) => void (provider = one) } as never,
+    });
     const starts = [text.indexOf("```mermaid"), text.lastIndexOf("```mermaid")];
     const widgets = await Promise.all(
       starts.map(async (at) => {
@@ -179,7 +185,10 @@ describe("the core", () => {
     widgets[0]!.remove();
     expect(await provider!.write(widgets[1]!, { width: "900" })).toBeUndefined();
     const second = text.lastIndexOf("```mermaid\n") + "```mermaid\n".length;
-    expect(writes.at(-1)).toMatchObject({ from: second });
+    expect(writes.at(-1)!.from).toBeGreaterThanOrEqual(second);
+    const after = text.slice(0, writes.at(-1)!.from) + writes.at(-1)!.text + text.slice(writes.at(-1)!.to);
+    expect(after.slice(0, second)).toBe(text.slice(0, second));
+    expect(after.slice(second)).toContain("%% layout.width: 900");
     expect(writes.at(-1)?.text).toContain("%% layout.width: 900");
     // Its place not told (nor in either block): which one it is cannot be told, nothing written
     place(widgets[1]!.firstElementChild!, undefined);
@@ -188,12 +197,35 @@ describe("the core", () => {
     expect(writes).toHaveLength(count);
   });
 
+  it("writes a block of a page of CRLF line breaks; leaves one indented in a list item, said why", async () => {
+    const block = 'pie title Pets\n  "Dogs" : 3';
+    const written = async (text: string, body: string) => {
+      let provider: LayoutProvider | undefined;
+      const core = start(document, { modules: new Set(MODULE_NAMES), height: "300px" }, hostOf(() => text, "Pets"), {
+        loadChart: async () => FakeChart as never,
+        layout: { register: (one: LayoutProvider) => void (provider = one) } as never,
+      });
+      const widget = document.body.appendChild(document.createElement("div"));
+      widget.className = "swc-widget";
+      widget.append((await core.render("mermaid", body, "Pets"))!);
+      return provider!.write(widget, { width: "900" });
+    };
+    const crlf = `# Pets\r\n\r\n\`\`\`mermaid\r\n${block.replace(/\n/g, "\r\n")}\r\n\`\`\`\r\n`;
+    expect(await written(crlf, block)).toBeUndefined();
+    const after = crlf.slice(0, writes[0]!.from) + writes[0]!.text + crlf.slice(writes[0]!.to);
+    expect(after).toBe(`# Pets\r\n\r\n\`\`\`mermaid\r\n${block.replace(/\n/g, "\r\n")}\r\n%% layout.width: 900\r\n\`\`\`\r\n`);
+    writes.length = 0;
+    const listed = `- Pets\n  \`\`\`mermaid\n  pie title Pets\n    "Dogs" : 3\n  \`\`\`\n`;
+    expect(await written(listed, '  pie title Pets\n    "Dogs" : 3')).toBe("its mermaid block is indented (in a list item): it is written by hand only");
+    expect(writes).toEqual([]);
+  });
+
   it("two charts written alike, each under a table of its own: each draws its own table's once it is in the page", async () => {
     const block = chart("above");
     const other = SALES.replace("| 120 |", "| 7 |").replace("| 140 |", "| 9 |").replace("'sales'", "'other'");
     const text = `# Sales\n\n${SALES}\n\n\`\`\`mermaid\n${block}\n\`\`\`\n\n${other}\n\n\`\`\`mermaid\n${block}\n\`\`\`\n`;
-    const { positionOf, place } = placesOf();
-    const core = controller(text, MODULE_NAMES, TABLE_API, positionOf);
+    const { posAtDOM, place } = placesOf();
+    const core = controller(text, MODULE_NAMES, TABLE_API, posAtDOM);
     const boxes = [(await core.render("mermaid", block, "Sales"))!, (await core.render("mermaid", block, "Sales"))!];
     place(boxes[0]!, text.indexOf("```mermaid"));
     place(boxes[1]!, text.lastIndexOf("```mermaid"));
@@ -201,7 +233,7 @@ describe("the core", () => {
     expect(made.map((m) => m.config.data.datasets[0]?.data)).toEqual([[120, 140], [120, 140]]);
     // The second in the page alone (the first never, far above): its own table read by its place
     document.body.appendChild(document.createElement("div")).append(boxes[1]!);
-    await vi.waitFor(() => expect((made[1]?.data as { datasets: { data: unknown }[] }).datasets[0]?.data).toEqual([7, 9]), { timeout: 5_000 });
+    await vi.waitFor(() => expect((made[1]!.data as { datasets: { data: unknown }[] }).datasets[0]?.data).toEqual([7, 9]), { timeout: 5_000 });
     expect(made[0]?.updates).toBe(0);
   });
 
@@ -272,7 +304,7 @@ describe("a markdown table as the source (the tables module)", () => {
     expect(made[0]?.updates).toBe(0);
     await vi.advanceTimersByTimeAsync(100);
     expect(made[0]?.updates).toBe(1);
-    expect((made[0]?.data as ChartConfig["data"]).datasets[0]?.data).toEqual([120, 300]);
+    expect((made[0]!.data as ChartConfig["data"]).datasets[0]?.data).toEqual([120, 300]);
     // An edit elsewhere on the page leaves its data as they are: not drawn anew (its animation would start with each key)
     core.pageModified(`Typing here.\n${page(block, SALES.replace("| 140 |", "| 300 |"))}`, "Sales");
     await vi.advanceTimersByTimeAsync(200);
@@ -302,6 +334,36 @@ describe("Stale and Update data", () => {
     expect(writes).toHaveLength(1);
     const written = text.slice(0, writes[0]!.from) + writes[0]!.text + text.slice(writes[0]!.to);
     expect(written).toBe(page(chart("above")));
+  });
+
+  it("leaves a block changed between its read and its write as it is, and says so", async () => {
+    const block = chart("above", "1, 2");
+    let text = page(block);
+    let changeAfterRead = false;
+    const flashed: string[] = [];
+    const read = () => {
+      const now = text;
+      // (Edited elsewhere as the chart has read the page: what the page writer reads next is the text changed)
+      if (changeAfterRead) [changeAfterRead, text] = [false, page(chart("above", "7, 8"))];
+      return now;
+    };
+    const box = await start(document, { modules: new Set(MODULE_NAMES), height: "300px" }, hostOf(read, "Sales", () => text, { flash: (message) => void flashed.push(message) }), {
+      loadChart: async () => FakeChart as never,
+      table: TABLE_API,
+    }).render("mermaid", block, "Sales");
+    changeAfterRead = true;
+    box!.querySelector<HTMLButtonElement>(".swc-stale")!.click();
+    await vi.waitFor(() => expect(flashed).toEqual(["Silverware Chart: its mermaid block changed since it was read: left alone: nothing was written"]), { timeout: 5_000 });
+    expect(writes).toEqual([]);
+  });
+
+  it("puts a module's new block where the page was read, apart by a blank line; none where the page changed since", async () => {
+    const text = "# Sales\n\nText.\n";
+    const host = controller(text).hostFor("insert");
+    expect(await host.insertBlock("Sales", text.indexOf("Text."), "```mermaid\npie\n```", "# Sales\n\nOther.\n")).toBe("the page changed since it was read: left alone");
+    expect(writes).toEqual([]);
+    expect(await host.insertBlock("Sales", text.indexOf("Text."), "```mermaid\npie\n```", text)).toBeUndefined();
+    expect(text.slice(0, writes[0]!.from) + writes[0]!.text + text.slice(writes[0]!.to)).toBe("# Sales\n\n```mermaid\npie\n```\n\nText.\n");
   });
 
   it("is not marked where they are the source's, and loses the mark once they are", async () => {
@@ -410,6 +472,7 @@ describe("following the page", () => {
   const TWO = SALES.replace("| Month | Revenue |\n|---|--:|", "| Month | Revenue | Cost |\n|---|--:|--:|").replace("| 120 |", "| 120 | 80 |").replace("| 140 |", "| 140 | 90 |");
   const switchTheme = async (theme: string) => {
     document.documentElement.setAttribute("data-theme", theme);
+    lookListeners.forEach((listener) => listener());
     await vi.advanceTimersByTimeAsync(50);
   };
   afterEach(() => document.documentElement.removeAttribute("data-theme"));
@@ -421,7 +484,7 @@ describe("following the page", () => {
     expect(dataOf()).toEqual([[120, 140], [80, 90]]);
     await switchTheme("dark");
     expect(made[0]?.updates).toBe(1);
-    expect((made[0]?.data as { datasets: { data: unknown }[] }).datasets.map((d) => d.data)).toEqual([[120, 140], [80, 90]]);
+    expect((made[0]!.data as { datasets: { data: unknown }[] }).datasets.map((d) => d.data)).toEqual([[120, 140], [80, 90]]);
     box!.remove();
   });
 
@@ -453,7 +516,7 @@ describe("following the page", () => {
     await vi.advanceTimersByTimeAsync(200);
     core.pageModified(page(block, SALES.replace("| 120 |", "| 7 |")), "Sales");
     await vi.advanceTimersByTimeAsync(1_000);
-    expect((made[0]?.data as { datasets: { data: unknown }[] }).datasets[0]?.data).toEqual([7, 140]);
+    expect((made[0]!.data as { datasets: { data: unknown }[] }).datasets[0]?.data).toEqual([7, 140]);
     box!.remove();
   });
 
@@ -465,5 +528,28 @@ describe("following the page", () => {
     await switchTheme("dark");
     expect(made[0]?.updates).toBe(0);
     box!.remove();
+  });
+});
+
+describe("on the core's host", () => {
+  it("picks a table by the host's picker (SilverBullet's filter box), each option's hint and the field's own given, the option picked's index given back", async () => {
+    const asked: unknown[] = [];
+    const host = hostOf(() => "", "Sales", undefined, { filterBox: async (...args: unknown[]) => (asked.push(...args), { index: 1 }) });
+    const core = new Controller(document, host, { loadChart: async () => FakeChart as never });
+    expect(await core.hostFor("insert").pick("Table", [{ label: "prices", hint: "above" }, { label: "costs", hint: "below" }])).toBe(1);
+    expect(asked).toEqual(["Table", [{ name: "prices", hint: "above", index: 0 }, { name: "costs", hint: "below", index: 1 }], "Type to find a table"]);
+    core.stop();
+  });
+
+  it("reads its settings of the host's configuration, and takes Silverware Table's and Layout's APIs where they are given", async () => {
+    const registered: LayoutProvider[] = [];
+    const layout: Layout = { register: (provider) => (registered.push(provider), () => undefined) };
+    const table: Tables = { tables: () => [], onWrite: () => () => undefined };
+    await init(testHost({ config: { "silverware.chart.modules.mermaid.enabled": true } }).host, { table, layout });
+    expect(languages()).toEqual(["mermaid"]);
+    expect(registered).toHaveLength(1);
+    await init(testHost({ config: { "silverware.chart.modules.mermaid.enabled": false } }).host);
+    expect(languages()).toEqual([]);
+    expect(registered).toHaveLength(1);
   });
 });

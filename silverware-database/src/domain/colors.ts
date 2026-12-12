@@ -15,7 +15,7 @@ export function isColor(color: unknown): color is Color {
   return typeof color === "string" && ((COLORS as readonly string[]).includes(color) || OWN_COLOR_RE.test(color));
 }
 
-/** A color as the views draw it: its place in the palette, or the user's own (lower case) */
-export function colorShown(color: Color): number | `#${string}` {
-  return color.startsWith("#") ? (color.toLowerCase() as `#${string}`) : COLORS.indexOf(color as NamedColor);
+/** A color as the views draw it: the palette's by its name, or the user's own (lower case) */
+export function colorShown(color: Color): Color {
+  return color.startsWith("#") ? (color.toLowerCase() as `#${string}`) : color;
 }

@@ -17,12 +17,18 @@
 // headers' need, host/silverbullet/columns.ts). A column added
 // or deleted keeps the table so (widthsAfterEdit, in the write). A table of
 // its own width (narrower or wider than its box) is a sum other than the box:
-// the same data (docs/silverware-table-column-resize.md).
+// the same data (docs/archive/silverware-table-column-resize.md).
 //
 // Where a feature lays the table out on a grid of its own (TableHost.addressFrame:
 // the sheet view), the columns are the grid's: a handle sets the grid's column
 // (for every table in it, the last one too; a double-click makes it
 // automatic), the table's own widths give way.
+//
+// On a touch screen the handle shows on a header cell selected or edited (CSS,
+// after a touch), a finger wide; a touch's press on it is followed by pointer
+// events (a moving finger fires no mouse events), the widths following once the
+// finger moved past a tap, a double tap fitting the column as a double click
+// does (docs/archive/silverware-table-column-resize-touch.md).
 //
 // While dragging, the widths are those at the press changed by how far the
 // pointer moved since, never measured again: a scrollbar showing or going, or
@@ -32,6 +38,7 @@
 import type { TableModel } from "../../../shared/table/model.ts";
 import type { ColumnsMeasure, ColumnWidths, Feature, HandleLayer, LineMenuBuilder, LineMenuGroup, LineMenuTarget, ModelHost, PartTable, TableInfo, TableKey, TableRevision, ToolbarButton, WriteEdit } from "../core/feature.ts";
 import { tablePartsOf } from "../core/feature.ts";
+import { doubleTaps, TAP_MOVE } from "../core/press.ts";
 import { ICONS } from "../icons.ts";
 
 // The narrowest a column can be dragged to, in pixels
@@ -198,6 +205,7 @@ class TableWidths {
       Array.from({ length: info.columns }, (_, column) => ({
         // One handle per column (a layer's handles are told apart by their classes), the one dragged lit
         className: `${HANDLE_CLASS} ${HANDLE_CLASS}-${column}`,
+        testId: HANDLE_CLASS,
         active: column === active,
         row: 0,
         column,
@@ -329,11 +337,14 @@ class TableWidths {
 export class Widths implements Feature {
   private drag: { readonly key: TableKey; readonly column: number } | undefined;
   private stopDrag: (() => void) | undefined;
+  // A touch's taps on the handles: two on one in time fit its column
+  private readonly taps = doubleTaps();
   readonly tableParts = tablePartsOf(TableWidths, (table) => new TableWidths(table, this.host));
 
   constructor(private readonly host: ModelHost) {}
 
   stop(): void {
+    this.host.doc.defaultView!.removeEventListener("pointerdown", this.onPointerDown, true);
     this.stopDrag?.();
   }
 
@@ -361,26 +372,56 @@ export class Widths implements Feature {
     return Number.isFinite(box) && box > 0 ? this.host.withAttribute(widths, BOX_KEY, String(Math.ceil(box * changed.scale))) : widths;
   }
 
+  start(): void {
+    this.host.doc.defaultView!.addEventListener("pointerdown", this.onPointerDown, true);
+  }
+
+  /** A mouse's press on a handle (a touch's: onPointerDown) */
   mouseDown(e: MouseEvent): boolean {
     const target = this.host.targetOf(e.target);
     if (target.kind !== "handle" || !target.layer.startsWith(LAYER) || e.button !== 0) return false;
-    const info = this.host.tableFor(target.key);
-    const widths = this.host.tablePart<TableWidths>(this, target.key);
     e.preventDefault();
     e.stopPropagation();
-    if (!info || !widths) return true;
+    this.press(e, target, "mouse");
+    return true;
+  }
+
+  /**
+   * A touch's press on a handle: followed by its pointer events (a finger that
+   * moves fires no mouse events); the press is the handle's, so the mouse
+   * events a tap fires after it select or edit nothing under it
+   */
+  private onPointerDown = (e: PointerEvent): void => {
+    // (A second finger meanwhile is no press of a handle)
+    if (e.pointerType !== "touch" || e.button !== 0 || !e.isPrimary) return;
+    const target = this.host.targetOf(e.target);
+    if (target.kind !== "handle" || !target.layer.startsWith(LAYER)) return;
+    e.preventDefault();
+    this.host.takePress();
+    this.press(e, target, "pointer");
+  };
+
+  /** A handle pressed: its edge dragged, a double click (a double tap) fitting its column */
+  private press(e: MouseEvent | PointerEvent, target: { readonly key: TableKey; readonly column: number }, events: "mouse" | "pointer"): void {
+    const info = this.host.tableFor(target.key);
+    const widths = this.host.tablePart<TableWidths>(this, target.key);
+    if (!info || !widths) return;
     // One drag at a time (a release outside the window may have left one)
     this.stopDrag?.();
     // A cell being edited is saved first, as a press elsewhere would (the press here keeps the focus)
     if (this.host.editing) void this.host.saveEditing();
     const { column } = target;
     const drag = this.host.addressFrame(info) ? gridDrag(this.host, info, column) : tableDrag(this.host, info, column);
-    if (!drag) return true;
+    if (!drag) return;
+    const touch = events === "pointer";
     const startX = e.clientX;
+    const startY = e.clientY;
     // The second press of a double click: the column fitted (a grid's: automatic), unless it moves
     const double = e.detail >= 2;
     const start = drag.widths(0);
     let shown = start;
+    // A finger: still a tap until it moved further than one (a finger shakes a pixel or two as it presses)
+    let slid = !touch;
     const moved = () => Array.from(shown.widths).some(([c, width]) => width !== start.widths.get(c));
     this.drag = { key: info.key, column };
     widths.placeHandles(info, column);
@@ -394,21 +435,25 @@ export class Widths implements Feature {
     };
     const stop = this.host.drag(e, {
       key: info.key,
-      events: "mouse",
+      events,
       pageMark: "resizing",
       onMove: (at) => {
+        slid ||= Math.hypot(at.x - startX, at.y - startY) > TAP_MOVE;
+        if (!slid) return;
         // From the press, never from what is measured now
         shown = drag.widths(at.x - startX);
         if (!frame) frame = win.requestAnimationFrame ? win.requestAnimationFrame(show) : (show(), 0);
       },
-      onEnd: () => {
+      onEnd: (_at, cancelled) => {
         if (frame && win.cancelAnimationFrame) win.cancelAnimationFrame(frame);
         this.stopDrag?.();
         const now = this.host.tableFor(info.key);
         if (!now) return;
-        if (moved()) void drag.store(now, widths, shown);
-        // Not moved: a double-click fits the column; a click shows it as it was
-        else if (double) drag.fit(now, widths);
+        // A finger's drag the browser took over (pointercancel): shown as it was
+        if (touch && cancelled) drag.show(now, undefined);
+        else if (moved()) void drag.store(now, widths, shown);
+        // Not moved: a double click (a double tap) fits the column; a click shows it as it was
+        else if (touch ? !slid && this.taps.tapped(`${info.key}\n${column}`) : double) drag.fit(now, widths);
         else drag.show(now, undefined);
       },
     });
@@ -419,7 +464,6 @@ export class Widths implements Feature {
       const now = this.host.tableFor(info.key);
       if (now) widths.placeHandles(now, undefined);
     };
-    return true;
   }
 }
 

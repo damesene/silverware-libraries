@@ -6,20 +6,27 @@ tags: meta
 The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list of every action and the settings. It is installed with the library.
 
 ```space-style
+/* No browser's tap highlight on the toolbar, its lists and its popup (a phone's grey or blue box over what a finger
+   taps): what a tap does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited,
+   so set on the plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep
+   theirs) */
+.swb-floating {
+  -webkit-tap-highlight-color: transparent;
+}
 /* Silverware Toolbar (prefix swb-): the toolbar by the selection, the list
    of a button's choices under it, the popup of every action. Over the page and
-   SilverBullet's top bar (z-index 20), under its dialogs. Hidden with
-   display: none !important: themes set display on every button with
-   !important (Tiniri does) */
+   SilverBullet's top bar (z-index 20), under its dialogs. Shown and hidden by
+   the two rules after it alone, of more weight than a part's own display: the
+   bar, its lists and the popup are no buttons, which a theme may set display on
+   with !important (Tiniri does) */
 .swb-floating {
   position: fixed;
   z-index: var(--sw-layer-menu);
-  display: none !important;
   box-sizing: border-box;
-  font: 13px/1.3 var(--ui-font, system-ui, sans-serif);
-  color: var(--root-color, #222);
-  background: var(--root-background-color, #fff);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  font: 13px/1.3 var(--swb-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+  color: var(--swb-color, var(--sw-color, var(--root-color, #222)));
+  background: var(--swb-background, var(--sw-background, var(--root-background-color, #fff)));
+  border: 1px solid var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
 }
@@ -27,8 +34,11 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
 :root[data-swb-over-sheet] .swb-floating {
   z-index: calc(var(--sw-layer-sheet-panel) + 1);
 }
+.swb-floating:not(.swb-visible) {
+  display: none;
+}
 .swb-floating.swb-visible {
-  display: flex !important;
+  display: flex;
 }
 .swb-floating svg {
   width: 18px;
@@ -43,6 +53,7 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
   padding: 3px;
 }
 .swb-button {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -60,8 +71,8 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .swb-button[aria-pressed="true"] {
-  color: var(--ui-accent-color, #464cfc);
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 14%, transparent);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 14%, transparent);
 }
 .swb-button:disabled {
   opacity: 0.35;
@@ -89,7 +100,7 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
 }
 /* Room for the toolbar docked always or while writing (its height on html, set while it shows so): SilverBullet's
    editor padded by it, so it covers no text and the editor keeps the cursor clear of it. With the rule after it, the
-   places outside src/dom.ts that assume SilverBullet's DOM: its editor's id and height (100%), its selection's bubble */
+   places outside src/host/silverbullet/dom.ts that assume SilverBullet's DOM: its editor's id and height (100%), its selection's bubble */
 #sb-editor {
   /* (Its height SilverBullet's 100%: the padding within it) */
   box-sizing: border-box;
@@ -100,7 +111,7 @@ The look of [Silverware Toolbar](silverware-toolbar.md): the toolbar, the list o
    root mark): one toolbar by the selection, this one. Its settings offer turning it off where SilverBullet draws it, so
    it is not drawn at all */
 html[data-swb-running] .sb-selection-bubble {
-  display: none !important;
+  display: none;
 }
 /* Docked at the top: under SilverBullet's top bar, its line and shadow below it */
 .swb-bar.swb-docked.swb-docked-top {
@@ -204,11 +215,11 @@ html[data-theme="dark"] .swb-dock-shade {
 /* (No margin past the line: the room is the scrolled items' own, so their shade and fade start right at it) */
 .swb-bar.swb-docked .swb-dock-pinned-left {
   padding-right: 4px;
-  border-right: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-right: 1px solid var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
 }
 .swb-bar.swb-docked .swb-dock-pinned-right {
   padding-left: 4px;
-  border-left: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-left: 1px solid var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
 }
 .swb-bar.swb-docked .swb-dock-pinned-left + .swb-dock-scroll .swb-dock-items {
   padding-left: 4px;
@@ -312,10 +323,10 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 .swb-gesture-up.swb-on,
 .swb-gesture-down.swb-on {
-  color: var(--ui-accent-color, #464cfc);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swb-button.swb-gesture.swb-armed {
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 14%, transparent);
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 14%, transparent);
 }
 .swb-button.swb-gesture[aria-disabled="true"] {
   cursor: default;
@@ -333,7 +344,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 /* In the page's color while off, also in a button pressed (its color the accent) */
 .swb-gesture-hint:not(.swb-on) {
-  color: var(--root-color, #222);
+  color: var(--swb-color, var(--sw-color, var(--root-color, #222)));
 }
 .swb-gesture-hint.swb-hint-up {
   top: 2px;
@@ -343,7 +354,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 .swb-gesture-hint.swb-on {
   --swb-hint: 1;
-  color: var(--ui-accent-color, #464cfc);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swb-floating .swb-gesture-hint svg {
   width: 8px;
@@ -363,7 +374,7 @@ html[data-theme="dark"] .swb-dock-shade {
   width: 1px;
   align-self: stretch;
   margin: 4px 3px;
-  background: var(--button-border-color, rgba(128, 128, 128, 0.35));
+  background: var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
 }
 /* A list of choices (under a button), the popup's actions */
 .swb-menu,
@@ -374,9 +385,10 @@ html[data-theme="dark"] .swb-dock-shade {
   min-width: 180px;
   padding: 4px;
 }
+/* (No !important: a theme's display: flex !important on every button, Tiniri's, is this one's) */
 .swb-menu-item,
 .swb-option {
-  display: flex !important;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -392,7 +404,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 .swb-menu-item:hover:not(:disabled),
 .swb-option.swb-current {
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 14%, transparent);
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 14%, transparent);
 }
 .swb-menu-item:disabled,
 .swb-option[aria-disabled="true"] {
@@ -408,7 +420,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 .swb-check {
   display: inline-flex;
-  color: var(--ui-accent-color, #464cfc);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swb-check:empty {
   width: 18px;
@@ -423,7 +435,7 @@ html[data-theme="dark"] .swb-dock-shade {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.35));
+  border-bottom: 1px solid var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.35))));
   opacity: 0.9;
 }
 /* A panel of an action's own (the emoji picker), where the popup shows */
@@ -433,7 +445,7 @@ html[data-theme="dark"] .swb-dock-shade {
   max-width: calc(100vw - 16px);
 }
 /* <shared-icons> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* An icon of the plugin's own (shared/icons.ts; Silverware Icons draws it as markup in this box): text (an emoji,
+/* An icon of the plugin's own (shared/icons.tsx; Silverware Icons draws it as markup in this box): text (an emoji,
    "H1") or an SVG, on the line and of the text's size, in its color; an icon of a set while Silverware Icons is not
    installed a dotted box, its title saying so */
 .swb-own-icon {
@@ -463,6 +475,7 @@ html[data-theme="dark"] .swb-dock-shade {
   gap: 2px;
 }
 .swb-popup-tool {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -499,6 +512,11 @@ html[data-theme="dark"] .swb-dock-shade {
   overflow-y: auto;
   padding: 4px;
 }
+/* The popup's actions (blocks, not buttons: their box the content's) as wide as the list's line, their padding within
+   it: 100% and padded besides, they were wider than the list, which scrolled sideways */
+.swb-list > .swb-option {
+  width: auto;
+}
 .swb-group {
   padding: 8px 8px 4px;
   font-size: 11px;
@@ -512,8 +530,9 @@ html[data-theme="dark"] .swb-dock-shade {
   opacity: 0.6;
 }
 /* An action's choices open in the popup: the way back over them, its label the title */
+/* (No !important: a theme's display: flex !important on every button, Tiniri's, is this one's) */
 .swb-back {
-  display: flex !important;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -533,34 +552,41 @@ html[data-theme="dark"] .swb-dock-shade {
 
 /* The settings dialog (Silverware Toolbar settings…, "Silverware Toolbar: Settings"):
    Silverware Table's settings' look, tabs, rows in cards, switches */
-/* Over the part of the window an on-screen keyboard leaves (shared/dialog.ts sets where it is) */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swb-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swb-settings-backdrop {
   position: fixed;
   inset: 0;
   top: var(--sw-view-top, 0);
   bottom: auto;
-  height: var(--sw-view-height, 100%);
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--swb-font, var(--sw-font, var(--ui-font, system-ui, sans-serif)));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swb-settings-backdrop,
+.swb-settings {
+  -webkit-tap-highlight-color: transparent;
 }
 .swb-settings {
-  --swb-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swb-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
+  --swb-settings-line: var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
+  --swb-settings-card: color-mix(in srgb, var(--swb-color, var(--sw-color, var(--root-color))) 4%, var(--swb-background, var(--sw-background, var(--root-background-color))));
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(720px, calc(100vh - 32px));
-  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--swb-color, var(--sw-color, var(--root-color)));
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
@@ -576,6 +602,7 @@ html[data-theme="dark"] .swb-dock-shade {
   cursor: pointer;
 }
 .swb-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -595,7 +622,8 @@ html[data-theme="dark"] .swb-dock-shade {
   font-size: 12px;
   opacity: 0.65;
 }
-.swb-settings-close {
+.swb-settings-close,
+.swb-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -603,13 +631,74 @@ html[data-theme="dark"] .swb-dock-shade {
   border-radius: 6px;
   opacity: 0.65;
 }
-.swb-settings-close:hover {
+.swb-settings-close:hover,
+.swb-settings-peek:hover,
+.swb-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swb-settings-card);
 }
-.swb-settings-close svg {
+.swb-settings-close svg,
+.swb-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swb-settings-peek {
+  touch-action: none;
+}
+.swb-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swb-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swb-settings-backdrop.swb-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swb-settings-backdrop.swb-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swb-settings-peeking > .swb-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swb-settings-peek-back {
+  display: none;
+}
+.swb-settings-peeking > .swb-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swb-settings-peeking > .swb-settings-peek-back:focus-visible {
+  outline: 2px solid var(--swb-color, var(--sw-color, var(--root-color, #000)));
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swb-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(720px, calc(100vh - 32px));
+  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swb-settings-tabs {
@@ -639,12 +728,9 @@ html[data-theme="dark"] .swb-dock-shade {
 .swb-settings-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--ui-accent-color);
+  border-bottom-color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swb-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swb-settings-panel[hidden] {
@@ -672,6 +758,8 @@ html[data-theme="dark"] .swb-dock-shade {
   align-items: center;
   gap: 12px;
   padding: 9px 12px;
+  /* (A label's, as a row of a field has it; one of buttons is no label) */
+  cursor: default;
 }
 .swb-settings-label {
   flex: 1;
@@ -694,7 +782,7 @@ html[data-theme="dark"] .swb-dock-shade {
   flex: none;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -706,7 +794,7 @@ html[data-theme="dark"] .swb-dock-shade {
   width: 6.5em;
 }
 .swb-settings-row input.swb-settings-invalid {
-  border-color: var(--danger-color, #c62828);
+  border-color: var(--swb-danger, var(--sw-danger, var(--danger-color, #c62828)));
 }
 /* A switch: the checkbox (invisible, still focusable) drawn as a track and a knob */
 .swb-settings-switch {
@@ -728,7 +816,7 @@ html[data-theme="dark"] .swb-dock-shade {
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--root-color) 22%, var(--root-background-color));
+  background: color-mix(in srgb, var(--swb-color, var(--sw-color, var(--root-color))) 22%, var(--swb-background, var(--sw-background, var(--root-background-color))));
   transition: background 0.15s;
   pointer-events: none;
 }
@@ -745,13 +833,13 @@ html[data-theme="dark"] .swb-dock-shade {
   transition: transform 0.15s;
 }
 .swb-settings-switch input:checked + .swb-settings-knob {
-  background: var(--ui-accent-color);
+  background: var(--swb-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swb-settings-switch input:checked + .swb-settings-knob::after {
   transform: translateX(14px);
 }
 .swb-settings-switch input:focus-visible + .swb-settings-knob {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 2px;
 }
 .swb-settings-switch input:disabled + .swb-settings-knob {
@@ -785,12 +873,13 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swb-settings-line);
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
 }
-.swb-settings-save {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color) */
+.swb-settings .swb-settings-save {
+  color: #fff;
+  background: var(--swb-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swb-settings-save:disabled {
   opacity: 0.45;
@@ -843,7 +932,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 5px 8px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -872,6 +961,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 /* A row's ×, at the right end of its head */
 .swb-settings-row-remove {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -896,6 +986,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 /* A row's handle: dragged, the row moves up or down */
 .swb-settings-row-grip {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -939,6 +1030,7 @@ html[data-theme="dark"] .swb-dock-shade {
   align-items: center;
 }
 .swb-settings-pick-close {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -975,7 +1067,7 @@ html[data-theme="dark"] .swb-dock-shade {
   align-items: center;
   gap: 6px;
   padding: 4px 4px 4px 8px;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
   cursor: grab;
@@ -986,7 +1078,7 @@ html[data-theme="dark"] .swb-dock-shade {
   -webkit-touch-callout: none;
 }
 .swb-settings-item:focus-visible {
-  outline: 2px solid var(--ui-accent-color, #464cfc);
+  outline: 2px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   outline-offset: 1px;
 }
 .swb-settings-item.swb-settings-unknown {
@@ -1012,6 +1104,7 @@ html[data-theme="dark"] .swb-dock-shade {
   height: 18px;
 }
 .swb-settings-remove {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -1031,8 +1124,36 @@ html[data-theme="dark"] .swb-dock-shade {
   width: 16px;
   height: 16px;
 }
+/* An item's button opening its look's panel (saying whether it is open): out of sight, as the item itself opens it
+   by a click or Enter, but where the keys reach it */
+.swb-settings-item-look:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+.swb-settings-item-look:focus-visible {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+.swb-settings-item-look svg {
+  width: 16px;
+  height: 16px;
+}
 /* An item as it shows in the toolbar: its icon alone (its name kept for a screen reader, in its tooltip),
-   or its label too, of a fixed width (--swb-width, in characters) where it has one; its look's panel open: marked */
+   or its label too, of a fixed width (--swb-width, in characters) where it has one; its look's panel open (its
+   button says so): marked */
 .swb-settings-item.swb-settings-iconly .swb-settings-item-name {
   position: absolute;
   width: 1px;
@@ -1049,10 +1170,10 @@ html[data-theme="dark"] .swb-dock-shade {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.swb-settings-item[aria-expanded="true"] {
-  border-color: var(--ui-accent-color, #464cfc);
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 12%, var(--root-background-color));
-  box-shadow: 0 0 0 1px var(--ui-accent-color, #464cfc);
+.swb-settings-item:has(> .swb-settings-item-look[aria-expanded="true"]) {
+  border-color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 12%, var(--swb-background, var(--sw-background, var(--root-background-color))));
+  box-shadow: 0 0 0 1px var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 /* An item's look, under its row: each setting on a line of its own (icon or icon and label; the label's
    width), its × in the top right corner */
@@ -1065,7 +1186,7 @@ html[data-theme="dark"] .swb-dock-shade {
   margin-top: 8px;
   padding: 8px 36px 8px 8px;
   font-size: 13px;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1076,6 +1197,7 @@ html[data-theme="dark"] .swb-dock-shade {
   overflow: hidden;
 }
 .swb-settings-look-show {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   gap: 4px;
@@ -1090,8 +1212,8 @@ html[data-theme="dark"] .swb-dock-shade {
   border-left: 1px solid var(--swb-settings-line);
 }
 .swb-settings-look-show[aria-checked="true"] {
-  color: var(--ui-accent-color, #464cfc);
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 12%, transparent);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 12%, transparent);
 }
 .swb-settings-look-show svg {
   width: 14px;
@@ -1114,7 +1236,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1133,7 +1255,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 10px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
   cursor: pointer;
@@ -1144,7 +1266,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1157,7 +1279,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 10px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
   cursor: pointer;
@@ -1165,7 +1287,7 @@ html[data-theme="dark"] .swb-dock-shade {
 .swb-settings-icon-picker {
   max-width: 360px;
   margin: 4px 0;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 8px;
 }
@@ -1174,6 +1296,7 @@ html[data-theme="dark"] .swb-dock-shade {
   width: 11em;
 }
 .swb-settings-look-reset {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -1203,7 +1326,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1211,6 +1334,7 @@ html[data-theme="dark"] .swb-dock-shade {
   position: absolute;
   top: 6px;
   right: 6px;
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -1245,7 +1369,7 @@ html[data-theme="dark"] .swb-dock-shade {
   flex: 1 1 0;
   min-width: 0;
   padding: 2px 4px 4px;
-  border: 1px dashed var(--button-border-color, rgba(128, 128, 128, 0.45));
+  border: 1px dashed var(--swb-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.45))));
   border-radius: 6px;
 }
 .swb-settings-pin-name {
@@ -1270,8 +1394,8 @@ html[data-theme="dark"] .swb-dock-shade {
   box-sizing: border-box;
   margin: 8px 0 4px;
   padding: 6px 8px 8px;
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 7%, var(--root-background-color));
-  border: 1px solid var(--ui-accent-color, #464cfc);
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 7%, var(--swb-background, var(--sw-background, var(--root-background-color))));
+  border: 1px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   border-radius: 8px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
@@ -1283,8 +1407,8 @@ html[data-theme="dark"] .swb-dock-shade {
   width: 12px;
   height: 12px;
   background: inherit;
-  border-top: 1px solid var(--ui-accent-color, #464cfc);
-  border-left: 1px solid var(--ui-accent-color, #464cfc);
+  border-top: 1px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  border-left: 1px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   transform: rotate(45deg);
 }
 .swb-settings-detail-head {
@@ -1409,6 +1533,10 @@ html[data-theme="dark"] .swb-dock-shade {
   opacity: 0.45;
   cursor: default;
 }
+/* Pressed: a ground, as no hover's look shows one (and a phone draws no tap highlight over it) */
+:is(.swb-settings-reset, .swb-settings-toolbar-new, .swb-settings-toolbar-duplicate, .swb-settings-toolbar-delete):active:not(:disabled) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
 .swb-settings-toolbar-tabs {
   display: inline-flex;
   align-self: flex-start;
@@ -1427,7 +1555,7 @@ html[data-theme="dark"] .swb-dock-shade {
 }
 .swb-settings-toolbar-tab[aria-checked="true"] {
   color: #fff;
-  background: var(--ui-accent-color, #464cfc);
+  background: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 /* The toolbars: their tabs (each its name and, small, what shows it) and + New toolbar beside them */
 .swb-settings-toolbar-tabs-line {
@@ -1478,7 +1606,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 4px 8px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1487,14 +1615,14 @@ html[data-theme="dark"] .swb-dock-shade {
   gap: 6px;
 }
 .swb-settings-toolbar-delete:not(:disabled) {
-  color: var(--ui-danger-color, #c0392b);
+  color: var(--swb-danger, var(--sw-danger, var(--ui-danger-color, #c0392b)));
 }
 .swb-settings-toolbar-problem:empty {
   display: none;
 }
 .swb-settings-toolbar-problem {
   font-size: 12px;
-  color: var(--ui-danger-color, #c0392b);
+  color: var(--swb-danger, var(--sw-danger, var(--ui-danger-color, #c0392b)));
 }
 .swb-settings-toolbar-use-line {
   display: flex;
@@ -1503,8 +1631,8 @@ html[data-theme="dark"] .swb-dock-shade {
   gap: 6px 8px;
 }
 .swb-settings-toolbar-use[aria-pressed="true"] {
-  color: var(--ui-accent-color, #464cfc);
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 12%, transparent);
+  color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 12%, transparent);
 }
 /* Where and when the toolbar edited shows */
 .swb-settings-toolbar-choices {
@@ -1521,7 +1649,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 3px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1541,9 +1669,14 @@ html[data-theme="dark"] .swb-dock-shade {
   font: inherit;
   color: inherit;
   background: none;
-  border: 1px solid var(--ui-accent-color, #464cfc);
+  border: 1px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   border-radius: 6px;
   cursor: pointer;
+}
+/* Pressed: a ground, as no hover's look shows one (and a phone draws no tap highlight over it) */
+.swb-settings-look-show:not([aria-checked="true"]):active:not(:disabled),
+:is(.swb-settings-look-change, .swb-settings-look-choose, .swb-settings-look-close, .swb-settings-warning-add):active:not(:disabled) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .swb-settings-toolbar-line .swb-settings-look-name {
   min-width: 4.5em;
@@ -1552,11 +1685,12 @@ html[data-theme="dark"] .swb-dock-shade {
 .swb-settings-warning {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border-left: 3px solid var(--ui-accent-color, #464cfc);
+  border-left: 3px solid var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
   border-radius: 4px;
-  background: color-mix(in srgb, var(--ui-accent-color, #464cfc) 8%, transparent);
+  background: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 8%, transparent);
 }
 .swb-settings-slot {
+  /* (!important: a theme's display set on every button with !important, Tiniri's flex, would undo it) */
   display: inline-flex !important;
   flex: 1 1 200px;
   align-items: center;
@@ -1576,7 +1710,7 @@ html[data-theme="dark"] .swb-dock-shade {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .swb-settings-slot[aria-expanded="true"] {
-  border-color: var(--ui-accent-color, #464cfc);
+  border-color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swb-settings-slot.swb-settings-unknown {
   border-style: dashed;
@@ -1620,7 +1754,7 @@ html[data-theme="dark"] .swb-dock-shade {
   resize: vertical;
 }
 .swb-settings-field:focus-within {
-  border-color: var(--ui-accent-color, #464cfc);
+  border-color: var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc)));
 }
 .swb-settings-slot .swb-settings-item-icon:empty {
   display: none;
@@ -1646,7 +1780,7 @@ html[data-theme="dark"] .swb-dock-shade {
   padding: 6px 8px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--swb-background, var(--sw-background, var(--root-background-color)));
   border: 1px solid var(--swb-settings-line);
   border-radius: 6px;
 }
@@ -1655,8 +1789,9 @@ html[data-theme="dark"] .swb-dock-shade {
   margin-top: 4px;
   overflow-y: auto;
 }
+/* (No !important: a theme's display: flex !important on every button, Tiniri's, is this one's) */
 .swb-settings-pick {
-  display: flex !important;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -1694,7 +1829,7 @@ html[data-theme="dark"] .swb-dock-shade {
 /* Advice under the settings (SilverBullet's keyboard bar on): its button as the dialog's others */
 .swb-settings-advice {
   margin-top: 12px;
-  border-color: color-mix(in srgb, var(--ui-accent-color, #464cfc) 45%, var(--swb-settings-line));
+  border-color: color-mix(in srgb, var(--swb-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 45%, var(--swb-settings-line));
 }
 .swb-settings-advice + .swb-settings-card {
   margin-top: 12px;
@@ -1716,7 +1851,7 @@ html[data-theme="dark"] .swb-dock-shade {
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.swb-list, .swb-settings-body, .swb-settings-pick-list) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--swb-color, var(--sw-color, var(--root-color, #333))) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
 ```

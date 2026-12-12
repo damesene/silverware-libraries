@@ -1,23 +1,23 @@
 // The open menu of a table's toolbar (⋯, below its button) or of cells (at
 // the pointer): one at a time. Its items close it when run; Esc, its × or a
-// press elsewhere close it (the controller routes those).
+// press beside close it (Silverware Core's menu: core/menu.ts).
 import { type MenuBack, type MenuEntry, type MenuNaming, namingThatCloses, wrapRuns } from "../menu.ts";
-import { focusMenu, startNaming } from "./menu.ts";
+import type { FloatingMenu, FloatingMenuOptions } from "./menu.ts";
+import { startNaming } from "./menu.ts";
 
 export type MenuKind = "table" | "cell";
 
-/** Where a menu shows: below its anchor (the ⋯ button), else at a point */
+/** Where a menu shows: below its anchor (the ⋯ button, its right edge at the button's), else at a point */
 export type MenuPlace = { readonly kind: MenuKind; readonly anchor?: HTMLElement; readonly point?: { readonly x: number; readonly y: number } };
 
 export class TableMenu {
-  private open: (MenuPlace & { readonly element: HTMLElement; readonly widget: HTMLElement; anchor?: HTMLElement }) | undefined;
+  private open: (MenuPlace & { readonly menu: FloatingMenu; readonly widget: HTMLElement; anchor?: HTMLElement; whenClosed?: () => void }) | undefined;
 
   constructor(
-    private readonly doc: Document,
-    // Hands the keyboard back to SilverBullet's editor (a menu closed from the keyboard)
-    private readonly focusEditor: (widget: HTMLElement) => void,
     // A floating menu, made by the core (TableHost.floatingMenu)
-    private readonly floatingMenu: (title: string, entries: readonly MenuEntry[], options: { readonly back?: MenuBack; readonly naming?: MenuNaming; readonly close: () => void; readonly owner?: object }) => HTMLElement,
+    private readonly floatingMenu: (title: string, entries: readonly MenuEntry[], options: FloatingMenuOptions) => FloatingMenu,
+    // What a press in is not beside the table's menu (its toolbar: its ⋯ shown anew, a name of its row)
+    private readonly keeps: () => readonly Node[],
   ) {}
 
   /** Which menu is open, if any */
@@ -26,71 +26,63 @@ export class TableMenu {
   }
 
   owns(node: Node): boolean {
-    return !!this.open?.element.contains(node);
+    return !!this.open?.menu.element.contains(node);
   }
 
   /** Shows a menu (the one open before goes); `naming`: its title named, a save closing it */
   show(widget: HTMLElement, title: string, entries: readonly MenuEntry[], place: MenuPlace, back?: MenuBack, naming?: MenuNaming): void {
-    this.close(false);
+    this.close();
     const closing = wrapRuns(entries, (run) => () => {
-      this.close(false);
+      this.close();
       run();
     });
-    const element = this.floatingMenu(title, closing, {
-      owner: this,
-      back,
-      naming: namingThatCloses(naming, () => this.close(false)),
-      close: () => this.close(true),
+    const named = namingThatCloses(naming, () => this.close());
+    // (Told as it closes, whichever way: the one open then is this one only while it is)
+    const menu: FloatingMenu = this.floatingMenu(title, closing, {
+      ...(back ? { back } : {}),
+      ...(named ? { naming: named } : {}),
+      at: place.anchor ?? place.point ?? { x: 0, y: 0 },
+      ...(place.kind === "table" ? { keeps: this.keeps() } : {}),
+      closed: () => {
+        if (this.open?.menu !== menu) return;
+        this.open.anchor?.classList.remove("swt-active");
+        this.open.anchor?.removeAttribute("aria-expanded");
+        const told = this.open.whenClosed;
+        this.open = undefined;
+        told?.();
+      },
     });
-    this.open = { element, widget, ...place };
+    this.open = { menu, widget, ...place };
     place.anchor?.classList.add("swt-active");
-    this.position();
-    focusMenu(element);
+    place.anchor?.setAttribute("aria-expanded", "true");
+  }
+
+  /** Told once as the menu open now closes, whichever way (another shown in its place too) */
+  whenClosed(told: () => void): void {
+    if (this.open) this.open.whenClosed = told;
   }
 
   /** The menu's title as a field, its name to type */
   startNaming(): void {
-    if (this.open) startNaming(this.open.element);
+    if (this.open) startNaming(this.open.menu.element);
   }
 
   /** The toolbar's ⋯ menu stays open at its button shown anew (the toolbar is made again on each change) */
   reanchor(anchor: HTMLElement): void {
     if (this.open?.kind !== "table") return;
     anchor.classList.add("swt-active");
+    anchor.setAttribute("aria-expanded", "true");
     this.open.anchor = anchor;
+    this.open.menu.place(anchor);
   }
 
-  /** Below the ⋯ button, its right edge at the button's; at the pointer; always inside the window */
+  /** Placed again by its anchor (below the ⋯ button, its right edge at the button's; at the pointer), inside the window */
   position(): void {
-    if (!this.open) return;
-    const { element, anchor, point } = this.open;
-    const win = this.doc.defaultView!;
-    const m = element.getBoundingClientRect();
-    let left: number;
-    let top: number;
-    if (anchor) {
-      const a = anchor.getBoundingClientRect();
-      left = a.right - m.width;
-      top = a.bottom + 4;
-      if (top + m.height > win.innerHeight - 4) top = a.top - m.height - 4;
-    } else {
-      left = point?.x ?? 0;
-      top = point?.y ?? 0;
-      if (top + m.height > win.innerHeight - 4) top -= m.height;
-      if (left + m.width > win.innerWidth - 4) left -= m.width;
-    }
-    element.style.left = `${Math.round(Math.max(4, Math.min(left, win.innerWidth - m.width - 4)))}px`;
-    element.style.top = `${Math.round(Math.max(4, top))}px`;
+    this.open?.menu.place();
   }
 
-  /** Closes the open menu; `refocus`: the editor gets the keyboard back if the menu had it */
-  close(refocus: boolean): void {
-    const menu = this.open;
-    if (!menu) return;
-    this.open = undefined;
-    const hadFocus = menu.element.contains(this.doc.activeElement);
-    menu.element.remove();
-    menu.anchor?.classList.remove("swt-active");
-    if (refocus && hadFocus) this.focusEditor(menu.widget);
+  /** Closes the open menu (the focus back where it was as it opened, Silverware Core's menu's rule) */
+  close(): void {
+    this.open?.menu.close();
   }
 }

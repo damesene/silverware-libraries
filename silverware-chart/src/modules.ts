@@ -1,6 +1,6 @@
 // The modules in the order their formats, types and sources are tried: the
 // core creates only those turned on, and knows none of them.
-import type { ModuleName, Settings } from "./bridge.ts";
+import type { ModuleName, Settings } from "./config.ts";
 import type { ChartModule, ModuleHost } from "./core/module.ts";
 import { insertModule } from "./modules/insert.ts";
 import { mermaidModule } from "./modules/mermaid.ts";

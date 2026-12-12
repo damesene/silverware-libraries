@@ -1,22 +1,18 @@
 import type { Page } from "@playwright/test";
-import { cell, expect, hoverCell, markdown, openPage, rendersAnew, setOtherPage, setPage, setSettings, settled, table, target, test } from "./helpers.ts";
+import { cell, expect, hoverCell, markdown, openPage, rendersAnew, setOtherPage, setPage, settled, shownBar, table, target, test, withSettings } from "./helpers.ts";
 
 /** A cell's value typed and saved (Enter saves: the setting below) */
 async function edit(page: Page, row: number, column: number, value: string, index = 0): Promise<void> {
   await cell(page, row, column, index).dblclick();
-  await expect(page.locator(".swt-cell-editor")).toBeFocused();
+  await expect(page.getByTestId("swt-cell-editor")).toBeFocused();
   await page.keyboard.press("Control+a");
   await page.keyboard.type(value);
   await page.keyboard.press("Enter");
 }
 
-test.describe("Writes in the page as it is", () => {
+// (The page's text compared as written: not formatted)
+test.describe("Writes in the page as it is", withSettings({ "silverware.table.autoFormat": false, "silverware.table.metadata": true, "silverware.table.editor.enterKey": "save" }), () => {
   test.skip(target !== "silverbullet", "the page's text compared as written, pages opened: SilverBullet's (the playground formats every table)");
-
-  test.beforeEach(async ({ page }) => {
-    // (The page's text compared as written: not formatted)
-    await setSettings(page, { "silverware.table.autoFormat": false, "silverware.table.metadata": true, "silverware.table.editor.enterKey": "save" });
-  });
 
   test("of two tables alike, the one edited is written, the other left", async ({ page }) => {
     await setPage(page, "| A |\n|---|\n| 1 |\n\nText.\n\n| A |\n|---|\n| 1 |\n");
@@ -54,17 +50,10 @@ test.describe("Writes in the page as it is", () => {
   });
 });
 
-test.describe("Lazy saving", () => {
-  test.skip(target !== "silverbullet", "the page's text compared as written, pages opened: SilverBullet's (the playground formats every table)");
+const LAZY = { "silverware.table.autoFormat": false, "silverware.table.editor.enterKey": "save", "silverware.table.modules.lazy.enabled": true, "silverware.table.modules.lazy.delay": 10000 };
 
-  test.beforeEach(async ({ page }) => {
-    await setSettings(page, {
-      "silverware.table.autoFormat": false,
-      "silverware.table.editor.enterKey": "save",
-      "silverware.table.modules.lazy.enabled": true,
-      "silverware.table.modules.lazy.delay": 10000,
-    });
-  });
+test.describe("Lazy saving", withSettings(LAZY), () => {
+  test.skip(target !== "silverbullet", "the page's text compared as written, pages opened: SilverBullet's (the playground formats every table)");
 
   test("the cells it holds written into the page once another is opened, there when it is opened again", async ({ page }) => {
     await setOtherPage(page, "UiTests/Elsewhere", "Another page.\n");
@@ -72,7 +61,7 @@ test.describe("Lazy saving", () => {
     await settled(page);
     const name = decodeURI(new URL(page.url()).pathname.slice(1));
     await hoverCell(page, cell(page, 1, 0));
-    await page.locator(".swt-bar.swt-visible button[aria-label='Lazy saving']").click();
+    await shownBar(page).locator("button[aria-label='Lazy saving']").click();
     await edit(page, 1, 0, "x");
     await edit(page, 2, 1, "y");
     // Held: shown in the table, not in the page yet
@@ -89,7 +78,7 @@ test.describe("Lazy saving", () => {
     await setPage(page, "Intro.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
     await settled(page);
     await hoverCell(page, cell(page, 1, 0));
-    const button = page.locator(".swt-bar.swt-visible button[aria-label='Lazy saving']");
+    const button = shownBar(page).locator("button[aria-label='Lazy saving']");
     await button.click();
     await edit(page, 1, 1, "z");
     // Held: shown in the table, not in the page yet

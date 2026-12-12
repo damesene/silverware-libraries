@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { headsOf } from "../columns.ts";
-import { choiceText, functionHelp, withEquals, columnChoicesOf, areaText, autofixFormula, columnLetters, argumentSpan, cycleFixed, filledFormula, findFunctions, needsOperator, formulaHelp, formulaChoices, isFormulaInput, type IndexMap, namedReferences, references, type TableSource, REFERENCE_HELP, referenceSlot, withColumnKeys } from "../../../shared/formulas/index.ts";
-import { CELLS, model, calculatedFormula, cellNamesOf, followTable, formulaCell, formulaErrors, formulaOf, qualifyCellNames, recalculate, referredTableNames, shiftReferences, withCalculatedCells } from "../testing/formulas.ts";
-import { formulaErrors as domainFormulaErrors } from "../../../shared/formulas/evaluate.ts";
-import { FormulaError } from "../../../shared/formulas/values.ts";
+import { cellsByName, choiceText, functionHelp, withEquals, columnChoicesOf, areaText, autofixFormula, columnLetters, cycleFixed, filledFormula, findFunctions, needsOperator, formulaHelp, formulaChoices, isFormulaInput, references, type TableSource, referenceSlot, withColumnKeys } from "silverware-core/formulas";
+import type { IndexMap } from "../../../shared/table/ops.ts";
+import { CELLS, model, calculatedFormula, followTable, formulaCell, formulaErrors, formulaOf, qualifyCellNames, recalculate, tablesRead, followOwnTable, withCalculatedCells } from "../testing/formulas.ts";
+import { formulaErrors as domainFormulaErrors, FormulaError } from "silverware-core/formulas";
 import { parseMetaRow, parseTable, serializeTable, splitRow } from "../markdown.ts";
 import { metaName, withMetaValue } from "../meta.ts";
 import { cellNameOf, nameOf, rowNameIn, withCellName, withName, withoutName } from "../names.ts";
 import { modelRowName } from "../../../shared/table/names.ts";
 import { decode } from "../store/markdown/codec.ts";
 import { deleteColumn, deleteRow, insertRow, moveColumn, moveRow, reorderRows, setCell } from "../testing/markdownops.ts";
-import { cellResult, errorCodeIn, isErrorText } from "../../../shared/formulas/cell.ts";
+import { cellResult, errorCodeIn, isErrorText } from "silverware-core/formulas";
 
 // A table whose cell `at` holds `formula`; returns what that cell shows after recalculating
 function evaluate(markdown: string, formula: string, at = { row: -1, column: -1 }): string {
@@ -367,7 +367,7 @@ describe("evaluation", () => {
   });
 });
 
-describe("shiftReferences", () => {
+describe("followOwnTable", () => {
   // Rows: header, 1, 2, 3, Total (=SUM(B1:B3) + B1, [Qty] on the side)
   const TABLE = [
     "| Name | Qty | Note |",
@@ -381,7 +381,7 @@ describe("shiftReferences", () => {
     table.rows.flatMap((r) => r.cells.map((c) => formulaOf(c)?.formula).filter((f) => f !== undefined));
   const shifted = (change: (t: ReturnType<typeof parseTable>) => ReturnType<typeof parseTable>, rowMap?: IndexMap, columnMap?: IndexMap) => {
     const before = parseTable(TABLE);
-    return formulas(shiftReferences(before, change(before), rowMap, columnMap));
+    return formulas(followOwnTable(before, change(before), rowMap, columnMap));
   };
 
   it("widens a range when a row is inserted inside it, and follows rows inserted above", () => {
@@ -428,10 +428,10 @@ describe("shiftReferences", () => {
   it("moves references with $ with their cells too, their $ kept", () => {
     const fixed = TABLE.replace('=SUM(B1:B3)+B1', '=SUM($B$1:B$3)+$B1');
     const before = parseTable(fixed);
-    const inserted = shiftReferences(before, insertRow(before, 1), (r) => (r >= 1 ? r + 1 : r));
+    const inserted = followOwnTable(before, insertRow(before, 1), (r) => (r >= 1 ? r + 1 : r));
     expect(formulas(inserted)[0]).toBe("=SUM($B$2:B$4)+$B2");
     const toFront = (c: number) => (c === 1 ? 0 : c === 0 ? 1 : c);
-    expect(formulas(shiftReferences(before, moveColumn(before, 1, 0), undefined, toFront))[0]).toBe("=SUM($A$1:A$3)+$A1");
+    expect(formulas(followOwnTable(before, moveColumn(before, 1, 0), undefined, toFront))[0]).toBe("=SUM($A$1:A$3)+$A1");
   });
 
   it("evaluates a reference to deleted cells as #REF!", () => {
@@ -694,13 +694,13 @@ describe("formulaHelp", () => {
   it("gives a function's help alone (functionHelp), how references are written out of any (formulaHelp)", () => {
     expect(functionHelp("=ROUND(", 7)!.syntax).toBe("ROUND(number, [digits])");
     expect(functionHelp("=A1+", 4)).toBeUndefined();
-    expect(formulaHelp("=A1+", 4)).toBe(REFERENCE_HELP);
+    expect(formulaHelp("=A1+", 4)?.syntax).toContain("[@Column]");
     expect(functionHelp("text", 2)).toBeUndefined();
   });
 
   it("explains references otherwise, and nothing outside formulas", () => {
-    expect(formulaHelp("=", 1)).toEqual(REFERENCE_HELP);
-    expect(formulaHelp("=SU", 3)).toEqual(REFERENCE_HELP); // a name typed: the list of functions shows instead
+    expect(formulaHelp("=", 1)?.syntax).toContain("[@Column]");
+    expect(formulaHelp("=SU", 3)?.syntax).toContain("[@Column]"); // a name typed: the list of functions shows instead
     expect(formulaHelp("text", 2)).toBeUndefined();
   });
 });
@@ -779,18 +779,6 @@ describe("needsOperator", () => {
   });
 });
 
-describe("argumentSpan", () => {
-  it("finds an argument in a syntax, brackets and all", () => {
-    const at = (syntax: string, index: number) => {
-      const span = argumentSpan(syntax, index);
-      return span && syntax.slice(span.from, span.to);
-    };
-    expect(at("XLOOKUP(value, lookup_range, result_range, [if_not_found])", 3)).toBe("[if_not_found]");
-    expect(at("TODAY()", 0)).toBeUndefined();
-    expect(at("VAT(…)", 4)).toBe("…");
-  });
-});
-
 describe("other tables", () => {
   // The tables of a page by their names, as the controller hands them to formulas
   const tablesOf = (...markdown: string[]): TableSource => {
@@ -864,8 +852,8 @@ describe("other tables", () => {
       ["column", "prices"],
     ]);
     expect(references("=[[Ceník]]prices!A1")[0]!.table).toEqual({ name: "prices", page: "Ceník" });
-    expect(referredTableNames(parseTable(`| A |\n|---|\n| 1 <meta formulas.f='=Prices!B1+[[Other]]stock!A1'> |`))).toEqual(new Set(["prices"]));
-    expect(referredTableNames(parseTable(`| A |\n|---|\n| 1 <meta formulas.f='=B1'> |`)).size).toBe(0);
+    expect(tablesRead(parseTable(`| A |\n|---|\n| 1 <meta formulas.f='=Prices!B1+[[Other]]stock!A1'> |`))).toEqual(new Set(["prices"]));
+    expect(tablesRead(parseTable(`| A |\n|---|\n| 1 <meta formulas.f='=B1'> |`)).size).toBe(0);
   });
 
   it("leaves references to other tables alone when this table's rows and columns move", () => {
@@ -873,7 +861,7 @@ describe("other tables", () => {
     const before = parseTable(own);
     // Columns swapped: A1 follows to B1, prices!B1 and prices![price] stay
     const after = { ...before, rows: before.rows.map((r) => ({ cells: [r.cells[1]!, r.cells[0]!] })) };
-    const shifted = shiftReferences(before, after, undefined, (c) => 1 - c);
+    const shifted = followOwnTable(before, after, undefined, (c) => 1 - c);
     expect(formulaOf(shifted.rows[2]!.cells[1]!)!.formula).toBe("=prices!B1+prices![price]+B1");
   });
 
@@ -921,7 +909,7 @@ describe("references to another table follow its edits", () => {
     // A reference to its deleted cells is renamed too, and one to its named cell
     expect(formulas(followTable(referring("=prices!#REF!"), prices, renamed))).toEqual(["=cost!#REF!"]);
     expect(formulas(followTable(referring("=1+prices!vat"), prices, renamed))).toEqual(["=1+cost!vat"]);
-    expect(referredTableNames(referring("=prices!#REF!"))).toEqual(new Set(["prices"]));
+    expect(tablesRead(referring("=prices!#REF!"))).toEqual(new Set(["prices"]));
     // The name removed: the references stay, and show #REF!
     expect(formulas(followTable(referring("=prices!B1"), prices, withMetaValue(prices, "core", "name", undefined)))).toEqual(["=prices!B1"]);
   });
@@ -929,8 +917,8 @@ describe("references to another table follow its edits", () => {
   it("follows the table's own edits in references that name the table itself", () => {
     const mine = parseTable(`| A |\n|---|\n| 5 |\n| 0 <meta formulas.f='=mine!A1*2'> |\n| <meta core.table core.name='mine'> |`);
     const inserted = insertRow(mine, 1);
-    expect(formulas(shiftReferences(mine, inserted, (r) => (r === 0 ? 0 : r + 1)))).toEqual(["=mine!A2*2"]);
-    expect(formulas(shiftReferences(mine, withMetaValue(mine, "core", "name", "ours")))).toEqual(["=ours!A1*2"]);
+    expect(formulas(followOwnTable(mine, inserted, (r) => (r === 0 ? 0 : r + 1)))).toEqual(["=mine!A2*2"]);
+    expect(formulas(followOwnTable(mine, withMetaValue(mine, "core", "name", "ours")))).toEqual(["=ours!A1*2"]);
   });
 
   it("evaluates a reference to deleted cells of another table as #REF!", () => {
@@ -1012,15 +1000,8 @@ describe("named cells", () => {
     expect(formulaOf(recalculate(loop).rows[1]!.cells[0]!)!.value).toBe("\\#CYCLE!");
   });
 
-  it("finds the named cells a formula refers to, not functions, cells or other tables' cell references", () => {
-    const named = (formula: string) => namedReferences(formula).map(({ name, page, table }) => ({ name, ...(page ? { page } : {}), ...(table ? { table } : {}) }));
-    expect(named("=SUM(A1:B2)*vat+prices!C3+[[Other]]fee+TRUE+[qty]+rates!fee+[[Other]]rates!vat")).toEqual([
-      { name: "vat" },
-      { name: "fee", page: "Other" },
-      { name: "fee", table: { name: "rates" } },
-      { name: "vat", table: { name: "rates", page: "Other" } },
-    ]);
-    expect([...cellNamesOf(RATES)]).toEqual(["vat", "fee"]);
+  it("finds a table's named cells", () => {
+    expect([...cellsByName(CELLS, model(RATES)).keys()]).toEqual(["vat", "fee"]);
   });
 });
 
@@ -1041,8 +1022,8 @@ describe("the formula's row from one column to another, [@[a]:[b]]", () => {
     const named = setCell(table, 0, 1, "Jan 2026");
     expect(withColumnKeys("=SUM([@[Jan 2026]:[Mar]])", headsOf(named.rows[0]!.cells))).toBe("=SUM([@[jan_2026]:[mar]])");
     const written = at(table, "=SUM([@[jan]:[mar]])");
-    expect(formulaOf(shiftReferences(written, setCell(written, 0, 3, "March")).rows[1]!.cells[4]!)!.formula).toBe("=SUM([@[jan]:[march]])");
-    expect(formulaOf(shiftReferences(written, deleteColumn(written, 3), undefined, (c) => (c === 3 ? undefined : c > 3 ? c - 1 : c)).rows[1]!.cells[3]!)!.formula).toBe(
+    expect(formulaOf(followOwnTable(written, setCell(written, 0, 3, "March")).rows[1]!.cells[4]!)!.formula).toBe("=SUM([@[jan]:[march]])");
+    expect(formulaOf(followOwnTable(written, deleteColumn(written, 3), undefined, (c) => (c === 3 ? undefined : c > 3 ? c - 1 : c)).rows[1]!.cells[3]!)!.formula).toBe(
       "=SUM(#REF!)",
     );
   });
@@ -1090,14 +1071,13 @@ describe("named rows", () => {
     expect(errors("=prices!plum[price]")).toBe("#REF! there is no row named plum in prices");
     expect(errors("=prices!pear[cost]")).toBe('#REF! there is no column named "cost" in prices');
     expect(errors("=prices!pear[@price]")).toContain("a row's cell is written pear[price]");
-    expect(namedReferences("=pear[price]+vat").map((ref) => ref.name)).toEqual(["vat"]);
     expect(references("=prices!pear[price]")[0]).toMatchObject({ kind: "column", name: "price", row: "pear", table: { name: "prices" } });
   });
 
   it("follows its column's rename, and the rows' new order", () => {
     const own = parseTable(`| Name | Price |\n|---|---|\n| Pear <meta core.n='pear'> | 12 |\n| Total | 0 <meta formulas.f='=pear[price]'> |`);
     const renamed = setCell(own, 0, 1, "Cost");
-    expect(formulaOf(shiftReferences(own, renamed).rows[2]!.cells[1]!)!.formula).toBe("=pear[cost]");
+    expect(formulaOf(followOwnTable(own, renamed).rows[2]!.cells[1]!)!.formula).toBe("=pear[cost]");
     // Sorted into the markdown: the name moves with its row
     const sorted = reorderRows(own, [2, 1]);
     expect(formulaOf(recalculate(sorted).rows[1]!.cells[1]!)!.value).toBe("12");

@@ -1,4 +1,4 @@
-// A file's preview kept in the space (docs/silverware-assets-stored-previews.md, shared/assets.ts `StoredPreview`): in
+// A file's preview kept in the space (docs/archive/silverware-assets-stored-previews.md, shared/assets.ts `StoredPreview`): in
 // one folder, the settings' (`previewFolder`; by default at the space's top, its name starting with `_`:
 // SilverBullet's pickers, space tree and completion leave such a path out, 2.12.1: a cache, not the user's content),
 // the files' paths kept under it, each preview named by the version of its file it was made of, its time
@@ -6,6 +6,7 @@
 // version, whose preview is made again (whatever its time: a copy that keeps an older one too). Previews of versions
 // gone, and of files gone, are taken away by Clean up previews (`orphanedPreviews`).
 import type { StoredPreview } from "../../../shared/assets.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 
 /** The kinds a preview is kept as, each by its file's extension */
@@ -54,7 +55,7 @@ export function storedPreview(files: PreviewFiles, folder: string, path: string,
         await files.write(where, new Uint8Array(await data.arrayBuffer()));
         return undefined;
       } catch (error) {
-        return error instanceof Error ? error.message : String(error);
+        return errorText(error);
       }
     },
   };

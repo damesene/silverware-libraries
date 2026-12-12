@@ -1,6 +1,6 @@
 // SilverBullet's page as Silverware Layout lays it out (host/page.ts) and its grids use it (its own text, its editor focused
 // again: ./grid.ts): the one place naming its elements and its theme's variable (docs/silverware-layout.md, probes 1
-// and 2; docs/silverware-layout-font-size.md):
+// and 2; docs/archive/silverware-layout-font-size.md):
 // - the text and its widgets are in CodeMirror's content (`.cm-content`), its font is the editor's (`#sb-main
 //   .cm-editor`, which SilverBullet 2.12.1 sizes in px and its main by `--editor-font-size`);
 // - the text's width is the variable `--editor-width` its theme declares on the root, read by the text, the top bar
@@ -14,7 +14,7 @@
 import { cssWidth, type Width } from "../../model/width.ts";
 import { textWidthOf } from "../marks.ts";
 import type { PageHost } from "../page.ts";
-import { besideNavPanels, watchNavPanels } from "../../../../shared/silverbullet/navpanels.ts";
+import { page } from "silverware-core";
 
 const TEXT_WIDTH = "--editor-width";
 const CONTENT_SELECTOR = ".cm-content";
@@ -34,17 +34,30 @@ export function silverBulletPage(doc: Document): PageHost {
       const scroller = doc.querySelector(SCROLLER_SELECTOR)?.getBoundingClientRect();
       if (!scroller) return { top: 0, bottom: height };
       const view = { top: Math.max(0, scroller.top), bottom: Math.min(height, scroller.bottom) };
-      // Narrowed by SilverBullet's panels lying over the page (its space tree on a narrow screen, from 3.0): its edges
-      // then, none where nothing narrows it
-      const beside = besideNavPanels({ ...view, left: scroller.left, right: scroller.right }, doc);
+      // Narrowed by SilverBullet's panels lying over the page (its space tree on a narrow screen, from 3.0), as Silverware
+      // Core's page geometry measures them (none without its binding: the playground): their edges then, none where
+      // nothing narrows it
+      const beside = page.panels.beside({ ...view, left: scroller.left, right: scroller.right });
       return beside.left > scroller.left || beside.right < scroller.right ? { ...view, left: beside.left, right: beside.right } : view;
     },
-    watchView: (listener) => watchNavPanels(doc, listener),
+    watchView: (listener) => watchPanels(listener),
     guideLayer: () => doc.querySelector<HTMLElement>(SCROLLER_SELECTOR) ?? undefined,
     showTextWidth: (width) => showTextWidth(doc, width),
     themeTextWidth: () => themeTextWidth(doc),
     watchAlongText: (found) => watchAlongText(doc, found),
   };
+}
+
+/**
+ * `listener` told as a panel over the page may have come, gone or moved (Silverware Core's `page.panels.changed`), not as
+ * the watch starts: nothing has moved then; its end given back
+ */
+function watchPanels(listener: () => void): () => void {
+  let started = false;
+  return page.panels.changed.subscribe(() => {
+    if (started) listener();
+    started = true;
+  });
 }
 
 // What SilverBullet places by the text's width, centred as the text is (its `--editor-width`): the page's title in its

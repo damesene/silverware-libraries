@@ -13,7 +13,7 @@ test("File: Upload on a phone: the dialog over the screen, Browse… its picker 
     return !!command && !/\binvoke\(/.test(String(command.run));
   });
   await runCommand(page, "File: Upload");
-  const dialog = page.locator(".swa-dialog.swa-insert-window");
+  const dialog = page.getByRole("dialog", { name: /^Insert files?$/ });
   await expect(dialog).toBeVisible();
   const box = (await dialog.boundingBox())!;
   const view = page.viewportSize()!;
@@ -24,5 +24,5 @@ test("File: Upload on a phone: the dialog over the screen, Browse… its picker 
   const picked = await chooser;
   expect(picked.isMultiple()).toBe(true);
   await picked.setFiles([{ name: "image.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) }]);
-  await expect(dialog.locator(".swa-insert-path")).toHaveValue(`${space.folder}/image.jpg`);
+  await expect(dialog.getByTestId("swa-insert-path")).toHaveValue(`${space.folder}/image.jpg`);
 });

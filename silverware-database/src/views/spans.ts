@@ -6,9 +6,7 @@
 // change writes is the source's too: every value through its type's `parse`,
 // the value it had given (a time kept as its day changes), all of a change in
 // one write (`ViewHost.move` with values: one step of Undo).
-import type { MenuEntry } from "../../../shared/menu.ts";
-import type { PlaceMenuBuilder, PlaceMenuGroup } from "../core/placemenu.ts";
-import type { ViewHost } from "../core/view.ts";
+import type { ViewHost, ViewMenuBuilder, ViewMenuEntry, ViewMenuGroup } from "../core/view.ts";
 import { addDays, type Day } from "../domain/calendar.ts";
 import { readMoment } from "../domain/types/moment.ts";
 import { calculated } from "../domain/calculated.ts";
@@ -125,7 +123,7 @@ export function startEndSpans(host: Pick<ViewHost, "type">, start: Property, end
  * formula's of a date's result too, never written
  */
 export function dayProperties(host: Pick<ViewHost, "database" | "type">): Property[] {
-  return host.database.properties.filter((property) => {
+  return host.database.value.properties.filter((property) => {
     const type = host.type(property);
     if (type.editor !== "date" && type.editor !== "datetime-local") return false;
     // (A formula's dates are never written: placed as read, its type's parse refusing every value)
@@ -143,30 +141,32 @@ const END_KEY = "endBy";
 export const SPAN_META: readonly string[] = [START_KEY, END_KEY];
 
 /** A view's spans: by the start and end properties its meta names (the first property of days, and none, by default); an end not changed by hand none (a move writes it) */
-export function viewSpans(host: ViewHost): SpanSource | undefined {
+export function viewSpans(host: Pick<ViewHost, "database" | "type" | "meta">): SpanSource | undefined {
   const all = dayProperties(host);
-  const start = all.find((one) => one.key === host.getMeta(START_KEY)) ?? all[0];
+  const meta = host.meta.value;
+  const start = all.find((one) => one.key === meta[START_KEY]) ?? all[0];
   if (!start) return undefined;
-  const end = all.find((one) => one.key === host.getMeta(END_KEY) && one.key !== start.key && !one.readonly);
+  const end = all.find((one) => one.key === meta[END_KEY] && one.key !== start.key && !one.readonly);
   return startEndSpans(host, start, end);
 }
 
 /** A view's Start and End in its place's ⋯: the properties of days to pick, kept in the view's meta */
-export function spanMenu(host: ViewHost, menu: PlaceMenuBuilder, icon: string): readonly PlaceMenuGroup[] {
+export function spanMenu(host: ViewHost, menu: ViewMenuBuilder, icon: string): readonly ViewMenuGroup[] {
   const all = dayProperties(host);
   const spans = viewSpans(host);
-  const set = (values: Record<string, string | undefined>) => void host.setMeta(values).then(() => host.refresh());
+  // (The meta written draws the view: its signal changes)
+  const set = (values: Record<string, string | undefined>) => void host.setMeta(values);
   const none = all.length ? {} : { disabled: "No property of dates (a date, a date and time)" };
-  const starts = (): MenuEntry[] => all.map((property) => menu.item({ label: property.label, checked: property.key === spans?.start.key, run: () => set({ [START_KEY]: property.key, ...(property.key === spans?.end?.key ? { [END_KEY]: undefined } : {}) }) }));
-  const ends = (): MenuEntry[] => [
+  const starts = (): ViewMenuEntry[] => all.map((property) => menu.item({ label: property.label, checked: property.key === spans?.start.key, run: () => set({ [START_KEY]: property.key, ...(property.key === spans?.end?.key ? { [END_KEY]: undefined } : {}) }) }));
+  const ends = (): ViewMenuEntry[] => [
     menu.item({ label: "None (a day each)", checked: !spans?.end, run: () => set({ [END_KEY]: undefined }) }),
     // (Not one not changed by hand: a move writes its end too)
     ...all.filter((property) => property.key !== spans?.start.key && !property.readonly).map((property) => menu.item({ label: property.label, checked: property.key === spans?.end?.key, run: () => set({ [END_KEY]: property.key }) })),
   ];
   return [
     menu.slot.view([
-      menu.submenu({ label: "Start", icon, value: { text: spans?.start.label ?? "None" }, ...none }, starts),
-      menu.submenu({ label: "End", icon, value: { text: spans?.end?.label ?? "None" }, ...none }, ends),
+      menu.submenu({ label: "Start", icon, value: spans?.start.label ?? "None", ...none }, starts),
+      menu.submenu({ label: "End", icon, value: spans?.end?.label ?? "None", ...none }, ends),
     ]),
   ];
 }

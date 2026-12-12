@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drawnUntil } from "../../../../shared/testing/drawn.ts";
 import { DatabaseCore } from "../../core/core.ts";
 import { DatabasePlace, VIEW_KEY } from "../../core/place.ts";
 import { ViewRegistry } from "../../core/views.ts";
@@ -51,8 +52,10 @@ async function setup(items: readonly { name: string; due?: Value; until?: Value 
     from.dispatchEvent(new Event("dragstart", { bubbles: true }));
     to.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
     to.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    // (As a browser ends a drag: at the element dragged, after its drop)
+    from.dispatchEvent(new Event("dragend", { bubbles: true }));
   };
-  return { element, all, day, onDay, names, stored, opened, told, drag, place };
+  return { element, all, day, onDay, names, stored, opened, told, drag, place, store, database };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -88,9 +91,9 @@ describe("the calendar", () => {
     expect((await stored())["Untitled"]).toEqual(["2026-11-20", undefined]);
     const title = () => element.querySelector(".swd-cal-title")!.textContent;
     element.querySelector<HTMLButtonElement>('.swd-cal-step[aria-label="Next month"]')!.click();
-    expect([title(), element.querySelector(".swd-cal-day[data-day='2026-12-01']") !== null]).toEqual(["December 2026", true]);
+    await vi.waitFor(() => expect([title(), element.querySelector(".swd-cal-day[data-day='2026-12-01']") !== null]).toEqual(["December 2026", true]), { timeout: 5_000 });
     element.querySelector<HTMLButtonElement>(".swd-cal-today")!.click();
-    expect(title()).toBe("November 2026");
+    await vi.waitFor(() => expect(title()).toBe("November 2026"), { timeout: 5_000 });
   });
 
   it("moves an item dragged onto another day there, its time kept; one without a start given that day", async () => {
@@ -102,19 +105,17 @@ describe("the calendar", () => {
     expect(await stored()).toEqual({ Sync: ["2026-11-12T10:00", undefined], Someday: ["2026-11-13", undefined] });
   });
 
-  it("is not drawn anew under a drag of one of its items: drawn once it ends, the element dragged kept till then", async () => {
-    const { onDay, place } = await setup([{ name: "Sync", due: "2026-11-05T10:00" }]);
+  it("draws no change under a drag of one of its items: drawn once it ends, the element dragged kept", async () => {
+    const { onDay, place, store, database } = await setup([{ name: "Sync", due: "2026-11-05T10:00" }]);
     const dragged = onDay("2026-11-05")[0]!;
     dragged.dispatchEvent(new Event("dragstart", { bubbles: true }));
+    // Moved elsewhere meanwhile: still drawn where it was
+    store.changeOutside(database.id, (await store.items(database.id)).value[0]!.key, { values: { due: "2026-11-06T10:00" } });
     await place.refresh();
-    expect(dragged.isConnected).toBe(true);
+    expect([onDay("2026-11-05")[0] === dragged, onDay("2026-11-06").length]).toEqual([true, 0]);
     dragged.dispatchEvent(new Event("dragend", { bubbles: true }));
-    expect(dragged.isConnected).toBe(false);
-    expect(onDay("2026-11-05").map((one) => one.textContent)).toEqual(["10:00 Sync"]);
-    // (Not dragged any more: drawn at once)
-    const next = onDay("2026-11-05")[0]!;
-    await place.refresh();
-    expect(next.isConnected).toBe(false);
+    await vi.waitFor(() => expect([onDay("2026-11-05").length, onDay("2026-11-06")[0] === dragged]).toEqual([0, true]), { timeout: 5_000 });
+    expect(dragged.textContent).toBe("10:00 Sync");
   });
 
   it("never drags a value that reads as no day (its text would go), and writes nothing for a drop on its own day", async () => {
@@ -131,11 +132,11 @@ describe("the calendar", () => {
     const { day, names, element } = await setup(many);
     expect(names("2026-11-10")).toEqual(["A", "B", "C"]);
     day("2026-11-10").closest(".swd-cal-week")!.querySelector<HTMLButtonElement>(".swd-cal-more")!.click();
-    expect(names("2026-11-10")).toEqual(["A", "B", "C", "D", "E"]);
+    await vi.waitFor(() => expect(names("2026-11-10")).toEqual(["A", "B", "C", "D", "E"]), { timeout: 5_000 });
     // (Today picked to start with: nothing on it)
     expect(element.querySelector(".swd-cal-agenda-none")).not.toBeNull();
     day("2026-11-10").click();
-    expect([...element.querySelectorAll(".swd-cal-agenda .swd-cal-item")].map((one) => one.textContent)).toEqual(["A", "B", "C", "D", "E"]);
+    await vi.waitFor(() => expect([...element.querySelectorAll(".swd-cal-agenda .swd-cal-item")].map((one) => one.textContent)).toEqual(["A", "B", "C", "D", "E"]), { timeout: 5_000 });
     expect(day("2026-11-10").classList.contains("swd-cal-picked")).toBe(true);
   });
 
@@ -151,16 +152,16 @@ describe("the calendar", () => {
     const more = () => week().querySelector<HTMLButtonElement>(".swd-cal-more:not(.swd-cal-fewer)");
     expect([onDay("2026-11-10").length, more()!.textContent]).toEqual([3, "+227 more"]);
     more()!.click();
-    expect([onDay("2026-11-10").length, more()!.textContent]).toEqual([50, "+180 more"]);
+    await vi.waitFor(() => expect([onDay("2026-11-10").length, more()!.textContent]).toEqual([50, "+180 more"]), { timeout: 5_000 });
     more()!.click();
-    expect(onDay("2026-11-10").length).toBe(100);
+    await vi.waitFor(() => expect(onDay("2026-11-10").length).toBe(100), { timeout: 5_000 });
     week().querySelector<HTMLButtonElement>(".swd-cal-fewer")!.click();
-    expect(onDay("2026-11-10").length).toBe(3);
+    await vi.waitFor(() => expect(onDay("2026-11-10").length).toBe(3), { timeout: 5_000 });
     // The lists: the place's first items (50 by default), Load more for the next, the first of them focused once drawn
     day("2026-11-10").click();
     const agenda = () => all(".swd-cal-agenda .swd-cal-item");
     const loadMore = (list: string) => element.querySelector<HTMLButtonElement>(`${list} .swd-load-more-button`);
-    expect([agenda().length, loadMore(".swd-cal-agenda")!.textContent, element.querySelector(".swd-cal-agenda .swd-load-more-count")!.textContent]).toEqual([50, "Load 50 more", "50 of 230"]);
+    await vi.waitFor(() => expect([agenda().length, loadMore(".swd-cal-agenda")!.textContent, element.querySelector(".swd-cal-agenda .swd-load-more-count")!.textContent]).toEqual([50, "Load 50 more", "50 of 230"]), { timeout: 5_000 });
     loadMore(".swd-cal-agenda")!.click();
     // (The 51st as listed: the first of those just drawn, in the list, not in the grid)
     await vi.waitFor(() => expect([agenda().length, document.activeElement === agenda()[50]]).toEqual([100, true]), { timeout: 5_000 });
@@ -175,7 +176,7 @@ describe("the calendar", () => {
     expect([all(".swd-cal-add").length, all('.swd-cal-item[draggable="true"]').length]).toEqual([0, 0]);
     element.querySelector<HTMLButtonElement>(".swd-more")!.click();
     [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].find((one) => one.textContent!.startsWith("Start"))!.click();
-    expect([...document.querySelectorAll(".swd-menu .swd-menu-item .swd-label")].map((one) => one.textContent)).toEqual(["Due", "Until", "Made"]);
+    await drawnUntil(() => expect([...document.querySelectorAll(".swd-menu .swd-menu-item .swd-label")].map((one) => one.textContent)).toEqual(["Due", "Until", "Made"]));
   });
 });
 
@@ -189,6 +190,7 @@ describe("the calendar's properties", () => {
     element.querySelector<HTMLButtonElement>(".swd-more")!.click();
     const eye = (key: string) => document.querySelector<HTMLButtonElement>(`.swd-shown-row[data-property="${key}"] .swd-shown-eye`)!;
     [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].find((one) => one.textContent?.startsWith("Visible properties"))!.click();
+    await drawnUntil(() => eye("until"));
     expect(eye("until").getAttribute("aria-pressed")).toBe("true");
     expect(eye("made").getAttribute("aria-pressed")).toBe("false");
     eye("until").click();
@@ -254,7 +256,7 @@ describe("the calendar's spans", () => {
     expect(ro.element.querySelector(".swd-cal-by")!.textContent).toBe("by Due");
     ro.element.querySelector<HTMLButtonElement>(".swd-more")!.click();
     [...document.querySelectorAll<HTMLElement>(".swd-menu .swd-menu-item")].find((one) => one.textContent!.startsWith("End"))!.click();
-    expect([...document.querySelectorAll(".swd-menu .swd-menu-item .swd-label")].map((one) => one.textContent)).toEqual(["None (a day each)", "Until"]);
+    await drawnUntil(() => expect([...document.querySelectorAll(".swd-menu .swd-menu-item .swd-label")].map((one) => one.textContent)).toEqual(["None (a day each)", "Until"]));
   });
 
   it("lasts a day alone from an earlier day by its start's handle; refuses a start after an end kept, a start given or not", async () => {

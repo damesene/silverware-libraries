@@ -1,4 +1,4 @@
-// What a host binds the core to (docs/silverware-table-store-plan.md, step 6):
+// What a host binds the core to (docs/archive/silverware-table-store-plan.md, step 6):
 // the adapter of the tables it renders, the features in the order they get
 // events (its own among them: the adapter's modules), how a table rendered
 // anew is marked with its look before the browser lays it out, and the
@@ -6,13 +6,14 @@
 // is host/silverbullet/binding.ts, handed to the controller by its Space Lua
 // API's `init` (host/silverbullet/api.ts) and the tests' page: the core imports nothing of a host.
 import type { LayoutProvider } from "../../../shared/layout.ts";
-import type { FeatureName, SETTINGS, SettingValue } from "../bridge.ts";
+import type { FeatureName, SETTINGS, SettingValue } from "../config.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import type { SourceTables } from "../sources.ts";
 import type { AdapterContext, TableAdapter } from "./adapter.ts";
 import type { AdapterFeature, Feature, TableHost, TableLook, TableTarget, WriteResult } from "./feature.ts";
 import type { TableRows } from "./rows.ts";
 import type { TablePlatform } from "./platform.ts";
+import type { PageWriter } from "../../../shared/pages/writer.ts";
 import type { MetadataPart, PageFormulaStore, StoredMetadata, StoredTable, TableStore, TableWriteEdit } from "./store.ts";
 import type { TableKey, TableRegister } from "./tables.ts";
 
@@ -25,6 +26,8 @@ import type { TableKey, TableRegister } from "./tables.ts";
  */
 export type StoreContext = {
   platform(): TablePlatform;
+  /** The page writer the binding made, the store's alone (no feature nor the adapter is given it) */
+  writer(): PageWriter;
   readonly register: TableRegister;
   setting<K extends keyof typeof SETTINGS>(name: K): Promise<SettingValue<K>>;
   beforeWrite(

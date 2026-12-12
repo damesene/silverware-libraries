@@ -1,4 +1,4 @@
-// A grid's columns as its `columns` attribute gives them (docs/silverware-layout-grid.md, *Layout*): a number of equal
+// A grid's columns as its `columns` attribute gives them (docs/archive/silverware-layout-grid.md, *Layout*): a number of equal
 // columns (`3`), their widths (`1fr 2fr`, `30% 70%`, `200px 1fr`), or `auto`: as many equal columns in a row as fit,
 // none narrower than its `min-width` attribute (a gallery); made a CSS grid's column template. Pure.
 

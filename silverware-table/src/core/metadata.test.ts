@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { drawnUntil } from "../../../shared/testing/drawn.ts";
 import { STORE_SORT_DELAY_MS } from "../controller.ts";
 import { parseTable } from "../markdown.ts";
 import { decode } from "../store/markdown/codec.ts";
-import { bridge, PAGE, bodyTexts, buttonLabel, cell, cellMenuItem, clickOn, controller, editor, flashes, flush, key, menuButtons, nameInMenu, setup, tableMenuItem, text, toolbarName, useTablePage } from "../testing/page.ts";
+import { api, PAGE, bodyTexts, buttonLabel, cell, cellMenuItem, clickOn, controller, editor, flashes, flush, key, menuButtons, nameInMenu, setup, tableMenuItem, text, toolbarName, useTablePage } from "../testing/page.ts";
 
 describe("Table metadata", () => {
   useTablePage();
@@ -39,7 +40,7 @@ describe("Table metadata", () => {
     tableMenuItem(/^Edit markdown$/);
     expect(title()).toBe("fruit");
     toolbarName("table");
-    expect(document.querySelector<HTMLInputElement>(".swt-menu .swt-menu-name")!.value).toBe("fruit");
+    expect((await drawnUntil(() => document.querySelector<HTMLInputElement>(".swt-menu .swt-menu-name"))).value).toBe("fruit");
     // An empty name removes it
     expect(await nameInMenu("")).toBeUndefined();
     expect(text).toBe(TWO);
@@ -48,7 +49,7 @@ describe("Table metadata", () => {
   it("keeps a name's field to itself: arrows skip the pencil, a copy there copies no cells, Enter on the name as it was hands the keyboard back", async () => {
     await setup(`| A |\n|---|\n| 1 |\n| <meta core.table core.name='fruit'> |\n`, { "silverware.table.metadata": true });
     tableMenuItem(/^Edit markdown$/);
-    const menu = document.querySelector<HTMLElement>(".swt-menu")!;
+    const menu = document.querySelector<HTMLElement>(".swt-menu [role=menu]")!;
     menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
     // The first of its items, not the pencil: Full screen
     expect(document.activeElement?.classList.contains("swt-menu-rename")).toBe(false);
@@ -57,7 +58,7 @@ describe("Table metadata", () => {
     clickOn(cell(1, 0));
     key(document.activeElement ?? editor, "Escape");
     toolbarName("table");
-    const field = document.querySelector<HTMLInputElement>(".swt-menu .swt-menu-name")!;
+    const field = await drawnUntil(() => document.querySelector<HTMLInputElement>(".swt-menu .swt-menu-name"));
     expect(document.activeElement).toBe(field);
     field.setSelectionRange(5, 5);
     window.dispatchEvent(new Event("copy", { bubbles: true, cancelable: true }));
@@ -86,7 +87,7 @@ describe("Table metadata", () => {
     await setup(`| A |\n|---|\n| 1 |\n| 2 |\n| <meta core.table core.name='fruit'> |\n`);
     // (Allowed: the name's field opens at once)
     toolbarName("table");
-    expect(document.querySelector(".swt-menu .swt-menu-name")).not.toBeNull();
+    await drawnUntil(() => document.querySelector(".swt-menu .swt-menu-name"));
   });
 
   it("does not change the table when sorting with the setting off", async () => {
@@ -201,7 +202,7 @@ describe("Table metadata", () => {
     const remove = () => tableMenuItem(/^Remove metadata$/)!;
     let agree = false;
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return agree;
     };
@@ -219,7 +220,7 @@ describe("Table metadata", () => {
     await setup(`${META_PAGE}\n${META_PAGE.replace("Qty:desc", "Name:asc")}`);
     const asked: string[] = [];
     let answer = false;
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       asked.push(message);
       return answer;
     };
@@ -238,7 +239,7 @@ describe("Table metadata", () => {
       controller.stop();
       document.body.replaceChildren();
       await setup(META_PAGE, { "silverware.table.autoFormat": true });
-      bridge.confirm = () => true;
+      api.confirm = () => true;
       if (all) await controller.removeAllMetadata();
       else {
         tableMenuItem(/^Remove metadata$/)!.click();
@@ -255,7 +256,7 @@ describe("Table metadata", () => {
   it("shows the rows as written once the metadata with their sorting is removed", async () => {
     await setup(META_PAGE);
     expect(bodyTexts()).toEqual(["apple", "Pear"]); // stored: Qty descending
-    bridge.confirm = () => true;
+    api.confirm = () => true;
     tableMenuItem(/^Remove metadata$/)!.click();
     await flush();
     await controller.scan();
@@ -267,7 +268,7 @@ describe("Table metadata", () => {
     controller.stop();
     document.body.replaceChildren();
     await setup(META_PAGE);
-    bridge.confirm = () => true;
+    api.confirm = () => true;
     await controller.removeAllMetadata();
     await controller.scan();
     expect(bodyTexts()).toEqual(["Pear", "apple"]);
@@ -281,7 +282,7 @@ describe("Table metadata", () => {
     const WITH_COLUMNS = PAGE_TAGS.replace("core.name='fruit'>", "core.name='fruit' core.-c-qty.sort='desc' filters.-c-who.condition='p'>");
     const answering = (answer: boolean) => {
       const questions: string[] = [];
-      bridge.confirm = (message: string) => {
+      api.confirm = (message: string) => {
         questions.push(message);
         return answer;
       };
@@ -341,7 +342,7 @@ describe("Table metadata", () => {
     const page = `| Name | Qty |\n|---|---|\n| Pear <meta core.n='pear'> | 3 |\n| Total | 3 <meta formulas.f='=SUM([Qty])'> |\n`;
     await setup(page, { "silverware.table.modules.formulas.enabled": false });
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };
@@ -355,7 +356,7 @@ describe("Table metadata", () => {
   it("asks without naming anyone when the metadata row holds nothing", async () => {
     await setup("| A |\n|---|\n| 1 |\n| <meta core.table> |\n");
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };
@@ -368,7 +369,7 @@ describe("Table metadata", () => {
     const page = `| Name | Qty |\n|---|---|\n| Pear | 3 |\n| Total | 3 <meta formulas.f='=SUM([Qty])'> |\n| <meta core.table core.-c-qty.sort='desc'> |\n`;
     await setup(page);
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };
@@ -382,7 +383,7 @@ describe("Table metadata", () => {
     document.body.replaceChildren();
     await setup(`| A |\n|---|\n| 1 |\n| 2 <meta formulas.f='=A1*2'> |\n`);
     const asked: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       asked.push(message);
       return true;
     };
@@ -395,7 +396,7 @@ describe("Table metadata", () => {
     await setup(`| Item | Price |\n|---|---|\n| Pear | 12 |\n| <meta core.table core.name='prices'> |\n\n| Total |\n|---|\n| 24 <meta formulas.f='=prices!B1*2'> |\n`, {
       "silverware.table.metadata": true,
     });
-    bridge.confirm = () => true;
+    api.confirm = () => true;
     tableMenuItem(/^Remove metadata$/)!.click();
     await flush();
     expect(text).toContain("| Item | Price |\n|---|---|\n| Pear | 12 |\n\n");

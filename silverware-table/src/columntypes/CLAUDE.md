@@ -11,8 +11,8 @@
 ## Built-in and custom types
 
 - One type per file in `builtin/` (nothing else there). A test requires each type's syntax and description in the library page's Column types table.
-- **Custom types are JS** (`silverware.table.defineTypes`, the priority-50 API block), as custom functions are and for the same reason (see formulas/CLAUDE.md): replaced each time Space Lua loads, a mistake a notification. A custom type of a built-in's name replaces it in its place in the Type menu, its aliases gone with it; a type's own name wins over another's alias.
-- A method that throws or gives the wrong kind of value (custom.ts checks it) marks the cell invalid with `#tag failed: …` (`attempt` in the module, around every call of a type's method), never breaking the table.
+- **Custom types are JS** (`silverware.table.defineTypes`, the priority-50 API block), as custom functions are and for the same reason (`silverware-core/src/formulas/CLAUDE.md`, *JS, not Lua*: a Lua function may return a Promise, and looks are synchronous): replaced each time Space Lua loads, a mistake a notification. A custom type of a built-in's name replaces it in its place in the Type menu, its aliases gone with it; a type's own name wins over another's alias.
+- A method that throws or gives the wrong kind of value (custom.ts checks it) marks the cell invalid with `#tag failed: …` (`attempt` in the module, around every call of a type's method whose result a cell shows; a value compared, `typedValueOf`, falls back to the cell's text), never breaking the table.
 - SilverBullet loads Space Lua before it opens a page (and renders the editor anew after a reload), so tables are decorated with the custom types; a change of definitions refreshes the CSS hiding type hashtags (`tablesChanged`), not cells already shown.
 - Custom types get no `TypeTable` (a choice list's values, the column's values) nor `rank`: not part of their API yet. A method returning a promise is an error: a type gives its result at once.
 
@@ -24,7 +24,7 @@
 - A list no column takes is not deleted by itself (it stays in the Type menu, deleted there); deleting one columns take is asked first and leaves those columns without a type.
 - The choice UI is for the built-in choice type only (`isChoice` in choicecolumn.ts): a custom type named choice replacing it gets none.
 
-## A choice list made by a formula (decided 2026-11-05/06, docs/silverware-table-views-plan.md, *Step 5: decided*)
+## A choice list made by a formula (decided 2026-11-05/06, docs/archive/silverware-table-views-plan.md, *Step 5: decided*)
 
 - `columntypes.choice.projects='=@projects'` (a leading `=`, which no JSON list starts with: `listFormula`). A list from Space Lua is a source's formula, never found by a header's name alone, so the table says where its values come from.
 - Calculated as the column shows (the formulas' offer `list`), never written. Values as cells show them (plain cells as written where a number would lose what they show: `007`, `2024 Roadmap`, `2,5`), empty ones and repeats (ignoring case) left out, errors left out, several columns `#VALUE!`.

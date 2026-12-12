@@ -3,11 +3,11 @@
 // state and listeners and works through the host.
 import type { TableKey } from "./tables.ts";
 export type { TableKey } from "./tables.ts";
-export type { MetadataPart, PageFormula, PageFormulaKey, StoredMetadata, StoredTable, TableRevision } from "./store.ts";
+export type { MetadataPart, PageFormula, StoredMetadata, StoredTable, TableRevision } from "./store.ts";
 import type { TableParts } from "./parts.ts";
-export type { PartTable, TablePart, TableParts } from "./parts.ts";
+export type { PartTable, TableParts } from "./parts.ts";
 export { tablePartsOf } from "./parts.ts";
-import type { FeatureName, SETTINGS, SettingValue } from "../bridge.ts";
+import type { FeatureName, SETTINGS, SettingValue } from "../config.ts";
 import type { TablePlatform } from "./platform.ts";
 import type { AttributePlace, KeyedModel, ModelCell, TableModel } from "../../../shared/table/model.ts";
 import type { PageFormula } from "./store.ts";
@@ -18,7 +18,10 @@ import type { Rect } from "./geometry.ts";
 export type { Dialog, DialogOptions } from "./dialog.ts";
 export type { Rect } from "./geometry.ts";
 import type { IndexMap } from "../../../shared/table/ops.ts";
-import type { MenuBack, MenuEntry, MenuNaming } from "../menu.ts";
+import type { MenuEntry, MenuNaming } from "../menu.ts";
+import type { FloatingMenu, FloatingMenuOptions } from "./menu.ts";
+
+export type { FloatingMenu, FloatingMenuOptions, MenuBox, MenuContent } from "./menu.ts";
 import type { MenuBuilder, MenuGroup, MenuSection } from "../../../shared/menuslots.ts";
 import type { CellNameAt, RowName } from "../../../shared/table/names.ts";
 import type { CellValues, Pins, ViewState } from "../view.ts";
@@ -172,7 +175,7 @@ export type HeldEdit = { readonly row: number; readonly column: number; readonly
 /**
  * Edits a feature holds for a table: every write of it starts from the table
  * with them (`apply`), so they are written with whatever the write changes,
- * the rules of an edit applied to them as to it (shared/table/rules.ts); `written`
+ * the rules of an edit applied to them as to it (model/rules.ts); `written`
  * once that write is in the page
  */
 export type PendingEdits = { readonly apply: (table: TableModel) => TableModel; readonly written: () => void };
@@ -182,7 +185,7 @@ export type PendingEdits = { readonly apply: (table: TableModel) => TableModel; 
  * (what modules use): the table's key, the cell, what it held and showed when
  * it opened, what it holds now and where its caret is, and what can be done to
  * it; `widget`, `cell` and `field` are the rendering's, going as the modules
- * move off them (docs/silverware-table-isolation.md)
+ * move off them (docs/archive/silverware-table-isolation.md)
  */
 export type CellEditor = {
   readonly key: TableKey;
@@ -262,11 +265,14 @@ export interface MarkLayer {
 /** A side of an area of cells outlined */
 export type Side = "top" | "bottom" | "left" | "right";
 
+/** A piece of an outline in a cell: its classes (what styles it) and its kind, what a test finds it by (data-testid) */
+export type OutlinePiece = { readonly className: string; readonly testId: string; readonly sides: readonly Side[] };
+
 /**
  * An area of cells outlined (TableHost.outlineLayer: cells copied or cut, a
  * move's target, the band a selection is dragged by): a piece in each cell on
- * its edge, its classes those `pieces` gives for the sides the cell is on (one
- * piece per string). Kept by table: a table rendered anew shows it again.
+ * its edge, the pieces `pieces` gives for the sides the cell is on (their
+ * classes and test ids). Kept by table: a table rendered anew shows it again.
  */
 export interface OutlineLayer {
   /** The area outlined: these rows (of the markdown, in the order shown) and the columns from..to; the outline before it gone */
@@ -281,12 +287,15 @@ export interface OutlineLayer {
  * which corner, CSS places it; on the table's edges it is marked
  * swt-at-edge-row / swt-at-edge-column), or `mid`: on the line of that cell
  * (its row, or its column), in the middle of the part of the table in view,
- * as a spreadsheet's app puts the handles of whole rows (columns); where no
- * cell of the line is in view there, in its cell
+ * as a spreadsheet's app puts the handles of whole rows (columns), a finger's
+ * room from the line's ends (and a column's below its header); where no room
+ * is left in view, not shown
  */
 export type HandlePlace = {
   // What tells it apart in its layer (and styles it): the same class places the same element again
   readonly className: string;
+  // Its kind, what a test finds it by (data-testid), apart from its classes
+  readonly testId: string;
   readonly row: number;
   readonly column: number;
   readonly mid?: "row" | "column";
@@ -354,7 +363,7 @@ export type LineDrag = { move(x: number, y: number): void; finish(commit: boolea
 export type ClipboardData = { readonly text: string; readonly html?: string };
 
 /** A row of a feature's own UI under a table's header (the filter row): its element for each column, in a cell of the row */
-export type HeaderRow = { readonly className: string; readonly cells: readonly HTMLElement[] };
+export type HeaderRow = { readonly className: string; readonly testId: string; readonly cells: readonly HTMLElement[] };
 
 /**
  * A floating container of a feature's own UI (a list of choices, a formula's
@@ -602,13 +611,15 @@ export type NamingTarget =
 /**
  * What the core offers the modules (src/features/), in model terms: tables by
  * their key, cells by their row in the markdown and their column; no element of
- * the rendering (docs/silverware-table-isolation.md). A module may build its own
+ * the rendering (docs/archive/silverware-table-isolation.md). A module may build its own
  * UI in what the host gives it (panels, dialogs, menus, its floating elements).
  */
 export interface ModelHost {
   readonly doc: Document;
   /** Tells the user (a notification); `timeout` 0: shown until closed */
   notify(message: string, type?: "info" | "error", options?: { readonly timeout?: number }): void;
+  /** Asks the user a question answered yes or no, nothing destroyed by the yes (SilverBullet's dialog, else the browser's) */
+  confirm(question: string): Promise<boolean>;
   /** Opens a reference where the platform opens one (a page, a hashtag's page: a link in a table drawn by a module) */
   navigate(ref: string): void;
 
@@ -658,7 +669,7 @@ export interface ModelHost {
    * it is rendered or not: what modules write with. The change is made on the
    * model (`rowMap` and `columnMap` say how its rows and columns moved); what an
    * edit does with the attributes declared bound to their cell's content and
-   * unique is applied after it (shared/table/rules.ts), before the write steps
+   * unique is applied after it (model/rules.ts), before the write steps
    */
   writeTable(target: TableTarget, change: (table: TableModel) => TableModel | undefined, options?: WriteOptions): Promise<WriteResult>;
   /**
@@ -708,11 +719,11 @@ export interface ModelHost {
   /** Hands the keyboard back to the page's editor */
   focusPage(): void;
   /** A floating container for a feature's own UI, placed by what it is anchored to (Panel) */
-  panel(className: string): Panel;
+  panel(className: string, testId: string): Panel;
   /** A mark of cells, kept by table and cell (MarkLayer) */
   markLayer(mark: string): MarkLayer;
   /** An outline of areas of cells, `name` telling its pieces apart when pressed (OutlineLayer) */
-  outlineLayer(name: string, pieces: (sides: readonly Side[]) => readonly string[]): OutlineLayer;
+  outlineLayer(name: string, pieces: (sides: readonly Side[]) => readonly OutlinePiece[]): OutlineLayer;
   /** Handles in cells, `name` telling them apart when pressed (HandleLayer) */
   handleLayer(name: string): HandleLayer;
   /** What an event's target (or, with a point, what is at that point of the window) is, in model terms */
@@ -794,14 +805,16 @@ export interface ModelHost {
   headerRenamed(original: ModelCell, name: string): ModelCell;
   /** Opens the cell menu at a point, as a right click on the cell would; false when no feature offers anything */
   openCellMenu(info: TableInfo, at: CellRef, point: { x: number; y: number }): boolean;
-  /** A menu floating over the page (core/menu.ts) made of the entries, one of the core's floating elements, in the page: to place and focus (focusMenu) */
-  floatingMenu(title: string, entries: readonly MenuEntry[], options: { readonly back?: MenuBack; readonly naming?: MenuNaming; readonly close: () => void; readonly owner?: object }): HTMLElement;
+  /**
+   * A menu floating over the page (core/menu.ts: Silverware Core's) made of the entries, one of the core's floating
+   * elements: placed by `at`, focused, one open at a time; a submenu shown in its place (`show`), placed again
+   * (`place`), closed (`close`), told as it closes whichever way (`closed`)
+   */
+  floatingMenu(title: string, entries: readonly MenuEntry[], options: FloatingMenuOptions): FloatingMenu;
   /** A file given to the browser to download (made in the page: nothing is sent anywhere) */
   download(file: string, data: Uint8Array, type: string): void;
-  /** The keyboard into a menu made by floatingMenu, once it is placed (its entry checked, if it is a list) */
-  focusMenu(menu: HTMLElement): void;
   /** A floating element (position: fixed) in the page, kept out of the editor's way */
-  floating<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K];
+  floating<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, testId: string): HTMLElementTagNameMap[K];
   /** Places a floating element at a point of the viewport, kept inside it sideways, and shows it */
   place(element: HTMLElement, left: number, top: number): void;
   /**
@@ -880,6 +893,7 @@ export interface ModelHost {
   // A cell of the model given alone (a formula's cell as the formulas read and make one): its attribute, the cell with
   // it set, whether it may be stored there. Set unchecked: whether the cell may take one it had not is the write
   // step's, which sees the whole table (a calculated column's formula copied into a new row passes)
+  // biome-ignore lint/suspicious/useAdjacentOverloadSignatures: a cell's attribute kept with what else is of a cell, the table's with the table's
   attribute(cell: ModelCell, key: string): string | undefined;
   withAttribute(cell: ModelCell, key: string, value: string | undefined): ModelCell;
   canStore(cell: ModelCell, key: string): boolean;
@@ -939,7 +953,7 @@ export interface ModelHost {
    * A cell written over another (a value typed, cleared, copied or filled: a
    * cell of no attributes; a cell moved): its content and what is bound to it
    * (a formula) with it, so a value ends a formula even where it equals its
-   * result; the other's other attributes (its name) staying (shared/table/rules.ts)
+   * result; the other's other attributes (its name) staying (model/rules.ts)
    */
   cellWrittenOver(cell: ModelCell, over: ModelCell): ModelCell;
   /** Why one of these cells of the table is not changed by hand (Feature.readOnly), the first said; undefined: none is */
@@ -1200,7 +1214,7 @@ export interface Feature {
   pageFormulasWritten?(before: TableModel, after: TableModel, edit: WriteEdit): readonly PageFormula[];
   /** Other pages read for formulas (the pageLinks module) */
   otherPages?(): OtherPages;
-  /** SilverBullet indexed a page (it changed) */
+  /** The platform indexed a page (it changed), told once its index is whole */
   pageIndexed?(name: string): Promise<void> | void;
   /** What deleting a column of the table also removes, asked first: "the names of 2 rows pear and fig: …" */
   columnDeleteWarning?(info: TableInfo, column: number): string | undefined;
@@ -1288,7 +1302,7 @@ export interface Feature {
   /**
    * Keys of the module's cells' attributes bound to their cell's content
    * (formulas: f): a cell whose content an edit changed (typed, pasted,
-   * cleared over) loses them unless the edit set them (shared/table/rules.ts, the
+   * cleared over) loses them unless the edit set them (model/rules.ts, the
    * core's write step); every other attribute of a cell, whoever's, is kept
    */
   boundToContent?(): readonly string[];
@@ -1352,6 +1366,11 @@ export interface AdapterFeature extends Feature {
   scrollBox?(target: EventTarget | null): HTMLElement | undefined;
   /** The pointer is over a cell, or the page moved under it */
   cellHovered?(widget: HTMLElement, info: WidgetInfo, cell: HTMLTableCellElement): void;
+  /**
+   * The toolbar placed, seen over a table (`widget`: folded to its ⋯ or not, hovered or not), or over none (undefined:
+   * hidden, or out of view beside a host's panel); told as it is placed again too (a scroll), the same table again
+   */
+  toolbarPlaced?(widget: HTMLElement | undefined): void;
   /** Marks on a table's cells, once its rows know their rows in the markdown (data-swt-row) */
   decorate?(widget: HTMLElement, info: WidgetInfo): void;
   /**

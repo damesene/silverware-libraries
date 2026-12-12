@@ -1,4 +1,4 @@
-// A file's title and name set from its menu (docs/silverware-assets-rename.md): what the Rename dialog checks and makes,
+// A file's title and name set from its menu (docs/archive/silverware-assets-rename.md): what the Rename dialog checks and makes,
 // pure. The title is one embed's alt text (a link's text) on one page; the name is the file's in the space, its folder
 // and extension kept as they are.
 

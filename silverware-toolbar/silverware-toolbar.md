@@ -1,8 +1,10 @@
 ---
 name: Library/damesene/silverware-toolbar
 tags: meta/library
-version: 2.0.0
+version: 3.0.0
 description: "Silverware Toolbar: select text and a toolbar beside it (over the keyboard on a phone) formats it, turns its lines into a list, a heading, a quote or a code block and back, and runs any action or command; gesture buttons, text snippets, and icons and emoji of your own with Silverware Icons."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-toolbar.js
 - silverware-toolbar-init.md
@@ -69,14 +71,14 @@ The settings dialog's *Toolbars* tab edits them without writing Lua (see *Settin
 In your configuration page (`Library/Config`), written by hand:
 
 ```lua
-config.set("silverware.toolbar.favorites", {
+config.set("silverware.toolbar.toolbars", {
   { name = "Float", useFor = { "click" }, placement = "selection", show = "selection", rows = { { { id = "formats.bold" } } } },
   { name = "Docked", useFor = { "touch" }, placement = "bottom", show = "always", rows = { … } },
 })
-config.set("silverware.toolbar.version", 2)
+config.set("silverware.toolbar.version", 3)
 ```
 
-The settings carry the version of their model, `silverware.toolbar.version` (the settings dialog writes it): settings of an older version are updated once, as the toolbar starts, and written back to your configuration page with the new version. Version 1, the favourites of each device and where and when each device's toolbar showed, becomes toolbars showing the same: Click's and Touch's favourites each a toolbar where and when they showed (one for both where they showed alike; a phone without favourites of its own gets Click's; favourites for touch you had turned off kept as a toolbar for none), a docked one's rows one row as it showed them in one line; the keys of before are taken out. Write `version = 2` with toolbars you write by hand.
+The settings carry the version of their model, `silverware.toolbar.version` (the settings dialog writes it): settings of an older version are updated once, as the toolbar starts, and written back to your configuration page with the new version. Version 1, the favourites of each device and where and when each device's toolbar showed, becomes toolbars showing the same: Click's and Touch's favourites each a toolbar where and when they showed (one for both where they showed alike; a phone without favourites of its own gets Click's; favourites for touch you had turned off kept as a toolbar for none), a docked one's rows one row as it showed them in one line; the keys of before are taken out. Version 2 kept the toolbars under `silverware.toolbar.favorites`; version 3 keeps them under `silverware.toolbar.toolbars`, moved there once. Write `version = 3` with toolbars you write by hand.
 
 ### Text snippets
 
@@ -118,6 +120,28 @@ The button shows as pressed when its first action is on for the selection; a swi
 
 Nothing changes until **Save**. The toolbars and the word at the cursor apply at once; a module or the key needs the page loaded again (**Save and reload**). They are saved in your configuration page: the key and the modules in the block SilverBullet's own settings (*Configuration: Open*) keep, so either shows what the other wrote; the toolbars in a block of their own (`-- managed-by: silverware-toolbar`), which SilverBullet's settings leave alone. You can edit both by hand too.
 
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Toolbar by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style the toolbar, its lists, the popup of every action and its settings; any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swb-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swb-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swb-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swb-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swb-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swb-font` | The font of its controls | SilverBullet's `--ui-font` |
+
+Its classes (`swb-…`) and attributes (`data-swb-…`) are internal: they may change in any release. Style by the variables above.
+
+```css
+:root {
+  --swb-background: #fffdf7;
+  --swb-accent: #b45309;
+}
+```
+
 ## Custom formats
 
 Add formats of your own, or replace a built-in one, in a JS file of your space, and give them to Silverware Toolbar in Space Lua:
@@ -153,14 +177,14 @@ export default (helpers) => [
 ```
 
 * `name` (letters, digits, `_`), `scope`: `"block"` (whole lines, one format per line, offered in *Turn into*) or `"inline"` (the text selected, formats combine, an action and an icon of its own).
-* `label` offers it (without one it is only recognized), `icon` (an SVG, or an icon of Silverware Icons such as `"lucide:rocket"`, else its first letter), `group` (the list's group, inline), `keywords` (more words the search finds it by).
+* `label` offers it (without one it is only recognized), `icon` (an SVG, an icon of Silverware Icons such as `"lucide:rocket"`, or a short text such as an emoji; else its first letter), `group` (the list's group, inline), `keywords` (more words the search finds it by).
 * `marker`: a block's prefix (the indentation dropped: `"## "`), or an inline format's sign written around the text, once or more (`"**"`, `"=="`; a list: the first written, every one recognized, as bold's `["**", "__"]`).
 * Else `read` and `write`. A block's `read(text, { index, indent })` gets the line after its indentation and gives its text after the marker, or `undefined` when the line is not this format; `write(text, { index, indent })` gives the line (keep `indent` for a list). With `multiline: true`, `write(items)` gets every line as `{ text, indent, index }` and gives their lines (a numbered list counts them: `helpers.numberByIndent(items)`). A block format without `write` is only recognized: its lines are left as they are. With `joins: true` its lines one after another are one block, as a paragraph's are: a format of markers selected over them is one pair, not one on each line.
 * An inline `read(text, { before, after, index })` gets the text selected (empty for the cursor) and the line's text around it: `before.text`, `after.text`, and `before.touching(x)` / `after.touching(x)`, what touches the selection: a string, a regex's match, or so many characters. It gives the plain text when the selection is the format, or `{ text, start, end }` when the format reaches past the selection (`start`, `end`: the parts of `before` and `after` it covers), else `undefined`. `write(text, { index })` gives the text formatted. `literal: true`: its content is not formatted (as code). `clear(text)`: the text without the format, for *Clear formatting* to take it off too (underline's gives the text without its tags); without it, *Clear formatting* leaves the format (as a link). A format of markers it always takes off.
 * In what `write` gives, `helpers.cursor()` marks where the cursor goes, `helpers.cursor("url")` writes `url` selected. `afterWrite(written, editor)` runs after it is written: `editor.select(from, to)`, relative to `written.text`.
 * Helpers: `cursor`, `isUrl(text)`, `numberByIndent(items)`, `readLine(line)` (a line's block as SilverBullet reads it: `kind`, one of `paragraph`, `heading`, `bullet`, `numbered`, `task`, `quote`, `table`, `rule`, `blank`; `content`, the text after its marker; a heading's `level`, a task's `state`; `item`, `{ kind, marker, content }`, where the line starts with a list's marker, a task's too), `icons` (the built-in icons).
 
-A mistake in a definition is a notification; a format whose `read` or `write` fails shows that when it is used, and nothing is written. Definitions are made again each time Space Lua loads.
+A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.toolbar.defineFormats` and a button opening each; the others are defined. A format whose `read` or `write` fails shows that when it is used, and nothing is written. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before.
 
 ## Custom actions
 
@@ -180,7 +204,7 @@ export default (helpers) => [
 ];
 ```
 
-Each is `actions.<name>` (one of a built-in action's name, `turnInto` or `clear`, replaces it). `edit(context)` gets the page's `text`, the selection's `from` and `to`, and the `lines` it touches, and gives `{ from, to, text }`: the text replacing that part of the page (`helpers.cursor()` in it marks the cursor), or nothing. Also `icon` (an SVG, or an icon of Silverware Icons such as `"lucide:rocket"`), `group` (else *Custom*), `keywords`, `enabled(context)` and `active(context)` (false: shown dimmed; true: shown pressed), `afterWrite`.
+Each is `actions.<name>` (one of a built-in action's name, `turnInto` or `clear`, replaces it). `edit(context)` gets the page's `text`, the selection's `from` and `to`, and the `lines` it touches, and gives `{ from, to, text }`: the text replacing that part of the page (`helpers.cursor()` in it marks the cursor), or nothing. Also `icon` (an SVG, an icon of Silverware Icons such as `"lucide:rocket"`, or a short text such as an emoji), `group` (else *Custom*), `keywords`, `enabled(context)` and `active(context)` (false: shown dimmed; true: shown pressed), `afterWrite`.
 
 Instead of `edit`, an action may offer `choices`: a list of actions, as *Turn into* does. In the toolbar it shows the choice that is `active` (its icon and label; none: its `mixed` text, else its label), and a click opens the list; in the list of every action it is one item that opens them, and the search finds them too. Its choices are actions as any other, each with its `edit` or `perform` (below): they need not have anything to do with formats (see the example below).
 

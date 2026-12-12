@@ -1,12 +1,36 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ICONS_VERSION } from "../../shared/icons.ts";
-import { actionsOf, customActionsAnew, defineCustomActions, resetCustomActions, withCustomActions } from "./actions.ts";
+import { actionsOf, customActionsAnew, customActionsDone, defineCustomActions, defineOfferedActions, resetCustomActions, withCustomActions } from "./actions.ts";
 import { type Action, type ActionEditor, type Context, NO_ARGS } from "./core/action.ts";
 import { contextOf } from "./core/context.ts";
 
 afterEach(() => resetCustomActions());
 
 const builtIn = (id: string): Action => ({ id, label: id, icon: "", group: "Format" });
+
+describe("The other plugins' actions (Silverware Core's services)", () => {
+  it("are kept by who defined them as Space Lua loads again, replaced as it defines them again; the user's of a name win", () => {
+    defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload", perform: () => undefined }).actions);
+    defineOfferedActions("Silverware Layout", actionsOf({ name: "grid", label: "Grid", perform: () => undefined }).actions);
+    customActionsAnew();
+    // (A name another plugin's actions have: said as defined again, the user's counting)
+    expect(defineCustomActions(actionsOf({ name: "grid", label: "My grid", perform: () => undefined }).actions)).toEqual(["grid"]);
+    expect(withCustomActions([builtIn("formats.bold")]).map((a) => [a.id, a.label])).toEqual([
+      ["formats.bold", "formats.bold"],
+      ["actions.upload", "Upload"],
+      ["actions.grid", "My grid"],
+    ]);
+    expect(defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload file", perform: () => undefined }).actions)).toEqual([]);
+    expect(withCustomActions([]).map((a) => a.label)).toEqual(["My grid", "Upload file"]);
+    // (Another's name taken: said, the one defined last counting, whoever defined first)
+    expect(defineOfferedActions("An extension", actionsOf({ name: "upload", label: "Mine", perform: () => undefined }).actions)).toEqual(["upload"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.upload")?.label).toBe("Mine");
+    expect(defineOfferedActions("Silverware Assets", actionsOf({ name: "upload", label: "Upload file", perform: () => undefined }).actions)).toEqual(["upload"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.upload")?.label).toBe("Upload file");
+    // (A name of the user's custom actions: said, the user's counting)
+    expect(defineOfferedActions("Silverware Layout", actionsOf({ name: "grid", label: "Grid", perform: () => undefined }).actions)).toEqual(["grid"]);
+    expect(withCustomActions([]).find((a) => a.id === "actions.grid")?.label).toBe("My grid");
+  });
+});
 
 describe("Custom actions", () => {
   it("are actions.<name>, after the modules' ones; one of a built-in action's name in its place", () => {
@@ -97,12 +121,14 @@ describe("Custom actions", () => {
     expect(run).toEqual(["Say hello"]);
   });
 
-  it("are replaced by the definitions made after Space Lua loads again; a name defined twice is said", () => {
-    const one = actionsOf({ name: "a", label: "A", edit: () => undefined }).actions;
-    expect(defineCustomActions(one)).toEqual([]);
-    expect(defineCustomActions(one)).toEqual(["a"]);
+  it("are replaced by the definitions made after Space Lua loads again, those not given again taken off as it ends; a name defined twice is said", () => {
+    const one = () => actionsOf({ name: "a", label: "A", edit: () => undefined }).actions;
+    expect(defineCustomActions(one())).toEqual([]);
+    expect(defineCustomActions(one())).toEqual(["a"]);
     customActionsAnew();
     defineCustomActions(actionsOf({ name: "b", label: "B", edit: () => undefined }).actions);
+    expect(withCustomActions([]).map((a) => a.id)).toEqual(["actions.a", "actions.b"]);
+    customActionsDone();
     expect(withCustomActions([]).map((a) => a.id)).toEqual(["actions.b"]);
   });
 
@@ -131,7 +157,7 @@ describe("Custom actions", () => {
 describe("A custom action's icon of Silverware Icons", () => {
   it("drawn as an own icon is, where the modules offer their actions; an SVG as it is", async () => {
     const { createModules } = await import("./modules.ts");
-    const icons = { version: ICONS_VERSION, markup: (value: string, base: string) => `<i class="${base}-icon">${value}</i>`, text: (value: string) => value, pick: () => () => undefined };
+    const icons = { markup: (value: string, base: string) => `<i class="${base}-icon">${value}</i>`, text: (value: string) => value, pick: () => () => undefined };
     defineCustomActions(actionsOf([{ name: "rocket", label: "Rocket", icon: "lucide:rocket", edit: () => undefined }, { name: "plain", label: "Plain", icon: "<svg></svg>", edit: () => undefined }]).actions);
     const offered = createModules(new Set(), { icons }).actions();
     expect(offered.map((a) => a.icon)).toEqual(['<i class="swb-own-icon">lucide:rocket</i>', "<svg></svg>"]);

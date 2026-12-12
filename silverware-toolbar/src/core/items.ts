@@ -4,6 +4,7 @@
 // kind's slots (fields holding an action's id, which the settings dialog
 // fills from its search of actions, knowing nothing of what they are for);
 // the kind draws its button in the toolbar and reads any other field it knows.
+import type { VNode } from "preact";
 import type { Action } from "./action.ts";
 import type { Pin } from "./favorites.ts";
 
@@ -34,19 +35,22 @@ export type ShownItem = {
   readonly item: Readonly<Record<string, unknown>>;
 };
 
-/** What the toolbar gives a kind to draw its button with */
+/** What the toolbar gives a kind to draw its button with (by Preact, in the bar's tree) */
 export type ItemHost = {
-  readonly doc: Document;
   // Docked at the bottom (a phone)
   readonly docked: boolean;
   readonly state: (action: Action) => { readonly active: boolean; readonly enabled: boolean };
   // An action run, or its choices opened (Turn into) by the element
-  readonly activate: (action: Action, anchor: HTMLButtonElement) => void;
-  // An action's content as a button of the toolbar has it: its icon, and its label where labeled
-  readonly content: (action: Action, labeled: boolean) => HTMLElement;
-  // A button of the toolbar, empty (its class, its type)
-  readonly button: () => HTMLButtonElement;
+  readonly activate: (action: Action, anchor: HTMLElement) => void;
+  // An action's content as a button of the toolbar has it: its icon, and its label where labeled (`swb-content`, and
+  // `className` besides)
+  readonly content: (action: Action, labeled: boolean, className?: string, testId?: string) => VNode;
 };
+
+/** A button's class and style for a label of a fixed width (`width` characters; none: as wide as it is) */
+export function fixedOf(width: number | undefined): { readonly class: string; readonly style?: Readonly<Record<string, string>> } {
+  return width ? { class: "swb-fixed", style: { "--swb-width": `${width}ch` } } : { class: "" };
+}
 
 export type ItemKind = {
   // Its favourites' `type`
@@ -68,6 +72,6 @@ export type ItemKind = {
   // of an action's id (`up = { type = "snippet", text = "…" }`), which the core makes the slot's action by this
   // (where `check` finds nothing wrong); the settings dialog offers the kind for a slot beside the actions
   readonly action?: (item: Readonly<Record<string, unknown>>) => Action;
-  // Its button in the toolbar
-  readonly render: (shown: ShownItem, host: ItemHost) => HTMLButtonElement;
+  // Its button in the toolbar (`swb-button`, its label's width fixed by `fixedOf(shown.width)`), drawn in the bar's tree
+  readonly render: (shown: ShownItem, host: ItemHost) => VNode;
 };

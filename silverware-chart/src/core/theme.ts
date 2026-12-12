@@ -52,21 +52,3 @@ export function watchFontSize(box: HTMLElement, changed: () => void): () => void
     mark.remove();
   };
 }
-
-/** `changed` called (once a frame) when the theme is switched: the root's data-theme, SilverBullet's light or dark */
-export function watchTheme(doc: Document, changed: () => void): () => void {
-  const view = doc.defaultView;
-  if (!view?.MutationObserver) return () => {};
-  let queued = false;
-  const observer = new view.MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    view.requestAnimationFrame(() => {
-      queued = false;
-      changed();
-    });
-  });
-  // (Not its style: other plugins keep variables of theirs there, the toolbar's room as it docks)
-  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}

@@ -1,5 +1,5 @@
 // Which of a text's blocks written alike an element shows, told by the element's place in the text as its host says it
-// (SilverBullet's editor: shared/silverbullet/position.ts): what lets a plugin write the one block a widget shows,
+// (SilverBullet's editor: the core's host's `positionOf`, silverware-core/src/host/silverbullet/position.ts): what lets a plugin write the one block a widget shows,
 // where the page has two of the same text, whatever is in view. Generic: a host that tells no place finds the block
 // alone, never one of several by a guess. The place is asked as the text is read (together), so an edit between sets
 // neither against the other.

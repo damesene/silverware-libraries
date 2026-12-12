@@ -4,7 +4,7 @@ import { arrangementEntries, groupEntries, propertyEntries } from "./statekeys.t
 import type { ViewDefinition } from "./view.ts";
 
 const SCHEMA: Property[] = ["status", "due", "estimate"].map((key) => ({ key, label: key, type: "text", params: {}, readonly: false }));
-const view = (more: Partial<ViewDefinition> = {}): ViewDefinition => ({ name: "v", label: "V", icon: "x", render: () => {}, ...more });
+const view = (more: Partial<ViewDefinition> = {}): ViewDefinition => ({ name: "v", label: "V", icon: "x", component: () => null, ...more });
 
 describe("a view's state as a place keeps it", () => {
   it("keeps which properties show as those hidden, or those shown where the view hides by default; in the schema's order, none where the list is empty", () => {

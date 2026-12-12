@@ -1,8 +1,7 @@
 // What SilverBullet's index and space say of a page, in the platform's terms
-// (shared/platform.ts): a page object's own keys, its dates, its tasks, what
-// a page's name cannot be. The one place that knows SilverBullet's names for
-// them; the store asks the platform.
-import { isLibraryPage } from "../../../../shared/pages/tags/names.ts";
+// (shared/platform.ts): a page object's own keys, its dates, its tasks (what a
+// page's name cannot be is the core's binding's). The one place that knows
+// SilverBullet's names for them; the store asks the platform.
 import type { DocumentDates, IndexedObject, TaskCount } from "../../../../shared/platform.ts";
 
 /** Keys SilverBullet's page objects have beside a page's frontmatter (probe 1, plugs/index/page.ts): none can be a property's */
@@ -30,16 +29,8 @@ export function tasksOfPages(objects: readonly IndexedObject[], pages: ReadonlyS
   return counts;
 }
 
-/** Why a name cannot be a page's (SilverBullet's `isValidName`): undefined where it can */
-export function validatePageName(name: string): string | undefined {
-  if (/[@#|<>$]/.test(name) || name.includes("[[") || name.includes("]]")) return `"${name}" holds a character a page's name cannot: @ # | < > $ [[ ]]`;
-  if (/^[.^]/.test(name)) return `"${name}" starts with . or ^, which a page's name cannot`;
-  if (/\.[A-Za-z0-9]+$/.test(name)) return `"${name}" ends as a file's extension would, which makes it no page`;
-  return undefined;
-}
-
-/** The pages a reference may name, by name in order: the index's pages but SilverBullet's own (under Library/: a library, the configuration) */
-export function referablePages(objects: readonly IndexedObject[]): string[] {
-  const pages = objects.filter((page) => typeof page.name === "string" && !isLibraryPage(page.name));
+/** The pages a reference may name, by name in order: the index's pages but SilverBullet's own (`hostPage`, the core's host's: a library, the configuration) */
+export function referablePages(objects: readonly IndexedObject[], hostPage: (name: string) => boolean): string[] {
+  const pages = objects.filter((page) => typeof page.name === "string" && !hostPage(page.name));
   return pages.map((page) => page.name as string).sort((a, b) => a.localeCompare(b));
 }

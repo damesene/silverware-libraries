@@ -3,10 +3,12 @@
 // shared/keys.test.ts); the editing surfaces found. CodeMirror is imported here from vendor.ts (in SilverBullet it is a file beside the
 // bundle, loaded when idle).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COMPANION_ATTRIBUTE, COMPANION_LOOK_MS, EDITOR_VERSION, editorsOf, textareaEditor, type TextEditor } from "../../shared/editor.ts";
+import { COMPANION_ATTRIBUTE, COMPANION_LOOK_MS, editorsOf, textareaEditor, type TextEditor } from "../../shared/editor.ts";
 import { codeMirrorEditor, highlightCode } from "./codemirror.ts";
 import * as cm from "./vendor.ts";
 import { forceParsing } from "@codemirror/language";
+import { surfaces } from "silverware-core";
+import { provideSurfaces } from "../../silverware-core/src/surfaces.ts";
 
 /**
  * A CodeMirror editor made as the module makes it, its text parsed whole before a test reads what it draws: CodeMirror
@@ -203,6 +205,66 @@ describe("the CodeMirror editor's live preview", () => {
     expect(ended).toEqual(["photo.png"]);
     expect(root.querySelectorAll(".cm-line")[1]!.textContent).toContain("![[photo.png|A|40]]");
     editor.destroy();
+  });
+
+  it("keeps an embed and a table drawn beside the caret a press put there (`keepsDrawn`), until the caret moves or the text changes", () => {
+    const embed = (markdown: string) => (markdown.includes(".png") ? { key: markdown, draw: (container: HTMLElement) => container.append(Object.assign(container.ownerDocument.createElement("img"), { className: "test-picture" })) } : undefined);
+    const text = "x\n\n![[photo.png|A|40]]\n\n| H |\n| --- |\n| 1 |";
+    const atEmbed = text.indexOf("\n\n| H");
+    const open = (selection: number, keepsDrawn?: boolean) => parsedEditor(cm, document, { text, selection, drawing: { embed }, ...(keepsDrawn ? { keepsDrawn } : {}) }, { made: () => undefined, gone: () => undefined });
+    const shown = (editor: ReturnType<typeof open>) => [...editor.element.shadowRoot!.querySelectorAll(".cm-line")].map((line) => line.textContent).filter(Boolean);
+    // (Without it, the caret beside them shows their markdown)
+    const plain = open(atEmbed);
+    expect(shown(plain)).toContain("![[photo.png|A|40]]");
+    plain.destroy();
+    const kept = open(atEmbed, true);
+    expect(shown(kept).some((line) => line!.includes("![["))).toBe(false);
+    // (Set again where it is, as a field focused sets it: still kept)
+    kept.setSelection(atEmbed);
+    expect(shown(kept).some((line) => line!.includes("![["))).toBe(false);
+    kept.setSelection(atEmbed - 1);
+    expect(shown(kept)).toContain("![[photo.png|A|40]]");
+    kept.setSelection(atEmbed);
+    expect(shown(kept)).toContain("![[photo.png|A|40]]");
+    kept.destroy();
+    const table = open(text.length, true);
+    expect(shown(table)).not.toContain("| H |");
+    table.destroy();
+    // (A Backspace beside it takes it whole, no character of its hidden markdown; a caret put inside its markdown
+    // shows it)
+    const erased = open(atEmbed, true);
+    erased.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Backspace", bubbles: true, cancelable: true }));
+    expect(erased.getText()).toBe(text.replace("![[photo.png|A|40]]", ""));
+    erased.destroy();
+    // (A Delete before it alike)
+    const before = open(text.indexOf("![["), true);
+    before.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Delete", bubbles: true, cancelable: true }));
+    expect(before.getText()).toBe(text.replace("![[photo.png|A|40]]", ""));
+    before.destroy();
+    // (A table kept drawn: a Backspace beside it shows its markdown, nothing taken; the next one is a character's)
+    const kept2 = open(text.length, true);
+    kept2.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Backspace", bubbles: true, cancelable: true }));
+    expect(kept2.getText()).toBe(text);
+    expect(shown(kept2)).toContain("| H |");
+    kept2.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Backspace", bubbles: true, cancelable: true }));
+    expect(kept2.getText()).toBe(text.slice(0, -1));
+    kept2.destroy();
+    // (A word's deletion alike, and a Delete before it)
+    const word = open(text.length, true);
+    word.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Backspace", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(word.getText()).toBe(text);
+    word.destroy();
+    const tableAt = text.indexOf("| H");
+    const ahead = open(tableAt, true);
+    ahead.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!.dispatchEvent(key({ key: "Delete", bubbles: true, cancelable: true }));
+    expect(ahead.getText()).toBe(text);
+    ahead.destroy();
+    const inside = open(text.indexOf("|A|"), true);
+    expect(shown(inside)).toContain("![[photo.png|A|40]]");
+    inside.destroy();
+    const tableShown = open(text.length);
+    expect(shown(tableShown)).toContain("| H |");
+    tableShown.destroy();
   });
 
   it("draws a link's icon before it where the plugin draws one, its markdown the link's to edit", () => {
@@ -475,24 +537,81 @@ describe("the CodeMirror editor's live preview", () => {
 });
 
 describe("the editors' API", () => {
-  it("is the stand-in without Silverware Editor or of another version, a <textarea> each, no surface", () => {
+  it("is the stand-in without Silverware Editor, a <textarea> each", () => {
     const standIn = editorsOf(undefined);
     expect(standIn.create(document, { text: "x" }).element.tagName).toBe("TEXTAREA");
-    expect(standIn.surfaceOf(document.body)).toBeUndefined();
-    expect(editorsOf({ version: EDITOR_VERSION + 1, create: () => undefined, surfaceOf: () => undefined })).toBe(standIn);
   });
 
-  it("makes CodeMirror's editors once it is loaded, the stand-in's before; finds the surface a node is in, none once it is gone", async () => {
+  it("makes CodeMirror's editors once it is loaded, the stand-in's before", async () => {
     const { api, loadCodeMirror } = await import("./index.ts");
     expect(api.create(document, { text: "before" }).element.tagName).toBe("TEXTAREA");
     // (In a test the file beside the bundle is not there: the module handed over as the loader would give it)
     await loadCodeMirror(async () => cm);
     const editor = api.create(document, { text: "after" });
     expect(editor.element.shadowRoot!.querySelector(".cm-content")).not.toBeNull();
-    const inside = editor.element.shadowRoot!.querySelector(".cm-line")!;
-    expect(api.surfaceOf(inside)).toBe(editor);
-    expect(api.surfaceOf(document.body)).toBeUndefined();
+    expect(editor.element.shadowRoot!.querySelector(".cm-line")).not.toBeNull();
     editor.destroy();
-    expect(api.surfaceOf(inside)).toBeUndefined();
+  });
+
+  it("registers CodeMirror's editors with Silverware Core as made, ended as destroyed; the stand-in's none", async () => {
+    const { api, loadCodeMirror } = await import("./index.ts");
+    await loadCodeMirror(async () => cm);
+    const editor = api.create(document, { text: "x" });
+    document.body.append(editor.element);
+    const inside = editor.element.shadowRoot!.querySelector(".cm-line")!;
+    expect(surfaces.at(inside)).toEqual({ kind: "field", field: editor });
+    editor.focus();
+    expect(surfaces.focused.value).toEqual({ kind: "field", field: editor });
+    editor.destroy();
+    expect(surfaces.at(inside)).toBeUndefined();
+    expect(surfaces.focused.value.kind).toBe("page");
+    const standIn = textareaEditor(document, { text: "x" });
+    document.body.append(standIn.element);
+    standIn.focus();
+    expect(surfaces.at(standIn.element)).toBeUndefined();
+    expect(surfaces.focused.value.kind).toBe("page");
+    standIn.destroy();
+    editor.element.remove();
+    standIn.element.remove();
+  });
+
+  it("tells a CodeMirror editor left as Silverware Core's surface focused leaves it: not while the host's command palette or a companion has the focus", async () => {
+    const { api, loadCodeMirror } = await import("./index.ts");
+    await loadCodeMirror(async () => cm);
+    const palette = document.createElement("input");
+    const elsewhere = document.createElement("input");
+    document.body.append(palette, elsewhere);
+    provideSurfaces({ pageOf: () => undefined, pageElement: () => undefined, focusPage: () => {}, holds: (node) => node === palette, stillHolds: (node) => node.isConnected });
+    try {
+      const left = vi.fn();
+      const editor = api.create(document, { text: "x", onBlur: left });
+      document.body.append(editor.element);
+      // (Its content focused as a press would: CodeMirror's own focus reads the selection by what jsdom lacks)
+      const content = editor.element.shadowRoot!.querySelector<HTMLElement>(".cm-content")!;
+      content.focus();
+      palette.focus();
+      expect(left).not.toHaveBeenCalled();
+      content.focus();
+      palette.focus();
+      elsewhere.focus();
+      expect(left).toHaveBeenCalledTimes(1);
+      // The palette closing, the focus gone to nothing before the host gives it back: not left, looked at as long
+      // (Fake timers: the editor's look at where the focus is comes as the test moves the time)
+      vi.useFakeTimers();
+      content.focus();
+      palette.focus();
+      palette.blur();
+      await vi.advanceTimersByTimeAsync(COMPANION_LOOK_MS * 2);
+      expect(left).toHaveBeenCalledTimes(1);
+      content.focus();
+      expect(left).toHaveBeenCalledTimes(1);
+      editor.destroy();
+      editor.element.remove();
+    } finally {
+      vi.useRealTimers();
+      provideSurfaces(undefined);
+      palette.remove();
+      elsewhere.remove();
+    }
   });
 });

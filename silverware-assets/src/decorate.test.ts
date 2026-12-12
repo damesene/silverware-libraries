@@ -10,6 +10,14 @@ import { AssetRegistry } from "./core/registry.ts";
 import { AssetDecorator, type AssetHost, type DrawnEmbed, type EmbedWrite } from "./decorate.ts";
 import { type AssetSettings, readAssetSettings } from "./model/settings.ts";
 
+/** Settings with a file shown full where they set no default view */
+function withFullDefault(settings: unknown): unknown {
+  if (settings === null || typeof settings !== "object") return settings;
+  const views = (settings as { views?: unknown }).views;
+  if (views !== undefined && (views === null || typeof views !== "object" || "default" in views)) return settings;
+  return { ...settings, views: { ...(views as object | undefined), default: "full" } };
+}
+
 function setUp(text: string, settings: unknown = {}, own: Pick<AssetHost, "placeOf" | "contextOf" | "positionOf" | "deleteFile" | "removeEmbed" | "linkToText" | "confirm" | "previewFiles" | "renameFile" | "filePaths" | "writeLinkText"> = {}) {
   const state = { text, opened: [] as string[], writes: [] as EmbedWrite[], forms: [] as string[], problems: [] as string[], ranges: [] as { from: number; to: number }[] };
   const host: AssetHost = {
@@ -20,7 +28,9 @@ function setUp(text: string, settings: unknown = {}, own: Pick<AssetHost, "place
     pageName: async () => "Notes/Page",
     resolved: (embed) => embed.target,
     assetOf: (embed) => ({ kind: "file", path: embed.target, url: `.fs/${embed.target}`, ...(embed.alt ? { alt: embed.alt } : {}) }),
-    settings: async (): Promise<AssetSettings> => readAssetSettings(settings).settings,
+    // (A file shown full unless a test sets its view: these were written when that was the default, before the user's
+    // choice of preview, 2026-12-11)
+    settings: async (): Promise<AssetSettings> => readAssetSettings(withFullDefault(settings)).settings,
     writeEmbed: async (write) => void state.writes.push(write),
     embedToLink: async (write) => void state.forms.push(`link ${write.text} ${write.occurrence}/${write.of}`),
     linkToEmbed: async (write) => void state.forms.push(`embed ${write.text} ${write.occurrence}/${write.of}`),
@@ -555,8 +565,11 @@ describe("Rename… in a file's menu", () => {
     expect(dialog.querySelector<HTMLButtonElement>(".swa-dialog-save")!.disabled).toBe(true);
     // The name made of the title, by the link under the field
     typed(field(dialog, "Title"), "Kočka: venku");
+    // (Drawn from the dialog's state: what a change asked waited for)
+    await vi.waitFor(() => expect(dialog.querySelector<HTMLButtonElement>(".swa-rename-from-title")!.disabled).toBe(false));
     dialog.querySelector<HTMLButtonElement>(".swa-rename-from-title")!.click();
-    expect(field(dialog, "File name").value).toBe("Kočka venku");
+    await vi.waitFor(() => expect(field(dialog, "File name").value).toBe("Kočka venku"));
+    await vi.waitFor(() => expect(dialog.querySelector<HTMLButtonElement>(".swa-dialog-save")!.disabled).toBe(false));
     save(dialog);
     await vi.waitFor(() => expect(state.writes).toHaveLength(1));
     expect(done).toEqual(["renamed Pics/cat.png to Pics/Kočka venku.png", "removed _silverware-assets-previews/Pics/cat.png.5-3.webp"]);
@@ -577,6 +590,8 @@ describe("Rename… in a file's menu", () => {
     const dialog = openRename();
     typed(field(dialog, "Title"), "A dog");
     typed(field(dialog, "File name"), "dog");
+    // (Its state drawn first: Save off while the space's files are read, on after)
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await vi.waitFor(() => expect(dialog.querySelector<HTMLButtonElement>(".swa-dialog-save")!.disabled).toBe(false));
     save(dialog);
     await vi.waitFor(() => expect(state.problems).toEqual(["Silverware Assets: the file was not renamed: SilverBullet did not rename it (its notification says why)"]));
@@ -600,8 +615,8 @@ describe("Rename… in a file's menu", () => {
     const dialog = openRename();
     expect(field(dialog, "File name")).toBeNull();
     expect(dialog.textContent).toContain("Its file is renamed from its menu in the page, not while this is edited.");
-    // (The field's companion: its focus there is not the field left)
-    expect(dialog.querySelector("[data-silverware-editor-companion]")).not.toBeNull();
+    // (No companion's mark: the field's by its opener, Silverware Core's rule (d))
+    expect(dialog.querySelector("[data-silverware-editor-companion]")).toBeNull();
     typed(field(dialog, "Title"), "A dog");
     save(dialog);
     expect([text, renamed]).toEqual(["![[cat.png|A dog]]", []]);
@@ -891,6 +906,13 @@ describe("the same file outside a grid and in it", () => {
     await decorator.decorate([unplaced]);
     expect(unplaced.frame.hasAttribute("data-swa-type")).toBe(false);
   });
+
+  it("leaves a medium rendered outside the editor whose place told falls on another file's embed (a change of the text behind)", async () => {
+    const { decorator } = setUp("![[dog.png]]\n\n![[cat.png]]");
+    const stale = { ...frame("cat.png"), position: () => 0 };
+    await decorator.decorate([stale]);
+    expect(stale.frame.hasAttribute("data-swa-type")).toBe(false);
+  });
 });
 
 describe("links to files decorated", () => {
@@ -1100,7 +1122,7 @@ describe("another plugin's files (the API's drawPreview, showFile, deleteFiles)"
     expect(state.problems).toEqual([]);
   });
 
-  it("ends a file's drawing in the side panel as the panel closes: shown for another plugin, or from an embed's menu", async () => {
+  it("ends a file's drawing in the side panel as the panel closes or shows another file, never as the embed it was opened from is drawn anew", async () => {
     const { registry, decorator } = setUp("![[a.swatest]]\n", { views: { types: { swatest: "card" } } });
     const signals: AbortSignal[] = [];
     registry.types.register({
@@ -1123,9 +1145,22 @@ describe("another plugin's files (the API's drawPreview, showFile, deleteFiles)"
     [...document.querySelectorAll<HTMLElement>(".swa-popup .swa-menu-item")].find((item) => item.textContent?.trim() === "Open in side panel")!.click();
     await vi.waitFor(() => expect(signals).toHaveLength(2));
     expect(signals[1]!.aborted).toBe(false);
+    // The embed drawn anew in its frame (the settings saved, SilverBullet drawing its content again): the panel's drawing lives on
+    await decorator.decorate([one]);
+    await vi.waitFor(() => expect(one.frame.querySelector(".swa-card [role=button]")).not.toBeNull());
+    expect(signals[1]!.aborted).toBe(false);
     document.querySelector<HTMLButtonElement>(".swa-side-panel .swa-panel-close")!.click();
     expect(signals[1]!.aborted).toBe(true);
     expect(one.frame.querySelector(".swa-card")).not.toBeNull();
+    // Another file shown in the panel: the one before ended, the new one drawn
+    decorator.showFile("a.swatest", "Notes/Page");
+    await vi.waitFor(() => expect(signals).toHaveLength(3));
+    decorator.showFile("b.swatest", "Notes/Page");
+    await vi.waitFor(() => expect(signals).toHaveLength(4));
+    expect(signals[2]!.aborted).toBe(true);
+    expect(signals[3]!.aborted).toBe(false);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(signals[3]!.aborted).toBe(true);
   });
 
   it("deletes files with their kept previews, nothing asked, and gives back those not deleted; none where the host deletes no file", async () => {

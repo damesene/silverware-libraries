@@ -3,6 +3,7 @@
 // so a definition gets its params as their specs say.
 import type { ParamSpec, ParamSpecs, Params } from "./api.ts";
 import { checkStyle, validateColor } from "./style.ts";
+import { isRecord } from "../../../shared/objects.ts";
 
 const KINDS: ReadonlySet<string> = new Set(["number", "choice", "text", "pattern", "formula", "color", "boolean", "style", "list"]);
 const KEY_RE = /^[a-z][a-z0-9_]*$/i;
@@ -54,7 +55,7 @@ function valueOf(spec: ParamSpec, stored: unknown): unknown {
     }
     case "list":
       return Array.isArray(stored)
-        ? stored.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null && !Array.isArray(row)).map((row) => readParams(spec.of, row))
+        ? stored.filter(isRecord).map((row) => readParams(spec.of, row))
         : undefined;
   }
 }

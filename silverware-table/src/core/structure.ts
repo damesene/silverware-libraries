@@ -119,10 +119,6 @@ export function duplicateRowAt(host: ModelHost, info: TableInfo, row: number): P
   );
 }
 
-export function deleteRowAt(host: ModelHost, info: TableInfo, row: number): Promise<WriteResult> {
-  return deleteRowsAt(host, info, [row]);
-}
-
 /** Deletes rows (of the markdown; the header is not one of them), as one edit */
 export async function deleteRowsAt(host: ModelHost, info: TableInfo, rows: readonly number[]): Promise<WriteResult> {
   const doomed = [...new Set(rows.filter((r) => r > 0))].sort((a, b) => b - a);
@@ -143,13 +139,6 @@ export async function deleteRowsAt(host: ModelHost, info: TableInfo, rows: reado
     host.selectCells(info, { row, column: 0 }, { row, column: info.columns - 1 });
   }
   return written;
-}
-
-/** Moves a row, within its zone when pinned, outside the zones when not */
-export function moveRowTo(host: ModelHost, info: TableInfo, from: number, asked: number): Promise<WriteResult> {
-  const to = clampRowMove(info.pins, info.rows, from, asked);
-  if (to === from) return Promise.resolve("unchanged");
-  return host.writeTable(info, (t) => moveRow(t, from, to), { rowMap: (r) => columnAfterMove(r, from, to) });
 }
 
 /**
@@ -237,14 +226,6 @@ export function insertColumnWith(host: ModelHost, info: TableInfo, at: number): 
   });
 }
 
-/**
- * Deletes a column. What the features keep in it that goes with it (names of
- * rows and cells, which formulas use) is asked first.
- */
-export function deleteColumnAt(host: ModelHost, info: TableInfo, column: number): Promise<WriteResult> {
-  return deleteColumnsAt(host, info, [column]);
-}
-
 /** Deletes columns, as one edit; at least one stays (a table needs one) */
 export async function deleteColumnsAt(host: ModelHost, info: TableInfo, columns: readonly number[]): Promise<WriteResult> {
   const doomed = [...new Set(columns)].sort((a, b) => b - a);
@@ -272,12 +253,6 @@ export async function deleteColumnsAt(host: ModelHost, info: TableInfo, columns:
     host.selectCells(info, { row: 0, column }, { row: info.rows - 1, column });
   }
   return written;
-}
-
-export function moveColumnTo(host: ModelHost, info: TableInfo, from: number, asked: number): Promise<WriteResult> {
-  const to = clampColumnMove(info.pins, info.columns, from, asked);
-  if (to === from) return Promise.resolve("unchanged");
-  return host.writeTable(info, (t) => moveColumn(t, from, to), { columnMap: (c) => columnAfterMove(c, from, to) });
 }
 
 /** Pins a row to the top or bottom (moving it there), or unpins it; pinning needs the metadata setting */

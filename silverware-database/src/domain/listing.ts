@@ -1,11 +1,11 @@
 // A view's items as it asks for them: filtered by a condition per property
 // (Silverware Table's filter syntax, shared/filter.ts: `!=Done`, `>3`,
-// `/regex/`), all of them to hold, as the table's filter row is one field per
+// `/regex/`; a list's elements each read too, `listMatcher`), all of them to hold, as the table's filter row is one field per
 // column; sorted by properties in turn (shared/compare.ts: numbers by value,
 // empty values last), else in the order by hand. Pure: the core keeps the
 // conditions and the keys in the view's meta and hands them here.
 import { compareForSort, type SortDirection } from "../../../shared/compare.ts";
-import { filterMatcher, parseFilter } from "../../../shared/filter.ts";
+import { listMatcher, parseFilter } from "../../../shared/filter.ts";
 import { type Database, type Item, NAME_KEY, type Property } from "../model/database.ts";
 import { inRankOrder } from "./rank.ts";
 import { systemType } from "./system.ts";
@@ -39,6 +39,19 @@ export function textOf(item: Item, key: string, database: Database, types: TypeR
   return property ? typeOf(types, property).text(value, property.params) : keptText(value);
 }
 
+/**
+ * An item's value of a property whose values are lists (a multiple select, tags, files), each element as text, as a
+ * filter reads it besides the whole (`=a` keeps an item having a among others); none for any other value
+ */
+export function partsOf(item: Item, key: string, database: Database, types: TypeRegistry): readonly string[] {
+  const value = item.values[key];
+  if (key === NAME_KEY || !Array.isArray(value)) return [];
+  const property = database.properties.find((one) => one.key === key);
+  if (!property) return [];
+  const type = typeOf(types, property);
+  return type.lists ? value.map((one) => type.text([one], property.params)) : [];
+}
+
 /** What sorting compares of an item's value: its type's sort key where it has one (a select by its options' order), else its text */
 function sortTextOf(item: Item, key: string, database: Database, types: TypeRegistry): string {
   const property = database.properties.find((one) => one.key === key);
@@ -58,10 +71,14 @@ function sortTextOf(item: Item, key: string, database: Database, types: TypeRegi
 export function listItems(items: readonly Item[], database: Database, types: TypeRegistry, view: { readonly filter?: Filter; readonly sort?: readonly SortKey[] }): Item[] {
   const keys = new Set([NAME_KEY, ...database.properties.map((one) => one.key)]);
   const matchers = Object.entries(view.filter ?? {}).flatMap(([key, condition]) => {
-    const match = keys.has(key) && condition.trim() ? filterMatcher(condition) : undefined;
-    return match ? [{ key, match }] : [];
+    const match = keys.has(key) && condition.trim() ? listMatcher(condition) : undefined;
+    if (!match) return [];
+    // (Whether its values are lists, found once: a list's elements read besides its whole text)
+    const property = database.properties.find((one) => one.key === key);
+    const lists = !!property && typeOf(types, property).lists === true;
+    return [{ key, match, lists }];
   });
-  const kept = items.filter((item) => matchers.every(({ key, match }) => match(textOf(item, key, database, types))));
+  const kept = items.filter((item) => matchers.every(({ key, match, lists }) => match(textOf(item, key, database, types), lists ? partsOf(item, key, database, types) : [])));
   const ordered = inRankOrder(kept);
   const sort = (view.sort ?? []).filter((one) => keys.has(one.key));
   if (!sort.length) return ordered;

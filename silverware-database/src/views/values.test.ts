@@ -1,23 +1,45 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { fieldNodes, optionPill, pill, valueNodes } from "./values.ts";
+import { type ComponentChild, h, render } from "preact";
+import { Field, OptionPill, Pill, Value, type ValueOptions } from "./values.tsx";
+import { HOST_TOOLS } from "./hosttools.ts";
 import { TypeRegistry } from "../domain/types/registry.ts";
 import { itemColor } from "../core/look.ts";
-import type { ItemKey } from "../model/database.ts";
+import { COLORS } from "../domain/colors.ts";
+import type { ItemKey, Property } from "../model/database.ts";
+import type { PropertyType } from "../domain/types/type.ts";
+
+/** What a pill draws, as its element */
+const drawn = (vnode: ComponentChild) => {
+  const box = document.createElement("div");
+  render(vnode, box);
+  return box.firstElementChild as HTMLElement;
+};
+/** What `Value` (or `Field`) draws, as nodes: a host's files and pages its own members, as the kit's part of it */
+function drawnNodes(component: typeof Value, host: object, item: unknown, property: Property, options: ValueOptions = {}): Node[] {
+  const box = document.createElement("div");
+  render(h(component, { host: { ...host, [HOST_TOOLS]: host }, item, property, files: options.files } as never), box);
+  return [...box.childNodes];
+}
+const valueNodes = (host: object, item: unknown, property: Property, options?: ValueOptions) => drawnNodes(Value, host, item, property, options);
+const fieldNodes = (host: object, item: unknown, property: Property, options?: ValueOptions) => drawnNodes(Field, host, item, property, options);
+const pill = (_doc: Document, text: string, color: string | undefined) => drawn(Pill({ text, color }));
+const optionPill = (_doc: Document, property: Property, value: string, type?: PropertyType, openMention?: (name: string) => unknown) => drawn(OptionPill({ property, value, type, openMention }));
 
 describe("pills", () => {
   it("show an own color as picked where it reads, a too light or too dark one at a lightness that does, its hue kept", () => {
     const shown = (color: `#${string}`) => pill(document, "x", color).style.getPropertyValue("--swd-pill");
-    expect(shown("#3a7bd5")).toBe("58, 123, 213");
+    expect(shown("#3a7bd5")).toBe("rgb(58, 123, 213)");
     // Yellow at full light would be text on nearly its own ground: darkened, still yellow
-    const [r, g, b] = shown("#ffff00").split(", ").map(Number);
+    const [r, g, b] = shown("#ffff00").slice(4, -1).split(", ").map(Number);
     expect([r === g, b, r! < 200]).toEqual([true, 0, true]);
-    expect(shown("#000010")).not.toBe("0, 0, 16");
+    expect(shown("#000010")).not.toBe("rgb(0, 0, 16)");
   });
 
-  it("show a palette's color by its place, none where the value is none of the options", () => {
-    expect(pill(document, "x", 9).dataset.color).toBe("1");
+  it("show a palette's color by its name, none where the value is none of the options or no color", () => {
+    expect(pill(document, "x", "blue").dataset.color).toBe("blue");
     expect(pill(document, "x", undefined).classList.contains("swd-pill-none")).toBe(true);
+    expect(pill(document, "x", "teal").classList.contains("swd-pill-none")).toBe(true);
   });
 });
 
@@ -29,16 +51,16 @@ describe("a person's pills", () => {
       const property = owner(params);
       return optionPill(document, property, name, types.of("person", params));
     };
-    expect([made({ options: ["ada"] }, "ada").textContent, made({ options: ["ada"] }, "ada").dataset.color]).toEqual(["@ada", "0"]);
+    expect([made({ options: ["ada"] }, "ada").textContent, made({ options: ["ada"] }, "ada").dataset.color]).toEqual(["@ada", "gray"]);
     expect(made({ options: ["ada"] }, "eve").classList.contains("swd-pill-none")).toBe(true);
     const anyone = made({ options: ["ada"], anyone: true }, "eve");
     // (A color of the palette, the same for the same name)
     // Color by the person: the same color as its pill, a name none of the options too with Anyone
     const by = (params: Record<string, unknown>) => ({ property: owner(params), type: types.of("person", params)! });
     const eve = { key: "eve" as ItemKey, revision: "1", name: "Eve's", values: { owner: "eve" }, rank: undefined };
-    expect(itemColor(eve, by({ options: ["ada"], anyone: true }))).toBe(Number(anyone.dataset.color));
+    expect(itemColor(eve, by({ options: ["ada"], anyone: true }))).toBe(anyone.dataset.color);
     expect(itemColor(eve, by({ options: ["ada"] }))).toBeUndefined();
-    expect([anyone.classList.contains("swd-pill-none"), /^\d$/.test(anyone.dataset.color ?? ""), made({ options: ["ada"], anyone: true }, "eve").dataset.color]).toEqual([false, true, anyone.dataset.color]);
+    expect([anyone.classList.contains("swd-pill-none"), COLORS.includes(anyone.dataset.color as never), made({ options: ["ada"], anyone: true }, "eve").dataset.color]).toEqual([false, true, anyone.dataset.color]);
   });
 });
 
@@ -60,7 +82,7 @@ describe("a person's mentions", () => {
     expect([opened, edited]).toEqual([["ada", "ada"], 0]);
     // A color given its option: that color, no longer the page's mentions' look, still pressed
     const colored = optionPill(document, { ...property, params: { ...params, colors: { ada: "green" } } }, "ada", type, (name) => void opened.push(name));
-    expect([colored.classList.contains("swd-mention"), colored.dataset.color, colored.getAttribute("role")]).toEqual([false, "2", "link"]);
+    expect([colored.classList.contains("swd-mention"), colored.dataset.color, colored.getAttribute("role")]).toEqual([false, "green", "link"]);
     // (A host showing none: a mention's look, nothing to press; a select's: no mention)
     expect(optionPill(document, property, "ada", type).getAttribute("role")).toBeNull();
     expect(optionPill(document, { ...property, type: "select" }, "ada", types.of("select", params), () => {}).classList.contains("swd-mention")).toBe(false);

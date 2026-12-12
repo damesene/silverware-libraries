@@ -5,7 +5,7 @@ import { readCatalog } from "./core/catalog.ts";
 import type { WorkspaceHost } from "./core/module.ts";
 import type { Operation } from "./core/operation.ts";
 import { applyPlan, makePlan } from "./core/plan.ts";
-import { customActions, customOperationsAnew, defineCustomOperations, HELPERS, operationsOf, resetCustomOperations } from "./custom.ts";
+import { customActions, customOperationsAnew, customOperationsDone, defineCustomOperations, HELPERS, operationsOf, resetCustomOperations } from "./custom.ts";
 import { defineOperations } from "./index.ts";
 import { memorySpace, writerOf } from "./space/memory.ts";
 
@@ -43,10 +43,12 @@ describe("custom operations", () => {
     expect(plan.pages.map((c) => c.page)).toEqual(["B"]);
     expect(plan.skipped[0]!.reason).toMatch(/fails: no/);
   });
-  it("replaces the definitions of before once Space Lua loads again", () => {
+  it("keeps the definitions of before while Space Lua loads again, those not given again taken off as it ends", () => {
     defineCustomOperations(operationsOf([{ name: "a", label: "A", edit: () => undefined }]).operations);
     customOperationsAnew();
     defineCustomOperations(operationsOf([{ name: "b", label: "B", edit: () => undefined }]).operations);
+    expect(customActions().map((a) => a.id)).toEqual(["custom.a", "custom.b"]);
+    customOperationsDone();
     expect(customActions().map((a) => a.id)).toEqual(["custom.b"]);
   });
   it("runs the library page's example", async () => {

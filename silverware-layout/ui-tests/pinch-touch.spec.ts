@@ -1,4 +1,4 @@
-// The font zoom by a pinch (docs/silverware-layout-font-size.md, *Pinch*), on a phone in SilverBullet: on (the
+// The font zoom by a pinch (docs/archive/silverware-layout-font-size.md, *Pinch*), on a phone in SilverBullet: on (the
 // default), a pinch zooms the font and opens nothing, and a tap with two fingers still opens the page picker, as the
 // fingers are lifted; off (the settings dialog's Font tab), two fingers are SilverBullet's (its page picker at once).
 import type { CDPSession, Page } from "@playwright/test";
@@ -30,7 +30,7 @@ test("a pinch with two fingers zooms the font (on by default), a tap with two fi
   // On (the default): a pinch makes the font larger, nothing opened
   await twoFingers(cdp, x, y, 60);
   await expect.poll(() => fontSize(page)).toBeGreaterThan(before);
-  await expect(page.locator(".swl-zoom-label")).toContainText("Font size");
+  await expect(page.getByTestId("swl-zoom-label")).toContainText("Font size");
   await expect(picker(page)).toHaveCount(0);
   // A tap with two fingers: the page picker, as SilverBullet's own
   await twoFingers(cdp, x, y, 0);
@@ -39,7 +39,7 @@ test("a pinch with two fingers zooms the font (on by default), a tap with two fi
   await expect(picker(page)).toHaveCount(0);
   // Turned off in the settings dialog's Font tab: two fingers are SilverBullet's, its page picker at once, no zoom
   await runCommand(page, LAYOUT_SETTINGS);
-  const dialog = page.locator(".swl-dialog");
+  const dialog = page.getByTestId("swl-dialog");
   await dialog.getByRole("tab", { name: "Font" }).click();
   await dialog.getByRole("checkbox", { name: "Pinch with two fingers zooms the text" }).uncheck();
   await dialog.getByRole("button", { name: "Save" }).click();

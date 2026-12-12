@@ -4,17 +4,18 @@
 // hidden (as on a grid: inline and important), a target resolved as SilverBullet resolves it, a file's URL, the
 // settings, an embed written through the page writer. What is drawn outside the editor (a grid's cells) is told by
 // the one drawing it (shared/rendered.ts: its media, its links, their places), never read from its HTML.
+import { confirmed } from "../../../../shared/ask.ts";
 import type { Asset } from "../../../../shared/assets.ts";
 import { type Embed, type EmbedChanges, resolvedTarget } from "../../../../shared/markdown/embed.ts";
 import { type PageBuilder, pageChanges } from "../../../../shared/pages/changes.ts";
 import type { PageWriter } from "../../../../shared/pages/writer.ts";
-import type { Bridge } from "../../bridge.ts";
+import type { AssetsHost } from "../../host.ts";
 import type { Rendered, RenderedItem } from "../../../../shared/rendered.ts";
 import { ASSETS_PATH } from "../../model/settings.ts";
 import type { FileFacts } from "../../core/stored.ts";
-import { documentUrl, pageNamesOf } from "../../../../shared/silverbullet/platform.ts";
-import { positionOf } from "../../../../shared/silverbullet/position.ts";
-import { editorSheetArea } from "../../../../shared/silverbullet/editorarea.ts";
+import { documentUrl, namesOf } from "../../../../shared/silverbullet/space.ts";
+import { page } from "silverware-core";
+import { errorText } from "../../../../shared/errors.ts";
 
 const FRAME = ".sb-inline-content";
 // A medium drawn outside the editor (a grid's cell) is a plain element: put in a frame of Silverware Assets' own, to
@@ -112,9 +113,10 @@ export function drawnTarget(frame: HTMLElement): { readonly target: string; read
   return unsupported ? { target: unsupported[1]!.trim(), native: undefined } : undefined;
 }
 
-export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: Document, rendered: Rendered) {
-  // Where an element of the editor is in the page's text, as SilverBullet's editor says (editor.posAtDOM)
-  const position = positionOf(bridge.posAtDOM);
+export function silverBulletAssetHost(host: AssetsHost, writer: PageWriter, doc: Document, rendered: Rendered) {
+  const { editor, ui } = host.platform;
+  // Where an element of the editor is in the page's text, as SilverBullet's editor says (the core's host's)
+  const position = host.positionOf;
   // What is drawn outside the editor, as last told: each element's item (its place, its room)
   const told = new WeakMap<HTMLElement, RenderedItem>();
   const remember = (items: readonly RenderedItem[]) => {
@@ -123,7 +125,7 @@ export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: D
   // A change of the page shown written by the page writer (its embed or link found by its text and its place among
   // those alike); why not, as text
   const inPage = async (build: (page: PageBuilder) => void): Promise<string | undefined> => {
-    const page = String(await bridge.getCurrentPage());
+    const page = String(await editor.documentName());
     const report = await writer.write(pageChanges().page(page, build).build());
     return report.skipped[0]?.reason;
   };
@@ -172,6 +174,7 @@ export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: D
           if (!frame?.classList.contains(OWN_FRAME)) {
             frame = doc.createElement("span");
             frame.className = OWN_FRAME;
+            frame.dataset.testid = OWN_FRAME;
             medium.replaceWith(frame);
             frame.append(medium);
           }
@@ -268,19 +271,19 @@ export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: D
       if (!content?.height) return undefined;
       return (element.getBoundingClientRect().top - content.top) / content.height;
     },
-    pageText: async () => String(await bridge.getText()),
-    pageName: async () => String(await bridge.getCurrentPage()),
+    pageText: async () => String(await editor.text()),
+    pageName: async () => String(await editor.documentName()),
     resolved: (embed: Embed, page: string): string => resolvedTarget(embed, page),
     assetOf: (embed: Embed, page: string): Asset => {
       const target = resolvedTarget(embed, page);
       const alt = embed.alt ? { alt: embed.alt } : {};
       return WEB.test(target) ? { kind: "web", url: target, ...alt } : { kind: "file", path: target, url: documentUrl(target), ...alt };
     },
-    settings: async () => (bridge.getConfig ? await bridge.getConfig(ASSETS_PATH, undefined) : undefined),
+    settings: async () => await host.platform.settings.get(ASSETS_PATH, undefined),
     // A file of the space: its document's meta (its size in bytes, `lastModified`); a URL, or a file not there: none
     fileInfo: async (asset: Asset): Promise<{ readonly size?: number; readonly modified?: string | number } | undefined> => {
-      if (asset.kind !== "file" || !bridge.documentMeta) return undefined;
-      const meta = (await bridge.documentMeta(asset.path)) as { size?: unknown; lastModified?: unknown } | undefined;
+      if (asset.kind !== "file") return undefined;
+      const meta = (await host.files.meta(asset.path)) as { size?: unknown; lastModified?: unknown } | undefined;
       if (!meta) return undefined;
       const size = typeof meta.size === "number" ? meta.size : undefined;
       const modified = typeof meta.lastModified === "string" || typeof meta.lastModified === "number" ? meta.lastModified : undefined;
@@ -289,64 +292,50 @@ export function silverBulletAssetHost(bridge: Bridge, writer: PageWriter, doc: D
     writeEmbed: (write: Write) => inPage((p) => p.embeds.set(write.text, write.changes, where(write))),
     embedToLink: (write: FormWrite) => inPage((p) => p.embeds.toLink(write.text, where(write))),
     linkToEmbed: (write: FormWrite & { readonly changes?: EmbedChanges }) => inPage((p) => p.links.toEmbed(write.text, where(write), write.changes)),
-    // A file deleted: SilverBullet's own deletion of a document (`space.deleteDocument`, handed over); none: no Delete
-    ...(bridge.deleteDocument
-      ? {
-          deleteFile: async (path: string): Promise<string | undefined> => {
-            try {
-              await bridge.deleteDocument!(path);
-              return undefined;
-            } catch (error) {
-              return error instanceof Error ? error.message : String(error);
-            }
-          },
-          confirm: async (question: string): Promise<boolean> => {
-            const ask = bridge.confirmDelete ?? bridge.confirm;
-            return ask ? !!(await ask(question)) : (doc.defaultView ?? window).confirm(question);
-          },
-        }
-      : {}),
+    // A file deleted: SilverBullet's own deletion of a document (`space.deleteDocument`, the core's host's files)
+    deleteFile: async (path: string): Promise<string | undefined> => {
+      try {
+        await host.files.remove(path);
+        return undefined;
+      } catch (error) {
+        return errorText(error);
+      }
+    },
+    // Asked first in SilverBullet's dialog, its OK button the danger's
+    confirm: (question: string): Promise<boolean> => confirmed(ui, question, { destructive: true, win: doc.defaultView ?? window }),
     removeEmbed: (write: FormWrite) => inPage((p) => p.embeds.remove(write.text, where(write))),
     linkToText: (write: FormWrite) => inPage((p) => p.links.toText(write.text, where(write))),
     writeLinkText: (write: FormWrite & { readonly shown: string }) => inPage((p) => p.links.setText(write.text, write.shown, where(write))),
     // A file renamed by SilverBullet's own command (Document: Rename's: the links to it in every page written anew, its
-    // embeds too, the result told by it), handed `invokeFunction`; none: Rename sets a title alone
-    ...(bridge.invokeFunction
-      ? {
-          renameFile: async (from: string, to: string): Promise<string | undefined> => {
-            try {
-              await bridge.invokeFunction!("index.renameDocumentCommand", { oldDocument: from, document: to });
-              // (It gives true where it refused too, a name taken or not valid, said in its own notification: told by the
-              // space's files, the new one there and the old one gone)
-              if (!bridge.listFiles) return undefined;
-              const paths = pageNamesOf(await bridge.listFiles());
-              if (!paths.includes(to) || paths.includes(from)) return "SilverBullet did not rename it (its notification says why)";
-              // (The page open rewritten on disk by it, its links to the file: shown, and not saved over by the editor's text of before)
-              await bridge.reloadPage?.();
-              return undefined;
-            } catch (error) {
-              return error instanceof Error ? error.message : String(error);
-            }
-          },
-        }
-      : {}),
-    ...(bridge.listFiles ? { filePaths: async (): Promise<readonly string[]> => pageNamesOf(await bridge.listFiles!()) } : {}),
+    // embeds too, the result told by it), run as its plug's function
+    renameFile: async (from: string, to: string): Promise<string | undefined> => {
+      try {
+        await host.invokeFunction("index.renameDocumentCommand", { oldDocument: from, document: to });
+        // (It gives true where it refused too, a name taken or not valid, said in its own notification: told by the
+        // space's files, the new one there and the old one gone)
+        const paths = namesOf(await host.files.all());
+        if (!paths.includes(to) || paths.includes(from)) return "SilverBullet did not rename it (its notification says why)";
+        // (The page open rewritten on disk by it, its links to the file: shown, and not saved over by the editor's text of before)
+        await host.reloadDocument();
+        return undefined;
+      } catch (error) {
+        return errorText(error);
+      }
+    },
+    filePaths: async (): Promise<readonly string[]> => namesOf(await host.files.all()),
     // The files previews are kept in (core/stored.ts): SilverBullet's documents, read, written and deleted through its
-    // space API, their time of change its file's meta (none: previews made each time)
-    ...(bridge.fileMeta && bridge.readDocument && bridge.writeDocument && bridge.deleteDocument
-      ? {
-          previewFiles: {
-            facts: async (path: string): Promise<FileFacts | undefined> => factsOf(await bridge.fileMeta!(path)),
-            read: async (path: string): Promise<Uint8Array | undefined> => bytesOf(await bridge.readDocument!(path)),
-            write: async (path: string, data: Uint8Array): Promise<void> => void (await bridge.writeDocument!(path, data)),
-            remove: async (path: string): Promise<void> => void (await bridge.deleteDocument!(path)),
-          },
-        }
-      : {}),
+    // space API, their time of change its file's meta
+    previewFiles: {
+      facts: async (path: string): Promise<FileFacts | undefined> => factsOf(await host.files.changed(path)),
+      read: async (path: string): Promise<Uint8Array | undefined> => bytesOf(await host.files.read(path)),
+      write: async (path: string, data: Uint8Array): Promise<void> => void (await host.files.write(path, data)),
+      remove: async (path: string): Promise<void> => void (await host.files.remove(path)),
+    },
     open: (url: string): void => void (doc.defaultView ?? window).open(url, "_blank", "noopener"),
-    // (The side panel over the editor's area: under SilverBullet's top bar and a toolbar docked at the editor's edge)
-    sheetArea: editorSheetArea(doc),
-    problem: (message: string): void => void bridge.flash(message, "error"),
+    // (The side panel over the editor's area: under SilverBullet's top bar and a toolbar docked at the editor's edge), as
+    // Silverware Core's page geometry gives it (none without its binding: the window then)
+    sheetArea: page.editor.sheetArea(),
+    problem: (message: string): void => ui.notify(message, { type: "error" }),
   };
 }
 

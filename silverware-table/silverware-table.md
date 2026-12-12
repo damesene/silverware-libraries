@@ -1,8 +1,10 @@
 ---
 name: Library/damesene/silverware-table
 tags: meta/library
-version: 3.0.0
+version: 4.0.0
 description: "Silverware Table: sort, filter and edit markdown tables in place, and move, add or delete rows and columns."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-table.js
 - silverware-table-init.md
@@ -29,7 +31,7 @@ Makes the markdown tables in your pages interactive: edit cells in place, sort, 
 * **Arrays in formulas**: `FILTER`, `SORT`, `UNIQUE`, `HSTACK`, `SEQUENCE` and more, as in Excel 365: `=COUNTA(UNIQUE([assignee]))`. See [[#Arrays]].
 * **Views**: a table made by one formula (`=FILTER(tasks![#Data], tasks![done] = FALSE)`), written anew as what it reads changes; *Insert view…* in a table's ⋯ menu, or `/view`. See [[#Views]].
 * **Pivot tables**: a table's rows grouped and summed, kept up to date; *Insert pivot table…* in its ⋯ menu, or `/pivot`. See [[#Pivot tables]].
-* **Tables from Space Lua**: a query of your space as a table formulas, views and pivots read as `@tasks`, given by `silverware.table.defineSource`; a `#choice` column can take its list from one too. See [[#Sources of the space]].
+* **Tables from Space Lua**: a query of your space as a table formulas, views and pivots read as `@tasks`, given by `silverware.formulas.defineSource`; a `#choice` column can take its list from one too. See [[#Sources of the space]].
 * **The table's names**: the title of a table's ⋯ menu is its name (the pencil after it names it); under *Full screen* and *Sheet view*, the row *Sheet* says the sheet it is on (*Sheet: Budget*), its pencil to type another sheet's name, its × to take the table off it. Hold Shift and the toolbar shows both names too, left of its icons (above them where both do not fit); the *Names in the toolbar* setting shows them always, or never.
 * **Sheet view** (in a table's ⋯ menu) shows the table like a spreadsheet over the whole window, with empty rows and columns around it; type into one to grow the table. See [[#Sheet view]].
 * **Pin rows and columns** to the edges, where they stay in view (needs *Store table metadata*). See [[#Pinning]].
@@ -178,7 +180,7 @@ Then `Q3` filled down gives `Q4`, `Q1`, `Q2` (not `Q5`), and `todo`, `doing` giv
 * Your series are tried before the built-in ones (`dates`, `times`, `numbers`, `lists`, `numbered text`, in this order), so they can take values a built-in one would. One with a built-in series' name (in any case) replaces it, in its place (`lists`: your words instead of the days and months). Of two series of one name, the last defined counts.
 * They must give their results at once. A `match` that throws, or gives something else, is no match (the next series is tried); a result that is not a text or a number gives that cell the value repeated. Both are logged in the browser's console.
 * The helpers are `parseDate` (a date written as `2025-11-06` as `{ ms, time }`) and `formatDate` (written back).
-* Series are defined again whenever SilverBullet loads Space Lua again; a change of the file shows after reloading the page. A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineSeries` and a button opening each; the other series are defined.
+* Series are defined again whenever SilverBullet loads Space Lua again; a change of the file shows after reloading the page. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineSeries` and a button opening each; the other series are defined.
 
 ## Cell menu
 
@@ -393,14 +395,14 @@ The page's name in double brackets goes before the table's name: `[[Prices]]frui
 
 ### Sources of the space
 
-A script can give formulas a table of the space, built from a query: `silverware.table.defineSource({ name, data, columns })` in a `space-lua` block of yours names it and the function that gives its rows, and formulas read it as `@name`:
+A script can give formulas a table of the space, built from a query: `silverware.formulas.defineSource({ name, data, columns })` (Silverware Core's, installed with Silverware Table) in a `space-lua` block of yours names it and the function that gives its rows, and formulas read it as `@name`:
 
 ```lua
 local function tasks()
   return query[[from t = index.tag "task" select { name = t.name, page = t.page, due = t.due, done = t.done }]]
 end
 
-silverware.table.defineSource({
+silverware.formulas.defineSource({
   name = "tasks",
   columns = { "name", "page", "due", "done" },
   data = tasks,
@@ -451,98 +453,11 @@ silverware.table.defineSource({
 
 The *Functions* dialog shows them all: **Functions…** (fx) under a formula being edited, Shift+F3 in it, or *Insert function…* in a cell's menu. Search by a name or by what a function does (`date`, `decimal places`), or pick a group (*Math*, *Logic*, *Text*, *Date & time*, *Lookup & table*, *Custom* for your own); each shows its syntax, what it does and an example. ↑ / ↓ pick one, Enter (or *Insert*, or a double click) puts it into the formula where the cursor was, in place of a name typed there (after a `+` where it would follow a value: `=A1` gives `=A1+SUM(`); Esc leaves the formula as it was. The cell's editor stays open behind the dialog.
 
-| Function | Description |
-|---|---|
-| `SUM(number1, [number2], …)` | Adds numbers, cells and ranges; times add up to a time (14:00 and 20:00 are 34:00). |
-| `AVERAGE(number1, [number2], …)` | The arithmetic mean of the numbers, or of the times. |
-| `MIN(number1, [number2], …)` | The smallest of the numbers (0 if there are none), the shortest of the times, or the earliest of the dates. |
-| `MAX(number1, [number2], …)` | The largest of the numbers (0 if there are none), the longest of the times, or the latest of the dates. |
-| `PRODUCT(number1, [number2], …)` | Multiplies the numbers. |
-| `COUNT(value1, [value2], …)` | How many of the values are numbers. |
-| `COUNTA(value1, [value2], …)` | How many of the values are not empty. |
-| `SUMIFS(sum_range, criteria_range1, criteria1, [criteria_range2, criteria2], …)` | Adds the cells of sum_range in the places whose cells meet every condition: a value, ">10", "<>done", "app*" (* any text, ? one character), "" (empty) or "<>" (not empty). |
-| `COUNTIFS(criteria_range1, criteria1, [criteria_range2, criteria2], …)` | How many places of the ranges have cells that meet every condition: a value, ">10", "<>done", "app*" (* any text, ? one character), "" (empty) or "<>" (not empty). |
-| `AVERAGEIFS(average_range, criteria_range1, criteria1, [criteria_range2, criteria2], …)` | The arithmetic mean of the cells of average_range in the places whose cells meet every condition: a value, ">10", "<>done", "app*" (* any text, ? one character), "" (empty) or "<>" (not empty). None: `#DIV/0!`. |
-| `MAXIFS(max_range, criteria_range1, criteria1, [criteria_range2, criteria2], …)` | The largest of the cells of max_range in the places whose cells meet every condition: a value, ">10", "<>done", "app*" (* any text, ? one character), "" (empty) or "<>" (not empty). None: 0. |
-| `MINIFS(min_range, criteria_range1, criteria1, [criteria_range2, criteria2], …)` | The smallest of the cells of min_range in the places whose cells meet every condition: a value, ">10", "<>done", "app*" (* any text, ? one character), "" (empty) or "<>" (not empty). None: 0. |
-| `SUMPRODUCT(array1, [array2], …)` | Multiplies the ranges' cells in the same places and adds the products; a cell that is not a number counts as 0. |
-| `MEDIAN(number1, [number2], …)` | The middle of the numbers (or of the times) in order; of an even count, the mean of the two in the middle. |
-| `LARGE(array, k)` | The k-th largest of the numbers (or of the times): LARGE(A1:A9, 1) is the largest. |
-| `SMALL(array, k)` | The k-th smallest of the numbers (or of the times): SMALL(A1:A9, 1) is the smallest. |
-| `RANK(number, ref, [order])` | The number's place among the numbers of ref: 1 for the largest (order 0, the default), or for the smallest (order 1); equal numbers share a place. |
-| `STDEV(number1, [number2], …)` | The standard deviation of the numbers as a sample (divided by their count less one); of times, a time. |
-| `INT(number)` | The number rounded down to a whole number; for a time, its whole days (INT(SUM(A1:A2)) of 14:00 and 20:00 is 1). |
-| `ROUND(number, [digits])` | Rounds to the given number of decimal places (default 0), halves away from zero. |
-| `ROUNDUP(number, [digits])` | Rounds away from zero to the given number of decimal places (default 0; negative: tens, hundreds…). |
-| `ROUNDDOWN(number, [digits])` | Rounds toward zero to the given number of decimal places (default 0; negative: tens, hundreds…). |
-| `MROUND(number, multiple)` | Rounds to the nearest multiple, halves away from zero. Of a time, a time: MROUND("9:08", "0:15") is 09:15. |
-| `CEILING(number, [significance])` | Rounds up to a multiple of the significance (default 1). Of a time, a time: CEILING("9:07", "0:15") is 09:15. |
-| `FLOOR(number, [significance])` | Rounds down to a multiple of the significance (default 1). Of a time, a time: FLOOR("9:07", "0:15") is 09:00. |
-| `MOD(number, divisor)` | The remainder after dividing the number by the divisor, with the divisor's sign. Of a time, a time: MOD([\@end] - [\@start], 1) is the length of a shift past midnight. |
-| `ABS(number)` | The number without its sign. |
-| `IF(condition, value_if_true, [value_if_false])` | One value if the condition is true, another if it is false (default FALSE). |
-| `IFS(condition1, value1, [condition2, value2], …)` | The value of the first condition that is true; `#N/A` where none is (TRUE as the last condition gives a default). |
-| `SWITCH(value, case1, result1, [case2, result2], …, [default])` | The result of the first case equal to the value (compared as = compares), else the default; `#N/A` without one. |
-| `IFERROR(value, value_if_error)` | The value, or the second value if the first is an error. |
-| `AND(logical1, [logical2], …)` | TRUE if all of the values are true. |
-| `OR(logical1, [logical2], …)` | TRUE if any of the values is true. |
-| `NOT(logical)` | TRUE if the value is false, FALSE if it is true. |
-| `ISNUMBER(value)` | TRUE if the value is a number, a time or text that reads as a number (12.5, 12,99 €, 15 %), as COUNT counts them; FALSE otherwise. |
-| `CONCAT(text1, [text2], …)` | Joins the values into one text. |
-| `TEXTJOIN(delimiter, ignore_empty, text1, [text2], …)` | Joins the values (ranges too) into one text with the delimiter between them; with ignore_empty TRUE, empty ones are left out: TEXTJOIN(", ", TRUE, [name]). |
-| `LEN(text)` | How many characters the text has. |
-| `MID(text, start, count)` | The given count of characters of the text, from the start (1 is the first character). |
-| `SEARCH(find_text, within_text, [start])` | Where find_text first is in within_text, from the start (default 1, the first character), ignoring case; * any text, ? one character, ~ before either for itself. Not found: `#VALUE!`. |
-| `REGEXTEST(text, pattern, [case_sensitivity])` | Whether text matches the regular expression pattern anywhere in it (^ and $ for its start and end), as Excel 365's: TRUE or FALSE; case_sensitivity 0 (the default) tells upper and lower case apart, 1 does not. A pattern that is no regular expression: `#VALUE!`. |
-| `SUBSTITUTE(text, old_text, new_text, [instance])` | The text with old_text (matching case) replaced by new_text: everywhere, or only its instance-th occurrence. |
-| `UPPER(text)` | The text in capital letters. |
-| `LOWER(text)` | The text in small letters. |
-| `PROPER(text)` | The text with each word's first letter capital and the others small. |
-| `TRIM(text)` | The text without spaces at its start and end, and with one space where there were several. |
-| `ROW()` | The row of the cell the formula is in, counted in the table as written: 1 is the first row under the header. =ROW() in every row of a column numbers the rows. |
-| `XLOOKUP(value, lookup_range, result_range, [if_not_found], [match_mode], [search_mode])` | Finds the value in one range or column and gives the value in the same place of another, e.g. XLOOKUP("Pear", prices![Name], prices![Price]); text is found ignoring case. Not found: if_not_found, else `#N/A`. match_mode: 0 the same value (the default), -1 or else the next smaller, 1 or else the next larger, 2 with wildcards (* any text, ? one character). search_mode: 1 from the first (the default), -1 from the last. |
-| `FILTER(array, include, [if_empty])` | The rows of the array (a range, a column, a whole table) for which include is TRUE, e.g. FILTER(tasks![name], tasks![done] = FALSE); include as long as the array's rows, or a row as wide as its columns to keep columns. Nothing kept: if_empty, else `#CALC!`. |
-| `SORT(array, [sort_index], [sort_order], [by_col])` | The array's rows sorted by one of its columns, sort_index (1, the first, by default): sort_order 1 ascending (the default) or -1 descending; numbers, then text ignoring case, then logical values, empty cells last. by_col TRUE sorts its columns by a row. |
-| `SORTBY(array, by_array1, [sort_order1], …)` | The array's rows sorted by other columns of as many rows, the first by_array first, each with its sort_order: 1 ascending (the default) or -1 descending, e.g. SORTBY(people![name], people![score], -1). Rows as wide as the array's columns sort its columns. |
-| `UNIQUE(array, [by_col], [exactly_once])` | The array's rows, each once, in their order (text compared ignoring case), e.g. UNIQUE(tasks![assignee]). by_col TRUE compares its columns; exactly_once TRUE keeps only those that occur once. |
-| `CHOOSECOLS(array, col_num1, [col_num2], …)` | The columns of the array at these places, in this order: 1 the first, -1 the last, e.g. CHOOSECOLS(A1:D9, 1, 3). |
-| `TAKE(array, rows, [columns])` | The first rows of the array (the last where rows is negative), and with columns its first (or last) columns, e.g. TAKE(SORT([score], 1, -1), 3) the three highest; rows left empty takes all of them. |
-| `DROP(array, rows, [columns])` | The array without its first rows (its last where rows is negative), and with columns without its first (or last) columns, e.g. DROP(SORT([score], 1, -1), 1) all but the highest; rows left empty drops none. |
-| `HSTACK(array1, [array2], …)` | The arrays side by side, each keeping its columns' names; a shorter one padded with `#N/A`, e.g. HSTACK(tasks![name], tasks![due]) or a column calculated beside a table's. |
-| `VSTACK(array1, [array2], …)` | The arrays one under another, their columns named as the first one's; a narrower one padded with `#N/A`, e.g. VSTACK(people![#Data], staff![#Data]) or a total row under a table's rows. |
-| `SEQUENCE(rows, [columns], [start], [step])` | Numbers in rows and columns, along each row first: from start (1) by step (1), e.g. SEQUENCE(5) 1 to 5 in a column, SEQUENCE(1, 3, 0, 10) 0, 10, 20 in a row. |
-| `TEXT(value, format)` | A number, a date or a time as text in a format: TEXT(A1, "#,##0.00"), TEXT(A1, "0%"), TEXT(A1, "dd.mm.yyyy hh:mm"), TEXT(A1, "[h]:mm") for all the hours of a length of time. Number codes: 0 (a digit), # (a digit where it counts), , (thousands), . (decimals), %, and ; between formats of positive;negative;zero numbers ("0.00;(0.00)"); date codes: yyyy, yy, m, mm, d, dd, h, hh, m, mm (minutes), s, ss, [h], [m], [s]; text in quotes as it is. |
-| `TODAY()` | Today's date, e.g. 2025-11-06. The result is written when the table is calculated: the next day, Recalculate updates it. |
-| `NOW()` | The date and time now, e.g. 2025-11-06 14:30:15. The result is written when the table is calculated: Recalculate updates it. |
-| `DATE(year, month, day)` | The date of a year, month and day; a month or day past its end carries over (DATE(2025, 13, 1) is 2026-01-01). |
-| `TIME(hour, [minute], [second])` | A time of day, e.g. 14:30; past midnight it starts again (TIME(25, 0) is 01:00). Added to a date it gives the date with that time: DATE(2025, 11, 6) + TIME(14, 30) is 2025-11-06 14:30. |
-| `DATEADD(date, amount, unit)` | The date plus an amount of a unit: "s", "min", "h", "d", "w", "m" (months) or "y" (or their names, "hours"). A negative amount goes back. Months and years keep the day or take the month's last. |
-| `DATEDIF(start, end, unit)` | How many whole units lie from one date to another, in "s", "min", "h", "d", "w", "m" (months) or "y"; negative when the end is earlier. "md", "ym" and "yd" leave out the larger units: the days past the whole months, the months past the whole years, the days past the whole years. For days with a fraction, subtract the dates: end - start. |
-| `YEAR(date)` | The year of a date. |
-| `MONTH(date)` | The month of a date, 1 to 12. |
-| `DAY(date)` | The day of a date's month, 1 to 31. |
-| `HOUR(time)` | The hour of a time, or of a date's time, 0 to 23 (0 for a date without a time). |
-| `MINUTE(time)` | The minute of a time, or of a date's time, 0 to 59. |
-| `SECOND(time)` | The second of a time, or of a date's time, 0 to 59. |
-| `WEEKDAY(date, [type])` | The day of the week as a number: Sunday 1 to Saturday 7 (type 1, the default, and 17), Monday 1 to Sunday 7 (type 2 and 11), Monday 0 to Sunday 6 (type 3), or 1 from Tuesday (12), Wednesday (13), Thursday (14), Friday (15) or Saturday (16). |
-| `ISOWEEKNUM(date)` | The week of the year by ISO 8601, 1 to 53: weeks start on Monday, and week 1 is the one with the year's first Thursday. |
-| `EOMONTH(start, months)` | The last day of the month the given count of months after the start's (0: its own month; negative: before). |
-| `NETWORKDAYS(start, end, [holidays])` | How many working days (Monday to Friday) there are from the start to the end, both counted, without the holidays (dates, a range of them); negative when the end is earlier. |
-| `WORKDAY(start, days, [holidays])` | The date the given count of working days (Monday to Friday) after the start, leaving out the holidays (dates, a range of them); a negative count goes back. |
-
-In ranges, empty cells and text that is not a number are skipped by the number functions.
-
-Operators work on a range cell by cell, for a function to take the result: `TEXTJOIN(", ", TRUE, "**" & [name] & "**")` joins the names in bold, `SUM([qty] * [price])` adds the products of each row, `SUMPRODUCT(([status] = "open") * [qty])` the quantities of open rows. Two ranges must be the same size. A cell shows one value, so `=[qty] * 2` alone is `#SPILL!` (*Show result* shows its values). Number functions skip TRUE and FALSE in a range: count with `COUNTIFS`, or multiply the comparison (`* 1`) first.
-
-Functions of one value do the same, as in Excel 365: given a range, they are calculated for each of its values, for a function to take the result: `TEXTJOIN(", ", TRUE, UPPER([name]))` joins the names in capitals, `SUM(ROUND([price], 0))` adds the prices rounded. `IF`, `IFS`, `IFERROR`, `SWITCH` and `XLOOKUP` do it over what decides (`IF([qty] > 10, "bulk", "single")` for each row), a range among what they choose taken row by row where it has as many values (else an error where it is picked). A table's data (`[#Data]`) or another result of several rows and columns where one value is expected is `#VALUE!`: pick a column first (`CHOOSECOLS`); a range of several columns written as one (`A1:B2`) is its cells row by row, as for operators. `TEXTJOIN`'s delimiter is one value.
-
-Conditions of `SUMIFS`, `COUNTIFS`, `AVERAGEIFS`, `MAXIFS` and `MINIFS` are written as in spreadsheets, in quotes: `"open"` (the same text, ignoring case), `">10"`, `"<=2025-12-31"`, `"<>done"`, `"app*"` (`*` any text, `?` one character, `~*` a star), `""` (an empty cell), `"<>"` (a cell that is not empty), or joined with a value: `">"&[@limit]`, `"<"&TODAY()`. They are not the filter row's syntax.
-
-An optional argument can be left out between others: `XLOOKUP([@score], [min], [grade], , -1)`.
+The functions themselves, each with its syntax and what it does, are listed on [[Library/damesene/silverware-core#Functions|Silverware Core's page]]: Silverware Table's formulas and Silverware Database's formula properties share them.
 
 ### Custom functions
 
-Custom functions, your own, are written in JavaScript, in a file of your space, the way the built-in ones are, and given to Silverware Table from Space Lua. For example `Library/me/functions.js`:
+Custom functions, your own, are written in JavaScript, in a file of your space, the way the built-in ones are, and given to the formulas from Space Lua by `silverware.formulas.defineFunctions` (Silverware Core's, installed with Silverware Table), so they work in Silverware Database's formula properties too. For example `Library/me/functions.js`:
 
 ```js
 export default ({ toNumber, isError }) => [
@@ -566,20 +481,20 @@ export default ({ toNumber, isError }) => [
 and in a `space-lua` block on a page under `Library/` (your configuration page, say; a block with a priority of its own must have one below 50, Silverware Table's own):
 
 ```lua
-silverware.table.defineFunctions(js.importFromSpace("Library/me/functions.js"))
+silverware.formulas.defineFunctions(js.importFromSpace("Library/me/functions.js"))
 ```
 
 Then `=VAT([@price])` works in every table, and typing it shows its syntax and description.
 
-* The file's default export is the list of functions, or a function that gets Silverware Table's helpers (below) and returns the list. Each function has a `name` (letters, digits, `_` and `.`, starting with a letter, not one that reads as a cell such as `LOG2`; formulas may write it in any case), a `call`, and optionally `syntax` and `description` (shown while typing a formula), `category` (its group in the *Functions* dialog: `math`, `logic`, `text`, `date` or `lookup`; none: *Custom*), `example` (a formula using it, shown there), `minArgs` (default 0) and `maxArgs` (default: any number).
+* The file's default export is the list of functions, or a function that gets the formulas' helpers (below) and returns the list. Each function has a `name` (letters, digits, `_` and `.`, starting with a letter, not one that reads as a cell such as `LOG2`; formulas may write it in any case), a `call`, and optionally `syntax` and `description` (shown while typing a formula), `category` (its group in the *Functions* dialog: `math`, `logic`, `text`, `date` or `lookup`; none: *Custom*), `example` (a formula using it, shown there), `minArgs` (default 0) and `maxArgs` (default: any number).
 * **A function reading a range says so** with `argument`: `argument: "range"` (every argument read whole: a sum, a count, a join of your own), or, where its arguments differ, a function giving each one's kind by its place, `argument: (at) => (at === 0 ? "range" : "value")` (`at` from 0, of `count` given: `(at, count)`). Without it, a function given a range is called once for each of its values, its result a list, as a built-in one is (*Functions* above), so `flatten` or `numbers` see one value at a time: `=VAT([price])` gives each price with VAT, and `=SUM(VAT([price]))` adds them. The kinds: `"value"`, one value (every argument, when `argument` is left out); `"range"`, a range read whole (a list it sums, joins, looks up in); `"branch"`, one it chooses among (as `IF`'s). A function given a range in a row's formula is called once for each value in each row, so one calculating much is slow over a large column. An `argument` that is none of the three nor a function, or a function that throws or whose answer for the first argument is none of the three, is a mistake of the definition; a wrong answer for a later argument is taken as `"value"`.
 * `call(args, place)` gets the arguments' values: a number, a text, `true` or `false`, `null` for an empty cell, a time (`TimeValue`) or an error (`FormulaError`); a reference (`A1`, `[@price]`, `A1:A5`, `[qty]`) is the list of its cells' values, one for one cell, as the built-in functions get them (so `SUM(A1)` skips a text there as in a range). `toNumber`, `toText` and `single` take a one-cell list as its value. `place` is where the formula is: `{ row, column }`, 1 the first row under the header and the first column. It returns one value: a number, a text, `true` or `false`, `null` (empty), a time or an error.
 * It must give its result at once, from its arguments only: it is called whenever the table is calculated, and its result is written into the cell. It cannot wait for anything (a query, another page): a function that returns a promise gives `#VALUE!`. For data from SilverBullet, a cell with a Lua expression (`${…}`) shows it.
 * A function that throws gives `#VALUE!` with its message (on the cell's hover), as does one that returns a list or an object; one that throws a `FormulaError` gives that error.
 * A function with a built-in function's name replaces it.
 * The helpers are the conversions the built-in functions use: `toNumber`, `toText`, `toBoolean` (an error for a value that is none), `numbers` (the numbers of all the arguments, ranges skipping empty cells and text), `flatten` (all the values of the arguments, ranges taken apart), `single` (a one-cell list's value, an error for more), `firstError`, `isError`, `isRange`, `toDate` / `parseDate` (a date as `{ ms, time }`), `formatDate` (written back), and `FormulaError` (`new FormulaError("#N/A", "why")`) and `TimeValue` (`new TimeValue(seconds)`). An error given to them comes back, so a function passes errors in its arguments on by returning it.
-* Functions are defined again whenever SilverBullet loads Space Lua again: a change of the file shows after reloading the page (the browser keeps a module it loaded). A formula calling a function that is not defined (its file missing, or not loaded) keeps the result written, and *Recalculate* in the toolbar is highlighted: an edit of that table writes `#NAME?` there.
-* A mistake in a definition (no `call`, a name formulas cannot write) is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineFunctions` and a button opening each; the other functions are defined.
+* Functions are defined again whenever SilverBullet loads Space Lua again: a change of the file shows after reloading the page (the browser keeps a module it loaded). When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A formula calling a function that is not defined (its file missing, or not loaded) keeps the result written, and *Recalculate* in the toolbar is highlighted: an edit of that table writes `#NAME?` there.
+* A mistake in a definition (no `call`, a name formulas cannot write) is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.formulas.defineFunctions` and a button opening each; the other functions are defined.
 
 ### Formulas from Space Lua
 
@@ -653,9 +568,9 @@ end)()}
 
 The *Silverware Table: Find formula errors* command lists them in SilverBullet's picker (type to find a page or a cell), and opens the one you pick with the cursor in that cell.
 
-### For other plugins
+### For scripts
 
-These functions let another plugin (or a script of yours) work with tables without reading their markdown itself. [[Library/damesene/silverware-chart|Silverware Chart]] uses them for charts of named tables.
+These functions let a script of yours (or another library) work with tables without reading their markdown itself.
 
 * `silverware.table.tables(text)` gives the tables of a markdown text (usually `editor.getText()`): each with its `name` (where you named it), its place `from` and `to` in the text, its `columns` (each `{ name, key }`, the key as SilverBullet's index has it) and its body's cells as they show, row by row, in `rows`: one per column, a cell past the header left out.
 * `silverware.table.defineMenuEntries(definitions)` adds entries to a row's or a column's menu, in a section of the plugin's own or beside Silverware Table's of a kind: see [[#Custom menu entries]].
@@ -790,7 +705,7 @@ silverware.table.defineTypes(js.importFromSpace("Library/me/types.js"))
 Then `| Outside #temp |` and `| Oven #temp-f |` show their cells so, the *Type* menu offers it, and its hashtag is hidden in headers.
 
 * The file's default export is the list of types, or a function that gets Silverware Table's helpers (below) and returns the list. Each type has a `name` (letters, digits and `_`, starting with a letter: its hashtag) and optionally:
-  * `syntax` and `description`, shown in the *Type* menu, and `icon`, an SVG (`lineIcon` draws one from SVG paths, 24 by 24);
+  * `syntax` and `description`, shown in the *Type* menu, and `icon`: an SVG (`lineIcon` draws one from SVG paths, 24 by 24), an icon of Silverware Icons (`"lucide:thermometer"`) or a short text such as an emoji;
   * `params`, the parameters written after the dash, one after another separated by dashes (the last takes the rest: `#unit-m-s`). Each is `{ kind: "number", integer, min, max, default }`, `{ kind: "choice", values: [...], default }` (any case) or `{ kind: "text", pattern, default }`. Silverware Table reads them from the hashtag: the type gets their values (a number as a number, a choice as listed, a parameter not written as its default, or `undefined`). A hashtag whose parameters do not fit is an ordinary hashtag;
   * `aliases`: other hashtags that mean the type, with its parameters as written after the dash: `{ fahrenheit: "f" }`;
   * `check(text, params)`: why a cell's text is not a value of the type (it shows in red, with the reason on hover), or nothing when it is one. Empty cells are not checked. None: every text is one;
@@ -800,7 +715,7 @@ Then `| Outside #temp |` and `| Oven #temp-f |` show their cells so, the *Type* 
 * A type with a built-in type's name replaces it (its aliases too). Its own name comes before another type's alias, and its aliases before the built-in types' ones; of two types of one name, the last defined counts.
 * A method must give its result at once. One that throws, or gives something else, marks the cell in red with why; the table shows the rest as usual.
 * The helpers are those the built-in types use: `numberOf` (a cell's text as a number, as sorting reads it: `12,99`, `1 000`, `15 %`; else `undefined`), `notANumber` (a `check` for numbers), `formatNumber(n, locale, options)`, `numberFormat` and `dateTimeFormat` (`Intl` formatters, made once), `parseDate` (a date written as `2025-11-06` as `{ ms, time }`) and `lineIcon`.
-* Types are defined while SilverBullet loads Space Lua, before the page's tables show. A change of the file shows after reloading the page. A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineTypes` and a button opening each; the other types are defined.
+* Types are defined while SilverBullet loads Space Lua, before the page's tables show. A change of the file shows after reloading the page. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.table.defineTypes` and a button opening each; the other types are defined.
 
 ## Pivot tables
 
@@ -870,7 +785,7 @@ Hover a cell to show two grips: ⠿ left of its row, and ⠿ above its column; m
   * *Paste* in a column's menu pastes from its header a column copied with its header (*Copy column*), which names it; anything else (cells from a spreadsheet, cells cut) goes under the header, the column keeping its name. *Paste as new rows* with rows cut moves them there (as a spreadsheet inserts cut cells).
 * **Shift+click on a grip** selects at once the rows from the one selected with a click (else the first of the rows or cells selected) to that one; Shift+click another grip to change where they end. A click on the grip of a selected row then opens its menu with *Delete N rows*.
 * **Drag a grip** to move the row or column: a copy follows the pointer and the others move aside to show where it goes; near the top or bottom of the view the page scrolls. Esc cancels the drag.
-* **Several rows (columns) at once**: select them whole (a grip's click, then Shift+click another, or on a touch screen the dots at the selection's edges), then drag the grip of any of them: they move together, in their order, as one edit. *Move up* / *Move down* (*Move left* / *Move right*) in the menu of one of them move them all (*Move 3 rows down*). They must follow each other and be in one zone of pinned rows (columns).
+* **Several rows (columns) at once**: select them whole (a grip's click, then Shift+click another, or on a touch screen the rings in the middle of the selection's edges), then drag the grip of any of them: they move together, in their order, as one edit. *Move up* / *Move down* (*Move left* / *Move right*) in the menu of one of them move them all (*Move 3 rows down*). They must follow each other and be in one zone of pinned rows (columns).
 * **Insert with +**: with a mouse or a pen, while a cell of the table is selected or edited, a small dot marks each border where a row or column can go: left of the row grips, and above the column grips. Move the pointer onto a dot and it turns into a **+**, with a line where the row (column) will go; click the **+** to insert one there (a click beside it does nothing). The dots under the last row and right of the last column add one at the end. Hovering a table without selecting a cell shows no dots, so they stay out of the way while you write. A new column is named *Column N*, ready to rename. On a touch screen, insert from the row's or column's menu.
 * **Numbered column**: *Insert numbered column left* in a column's menu adds a column `#` with `=ROW()` in every row: it numbers the rows as written (sorting or filtering the view does not renumber them), rows added later get the formula too, and inserting, deleting or moving rows numbers them again. Add as many as you like. It needs the *Store table metadata* setting, as every new formula.
 * Rows can be moved only in the original order (no sorting, no filter), so a row always lands where you see it.
@@ -914,9 +829,9 @@ silverware.table.defineMenuEntries(js.importFromSpace("Library/me/menus.js"))
 * `lineMenu(context, menu)` returns a list of groups of entries (at once, as the menu opens: not `async`; an entry's `run` may be), each made by `menu.slot`, which says where they go by what they do:
   * `clipboard`, `edit` (what changes the cells, as Clear), `insert` (as *Insert numbered column left*), `columnType` (as Type), `view` (as Filter), `look` (as Conditional formatting), `remove` (as Remove metadata): beside Silverware Table's own of that kind;
   * `custom({ name, position, priority }, [...])`: a section of its own. Entries of one `name` (yours, or several plugins' giving that name) are one section, ordered by `priority` (a number, lower higher, decimals too; equal ones as they came); sections in the order their names first came. `position` says what its actions are among the menu's: `"primary"` (often used: under Copy, Cut, Paste and Clear) or `"secondary"` (the others: before Remove metadata and Delete, the default).
-* The entries: `menu.item({ label, icon, run, hint, disabled, danger, checked, value })`, `menu.submenu({ label, icon, value }, () => [...])` (its entries shown in the menu's place as it is chosen, made then), `menu.segmented({ label, options: [{ icon, title, run, active }] })` (a row of icon buttons, as Sort), `menu.separator()`. `icon` is an SVG's text, or left out. A `run` closes the menu; it may be `async`.
+* The entries: `menu.item({ label, icon, run, hint, disabled, danger, checked, value })`, `menu.submenu({ label, icon, value }, () => [...])` (its entries shown in the menu's place as it is chosen, made then), `menu.segmented({ label, options: [{ icon, title, run, active }] })` (a row of icon buttons, as Sort), `menu.separator()`. `icon` is an SVG's text, an icon of Silverware Icons (`"lucide:rocket"`), a short text such as an emoji, or left out. A `run` closes the menu; it may be `async`.
 * `context`: `axis` (`"row"` or `"column"`), `at` (the row's place in the markdown, the header 0, so its cells are `context.table.rows[at - 1]`; or the column's, the first 0), `lines` (the rows or columns its actions are for: those selected whole that hold it, else it alone), `page`, and `table`: the table as `silverware.table.tables` gives it (`name`, `columns` each `{ name, key }`, `rows` the body's cells as they show).
-* Calls add up: a plugin's and yours each add their own, a `name` given again replaces its entries. A mistake in a definition, or a `lineMenu` or a `run` that fails, is shown in a notification; the menu shows the rest.
+* Calls add up: a plugin's and yours each add their own, a `name` given again replaces its entries. When SilverBullet loads Space Lua again, the entries of before stay until it has loaded; those no script gave again are taken off then. A mistake in a definition is shown in a notification until you close it, with the pages calling `silverware.table.defineMenuEntries`; a `lineMenu` or a `run` that fails is shown in a notification; the menu shows the rest.
 * Entries are shown on every table, a pivot's too: an entry that would change a pivot's cells is refused by the table as any edit there is.
 
 ## Pinning
@@ -940,9 +855,10 @@ On a phone or a tablet:
 * Tap a cell to select it, tap it again to edit it (with *Edit mode* on, the first tap edits). The handles of its row and column show next to it: tap one to select the row or column, tap it again (or press and hold it) for its menu (insert rows and columns there), or drag it to move the row or column. A pen that hovers (such as the S Pen) also gets the **+** on the borders, as a mouse does.
 * The sort buttons in the header are always shown (there is no hover to show them on). The toolbar (the filter icon, the ⋯ menu) shows while a cell of the table is edited.
 * Swiping scrolls a wide table sideways and the page up and down, as usual.
-* **Selecting more cells**: tap a cell, then drag one of the dots at the selection's corners (top left, bottom right) across other cells; near the edge of the screen the page scrolls along. Tap a row's or column's handle to select the whole row (column), then drag a dot to select more rows (columns): they stay whole. For whole rows (columns) the dots sit in the middle of what you see of them, on the first row's top and the last row's bottom (the first column's left, the last column's right), and stay there as the page or the table scrolls, as in a spreadsheet's app.
+* **Selecting more cells**: tap a cell, then drag one of the dots at the selection's corners (top left, bottom right) across other cells; near the edge of the screen the page scrolls along. Tap a row's or column's handle to select the whole row (column): the dots stay at its corners, and two rings show in the middle of what you see of it (where there is room), on the first row's top and the last row's bottom (the first column's left, the last column's right), staying there as the page or the table scrolls, as in a spreadsheet's app. Drag a ring to select more or fewer whole rows (columns); drag a dot to select cells instead. With the whole table selected, only the dots show. A tap on the cells selected still opens their menu.
 * **Tap a cell of a selection** of several cells for their menu (copy, clear, delete the rows or columns, *Move to…*), as in a spreadsheet's app.
 * Press and hold a cell for its menu (copy, cut, paste, clear, filter by its value, name it); a header for its column's menu.
+* **Column width**: tap a header, and a handle shows on its right edge: drag it to move the edge, as a mouse does; double-tap it to make the column as wide as its content (*Fit to content* in the column's menu does the same). In the sheet view, tap a cell: the right edge of its column's letter above the sheet shows the handle; double-tap it to make the column automatic again.
 * **AutoFill**: select the cells to go on from, tap them for their menu, *AutoFill to…*, then tap the last cell to fill, see [[#AutoFill]]. The fill handle does not show after a touch: the corner's dot selects.
 * Not on touch screens: the keyboard shortcuts (unless the device has a keyboard) and middle-button scrolling.
 
@@ -1090,7 +1006,7 @@ silverware.table.defineConditions(js.importFromSpace("Library/me/conditions.js")
 * **The helpers**: `palette` (the names above), `mix(colors, t)` (the color at `t` from 0 to 1 along two or more colors), `gradient(colors, n)` (n colors along them), `levels(styles, split)` (a `look` grading numbers into as many levels as styles: `"equal"` ranges, `"quantiles"`, thresholds `[1.5, 2.5]`, `{ percent: [33, 67] }`), `matches(pattern)` (a test of text in the filter's syntax), `normalize(text)` (case and diacritics taken off), `today()` and `DAY` (dates' milliseconds), `icons` (`up`, `down`, `right`, `dot`, `check`, `cross`, `star`…), `number(text)` (a text as a number, as a cell is read), `excelText(text)`, `excelSearchText(text)` (for Excel's SEARCH: its wildcards `* ? ~` taken as themselves), `excelFilter(pattern, at)` (a filter's pattern as an Excel formula: a regular expression by `REGEXTEST`) and `plainPattern(pattern)` (whether a filter's pattern is plain words, as Excel's "contains" has them).
 * `category`: its group in the dialog's lists (*Numbers*, *Text*, *Cells*, *Dates*, *Formula* for the built-in conditions; *Styles*, *By values*, *Scales*, *Icons* for the formats; a name of your own is a group of its own); without one it is under *Other*, last.
 * **In an Excel file** (*Export to Excel…*, *Download .xlsx*): a format with a `style` is written as Excel's cell format by itself. A condition, or a format with a `look`, gives its Excel form with `excel(params, at)`, as the built-in ones do (`at` the first cell of the rule's range, `B2`, which its formulas refer to): a condition `{ type, attrs, formulas }` as Excel's file writes a rule (`{ type: "cellIs", attrs: { operator: "greaterThan" }, formulas: ["50"] }`; `excelText(text)` puts a text in Excel's quotes), a format `{ kind: "rules", rules: [{ formula, style }] }` (a formula true for the cells each style is for, the first that holds styling a cell: no rule after it is stopped), `{ kind: "colorScale", points: [{ type, value, color }] }` (`min`, `max`, `num`, `percent`, `percentile`), `{ kind: "dataBar", color }` or `{ kind: "iconSet", set }` (Excel's name: `3Arrows`, `3TrafficLights1`…); a text instead says why it has none. Without `excel` the rule is listed as not written.
-* A definition with a built-in one's name replaces it. A mistake in a definition is shown in a notification, the others are defined; a `test` or `look` that throws, or gives something else, formats nothing for that rule, and a notification says why once.
+* A definition with a built-in one's name replaces it. A mistake in a definition is shown in a notification until you close it, with the pages calling the function; the others are defined. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A `test` or `look` that throws, or gives something else, formats nothing for that rule, and a notification says why once.
 
 ## Themes
 
@@ -1108,23 +1024,35 @@ A theme sets how tables look: their header, the lines between rows and columns, 
 A theme is a `space-style` block on a page under `Library/`; Silverware Table finds it there and offers it in the setting and in a table's menu by its name. Set the variables you want, in a block for the light look and one for the dark; any you leave out stay as SilverBullet has them:
 
 ```css
-.sb-table-widget[data-swt-theme="sand"] {
+[data-swt-theme="sand"] {
   --swt-head-bg: #f3ead8;
   --swt-head-color: #4a3b2a;
   --swt-stripe: #fbf7ef;
-  --swt-border: #e6dcc8;
+  --swt-line-color: #e6dcc8;
   --swt-row-line: 1px;
   --swt-radius: 8px;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="sand"] {
+html[data-theme="dark"] [data-swt-theme="sand"] {
   --swt-head-bg: #3b3326;
   --swt-head-color: #f3ead8;
   --swt-stripe: rgba(243, 234, 216, 0.05);
-  --swt-border: #4b4234;
+  --swt-line-color: #4b4234;
 }
 ```
 
 A theme's name is letters, digits, `-` and `_`; menus show it capitalized (`sand` is *Sand*).
+
+The variables a theme sets are listed under [[#Styling]].
+
+The header's background and its text color go together: SilverBullet's header is dark with light text, so a light header needs `--swt-head-color` too. For more than these, a theme's block can style the table further (`[data-swt-theme="sand"] td { … }`), on SilverBullet's elements: Silverware Table's classes are internal (see [[#Styling]]).
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Table by its variables, no `!important` needed:
+
+* **A table's look**: the theme's variables below, in a theme of your own (see [[#Your own theme]]), or on a built-in theme's own selector to change one of its values (`[data-swt-theme="slate"] { --swt-head-bg: #e0f2fe; }`; `html[data-theme="dark"]` before it for the dark look). *Native* is SilverBullet's own look: it reads none of them.
+* **Its menus, dialogs, toolbar and controls** read only `--swt-accent` of Silverware Table's own; the table's variables below (`--swt-cell-color`, `--swt-cell-font`, `--swt-line-color`) are a table's alone. They take `--swt-accent` (also a table's selection and marks, but in a theme setting an accent of its own: change that one on the theme's selector) and the variables every Silverware plugin reads, `--sw-accent` (where `--swt-accent` is not set), `--sw-background`, `--sw-color`, `--sw-line`, `--sw-danger`, `--sw-font` (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)), on `:root`; left out, SilverBullet's.
+* **Conditional formatting's colors**: its palette, on `:root` (see [[#Conditional formatting]]).
 
 | Variable | What it sets | Example |
 |---|---|---|
@@ -1137,9 +1065,10 @@ A theme's name is letters, digits, `-` and `_`; menus show it capitalized (`sand
 | `--swt-head-padding` | The header cells' padding (else as `--swt-padding`) | `10px 12px` |
 | `--swt-stripe` | The color of stripes (rows, columns or none is the *Stripes* setting's) | `#f8fafc` |
 | `--swt-hover` | The row under the pointer | `rgba(0, 0, 0, 0.04)` |
-| `--swt-color` | The rows' text color | `#1f2937` |
+| `--swt-cell-color` | The rows' text color | `#1f2937` |
 | `--swt-accent` | Selection, pinned rows and columns, formula marks | `#2563eb` |
-| `--swt-border` | The color of every line below | `#e5e7eb` |
+| `--swt-selection` | Text selected in a cell being edited (else the accent, 40 %) | `rgba(37, 99, 235, 0.45)` |
+| `--swt-line-color` | The color of every line below | `#e5e7eb` |
 | `--swt-row-line` | Lines between rows | `1px` |
 | `--swt-head-line` | The line under the header (else as `--swt-row-line`) | `2px` |
 | `--swt-column-line` | Lines between columns | `1px` |
@@ -1149,10 +1078,34 @@ A theme's name is letters, digits, `-` and `_`; menus show it capitalized (`sand
 | `--swt-shadow` | The table's shadow | `0 2px 8px rgba(0, 0, 0, 0.1)` |
 | `--swt-padding` | The cells' padding (density) | `6px 10px` |
 | `--swt-font-size` | The table's font size | `0.9em` |
-| `--swt-font` | The table's font (fonts on the device; none downloaded) | `ui-monospace, monospace` |
-| `--swt-head-font` | The header's font (else as `--swt-font`) | `Georgia, serif` |
+| `--swt-cell-font` | The table's font (fonts on the device; none downloaded) | `ui-monospace, monospace` |
+| `--swt-head-font` | The header's font (else as `--swt-cell-font`) | `Georgia, serif` |
+| `--swt-cf-<color>-fill` | A conditional format's fill of that color (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray`) | `--swt-cf-red-fill: #ffc7ce` |
+| `--swt-cf-<color>-text` | Its text color | `--swt-cf-red-text: #9c0006` |
+| `--swt-cf-<color>-solid` | Its bars' and icons' color | `--swt-cf-red-solid: #e5534b` |
+| `--swt-sheet-invalid` | The sheet view: where a table moved cannot go (its outline and tip) | `#c62828` |
+| `--swt-sheet-handle-line` | The sheet view: the border of a table's move handle | `rgba(127, 127, 127, 0.45)` |
+| `--swt-excel-ok` | Excel import and export: a message that went well (in the dark look its own default, `#81c784`) | `#2e7d32` |
+| `--swt-excel-error` | Excel import and export: a message of what failed (in the dark look its own default, `#ef9a9a`) | `#c62828` |
 
-The header's background and its text color go together: SilverBullet's header is dark with light text, so a light header needs `--swt-head-color` too. For more than these, a theme's block can style the table further (`.sb-table-widget[data-swt-theme="sand"] td { … }`).
+**A formatted cell keeps its format**: a rule of yours on cells' text color or background, a row's hover or stripes leaves a cell a conditional format fills, colors, bars or marks with an icon as its rule says. To change formatted cells on purpose, set the palette's colors above.
+
+What a rule of yours may rely on besides the variables, the attributes telling which tables a rule is for, on the table's element (select by the attribute alone, `[data-swt-theme="sand"]`: a selector naming SilverBullet's `.sb-table-widget` too works while SilverBullet draws the tables, but not once Silverware Table draws them itself):
+
+* `data-swt-theme`: the table's theme (`slate`…, or yours; none for *Native*).
+* `data-swt-stripes`: its stripes, `rows`, `columns` or `none`.
+
+Silverware Table's classes (`swt-…`) and its other attributes are internal: they may change in any release. Style by the variables and attributes above.
+
+```css
+:root {
+  --swt-accent: #0f766e;
+  --swt-cf-green-fill: #bbf7d0;
+}
+[data-swt-theme="slate"] {
+  --swt-head-bg: #e0f2fe;
+}
+```
 
 ## Sheet view
 
@@ -1176,7 +1129,7 @@ To move a table on its sheet:
 * Or select the whole table (a click on that handle) and drag the selection by its edge, as you move cells.
 * Or pick *Move table…* in its ⋯ menu or a cell's menu, then click or tap the cell where its top left corner goes; Esc cancels. This is the easy way on a phone.
 
-Moving changes only the table's place on the sheet (`sheet.at`); the page keeps the table where it is, and its formulas stay as they are. A table never goes over another one, nor pushes one aside. A table shown alone (on no sheet) is put on a sheet first: its toolbar says *No sheet* in red there, whatever the *Names in the toolbar* setting; click it and type a sheet's name.
+Moving changes only the table's place on the sheet (`sheet.at`); the page keeps the table where it is, and its formulas stay as they are. A table never goes over another one, nor pushes one aside. A table shown alone (on no sheet) moves the same way: it goes on a new sheet (*Sheet1*, or the next number the page's sheets leave) with its top left at that cell, named if it has no name, in the same edit (one Ctrl+Z undoes it); this needs the *Store table metadata* setting. Or put it on a sheet of your choice first: its toolbar says *No sheet* in red there, whatever the *Names in the toolbar* setting; click it and type a sheet's name.
 
 Rows and columns pinned in a table (see [[#Pinning]]) stay in view there while their table is: as the sheet scrolls, the header with the rows pinned to the top stays at the top of the view, the rows pinned to the bottom at its bottom and pinned columns at its sides, never past their table. A table still grows as in the page: a value typed under a row pinned to the bottom (a total) goes into a new row above it, and one typed right of a column pinned to the right into a new column left of it, so the pinned ones stay last.
 
@@ -1217,7 +1170,6 @@ You can also open *Configuration: Open* (Ctrl+, / Cmd+,) and find the *Silverwar
 config.set("silverware.table.metadata", true)
 config.set("silverware.table.editor", { enterKey = "moveDown", selectOnClick = true })
 config.set("silverware.table.modules.formulas", { enabled = false })
-config.set("silverware.table.expressions", { refreshDelay = 1000 })
 ```
 
 Setting a part replaces what an earlier `config.set` of the same part set: set each part once, or one setting at a time (`config.set("silverware.table.editor.enterKey", "moveDown")`).
@@ -1266,11 +1218,6 @@ The `longText` module (see [[#Modules]]); off, cells show as SilverBullet render
 * **Maximum column width (px)** (`maxWidth`), default `500`: wider text wraps or is cut. `0`: no limit, a cell is as wide as its text.
 * **Maximum cell height (px)** (`maxHeight`), default `200`: a wrapped cell no taller than this. `0`: no limit.
 
-### Cells with Lua expressions (`silverware.table.expressions`)
-
-* **Delay before refreshing (ms)** (`refreshDelay`), default `500`
-  * After you edit a table, a cell that holds a Lua expression (`${…}`) reading the page index (a query, or a formula of a spreadsheet library such as MdTableSheet) shows its new result once SilverBullet has indexed the page again. This is how many milliseconds it waits for the index: raise it if such cells still show old results (a slow device, a large space).
-
 ### Modules (`silverware.table.modules`)
 
 Each module can be turned off with `enabled = false`, e.g. `config.set("silverware.table.modules.paste", { enabled = false })`; all are on by default. A change applies when the page is loaded again. A module turned off is not loaded at all: what it stored in tables stays as it is, and is not used. Editing cells, sorting and the toolbar are always on.
@@ -1280,7 +1227,7 @@ Each module can be turned off with `enabled = false`, e.g. `config.set("silverwa
 | `formulas` | Formulas can be typed into cells, with their help and references; *Recalculate* in the toolbar; every edit recalculates the table and the tables referring to it, and references follow moved rows and columns. Off: nothing is recalculated, results stay as written, and references do not follow moves. A typed formula is saved as text; a formula cell edited, pasted over or emptied keeps its formula (hidden), which is used again once formulas are on. See [[#Formulas]]. |
 | `names` | Tables, columns, rows and cells can be named: the pencil in the title of a table's ⋯ menu, a column's, a row's or a cell's menu; named headers and cells show a mark. Off: none of these, and no marks; names already in tables are kept and formulas still use them, but a duplicated row copies them too. See [[#Table names]]. |
 | `pageLinks` | Formulas can refer to tables and named cells on other pages (`[[Prices]]fruit!B2`), which Silverware Table reads for them. Off: it reads no other page; formulas that refer to one keep the results they have (the formulas using them too), a new one shows `#REF!`. It needs the `formulas` module. See [[#Tables on other pages]]. |
-| `sources` | Formulas, views, pivots and choice lists read the sources of the space a script gives (`silverware.table.defineSource`, read as `@tasks`). Off: no source is read; formulas, views and pivots reading one keep what they show, a choice list of one checks nothing. See [[#Sources of the space]]. |
+| `sources` | Formulas, views, pivots and choice lists read the sources of the space a script gives (`silverware.formulas.defineSource`, read as `@tasks`). Off: no source is read; formulas, views and pivots reading one keep what they show, a choice list of one checks nothing. See [[#Sources of the space]]. |
 | `filters` | Rows can be filtered: the toolbar's filter icon shows a filter field under each header, *Filter* in a column menu opens that column's filter, *Filter: = value* in the cell menu filters by a cell's value; with *Store table metadata* the filters are stored in the table. Its setting `smart` (default `true`): fields understand `>10`, `/pattern/`, `=text`, `a\|b` and `!filter`; `false`: everything typed is text to find. Off: no filtering; filters stored in a table are kept but not used. See [[#Filtering]]. |
 | `columnTypes` | A header's type hashtag formats its column, the cell editor offers the type's values, and the column menu has *Type*. Off: cells show as written. See [[#Column types]]. |
 | `conditions` | Conditional formatting: rules that color cells by their values, from a column's menu and the table's ⋯ menu; a table with rules shows their icon in its toolbar. Off: cells look as they are; rules stored in tables are kept but not used. See [[#Conditional formatting]]. |
@@ -1300,7 +1247,7 @@ Each module can be turned off with `enabled = false`, e.g. `config.set("silverwa
 | `autoscroll` | The middle mouse button over a table scrolls it. |
 | `fullScreen` | The table's icon (in the first row of its ⋯ menu, or in its toolbar while you hold Shift) shows the table over the whole window (not the browser's full screen), with its toolbar, menus and editing as in the page, the columns' letters above the header and the rows' numbers left of them, as formulas refer to them (`B3`); the same icon (*Exit full screen*) or Esc closes it. |
 | `sheet` | The sheet's name in the table's ⋯ menu (a table is put on a sheet, moved and taken off it there) and the sheet icon, which shows the table's sheet as a spreadsheet over the whole window, as `fullScreen` does, with empty rows and columns around its tables (more as you scroll on), their letters and numbers too. Type into the empty cell right under or next to a table: Enter or Tab saves it, and the table grows by that row or column, a new column named *Column 4*; farther from the tables, a value makes a table of its own. A cell left empty adds nothing; Esc drops it. The same icon (*Exit sheet view*) or Esc closes it. See [[#Sheet view]]. |
-| `tableLabels` | A named table shows its name in a small tab at its top right corner, so you can tell tables apart at a glance, in the page and on the sheet; a pivot shows *Pivot of* its source there, named or not, and a table whose data are out of date (formulas' results, a pivot) says *Out of date* there, highlighted, so you see it without hovering the table. The tab stays on the header while the header is held at the top, and it hides while you hover the table (or just above its header, where the tab is), where the toolbar shows instead. |
+| `tableLabels` | A named table shows its name in a small tab at its top right corner, so you can tell tables apart at a glance, in the page and on the sheet; a pivot shows *Pivot of* its source there, named or not, and a table whose data are out of date (formulas' results, a pivot) says *Out of date* there, highlighted, so you see it without hovering the table. The tab stays on the header while the header is held at the top, and it hides while the table's toolbar shows over the table (while you hover the table or just above its header, after a tap on a phone), where the toolbar's ⋯ is. |
 | `largeTables` | Off by default. A table with many rows (setting `minRows`, default `200`) scrolls in a box of its own: as tall as *Maximum table height*, else the window. Only the rows in and around the box's view are in the page, so editing, sorting and filtering a table of thousands of rows stays quick. The browser's find (Ctrl+F) finds only those rows. Off: every row is in the page, the table as tall as its rows (unless *Maximum table height* is set). |
 
 ## Table names

@@ -3,7 +3,7 @@ import libraryPage from "../../silverware-table.md?raw";
 import { BUILT_IN_TYPES } from "./builtin/index.ts";
 import { columnTypeOf, typeNamed, typeOfTag, withColumnType } from "./index.ts";
 import { readParams } from "./registry.ts";
-import { asInLibraryPage } from "../testing/librarypage.ts";
+import { asInLibraryPage } from "../../../shared/testing/librarypage.ts";
 
 const type = (name: string) => typeNamed(name)!;
 // The parameters a type gets for what is written after its name's dash (#stars-10: "10"), as a header gives them

@@ -1,4 +1,4 @@
-/* A formula's field (shared/formulafield.ts, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--__base__-formulafield-line` its lines' color, where the plugin's differ */
+/* A formula's field (shared/formulafield.tsx, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--__base__-formulafield-line` its lines' color, where the plugin's differ */
 .__base__-formulafield {
   display: inline-flex;
   flex-direction: column;
@@ -16,7 +16,7 @@
   max-width: 100%;
   padding: 4px 6px;
   font: inherit;
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
   color: inherit;
   background: var(--root-background-color);
   border: 1px solid var(--__base__-formulafield-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
@@ -53,7 +53,7 @@
   background: color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
 }
 .__base__-formulafield-choice-name {
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
 }
 .__base__-formulafield-choice-kind {
   font-size: 11px;

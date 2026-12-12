@@ -1,9 +1,8 @@
-// Where tables are kept, as the core asks for them (docs/silverware-table-store-plan.md,
+// Where tables are kept, as the core asks for them (docs/archive/silverware-table-store-plan.md,
 // *The store*): a document's tables in order, each by its key with its model
 // and a revision, whichever store keeps them (markdown in a page:
 // store/markdown/). Modules never see a store: they get tables through the
-// host (TableInfo.model and .revision; host.tables). Step 2 of the plan gave
-// the read side, step 5 transactions. Formulas
+// host (TableInfo.model and .revision; host.tables). Formulas
 // written in a document's text, not as its tables' formula cells, are a store
 // of their own beside it (PageFormulaStore), which a store keeping none does
 // not have.
@@ -162,5 +161,5 @@ export interface TableStore {
    */
   asRead(model: TableModel): TableModel;
   /** Where a new table goes in a document where its cursor is (a store's editor's), for an insert's `at`; undefined: none */
-  insertAtCursor?(document: string): Promise<InsertAt | undefined>;
+  placeAtCursor?(document: string): Promise<InsertAt | undefined>;
 }

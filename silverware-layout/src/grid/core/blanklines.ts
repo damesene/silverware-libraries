@@ -1,4 +1,4 @@
-// The blank lines of a cell's markdown as the editor shows them (docs/silverware-layout-grid.md, *Blank lines*): the
+// The blank lines of a cell's markdown as the editor shows them (docs/archive/silverware-layout-grid.md, *Blank lines*): the
 // editor shows each blank line of a page as a line of its own; the host's rendering of a cell (SilverBullet's
 // markdownToHtml, 2.12.1, probed 2026-11-14) keeps those between paragraphs (as line breaks) and drops those next to a
 // block (a list, a heading, a table, a code block) and between a loose list's items; in a quote alike, its blank lines

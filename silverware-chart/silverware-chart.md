@@ -1,8 +1,10 @@
 ---
 name: Library/damesene/silverware-chart
 tags: meta/library
-version: 2.0.0
+version: 3.0.0
 description: "Silverware Chart: charts written as Mermaid, which other tools can draw too, drawn in SilverBullet with Chart.js; their data from your blocks or from a markdown table, followed as you edit it."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-chart.js
 - silverware-chart-chartjs.js
@@ -121,10 +123,33 @@ Every change is one edit of the block you can undo.
 
 ## Settings
 
+**Silverware Chart: Settings** opens Silverware Chart's settings: **General** (the default height) and **Modules** (each part turned on or off). Nothing is written until **Save and reload**; the settings apply once the page reloads. The same settings are in SilverBullet's Configuration Manager, under *Silverware Chart*, and you can set them in your configuration page.
+
 | Setting | Default | What it does |
 |---|---|---|
-| `silverware.chart.height` | `300px` | A chart's height where its block says none |
-| `silverware.chart.modules.<name>.enabled` | `true` | Turns a part off (applies on reload): `mermaid` (charts written as Mermaid), `types` (the built-in types of charts), `settings` (the common settings of the settings dialog), `tables` (markdown tables as sources), `silverwareTable` (tables named by Silverware Table, and the chart's data written with the table's edits), `insert` (the command and `/chart`) |
+| `silverware.chart.height` | `300px` | **Default height**: for a chart whose block sets no height (a number is pixels, or CSS such as `20em`) |
+| `silverware.chart.modules.<name>.enabled` | `true` | Turns a part off (applies on reload): `mermaid` (**Mermaid charts**: ```` ```mermaid ```` blocks of `xychart-beta` and `pie` drawn as charts), `types` (**Built-in chart types**: bar, line, area, scatter, pie, doughnut, polar area and radar), `settings` (**Each chart's Settings…**: what a chart's own *Settings…* offers, its title, height, legend and axes, the rows of its table, each series' name, color and look), `tables` (**Tables as data**: a markdown table as a chart's data, above or below it or under a heading), `silverwareTable` (**Silverware Table's tables**: a table it names as a chart's data, the chart's data written with each edit of the table), `insert` (**Insert a chart**: the command and `/chart`) |
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Chart by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style a chart's toolbar, its menu and settings (a chart's own colors are its data's); any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swc-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swc-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swc-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swc-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swc-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swc-font` | The font of its controls | SilverBullet's `--ui-font` |
+
+Its classes (`swc-…`) are internal: they may change in any release. Style by the variables above.
+
+```css
+:root {
+  --swc-accent: #0891b2;
+}
+```
 
 ## Custom formats
 
@@ -156,7 +181,7 @@ export default {
 silverware.chart.defineFormats(js.importFromSpace("Library/me/csv-chart.js"))
 ```
 
-A function given the helpers may stand in for the list (`function(helpers) return { … } end` in JS: `helpers.readMermaid`, `helpers.writeMermaid`, `helpers.listItems`). A mistake in a definition is shown in a notification; the other formats are defined.
+A function given the helpers may stand in for the list (`export default (helpers) => [ … ]` in JS: `helpers.readMermaid`, `helpers.writeMermaid`, `helpers.listItems`). A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.chart.defineFormats` and a button opening each; the others are defined. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before.
 
 ## Implementation
 

@@ -315,10 +315,11 @@ describe("Selecting cells", () => {
       expect(document.querySelector(".swt-menu .swt-menu-title")!.textContent).toBe("Row 1");
       expect(editor.querySelectorAll(".swt-selected").length).toBe(4);
       key(document.querySelector(".swt-menu")!, "Escape");
-      // A whole row dragged down: whole rows
+      // A whole row's corner dragged down: a range of cells (its handles in the middle keep rows whole: not laid out here)
       controller.selectCells(controller.infoOf(editor.querySelector(".sb-table-widget")!)!, { row: 1, column: 0 }, { row: 1, column: 1 });
+      expect(document.querySelectorAll(".swt-select-mid")).toHaveLength(0);
       dragEnd(cell(3, 0));
-      expect(editor.querySelectorAll(".swt-selected").length).toBe(6);
+      expect(editor.querySelectorAll(".swt-selected").length).toBe(3);
       // A tap on a cell selected alone still edits it
       key(document.body, "Escape");
       tap(cell(3, 0));
@@ -444,7 +445,7 @@ describe("Selecting cells", () => {
     });
   });
 
-  it("puts the handles of whole rows in the middle of what is in view, after a touch", async () => {
+  it("adds handles in the middle of what is in view of whole rows, after a touch, the corners' kept", async () => {
     localStorage.removeItem("silverware.table.editMode");
     await setup(PAGE);
     // Cells 100 px wide, rows 20 px high; the table 0..200, in view
@@ -459,14 +460,17 @@ describe("Selecting cells", () => {
     cell(1, 0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
     window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
     controller.selectCells(controller.infoOf(editor.querySelector<HTMLElement>(".sb-table-widget")!)!, { row: 1, column: 0 }, { row: 2, column: 1 });
-    const [start, end] = [".swt-select-start", ".swt-select-end"].map((sel) => document.querySelector<HTMLElement>(sel)!);
+    const [start, end] = [".swt-select-start.swt-select-mid", ".swt-select-end.swt-select-mid"].map((sel) => document.querySelector<HTMLElement>(sel)!);
     // The middle (x 100) is the second column's left edge: in its cell, at 0, the handle centred on it
     expect([start!.parentElement, end!.parentElement]).toEqual([cell(1, 1), cell(2, 1)]);
     expect(start!.classList.contains("swt-at-mid")).toBe(true);
-    expect(start!.style.left).toBe("-14px");
-    // Cells selected but not whole rows: in the corners
+    expect(start!.style.left).toBe("-20px");
+    // The corners' handles stay, in the first and last cell
+    const corners = [".swt-select-start:not(.swt-select-mid)", ".swt-select-end:not(.swt-select-mid)"].map((sel) => document.querySelector<HTMLElement>(sel)!);
+    expect(corners.map((handle) => handle.parentElement)).toEqual([cell(1, 0), cell(2, 1)]);
+    // Cells selected but not whole rows: the corners alone
     controller.selectCells(controller.infoOf(editor.querySelector<HTMLElement>(".sb-table-widget")!)!, { row: 1, column: 0 }, { row: 2, column: 0 });
-    expect([start!.parentElement, end!.parentElement]).toEqual([cell(1, 0), cell(2, 0)]);
-    expect(start!.style.left).toBe("");
+    expect([start!.isConnected, end!.isConnected]).toEqual([false, false]);
+    expect(corners.map((handle) => handle.parentElement)).toEqual([cell(1, 0), cell(2, 0)]);
   });
 });

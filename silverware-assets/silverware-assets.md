@@ -1,8 +1,10 @@
 ---
 name: Library/damesene/silverware-assets
 tags: meta/library
-version: 2.0.0
+version: 3.0.0
 description: "Silverware Assets: embedded files shown full, as a preview or as a card (a zip or a document too), a link to a file with its icon and a menu, a file opened in a side panel or enlarged, a link turned into an embed and back."
+requires:
+- ../silverware-core/silverware-core.md
 files:
 - silverware-assets.js
 - silverware-assets-init.md
@@ -67,6 +69,72 @@ A click on a card or a preview opens the file in a new tab; Shift+click does the
 
 [Silverware Database](https://github.com/damesene/silverware-libraries/blob/main/silverware-database/silverware-database.md)'s **Files & media** uses Silverware Assets for its files: their small pictures (a PDF's, a document's as its kept preview), the side panel a file opens in, the dialog its uploads go through (their names alone asked: the database keeps a link of its own) and the deletion of its files (their kept previews with them). Files dropped or pasted on a database's value of files are the database's, not put into the page.
 
+## Your own types and actions
+
+A kind of file Silverware Assets does not know can be drawn your way, and a file's menu can have actions of your own. Both are JavaScript files of your space, given to Silverware Assets by a script:
+
+```lua
+silverware.assets.defineTypes(js.importFromSpace("Library/me/types.js"))
+silverware.assets.defineActions(js.importFromSpace("Library/me/actions.js"))
+```
+
+```js
+export default [
+  {
+    name: "notes",
+    label: "Notes",
+    match: { kind: ["file"], ext: ["notes"] },
+    icon: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>…</svg>",
+    views: {
+      preview: (context) => {
+        const box = document.createElement("div");
+        box.textContent = context.asset.path;
+        return box;
+      },
+    },
+  },
+];
+```
+
+A type has:
+
+* `name`: how it is known; one of a built-in type's name replaces it (`image`, `video`, `audio`, `pdf`, `archive`, `file`; `docx` and `xlsx` with Silverware Assets DOCX and XLSX).
+* `match`: the files it takes: `kind` (a list of `file`, a file of your space, and `web`, a file of the web), and `ext` (a list of extensions without the dot), a `mime` (`text/*` too) or `test(asset)` (true for a file it takes). The most specific wins: a `test`, then `ext`, then an exact `mime`, then a `mime` with `*`, then `kind` alone.
+* `icon`: SVG text (which follows the theme's colour), an icon of Silverware Icons (`"lucide:file-text"`), a text such as an emoji, or an image: `"url:https://example.com/word.png"` on the web, `"data:image/png;base64,…"` given inline, `"file:Library/icons/word.png"` a file of your space (its path from the space's root, as a wiki link's, so it works on a page in any folder).
+* `views` (optional): the views it draws itself, `preview` and `full`, each a function given a context and giving an element (or a promise of one), or `null` for Silverware Assets to draw the file as it does. One left out is drawn by Silverware Assets where it can; the card is always Silverware Assets'.
+* `label` (optional): its name in the settings (its `name` where none).
+* `document` (optional): `true` for a document drawn full in a box of the height the settings give (as a PDF), with no size of its own.
+* `card` (optional): a function given the same context and giving fields its card adds (`{ Pages: "12" }`).
+* `validate` (optional): given its own values of an embed's metadata (`{ page: "3" }`), why they are wrong as text, or nothing.
+* `storesPreview` (optional): `true` where its preview is slow to make and is kept in your space, as the settings' **Saved previews** say.
+* `costly` (optional): `true` where it is slow to draw in any view: in the insert dialog a large file of it is drawn on a click alone.
+
+A view's context:
+
+* `asset`: the file: `kind`, and `path` (in your space) and `url` for a file, `url` for one of the web; `mime` where it is known, `alt` where the embed has one.
+* `viewport`: the room it has, `width` and `height` in pixels, and `onChange(changed, { signal })` telling of a change of them.
+* `metadata`: the embed's metadata: `values` as written, `number(key)`, `boolean(key)`, `text(key)`, and `write({ key: value })` (a value of `null` takes one off), which gives why it was not written, as text, or nothing.
+* `signal`: aborted when the view ends (drawn anew, another view chosen, the page closed): end there what it started.
+* `fills`: `true` where it is drawn in a box of its own (a side panel, enlarged), its height its room's too.
+* `stored` (with `storesPreview`, for a preview): the preview kept in your space, `read(kind)` giving what was kept of a kind (`image/webp`, `text/html`) while it is newer than the file, and `write(blob)` keeping one.
+
+An element as wide as its line rather than as what it draws (a document's reader, read at any width) has the attribute `data-swa-wide`; in a side panel it fills the panel.
+
+```js
+export default [
+  {
+    name: "openNotes",
+    label: "Open in my notes app",
+    fits: (asset) => asset.kind === "file" && asset.path.endsWith(".notes"),
+    run: (context) => context.open("notes://" + context.asset.path),
+  },
+];
+```
+
+An action has a `name`, a `label` (its `name` where none), `fits(asset, can)` (whether it is offered for a file; `can.views` lists the views the file can be shown as) and `run(context)` (given the file as `asset`, `open(url)` opening an address in a new tab, and `render(view, container, signal)` drawing the file `preview` or `full` in an element of yours, until `signal` is aborted). `group: "file"` puts it with the file's own actions (copies, a download) instead of the ways of opening it; `gesture: false` keeps it in the menu alone, not offered for a click in the settings. One of a built-in action's name replaces it (`open-tab`, `open-panel`, `open-enlarged`, `copy-image`, `download`).
+
+Types and actions are defined while SilverBullet loads Space Lua (a script of a priority above -900; the default, 0, is fine); a change of the file shows after reloading the page. When SilverBullet loads Space Lua again, the definitions of before stay until it has loaded; those no script gave again are taken off then. Calls add up, and a name given again replaces the one before. A mistake in a definition is shown in a notification until you close it, with the pages whose `space-lua` blocks call `silverware.assets.defineTypes` or `defineActions` and a button opening each; the others are defined. Silverware Assets PDF, DOCX and XLSX are defined the same way.
+
 ## Where it is kept
 
 What you choose is kept in the embed itself, after SilverBullet's own size, as `view: card`, `view: preview` or `view: full` (none where it is your settings' own):
@@ -103,3 +171,30 @@ config.set("silverware.assets.syntaxMode.hideAssets", false)
 ```
 
 A click on a link there (an embed's `![[` too) only puts the cursor in it, with [Silverware Layout](https://github.com/damesene/silverware-libraries/blob/main/silverware-layout/silverware-layout.md) installed: its **Markdown** tab.
+
+## Styling
+
+A `space-style` block of your own (on a page under `Library/`) restyles Silverware Assets by its variables: set them on `:root` for the whole space (`html[data-theme="dark"]` for the dark look only), no `!important` needed. They style a file's frame and "…", its panel, menus and dialogs; any left out stays as SilverBullet has it. The same names under `--sw-` (`--sw-accent`, `--sw-background`…) set every Silverware plugin at once (see [Silverware Core](https://github.com/damesene/silverware-libraries/blob/main/silverware-core/silverware-core.md#styling)).
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--swa-accent` | Selection, focus, primary buttons, marks | SilverBullet's `--ui-accent-color` |
+| `--swa-background` | The ground of its menus, dialogs, panels and bars (and text on the accent) | SilverBullet's `--root-background-color` |
+| `--swa-color` | Their text, and the tints mixed from it | SilverBullet's `--root-color` |
+| `--swa-line` | Their lines and borders | SilverBullet's `--button-border-color` |
+| `--swa-danger` | Remove, an error, a value that does not read | SilverBullet's `--danger-color` |
+| `--swa-font` | The font of its controls | SilverBullet's `--ui-font` |
+
+What a rule of yours may rely on besides them, the attributes telling which files a rule is for:
+
+* `data-swa-type`: on an embedded file's frame: its type (`image`, `pdf`…).
+* `data-swa-view`: on the same frame: how it shows, `card`, `preview` or `full`.
+
+Its classes (`swa-…`) and its other attributes are internal: they may change in any release. Style by the variables and attributes above.
+
+```css
+:root {
+  --swa-accent: #2563eb;
+  --swa-line: #cbd5e1;
+}
+```

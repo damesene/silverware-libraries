@@ -6,9 +6,9 @@
 // terms. Another rendering (the sheet's own tables, the page's tables drawn
 // by Silverware Table itself) is another adapter.
 //
-// Being moved here step by step from the controller (docs/silverware-table-isolation.md):
+// Being moved here step by step from the controller (docs/archive/silverware-table-isolation.md):
 // what is not here yet is still the controller's own DOM code.
-import type { CellRef, ColumnsMeasure, ColumnWidths, HandlePlace, HeaderRow, LineDrag, PointerTarget, Rect, Side, TableLook, TablePreview, WidgetInfo } from "./feature.ts";
+import type { CellRef, ColumnsMeasure, ColumnWidths, HandlePlace, HeaderRow, LineDrag, OutlinePiece, PointerTarget, Rect, Side, TableLook, TablePreview, WidgetInfo } from "./feature.ts";
 import type { MergedLooks } from "./looks.ts";
 import type { TableModel } from "../../../shared/table/model.ts";
 import type { TablePlatform } from "./platform.ts";
@@ -41,7 +41,7 @@ export interface TableAdapter {
   /** The rows of features' own UI under the table's header, in this order (undefined: that feature has none); elements in place stay */
   placeHeaderRows(info: WidgetInfo, rows: readonly (HeaderRow | undefined)[]): void;
   /** An area of a table's cells outlined for a layer (OutlineLayer), its outline before gone */
-  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly string[]): void;
+  showOutline(name: string, info: WidgetInfo, rows: readonly number[], columns: readonly [number, number], pieces: (sides: readonly Side[]) => readonly OutlinePiece[]): void;
   hideOutline(name: string): void;
   /** Whether a layer's outline is in the tables shown (none rendered anew since) */
   outlineShown(name: string): boolean;
@@ -118,7 +118,7 @@ export type AdapterContext = PairingContext & {
   infoOf(widget: HTMLElement): WidgetInfo | undefined;
   rowNeeded(info: WidgetInfo, row: HTMLTableRowElement): void;
   holdInDocument(info: WidgetInfo, row: HTMLTableRowElement | undefined): void;
-  floating(className: string): HTMLElement;
+  floating(className: string, testId: string): HTMLElement;
   place(element: HTMLElement, left: number, top: number): void;
   // A table's columns took other widths after layout (ColumnLayouts): what is placed by them follows
   columnsResized(info: WidgetInfo): void;

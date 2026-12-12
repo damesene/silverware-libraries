@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { parseTable, serializeTable } from "../markdown.ts";
 import { NO_ATTRIBUTES } from "../../../shared/table/model.ts";
-import { cellWrittenOver } from "../../../shared/table/rules.ts";
+import { cellWrittenOver } from "../model/rules.ts";
 import { decode, encode, encodeCell } from "../store/markdown/codec.ts";
-import { allSeries, clearCustomSeries, customSeries, customSeriesAnew, defineCustomSeries, type FillCells, type FillLine, filled, fillLine, seriesFor } from "./index.ts";
+import { allSeries, clearCustomSeries, customSeries, customSeriesAnew, customSeriesDone, defineCustomSeries, type FillCells, type FillLine, filled, fillLine, seriesFor } from "./index.ts";
 
 /** The values after (and, backward, before) the ones given, as a drag fills them */
 const after = (values: string[], count = 3) => {
@@ -157,7 +157,7 @@ describe("custom series", () => {
     expect(after(["bad"], 1)).toEqual(["bad"]);
   });
 
-  it("replaces a built-in series of its name, in its place, and anew once Space Lua loads again", () => {
+  it("replaces a built-in series of its name, in its place, and anew once Space Lua loads again, those not given again taken off as it ends", () => {
     defineCustomSeries(customSeries([{ name: "Lists", words: ["red", "green", "blue"] }]).series);
     expect(after(["Mon"], 1)).toEqual(["Mon"]);
     expect(after(["green"], 1)).toEqual(["blue"]);
@@ -165,6 +165,8 @@ describe("custom series", () => {
     customSeriesAnew();
     defineCustomSeries(customSeries([{ name: "sizes", words: ["S", "M", "L"] }]).series);
     expect(allSeries().map((s) => s.name)).toEqual(["sizes", "dates", "times", "numbers", "lists", "numbered text"]);
+    expect(after(["Mon"], 1)).toEqual(["Mon"]);
+    customSeriesDone();
     expect(after(["Mon"], 1)).toEqual(["Tue"]);
   });
 
@@ -185,6 +187,8 @@ describe("custom series", () => {
       "series 5: twice: a word is in its words twice (case and diacritics aside)",
       "series 6: none: it has neither words (a list to go round) nor match (a series): give one of them",
     ]);
-    expect(customSeries("x").problems).toEqual(["the definitions are not a list of series (or a function returning one)"]);
+    // (One shape everywhere, shared/definitions.ts: a value alone is one definition, checked as one; nothing said)
+    expect(customSeries("x").problems).toEqual(["series 1: not an object"]);
+    expect(customSeries(undefined).problems).toEqual(["nothing was given to define"]);
   });
 });

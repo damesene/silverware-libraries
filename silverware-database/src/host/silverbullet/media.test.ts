@@ -9,11 +9,13 @@ describe("files in SilverBullet", () => {
     const deleted: string[] = [];
     const media = silverBulletMedia(
       {
-        navigate: async (ref) => void navigated.push(ref),
-        listDocuments: async () => ["Photos/cat.png"],
-        deleteDocument: async (path) => {
-          if (path === "locked.png") throw new Error("no");
-          deleted.push(path);
+        open: async (ref) => void navigated.push(ref),
+        files: {
+          list: async () => ["Photos/cat.png"],
+          remove: async (path) => {
+            if (path === "locked.png") throw new Error("no");
+            deleted.push(path);
+          },
         },
       },
       assetsOf(undefined),
@@ -29,15 +31,11 @@ describe("files in SilverBullet", () => {
     expect(await media.files!()).toEqual(["Photos/cat.png"]);
     expect(await media.remove!(["a.png", "locked.png"])).toEqual(["locked.png"]);
     expect(deleted).toEqual(["a.png"]);
-    // (A SilverBullet handing over no listing nor deletion: none)
-    const bare = silverBulletMedia({ navigate: async () => undefined }, assetsOf(undefined), () => undefined);
-    expect([bare.files, bare.remove]).toEqual([undefined, undefined]);
   });
 
   it("with Silverware Assets: its preview, its side panel, its upload into the folder given and its deletion, every target from the space's top", async () => {
     const calls: unknown[][] = [];
     const assets = assetsOf({
-      version: 1,
       types: { register: () => () => undefined },
       actions: { register: () => () => undefined },
       drawPreview: async (...args: unknown[]) => (calls.push(["preview", ...args.slice(0, 3)]), null),
@@ -46,7 +44,7 @@ describe("files in SilverBullet", () => {
       deleteFiles: async (paths: readonly string[]) => (calls.push(["delete", paths]), []),
     });
     const navigated: string[] = [];
-    const media = silverBulletMedia({ navigate: async (ref) => void navigated.push(ref), deleteDocument: async () => undefined }, assets, () => undefined);
+    const media = silverBulletMedia({ open: async (ref) => void navigated.push(ref), files: { list: async () => [], remove: async () => undefined } }, assets, () => undefined);
     expect(await media.preview!("Docs/report.pdf", { width: 84, height: 28, min: 14 }, new AbortController().signal)).toBeNull();
     media.open!("Docs/report.pdf");
     const drop = { files: [], source: "drop" as const };

@@ -1,4 +1,4 @@
-// The sheet module (docs/silverware-table-sheets.md): a toolbar icon shows the table's sheet
+// The sheet module (docs/archive/silverware-table-sheets.md): a toolbar icon shows the table's sheet
 // as a spreadsheet's sheet over the whole window. A table on a sheet (its
 // metadata row: `sheet`, `at`, sheet/page.ts) shows with the sheet's other
 // tables, each at its place on one grid; a table on no sheet shows alone, at
@@ -12,7 +12,8 @@
 // there (header *Column 1* above it, named, on the sheet: TableHost.insertTable,
 // after the page's last table, so no other table's key moves), a formula as
 // text until its table exists. A table alone's sheet view becomes a sheet so
-// (`Sheet1`, the table at A1 and named, in the same edit).
+// (`Sheet1`, the table at A1 and named, in the same edit), or as the table is
+// moved (at its new place).
 // The same icon or Esc closes it.
 //
 // The tables are drawn by the module itself from the markdown (drawn.ts, their
@@ -29,13 +30,13 @@
 // table changes the address shown, not the value.
 import { nameEmptyHeaders } from "../../../columns.ts";
 import type { TableModel } from "../../../../../shared/table/model.ts";
-import { CELL_MENU_ORDER, type AdapterFeature, type AddressFrame, type TableChange, type CellArea, type CellEditor, type CellMenuGroup, type CellRef, type RenderedEditor, type TableHost, type TableInfo, type TableTarget, type ToolbarButton, type WidgetInfo, type WriteResult } from "../../../core/feature.ts";
+import { CELL_MENU_ORDER, type AdapterFeature, type AddressFrame, type TableChange, type CellArea, type CellEditor, type CellMenuGroup, type CellRef, type FloatingMenu, type RenderedEditor, type TableHost, type TableInfo, type TableTarget, type ToolbarButton, type WidgetInfo, type WriteResult } from "../../../core/feature.ts";
 import { oncePerFrame } from "../../../core/frame.ts";
 import { claimWindow, releaseWindow } from "../../../core/overwindow.ts";
 import { DRAWN_CLASS, STAND_IN_CLASS, UI_CLASS } from "../../../dom.ts";
 import { el } from "../../../../../shared/elements.ts";
-import { markOverWindow } from "../../../../../shared/overwindow.ts";
-import { columnLetters, isFormulaInput } from "../../../../../shared/formulas/index.ts";
+import { markKeepsRoom, markOverWindow } from "../../../../../shared/overwindow.ts";
+import { columnLetters, isFormulaInput } from "silverware-core/formulas";
 import { ICONS } from "../../../icons.ts";
 import { escapeCell, findTables, pageTablesOf, parseTable, type TableRange } from "../../../markdown.ts";
 import { decode } from "../../../store/markdown/codec.ts";
@@ -43,7 +44,7 @@ import { sameTableName } from "../../../../../shared/table/namerules.ts";
 import { AT_KEY, formatAt, freeNameOf, freeSheetName, SHEET_KEY, WIDTH_PREFIX, sameSheet, type SheetCell, canPlace, sheetDataTable, type SheetPlace, validateSheetName, sheetOfTable, sheetsOf, sheetTablesOf, sheetWidths } from "../../../sheet/page.ts";
 import { parseClipboardCells } from "../../../paste.ts";
 import { validatePlace, roomFor } from "../../../sheet/layout.ts";
-import { watchPress } from "../../../core/press.ts";
+import { doubleTaps, TAP_MOVE, watchPress } from "../../../core/press.ts";
 import { growTo } from "../../../core/structure.ts";
 import { type MenuEntry, namingThatCloses } from "../../../menu.ts";
 import { type CellRenderer, StaticCellRenderer } from "../cells.ts";
@@ -90,7 +91,7 @@ type Placed = {
 
 /** The board shown: which sheet (none: the table `alone`, by its key), its tables, its box */
 type Board = {
-  // (A table alone's board becomes its sheet's once a table is made beside it)
+  // (A table alone's board becomes its sheet's once a table is made or added beside it, or the table is moved)
   sheet: string | undefined;
   // A new sheet (+ in its tabs) no table is on yet: kept only while it is shown, it exists once a table is made there
   fresh: boolean;
@@ -144,7 +145,7 @@ export class Sheet implements AdapterFeature {
   // Tab saves a value, before the table is written (what follows it once it is drawn needs it)
   private making: { readonly at: SheetCell; key: TableKey | undefined } | undefined;
   // The empty cell's menu (Add table here), by the point it opened at
-  private cellMenuOpen: { readonly element: HTMLElement; readonly at: SheetCell; readonly point: { x: number; y: number } } | undefined;
+  private cellMenuOpen: { readonly menu: FloatingMenu; readonly entries: readonly MenuEntry[]; readonly at: SheetCell; readonly point: { x: number; y: number } } | undefined;
   // Drawings asked for, by table: only the last of each is put in
   private readonly drawing = new Map<TableKey, number>();
   // Tables drawn anew not shown yet, by key: a copy of what they replaced stands in their place until they are
@@ -164,6 +165,12 @@ export class Sheet implements AdapterFeature {
   private stopTap: (() => void) | undefined;
   // The page watched while the board shows: a change no table's rendering follows (a table removed, undone) is read
   private watching: MutationObserver | undefined;
+  // A touch's taps on the letters' edges: two on one in time make its column automatic (a double click's)
+  private readonly widthTaps = doubleTaps();
+  // Whether a letter's edge shows as the selection's (touchedSelection)
+  private edgesShown = false;
+  // The board's size followed: the window's, less the room a bar docked at its bottom takes (CSS: --sw-room-bottom)
+  private resized: ResizeObserver | undefined;
 
   /** The tables of a page's text that are on a sheet, in the page's order, with where each is in the text */
   private sheetTablesIn(text: string): SheetTable[] {
@@ -194,23 +201,25 @@ export class Sheet implements AdapterFeature {
     });
     this.queuePlace = oncePerFrame(doc, () => this.place());
     this.queueRefresh = oncePerFrame(doc, () => void this.refresh());
-    this.letters = host.floating("div", "swt-sheet-letters");
+    this.letters = host.floating("div", "swt-sheet-letters", "swt-sheet-letters");
     this.letters.setAttribute("aria-hidden", "true");
     // The edge right of a column's letter sets its width, as a spreadsheet's does: a table there or none
     this.letters.addEventListener("pointerdown", (e) => this.widthPress(e));
     this.letters.addEventListener("dblclick", (e) => {
       const column = this.widthColumn(e.target);
-      if (column === undefined || !this.board) return;
+      // (A touch's double tap is widthPress's: the dblclick a browser may fire after it would write it again)
+      if (column === undefined || !this.board || this.host.pressedWith === "touch") return;
       e.preventDefault();
       void this.setColumnWidth(this.board, column, undefined);
     });
-    this.numbers = host.floating("div", "swt-over-window-rows swt-sheet-numbers");
-    this.tabs = host.floating("div", "swt-sheet-tabs");
+    this.numbers = host.floating("div", "swt-over-window-rows swt-sheet-numbers", "swt-over-window-rows");
+    this.numbers.dataset.testid = "swt-sheet-numbers";
+    this.tabs = host.floating("div", "swt-sheet-tabs", "swt-sheet-tabs");
     this.tabs.setAttribute("role", "tablist");
     this.numbers.setAttribute("aria-hidden", "true");
     this.columnLines = doc.createElement("div");
     this.columnLines.className = `${UI_CLASS} swt-sheet-column-lines`;
-    this.grab = host.floating("button", "swt-sheet-grab");
+    this.grab = host.floating("button", "swt-sheet-grab", "swt-sheet-grab");
     this.grab.type = "button";
     this.grab.title = "Drag to move the table on the sheet; click to select it whole";
     this.grab.setAttribute("aria-label", "Move table");
@@ -251,8 +260,8 @@ export class Sheet implements AdapterFeature {
         pressed: on,
         run: () => (on ? this.end() : void this.open(info)),
       },
-      // On a sheet only: a table alone's board has nowhere else to put it
-      ...(on && this.board?.sheet ? [this.moveItem(info)] : []),
+      // (A table alone's too: moved, it goes on a new sheet, moveTable)
+      ...(on ? [this.moveItem(info)] : []),
     ];
   }
 
@@ -267,7 +276,7 @@ export class Sheet implements AdapterFeature {
   }
 
   cellMenuEntries(info: TableInfo): CellMenuGroup | undefined {
-    if (!this.board?.sheet || !this.board.tables.has(info.key)) return undefined;
+    if (!this.board?.tables.has(info.key)) return undefined;
     const item = this.moveItem(info as WidgetInfo);
     return { order: CELL_MENU_ORDER.editing, entries: [{ kind: "item", label: item.label, icon: item.icon!, hint: item.title, run: item.run }] };
   }
@@ -278,8 +287,11 @@ export class Sheet implements AdapterFeature {
     const doc = this.host.doc;
     const box = doc.createElement("div");
     box.className = "swt-sheet-board";
+    box.dataset.testid = "swt-sheet-board";
     // Over the whole window: the mark every plugin knows (it goes with the board as it ends)
     markOverWindow(box, true);
+    // (Clear of the room a bar docked at the window's edge takes: such a bar lies at the window's edge over it)
+    markKeepsRoom(box);
     // The focus the board's (keys typed with nothing selected reach no page under it)
     box.tabIndex = -1;
     const content = doc.createElement("div");
@@ -291,7 +303,7 @@ export class Sheet implements AdapterFeature {
     claimWindow(this.host, this);
     box.addEventListener("scroll", () => {
       // The empty cell's menu was for the cell where it opened
-      this.closeCellMenu(false);
+      this.closeCellMenu();
       this.queuePlace();
     });
     doc.body.append(box);
@@ -300,6 +312,13 @@ export class Sheet implements AdapterFeature {
       if (records.some((r) => !box.contains(r.target) && !this.host.isFloating(r.target))) this.queueRefresh();
     });
     this.watching.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    // Its tabs, letters and numbers placed by its box, again as it changes (another plugin's bar docked at the window's
+    // bottom shown or gone: the board stands clear of it, its tabs with it)
+    const Resize = doc.defaultView?.ResizeObserver;
+    if (Resize) {
+      this.resized = new Resize(() => this.queuePlace());
+      this.resized.observe(box);
+    }
     this.letters.classList.add("swt-visible");
     this.numbers.classList.add("swt-visible");
     this.tabs.classList.add("swt-visible");
@@ -320,8 +339,10 @@ export class Sheet implements AdapterFeature {
     releaseWindow(this.host, this);
     this.watching?.disconnect();
     this.watching = undefined;
+    this.resized?.disconnect();
+    this.resized = undefined;
     this.drawing.clear();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     for (const key of [...this.standIns.keys()]) this.showDrawn(key);
     this.shownIndex = undefined;
     this.looksOrder.clear();
@@ -366,6 +387,13 @@ export class Sheet implements AdapterFeature {
       ? onSheets.find((t) => board.tables.has(keyOf(t.range)) && !sameSheet(t.sheet, board.sheet!))
       : onSheets.find((t) => keyOf(t.range) === board.alone);
     if (moved) board.sheet = moved.sheet;
+    // The board's sheet with none of its tables now, whatever emptied it (the table alone's move or join undone, its
+    // last table deleted or taken off), and the table it was opened with on no sheet: that table alone's board again,
+    // not ended
+    else if (board.sheet && !board.fresh && !onSheets.some((t) => sameSheet(t.sheet, board.sheet!))) {
+      const range = findTables(text)[keys.indexOf(board.alone)];
+      if (range && !onSheets.some((t) => t.range.from === range.from)) board.sheet = undefined;
+    }
     const wanted = new Map<TableKey, { range: TableRange; at: SheetCell }>();
     if (board.sheet) {
       const mine = sheetsOf(this.sheetTablesIn(text)).find((s) => sameSheet(s.name, board.sheet!))?.tables ?? [];
@@ -424,6 +452,7 @@ export class Sheet implements AdapterFeature {
       this.host.navigate(link.dataset.ref);
     });
     widget.classList.add("swt-sheet-table");
+    widget.setAttribute("data-swt-sheet-table", "");
     // At its place on the grid at once, not at the board's start until the next frame lays it out: the cell to edit
     // next is focused in it as it is enhanced, which scrolled the board to where it stood first
     const grid = this.grid;
@@ -433,9 +462,17 @@ export class Sheet implements AdapterFeature {
       if (!this.standIns.has(key)) {
         const copy = before.widget.cloneNode(true) as HTMLElement;
         copy.classList.add(STAND_IN_CLASS);
+        copy.dataset.testid = STAND_IN_CLASS;
         before.widget.before(copy);
         // Shown at the latest after a while, should it not be enhanced
-        this.standIns.set(key, { copy, timer: setTimeout(() => this.showDrawn(key), STAND_IN_MS), ready: false });
+        this.standIns.set(key, {
+          copy,
+          timer: setTimeout(() => {
+            this.showDrawn(key);
+            this.queuePlace();
+          }, STAND_IN_MS),
+          ready: false,
+        });
       }
       before.widget.replaceWith(widget);
     } else board.content.append(widget);
@@ -448,7 +485,7 @@ export class Sheet implements AdapterFeature {
   // ---- the sheets' tabs ------------------------------------------------------------------------
 
   // The menu of a tab (its name with a pencil, Remove sheet), by the tab
-  private tabMenu: { readonly element: HTMLElement; readonly tab: HTMLElement } | undefined;
+  private tabMenu: { readonly menu: FloatingMenu; readonly tab: HTMLElement } | undefined;
 
   /**
    * The sheets the tabs show, in the page's order (of their first tables): a
@@ -484,7 +521,7 @@ export class Sheet implements AdapterFeature {
         class: `swt-sheet-tab${name === undefined ? " swt-muted" : ""}`,
         text: name ?? "Table",
         title: name === undefined ? "This table, on no sheet" : current ? `The sheet ${name}: click for its menu (rename, remove)` : `Show the sheet ${name}`,
-        attrs: { role: "tab", "aria-selected": current ? "true" : "false" },
+        attrs: { "data-testid": "swt-sheet-tab", role: "tab", "aria-selected": current ? "true" : "false", "data-swt-muted": name === undefined ? "" : undefined },
         run: () => (current ? name !== undefined && this.openTabMenu(name, tab) : void this.switchTo(name, false)),
       });
       tab.addEventListener("contextmenu", (e) => {
@@ -498,7 +535,7 @@ export class Sheet implements AdapterFeature {
       class: "swt-sheet-tab-add",
       html: ICONS.plus,
       title: metadata ? "A new sheet: type into it, paste or add a table there to keep it" : "A sheet is kept in its tables' metadata: turn on Store table metadata in the settings",
-      attrs: { "aria-label": "New sheet", ...(metadata ? {} : { "aria-disabled": "true" }) },
+      attrs: { "data-testid": "swt-sheet-tab-add", "aria-label": "New sheet", ...(metadata ? {} : { "aria-disabled": "true" }) },
       run: () => metadata && void this.newSheet(),
     });
     this.tabs.replaceChildren(...tabs, add);
@@ -521,7 +558,7 @@ export class Sheet implements AdapterFeature {
     if (this.host.editing) await this.host.saveEditing();
     if (this.board !== board) return;
     this.closeTabMenu();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     this.endPicking();
     this.hideGrab();
     this.unselect();
@@ -556,7 +593,7 @@ export class Sheet implements AdapterFeature {
   /** A tab's menu, above it: its name in the title (the pencil renames the sheet), Remove sheet */
   private openTabMenu(sheet: string, tab: HTMLElement): void {
     this.closeTabMenu();
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     const board = this.board;
     if (!board) return;
     const needs = "A sheet is kept in its tables' metadata: turn on Store table metadata in the settings";
@@ -581,23 +618,25 @@ export class Sheet implements AdapterFeature {
         },
       },
     ];
-    const element = this.host.floatingMenu(sheet, entries, { naming, close: () => this.closeTabMenu(), owner: this });
-    this.tabMenu = { element, tab };
+    // Above its tab, from its left edge (the core's menu flipped over the tab: the tabs are at the board's bottom);
+    // the tabs not beside it (another tab pressed opens its own)
+    const menu: FloatingMenu = this.host.floatingMenu(sheet, entries, {
+      ...(naming ? { naming } : {}),
+      at: tab,
+      placement: { side: "above", align: "start" },
+      keeps: [this.tabs],
+      closed: () => {
+        if (this.tabMenu?.menu !== menu) return;
+        this.tabMenu.tab.classList.remove("swt-active");
+        this.tabMenu = undefined;
+      },
+    });
+    this.tabMenu = { menu, tab };
     tab.classList.add("swt-active");
-    const t = tab.getBoundingClientRect();
-    const m = element.getBoundingClientRect();
-    const win = this.host.doc.defaultView!;
-    element.style.left = `${Math.round(Math.max(4, Math.min(t.left, win.innerWidth - m.width - 4)))}px`;
-    element.style.top = `${Math.round(Math.max(4, t.top - m.height - 4))}px`;
-    this.host.focusMenu(element);
   }
 
   private closeTabMenu(): void {
-    const open = this.tabMenu;
-    if (!open) return;
-    this.tabMenu = undefined;
-    open.tab.classList.remove("swt-active");
-    open.element.remove();
+    this.tabMenu?.menu.close();
   }
 
   /** The tables of a sheet of the page, in the page's order */
@@ -794,20 +833,6 @@ export class Sheet implements AdapterFeature {
       if (i >= 0 && j >= 0 && j < sheets.length) void this.switchTo(sheets[j], false);
       return true;
     }
-    if (this.tabMenu && e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeTabMenu();
-      board.box.focus({ preventScroll: true });
-      return true;
-    }
-    // The empty cell's menu: Esc closes it, the cell stays selected
-    if (this.cellMenuOpen && e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeCellMenu(true);
-      return true;
-    }
     if (this.picking && e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -911,8 +936,6 @@ export class Sheet implements AdapterFeature {
    * first. A press elsewhere unselects the empty cell.
    */
   beforeMouseDown(e: MouseEvent): void {
-    if (this.cellMenuOpen && !(e.target instanceof Node && this.cellMenuOpen.element.contains(e.target))) this.closeCellMenu(false);
-    if (this.tabMenu && !(e.target instanceof Node && (this.tabMenu.element.contains(e.target) || this.tabs.contains(e.target)))) this.closeTabMenu();
     if (!this.inGrid(e.target)) {
       if (!(e.target instanceof Node && this.host.isFloating(e.target))) this.unselect();
       return;
@@ -927,12 +950,15 @@ export class Sheet implements AdapterFeature {
       void this.host.saveEditing().then(() => this.queuePlace());
       return;
     }
+    // (A press put off before is overtaken by this one)
+    this.pendingPress = undefined;
     this.press(e.clientX, e.clientY);
   }
 
   /** A table's selection ends the empty cell's; after a touch, the table with cells selected has the move handle */
   selectionChanged(): void {
-    if (this.board?.sheet && this.host.pressedWith === "touch") {
+    this.touchedSelection();
+    if (this.board && this.host.pressedWith === "touch") {
       const key = [...this.board.tables.keys()].find((k) => {
         const info = this.infoOfKey(k);
         return info && this.host.selectedCells(info).length > 0;
@@ -960,6 +986,7 @@ export class Sheet implements AdapterFeature {
     this.chosen = undefined;
     this.making = undefined;
     this.dropCell();
+    this.touchedSelection();
     // Esc: the cell stays selected now, so a second Esc unselects it (not the board's Esc, which closes it)
     if (this.after?.key === "Escape") {
       const at = this.after.at;
@@ -1005,7 +1032,8 @@ export class Sheet implements AdapterFeature {
         this.queuePlace();
       },
       setColumnWidth: (column, width) => this.setColumnWidth(board, mine.at.column + column, width),
-      movable: !!board.sheet,
+      // (A table alone's too: moved, it goes on a new sheet)
+      movable: true,
       origin: mine.at,
       cellAt: (point) => this.cellNear(point.x, point.y),
       validatePlace: (at) => this.validatePlaceFor(info.key, at),
@@ -1037,7 +1065,8 @@ export class Sheet implements AdapterFeature {
     const board = this.board;
     const placed = board?.tables.get(key);
     if (!board || !placed) return undefined;
-    if (!board.sheet) return "the table is on no sheet: put it on one first (the sheet's name in its ⋯ menu)";
+    // A table alone moved goes on a new sheet: its sheet, place and name are metadata
+    if (!board.sheet && !canPlace(this.host, this.modelOf(placed.range.text))) return "a table's sheet, place and name are kept in its metadata: turn on Store table metadata in the settings";
     if (at.row < 0 || at.column < 0) return "the sheet starts at A1";
     // By its rows in the markdown, not as shown: a filter's hidden rows keep their room
     const laidOut = this.laidOut(board);
@@ -1063,7 +1092,7 @@ export class Sheet implements AdapterFeature {
     if (!board || !grid) return;
     let preview = this.preview;
     if (!preview || !preview.isConnected) {
-      preview = el(this.host.doc, "div", { class: `${UI_CLASS} swt-sheet-move`, attrs: { "aria-hidden": "true" } }, el(this.host.doc, "span", "swt-sheet-move-tip"));
+      preview = el(this.host.doc, "div", { class: `${UI_CLASS} swt-sheet-move`, attrs: { "data-testid": "swt-sheet-move", "aria-hidden": "true" } }, el(this.host.doc, "span", { class: "swt-sheet-move-tip", attrs: { "data-testid": "swt-sheet-move-tip" } }));
       board.content.append(preview);
       this.preview = preview;
     }
@@ -1075,23 +1104,46 @@ export class Sheet implements AdapterFeature {
       height: `${rows * grid.rowHeight}px`,
     });
     preview.classList.toggle("swt-invalid", !!problem);
+    preview.toggleAttribute("data-swt-invalid", !!problem);
     preview.firstElementChild!.textContent = problem ? `${formatAt(at)}: ${problem}` : formatAt(at);
     preview.hidden = false;
   }
 
-  /** The table put with its top left at `at`: its `at` written, nothing else; refused, said why, where it cannot go */
+  /**
+   * The table put with its top left at `at`: its `at` written, nothing else; refused, said why, where it cannot go. A
+   * table alone goes on a new sheet so (`Sheet1`, or the next name the page's sheets leave), named if it has no name,
+   * in one edit, as a table made beside it puts it on one (sheetFor), its board that sheet's from then on
+   */
   private async moveTable(key: TableKey, at: SheetCell): Promise<WriteResult> {
     this.previewPlace(key, undefined);
-    const placed = this.board?.tables.get(key);
+    const board = this.board;
+    const placed = board?.tables.get(key);
     const info = this.infoOfKey(key);
     if (!placed || !info) return "failed";
+    // (A table alone let go where it is, A1: no sheet made for nothing)
     if (placed.at.row === at.row && placed.at.column === at.column) return "unchanged";
     const problem = this.validatePlaceFor(key, at);
     if (problem) {
       this.host.notify(`Silverware Table: the table cannot go to ${formatAt(at)}: ${problem}`, "info");
       return "failed";
     }
-    return this.host.writeTable(info, (t) => this.host.withAttribute(t, AT_KEY, formatAt(at)));
+    if (board!.sheet || key !== board!.alone) return this.host.writeTable(info, (t) => this.host.withAttribute(t, AT_KEY, formatAt(at)));
+    const text = await this.textNow();
+    const { sheet, also } = this.sheetFor(board!, text);
+    const range = findTables(text)[this.keysOf(text).indexOf(key)];
+    if (!also || !range || this.board !== board) return "failed";
+    // The widths of its sheet view's columns, kept in it from column A on, go with it: the sheet's from now on, which it
+    // heads, as wide where it lies as they were
+    const widths = sheetWidths(this.host, this.modelOf(range.text));
+    const withWidths = (t: TableModel) => {
+      let out = t;
+      for (const column of widths.keys()) out = this.host.withAttribute(out, `${WIDTH_PREFIX}${columnLetters(column)}`, undefined);
+      for (const [column, width] of widths) out = this.host.withAttribute(out, `${WIDTH_PREFIX}${columnLetters(column + at.column)}`, String(width));
+      return out;
+    };
+    const result = await this.host.writeTable({ key, revision: revisionOf(range.text) }, (t) => this.host.withAttribute(withWidths(also.change(t)), AT_KEY, formatAt(at)));
+    if (result === "written") this.becameSheet(board!, sheet, also, undefined);
+    return result;
   }
 
   /** The board scrolls what is on it, its tables and empty cells (middle-button autoscroll) */
@@ -1124,7 +1176,7 @@ export class Sheet implements AdapterFeature {
 
   /** The empty cell's menu, titled by its address: Add table here, a list of the page's tables in its place */
   private openCellMenu(at: SheetCell, point: { x: number; y: number }): void {
-    this.closeCellMenu(false);
+    this.closeCellMenu();
     this.closeTabMenu();
     const count = this.addable().length;
     const entries: MenuEntry[] = [
@@ -1138,17 +1190,23 @@ export class Sheet implements AdapterFeature {
         run: () => this.showAddable(at),
       },
     ];
-    const element = this.host.floatingMenu(`Cell ${formatAt(at)}`, entries, { close: () => this.closeCellMenu(true), owner: this });
-    this.cellMenuOpen = { element, at, point };
-    this.placeCellMenu();
-    this.host.focusMenu(element);
+    // (By the point pressed; Esc closes it, the cell staying selected)
+    const menu: FloatingMenu = this.host.floatingMenu(`Cell ${formatAt(at)}`, entries, {
+      at: point,
+      closed: () => {
+        if (this.cellMenuOpen?.menu !== menu) return;
+        this.cellMenuOpen = undefined;
+        if (this.preview) this.preview.hidden = true;
+      },
+    });
+    this.cellMenuOpen = { menu, entries, at, point };
   }
 
   /** The page's tables not on this sheet, in its order, each at the cell: hovered, where it would go outlined */
   private showAddable(at: SheetCell): void {
     const open = this.cellMenuOpen;
     if (!open) return;
-    const previous = open.element;
+    const previous = { title: `Cell ${formatAt(at)}`, entries: open.entries };
     const entries = this.addable().map((table): MenuEntry => {
       const problem = this.validateAdd(table, at);
       return {
@@ -1162,48 +1220,23 @@ export class Sheet implements AdapterFeature {
           else if (this.preview) this.preview.hidden = true;
         },
         run: () => {
-          this.closeCellMenu(false);
+          this.closeCellMenu();
           void this.addTable(table.key, at);
         },
       };
     });
-    const back = { icon: ICONS.arrowLeft, run: () => this.swapCellMenu(previous) };
-    this.swapCellMenu(this.host.floatingMenu("Add table here", entries, { back, close: () => this.closeCellMenu(true), owner: this }));
+    const back = { icon: ICONS.arrowLeft, run: () => open.menu.show(previous) };
+    open.menu.show({ title: "Add table here", entries, back });
   }
 
-  private swapCellMenu(element: HTMLElement): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    open.element.replaceWith(element);
-    this.cellMenuOpen = { ...open, element };
-    this.placeCellMenu();
-    this.host.focusMenu(element);
-  }
-
-  /** By the point it opened at, inside the window */
-  private placeCellMenu(): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    const win = this.host.doc.defaultView!;
-    const m = open.element.getBoundingClientRect();
-    const left = Math.max(4, Math.min(open.point.x, win.innerWidth - m.width - 4));
-    const top = open.point.y + m.height > win.innerHeight - 4 ? Math.max(4, win.innerHeight - m.height - 4) : open.point.y;
-    open.element.style.left = `${Math.round(left)}px`;
-    open.element.style.top = `${Math.round(top)}px`;
-  }
-
-  private closeCellMenu(refocus: boolean): void {
-    const open = this.cellMenuOpen;
-    if (!open) return;
-    this.cellMenuOpen = undefined;
-    open.element.remove();
-    if (this.preview) this.preview.hidden = true;
-    if (refocus) this.board?.box.focus({ preventScroll: true });
+  /** Closes the empty cell's menu (the focus back where it was as it opened, Silverware Core's rule) */
+  private closeCellMenu(): void {
+    this.cellMenuOpen?.menu.close();
   }
 
   /** The menu of a table's cell opened: the empty cell's closes */
   cellMenuOpened(): void {
-    this.closeCellMenu(false);
+    this.closeCellMenu();
   }
 
   /**
@@ -1321,7 +1354,7 @@ export class Sheet implements AdapterFeature {
 
   cellHovered(_widget: HTMLElement, info: WidgetInfo): void {
     this.hovering = true;
-    if (this.board?.sheet && this.board.tables.has(info.key) && !this.dragging) this.showGrab(info.key);
+    if (this.board?.tables.has(info.key) && !this.dragging) this.showGrab(info.key);
   }
 
   hoverEnded(): void {
@@ -1628,17 +1661,20 @@ export class Sheet implements AdapterFeature {
 
   private select(at: SheetCell): void {
     this.chosen = at;
+    this.touchedSelection();
     this.showCell(at)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 
   private unselect(): void {
     if (!this.chosen) return;
     this.chosen = undefined;
+    this.touchedSelection();
     if (!this.cell || this.host.editing?.cell !== this.cell.element) this.dropCell();
   }
 
   /** Opens the cell editor in an empty cell (TableHost.editBeyond) for the table it grows, in the module's td over it */
   private edit(at: SheetCell): void {
+    this.touchedSelection();
     const owners = this.ownersOf(at);
     const owner = owners.find((o) => !this.wouldOverlap(o.key, o.cell));
     if (!owner && owners.length === 0) {
@@ -1664,8 +1700,8 @@ export class Sheet implements AdapterFeature {
    * The editor in an empty cell no table grows to: what is typed there makes a
    * table of its own (writeNew), its header above the cell (the cell on the
    * sheet's first row: the table starts there, the value under it). Only on a
-   * sheet (a table alone has none to put it on), with the metadata setting (a
-   * sheet is metadata), where nothing is in its way.
+   * sheet (a table alone's board becomes one with it: sheetFor), with the
+   * metadata setting (a sheet is metadata), where nothing is in its way.
    */
   private editNew(at: SheetCell): void {
     const board = this.board;
@@ -1770,12 +1806,13 @@ export class Sheet implements AdapterFeature {
     };
   }
 
-  /** A table alone's board written to be a sheet (sheetFor's `also`): the sheet's from now on, said so */
-  private becameSheet(board: Board, sheet: string, also: TableChange | undefined, joined: string): void {
+  /** A table alone's board written to be a sheet (sheetFor's `also`), with a table `joined` or the table moved alone: the sheet's from now on, said so */
+  private becameSheet(board: Board, sheet: string, also: TableChange | undefined, joined: string | undefined): void {
     if (!also || this.board !== board) return;
     // Its tables, the one joining too, as the page has them
     board.sheet = sheet;
-    this.host.notify(`Silverware Table: the table and ${joined} are on the sheet ${sheet} now (Ctrl+Z undoes it)`, "info");
+    const tables = joined ? `the table and ${joined} are` : "the table is";
+    this.host.notify(`Silverware Table: ${tables} on the sheet ${sheet} now (Ctrl+Z undoes it)`, "info");
   }
 
   /**
@@ -1839,6 +1876,7 @@ export class Sheet implements AdapterFeature {
     if (!element) {
       element = this.host.doc.createElement("td");
       element.className = "swt-sheet-cell";
+      element.dataset.testid = "swt-sheet-cell";
       board.content.append(element);
     }
     this.cell = { element, at };
@@ -1935,6 +1973,7 @@ export class Sheet implements AdapterFeature {
       if (!colgroup) {
         colgroup = this.host.doc.createElement("colgroup");
         colgroup.className = "swt-sheet-cols";
+        colgroup.dataset.testid = "swt-sheet-cols";
         table.prepend(colgroup);
       }
       while (colgroup.children.length < count) colgroup.append(this.host.doc.createElement("col"));
@@ -1969,17 +2008,48 @@ export class Sheet implements AdapterFeature {
     if (this.grabFor) this.placeGrab();
     // The empty cell selected or edited follows the grid
     if (this.cell) this.showCell(this.cell.at);
+    // A press put off while a cell was saved: once the tables written are drawn anew and enhanced (their stand-ins
+    // gone), else the empty cell under one would find no table to grow and make a new one, or nothing
     const pending = this.pendingPress;
-    if (pending && !this.host.editing) {
+    if (pending && !this.host.editing && this.standIns.size === 0) {
       this.pendingPress = undefined;
       this.press(pending.x, pending.y);
     }
     if (this.after?.ready && !this.host.editing) void this.goOn();
   }
 
+  /**
+   * The selection changed: after a touch, its columns' letters' edges are the
+   * widths' handles, placed again; by a mouse only where some show (a mouse's
+   * drag across cells would else lay the grid out on every frame)
+   */
+  private touchedSelection(): void {
+    if (this.board && (this.host.pressedWith === "touch" || this.edgesShown)) this.queuePlace();
+  }
+
+  /**
+   * The grid's columns the selection is in, after a touch (none else): a
+   * table's cells selected, the empty cell selected or edited. Their letters'
+   * edges show as handles a finger takes (letters are not selected themselves;
+   * docs/archive/silverware-table-column-resize-touch.md)
+   */
+  private selectedColumns(board: Board): Set<number> {
+    const columns = new Set<number>();
+    if (this.host.pressedWith !== "touch") return columns;
+    for (const placed of board.tables.values()) {
+      const info = this.infoOfKey(placed.key);
+      if (info) for (const ref of this.host.selectedCells(info)) columns.add(placed.at.column + ref.column);
+    }
+    if (this.chosen) columns.add(this.chosen.column);
+    if (this.cell) columns.add(this.cell.at.column);
+    return columns;
+  }
+
   /** Every column's letter in view, in the room above the grid */
   private placeLetters(box: HTMLElement, content: HTMLElement, lefts: readonly number[]): void {
     this.placeTabs(box);
+    const selected = this.board ? this.selectedColumns(this.board) : new Set<number>();
+    this.edgesShown = selected.size > 0;
     const view = box.getBoundingClientRect();
     const origin = content.getBoundingClientRect();
     const layer = this.letters;
@@ -1992,13 +2062,15 @@ export class Sheet implements AdapterFeature {
       let letter = layer.children[shown] as HTMLElement | undefined;
       if (!letter) {
         letter = this.host.doc.createElement("span");
-        const edge = el(this.host.doc, "span", { class: "swt-sheet-width", title: "Drag to set the column's width; double-click for its width as its cells need" });
+        const edge = el(this.host.doc, "span", { class: "swt-sheet-width", attrs: { "data-testid": "swt-sheet-width" }, title: "Drag to set the column's width; double-click for its width as its cells need" });
         letter.append(this.host.doc.createTextNode(""), edge);
         layer.append(letter);
       }
       letter.hidden = false;
       (letter.firstChild as Text).data = columnLetters(c);
-      (letter.lastElementChild as HTMLElement).dataset.column = String(c);
+      const edge = letter.lastElementChild as HTMLElement;
+      edge.dataset.column = String(c);
+      edge.classList.toggle("swt-sheet-width-shown", selected.has(c));
       letter.style.left = `${left}px`;
       letter.style.width = `${width}px`;
       shown++;
@@ -2028,9 +2100,15 @@ export class Sheet implements AdapterFeature {
     edge.setPointerCapture?.(e.pointerId);
     const start = this.columnWidth(column);
     const x = e.clientX;
+    const y = e.clientY;
     let width = start;
+    // A finger: still a tap until it moved further than one, two taps in time a double click (automatic)
+    const touch = e.pointerType === "touch";
+    let slid = !touch;
     edge.classList.add("swt-active");
     const move = (ev: PointerEvent) => {
+      slid ||= Math.hypot(ev.clientX - x, ev.clientY - y) > TAP_MOVE;
+      if (!slid) return;
       width = Math.max(MIN_COLUMN_WIDTH, Math.round(start + ev.clientX - x));
       board.preview.set(column, width);
       this.queuePlace();
@@ -2042,6 +2120,7 @@ export class Sheet implements AdapterFeature {
       this.host.doc.removeEventListener("keydown", key, true);
       edge.classList.remove("swt-active");
       if (store && width !== start) void this.setColumnWidth(board, column, width);
+      else if (store && touch && !slid && this.widthTaps.tapped(String(column))) void this.setColumnWidth(board, column, undefined);
       else {
         board.preview.delete(column);
         this.queuePlace();

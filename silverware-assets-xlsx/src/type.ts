@@ -1,10 +1,10 @@
 // Silverware Assets XLSX's type of file, registered with Silverware Assets (shared/assets.ts): an Excel workbook (.xlsx), its
 // preview its first sheet's first cells drawn small, the file shown full (and the side panel and the enlarged view, which draw
 // a type's `full`) a reader of every sheet.
-import type { KeptKeys } from "../../shared/silverbullet/keptkeys.ts";
+import type { KeyKept } from "../../shared/docreader.tsx";
 import { assetName, type AssetType } from "../../shared/assets.ts";
 import { xlsxPreview } from "./preview.ts";
-import { xlsxReader } from "./reader.ts";
+import { xlsxReader } from "./reader.tsx";
 
 // A sheet of cells, SVG text so it follows the theme's colour (Lucide's sheet)
 const ICON =
@@ -15,7 +15,7 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const LEAST_WIDTH = 40;
 
 /** The type; `keyKept`: told each key a reader keeps from the page (SilverBullet's shortcuts that do nothing there said so) */
-export function xlsxType(doc: Document, keyKept?: KeptKeys): AssetType {
+export function xlsxType(doc: Document, keyKept?: KeyKept): AssetType {
   return {
     name: "xlsx",
     label: "Excel (XLSX)",

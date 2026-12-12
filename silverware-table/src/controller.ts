@@ -2,9 +2,9 @@
 // inline cell editing and row/column editing. Every change to the markdown is
 // one write of the page writer's (the markdown store's, store/markdown/): one
 // edit of the open page, so undo works as for any other edit.
-import { type FeatureName, moduleOnByDefault, SETTINGS, type SettingValue } from "./bridge.ts";
-import { type AdapterFeature, type AddressFrame, CELL_MENU_CHANGES, type Feature, type CellEditor, type RenderedEditor, type TableInfo, type CellHit, type CellRef, type ColumnsMeasure, type ColumnWidths, editorRect, type ClipboardData, type LineDrag, type DragOptions, type HandleLayer, type HandlePlace, type LineMenuBuilder, type LineMenuGroup, type LineMenuTarget, type MarkLayer, type OutlineLayer, type Panel, type PanelAnchor, type PointerTarget, type Side, type RowHold, type PageCommand, type TableBadge, type TableHost, type InsertPlace, type TableLook, type TablePreview, type TableTarget, type WidgetInfo, type WriteOptions, type WriteDocument, type WriteEdit, type WriteResult, type NamingTarget, type KeyedTable, type OtherPages, type PendingEdits, type TableChange } from "./core/feature.ts";
-import { type Dialog, type DialogOptions, Dialogs } from "./core/dialog.ts";
+import { type FeatureName, moduleOnByDefault, SETTINGS, type SettingValue } from "./config.ts";
+import { type AdapterFeature, type AddressFrame, CELL_MENU_CHANGES, type Feature, type CellEditor, type RenderedEditor, type TableInfo, type CellHit, type CellRef, type ColumnsMeasure, type ColumnWidths, editorRect, type ClipboardData, type LineDrag, type DragOptions, type HandleLayer, type HandlePlace, type LineMenuBuilder, type LineMenuGroup, type LineMenuTarget, type MarkLayer, type OutlineLayer, type OutlinePiece, type Panel, type PanelAnchor, type PointerTarget, type Side, type RowHold, type PageCommand, type TableBadge, type TableHost, type InsertPlace, type TableLook, type TablePreview, type TableTarget, type WidgetInfo, type WriteOptions, type WriteDocument, type WriteEdit, type WriteResult, type NamingTarget, type KeyedTable, type OtherPages, type PendingEdits, type TableChange } from "./core/feature.ts";
+import { type Dialog, type DialogOptions, type Dialogs, tableDialogs } from "./core/dialog.ts";
 import { ViewAnchor } from "./core/anchor.ts";
 import { placeAtEnd, TableRows } from "./core/rows.ts";
 import { CellEditing } from "./core/editor.ts";
@@ -19,15 +19,17 @@ import type { EmptyHeaders, TableAdapter } from "./core/adapter.ts";
 import { mergeLooks } from "./core/looks.ts";
 import { Panels } from "./core/panel.ts";
 import { type DragContext, followDrag } from "./core/drag.ts";
+import { confirmed } from "../../shared/ask.ts";
 import { writingClipboard } from "../../shared/clipboard.ts";
 import type { TablePlatform } from "./core/platform.ts";
+import type { PageWriter } from "../../shared/pages/writer.ts";
 import type { MetadataPart, StoredMetadata, StoredTable, TableEdit, TableRevision } from "./core/store.ts";
 import { type AttributePlace, attributeIn, type ModelCell, NO_ATTRIBUTES, sameAttributes, sameCell, type TableModel, withAttributeIn, withAttributesAt } from "../../shared/table/model.ts";
 import { HASHTAGS_KEY, nameEmptyHeaders } from "./columns.ts";
-import { type AttributeRules, cellWrittenOver, withAttributeRules, withoutNewAttributes } from "../../shared/table/rules.ts";
+import { type AttributeRules, cellWrittenOver, withAttributeRules, withoutNewAttributes } from "./model/rules.ts";
 import { type TableData, tableData } from "./tabledata.ts";
 import { SourceStore } from "./store/sources.ts";
-import { SettingsDialog } from "./settings.ts";
+import { SettingsDialog } from "./settings.tsx";
 import { Metadata } from "./core/metadata.ts";
 import { NO_SOURCES, type SourceProvider } from "./sources.ts";
 import { moduleHost } from "./core/modulehost.ts";
@@ -41,15 +43,14 @@ import {
   INTERACTIVE_SELECTOR,
   layOutHeaderCell,
   OUT_OF_LINE_CLASS,
-  NATIVE_ACTION_SELECTOR,
   renderedTable,
   UI_CLASS,
-  watchNavPanels,
-  WIDGET_SELECTOR,
 } from "./dom.ts";
+import { pageMarks, widgetSelector } from "./core/page.ts";
+import { overlays, page } from "silverware-core";
 import { ICONS } from "./icons.ts";
-import type { MenuBack, MenuEntry, MenuNaming } from "./menu.ts";
-import { floatingMenu, focusMenu } from "./core/menu.ts";
+import type { MenuEntry, MenuNaming } from "./menu.ts";
+import { type FloatingMenu, floatingMenu, type FloatingMenuOptions } from "./core/menu.ts";
 import { CORE, metaName, metaPins, metaSort, withMetaPins, withMetaSort, writtenName } from "./meta.ts";
 import { CELL_NAME_KEY, type CellNameAt, LINE_NAME_KEY, modelCellName, modelCellNames, modelColumnName, modelRowName, modelRowNames, type RowName, withModelName } from "../../shared/table/names.ts";
 import { ownMeta } from "./core/metaaccess.ts";
@@ -72,6 +73,7 @@ import { Parts } from "./core/parts.ts";
 import { underWindow } from "./core/overwindow.ts";
 import { layoutOf } from "../../shared/layout.ts";
 import { overWindowOf } from "../../shared/overwindow.ts";
+import { deepActiveElement } from "../../shared/shadow.ts";
 import type { BoundStore, TableBinding } from "./core/binding.ts";
 
 // The cell editor as features see it, and what it takes to put the cell back
@@ -204,8 +206,6 @@ export class Controller implements TableHost {
   private readonly features: AdapterFeature[] = [];
   // The floating elements the core made (floating, panels, menus): what isFloating tells
   private readonly made = new WeakSet<Element>();
-  // The menus made (floatingMenu) that may be open, how each is closed and whose it is: one menu at a time
-  private readonly openMenus = new Map<HTMLElement, { readonly close: () => void; readonly owner: object | undefined }>();
   private featuresStarted: Promise<void> | undefined;
   // The modules turned on
   private readonly modulesOn = new Set<FeatureName>();
@@ -214,8 +214,10 @@ export class Controller implements TableHost {
   // When a press was last taken (a cell menu a touch opened, a feature's: takePress): its mouse events after it are no click on the cell
   private pressTakenAt = 0;
   private stopLongPress: (() => void) | undefined;
-  // The watch of SilverBullet's panels over the page, which the controls stay out of (viewBounds)
-  private stopNavPanels: (() => void) | undefined;
+  // The watch of the host's panels over the page (Silverware Core's `page.panels`), which the controls stay out of (viewBounds)
+  private stopPanels: (() => void) | undefined;
+  // The page's scrolls followed (Silverware Core's one listener of the window's)
+  private stopScroll: (() => void) | undefined;
   private readonly metadata: Metadata;
   // Each table's rows as SilverBullet rendered them, in the document or not
   private readonly rows = new TableRows();
@@ -228,7 +230,7 @@ export class Controller implements TableHost {
   // The outlines (TableHost.outlineLayer) and handles (handleLayer) shown, by layer: in which table, where
   private readonly outlines = new Map<
     string,
-    { readonly pieces: (sides: readonly Side[]) => readonly string[]; at?: { readonly key: TableKey; readonly rows: readonly number[]; readonly columns: readonly [number, number] } }
+    { readonly pieces: (sides: readonly Side[]) => readonly OutlinePiece[]; at?: { readonly key: TableKey; readonly rows: readonly number[]; readonly columns: readonly [number, number] } }
   >();
   private readonly handleLayers = new Map<string, { at?: { readonly key: TableKey; readonly places: readonly HandlePlace[] } }>();
   private readonly dragContext: DragContext;
@@ -238,6 +240,8 @@ export class Controller implements TableHost {
   constructor(
     readonly doc: Document,
     public platform: TablePlatform,
+    // The page writer the binding made over the platform, the store's alone (shared/pages/)
+    private pages: PageWriter,
     // What the host binds the core to: its rendering's adapter, the features in their order (core/binding.ts)
     private readonly binding: TableBinding,
     // The sources of the space the host gives (the sources module offers them to formulas)
@@ -246,6 +250,7 @@ export class Controller implements TableHost {
     this.sourceStore = new SourceStore(sources, this.register);
     this.store = binding.store({
       platform: () => this.platform,
+      writer: () => this.pages,
       register: this.register,
       setting: (name) => this.setting(name),
       beforeWrite: (text, span, edit) => this.beforeWrite(text, span, edit),
@@ -258,7 +263,7 @@ export class Controller implements TableHost {
         infoOf: (widget) => this.infos.get(widget),
         rowNeeded: (info, row) => this.rowNeeded(info, row),
         holdInDocument: (info, row) => this.holdInDocument(info, row),
-        floating: (className) => this.floating("div", className),
+        floating: (className, testId) => this.floating("div", className, testId),
         place: (element, left, top) => this.place(element, left, top),
         columnsResized: (info) => {
           this.tableResized(info);
@@ -278,7 +283,7 @@ export class Controller implements TableHost {
     };
     this.panels = new Panels({
       doc,
-      floating: (className) => this.floating("div", className),
+      floating: (className, testId) => this.floating("div", className, testId),
       place: (element, left, top) => this.place(element, left, top),
       anchorRect: (anchor) => this.anchorRect(anchor),
       view: (anchor) => {
@@ -287,7 +292,7 @@ export class Controller implements TableHost {
         return this.adapter.pageView(info);
       },
     });
-    this.dialogs = new Dialogs(doc);
+    this.dialogs = tableDialogs(doc);
     this.anchor = new ViewAnchor(doc, (key) => this.widgetForKey(key));
     this.metadata = new Metadata(this);
     this.cellEditor = new CellEditing(this, {
@@ -299,11 +304,8 @@ export class Controller implements TableHost {
       holdRow: (widget, info, row) => this.holdRow(widget, info, row),
       releaseRow: () => this.releaseRow(),
       editingEnded: (widget) => this.editingEnded(widget),
-      editingStarted: () => {
-        this.touchKeyboard.editorOpened();
-        // Its table has the focus: the dots of the +
-        this.queueDots();
-      },
+      // Its table has the focus: the dots of the +
+      editingStarted: () => this.queueDots(),
       fieldClosing: (field) => this.touchKeyboard.keepKeyboard(field),
       navigating: (on) => {
         this.navigating = on;
@@ -312,14 +314,18 @@ export class Controller implements TableHost {
     });
     this.touchKeyboard = new TouchKeyboard({
       doc,
-      inTable: (target) => this.enhancedWidgetOf(target) !== undefined,
+      tableOf: (target) => this.enhancedWidgetOf(target)?.[0],
+      // (Over the page: Silverware Core's overlays, a dialog's, a menu's, a side panel's; the table's own floating parts)
+      over: (element) => overlays.at(element) !== undefined || this.isFloating(element),
       editing: () => this.cellEditor.active !== undefined,
+      editingCell: () => this.cellEditor.active?.cell,
       revealEditing: () => this.cellEditor.revealActive(),
+      placeEditing: () => this.cellEditor.placePopup(),
       // The cell being edited wins over keeping a table written in its place:
       // the keyboard shows as the next cell opens after a write (Enter)
       viewResized: () => this.anchor.drop(),
     });
-    this.tableMenu = new TableMenu(doc, (widget) => this.focusEditor(widget), (title, entries, options) => this.floatingMenu(title, entries, options));
+    this.tableMenu = new TableMenu((title, entries, options) => this.floatingMenu(title, entries, options), () => [this.toolbar.element]);
     this.toolbar = new Toolbar({
       host: this,
       menu: this.tableMenu,
@@ -332,6 +338,9 @@ export class Controller implements TableHost {
       openSettings: () => void this.openSettings(),
       deleteTable: (info) => void this.deleteTable(info),
       namesShown: () => this.namesShown === "always" || (this.namesShown === "shift" && this.shiftHeld),
+      placed: (widget) => {
+        if (!this.stopped) for (const feature of this.features) feature.toolbarPlaced?.(widget);
+      },
     });
     this.insert = new InsertControls({
       host: this,
@@ -347,7 +356,7 @@ export class Controller implements TableHost {
       pointer: () => this.lastPointer,
       busy: () => this.pointerBusy(),
       menuOpen: () => this.tableMenu.kind !== undefined,
-      floatingButton: (className, title, icon) => this.floatingButton(className, title, icon),
+      floatingButton: (className, testId, title, icon) => this.floatingButton(className, testId, title, icon),
     });
     this.queueUncover = oncePerFrame(doc, () => this.uncover());
     this.queueScan = oncePerFrame(doc, () => {
@@ -364,9 +373,10 @@ export class Controller implements TableHost {
     });
   }
 
-  /** The platform made anew (Space Lua loaded again hands over a new bridge) */
-  setPlatform(platform: TablePlatform): void {
+  /** The platform made anew (Space Lua loaded again: the core's host and the table's own handed over anew), its page writer with it */
+  setPlatform(platform: TablePlatform, pages: PageWriter): void {
     this.platform = platform;
+    this.pages = pages;
     this.registerLayout();
   }
 
@@ -399,7 +409,9 @@ export class Controller implements TableHost {
     win.addEventListener("contextmenu", this.onContextMenu, true);
     win.addEventListener("pointerdown", this.onPointerDown, true);
     win.addEventListener("dblclick", this.onDoubleClick, true);
-    win.addEventListener("scroll", this.onScroll, true);
+    // (Started again without a stop: followed once, as a listener added twice was)
+    this.stopScroll?.();
+    this.stopScroll = page.onScroll(this.doc, this.onScroll);
     win.addEventListener("keydown", this.onKeyDown, true);
     win.addEventListener("keyup", this.onKeyUp, true);
     win.addEventListener("copy", this.onClipboard, true);
@@ -419,8 +431,12 @@ export class Controller implements TableHost {
     });
     this.observer.observe(this.doc.body, { childList: true, subtree: true });
     // A panel of SilverBullet's opened over the page (its space tree) scrolls and resizes nothing: the controls placed
-    // again, out of it
-    this.stopNavPanels = watchNavPanels(this.doc, this.queueStickyUpdate);
+    // again, out of it, as the core's page tells it (not as the subscription starts: nothing has moved then)
+    let panelsSeen = false;
+    this.stopPanels = page.panels.changed.subscribe(() => {
+      if (panelsSeen) this.queueStickyUpdate();
+      panelsSeen = true;
+    });
     this.featuresStarted = this.startFeatures();
     void this.scan();
     void this.refreshSettings();
@@ -472,10 +488,11 @@ export class Controller implements TableHost {
     win.removeEventListener("contextmenu", this.onContextMenu, true);
     win.removeEventListener("pointerdown", this.onPointerDown, true);
     this.stopLongPress?.();
-    this.stopNavPanels?.();
+    this.stopPanels?.();
     delete this.doc.documentElement.dataset.swtPointer;
     win.removeEventListener("dblclick", this.onDoubleClick, true);
-    win.removeEventListener("scroll", this.onScroll, true);
+    this.stopScroll?.();
+    this.stopScroll = undefined;
     win.removeEventListener("keydown", this.onKeyDown, true);
     win.removeEventListener("copy", this.onClipboard, true);
     win.removeEventListener("cut", this.onClipboard, true);
@@ -495,7 +512,7 @@ export class Controller implements TableHost {
     this.observer?.disconnect();
     clearTimeout(this.settingsTimer);
     for (const timer of this.sortTimers.values()) clearTimeout(timer);
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     this.toolbar.remove();
     this.insert.remove();
     this.settingsDialog?.close();
@@ -556,8 +573,12 @@ export class Controller implements TableHost {
 
   /** Asks before a destructive change (in SilverBullet its dialog, else the browser's) */
   async ask(question: string): Promise<boolean> {
-    const { ui } = this.platform;
-    return ui.ask ? await ui.ask(question, { destructive: true }) : this.doc.defaultView!.confirm(question);
+    return confirmed(this.platform.ui, question, { destructive: true, win: this.doc.defaultView });
+  }
+
+  /** Asks a question answered yes or no, nothing destroyed by the yes (in SilverBullet its dialog, else the browser's) */
+  async confirm(question: string): Promise<boolean> {
+    return confirmed(this.platform.ui, question, { win: this.doc.defaultView });
   }
 
   /** Tells the user (a notification); `timeout` 0: shown until closed */
@@ -671,6 +692,9 @@ export class Controller implements TableHost {
   }
 
   selectCells(info: WidgetInfo, anchor: CellRef, focus: CellRef): void {
+    // Cells selected with no cell edited (a tap selecting one as the edit before is saved): no cell's field is to come,
+    // so the keyboard kept up for one goes now, not after its wait
+    if (!this.cellEditor.active) this.touchKeyboard.letGoOfKeeper();
     for (const feature of this.features) feature.selectCells?.(info, anchor, focus);
   }
 
@@ -789,7 +813,7 @@ export class Controller implements TableHost {
 
   /**
    * The last step of a write with the metadata setting off: the attributes it
-   * would add to a table's columns, rows and cells (shared/table/rules.ts,
+   * would add to a table's columns, rows and cells (model/rules.ts,
    * withoutNewAttributes) are taken off, counted in `taken` (the write's own:
    * writes may run at once), said once the write is made. Checked on the
    * table as its store reads it back once written: a tag typed or pasted into
@@ -1050,7 +1074,7 @@ export class Controller implements TableHost {
     }
     if (this.stopped || maxHeight === this.maxHeight) return;
     this.maxHeight = maxHeight;
-    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(`${WIDGET_SELECTOR}.swt-table`))) {
+    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(`${widgetSelector()}.swt-table`))) {
       const info = this.infos.get(widget);
       if (info && renderedTable(widget) === info.table) this.applyView(widget, info);
     }
@@ -1069,19 +1093,24 @@ export class Controller implements TableHost {
    * told, so they may take rows out of the document before they cost a layout
    */
   private tablesAdded(records: readonly MutationRecord[]): void {
-    if (!this.features.some((f) => f.tableAdded || f.tableLook)) return;
+    // (The binding told of each too, whatever modules are on: SilverBullet's binding marks it a widget of ours, which
+    // Silverware Core keeps from SilverBullet's widget menu and its taking its editor for focused; its rows taken and its
+    // look given only for the modules that want them)
+    const watched = this.features.some((f) => f.tableAdded || f.tableLook);
+    if (!this.binding.tableFound && !watched) return;
     for (const record of records) {
       for (const node of Array.from(record.addedNodes)) {
         if (!(node instanceof HTMLElement)) continue;
         // Inside a table: its own content (Silverware Table's decorations), not a new table
         const tables = node instanceof HTMLTableElement ? [node] : node.closest("table") ? [] : Array.from(node.getElementsByTagName("table"));
         for (const table of tables) {
-          const widget = table.closest<HTMLElement>(WIDGET_SELECTOR);
+          const widget = table.closest<HTMLElement>(widgetSelector());
           if (!widget || this.rows.knows(table) || this.ownTable(widget)) continue;
+          this.binding.tableFound?.(widget);
+          if (!watched) continue;
           const rows = this.rows.renderedRows(table);
           // How it looks as a whole, from its metadata as rendered, before the browser lays it out
           this.binding.markRendered(widget, rows, (table) => this.tableLook(table));
-          this.binding.tableFound?.(widget);
           for (const feature of this.features) feature.tableAdded?.(widget, table, rows);
         }
       }
@@ -1100,9 +1129,11 @@ export class Controller implements TableHost {
     await this.featuresStarted;
     if (this.stopped) return;
     const pending: Promise<void>[] = [];
-    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(WIDGET_SELECTOR))) {
+    for (const widget of Array.from(this.doc.querySelectorAll<HTMLElement>(widgetSelector()))) {
       const table = renderedTable(widget);
       if (!table || table.rows.length === 0 || this.ownTable(widget)) continue;
+      // (A table drawn before Silverware Table started, never told added: told now; marked again, nothing changes)
+      this.binding.tableFound?.(widget);
       if (this.infos.get(widget)?.table === table || widget.dataset.swtUnsupported) continue;
       pending.push(this.enhance(widget, table));
     }
@@ -1290,6 +1321,7 @@ export class Controller implements TableHost {
 
   private decorate(widget: HTMLElement, info: WidgetInfo): void {
     widget.classList.add("swt-table");
+    widget.dataset.testid = "swt-table";
     const rows = [...this.rows.renderedRows(info.table)];
     const metaRow = info.metaRow ? rows.pop() : undefined;
     this.rows.setBodyRows(info.table, rows.slice(1));
@@ -1316,6 +1348,7 @@ export class Controller implements TableHost {
       button.type = "button";
       button.tabIndex = -1;
       button.className = `${UI_CLASS} swt-sort`;
+      button.dataset.testid = "swt-sort";
       button.dataset.swtAction = "sort";
       button.dataset.swtColumn = String(column);
       cell.append(button);
@@ -1547,7 +1580,7 @@ export class Controller implements TableHost {
 
   /** The tables enhanced and shown as rendered now, in the document's order */
   private enhancedWidgets(): HTMLElement[] {
-    return Array.from(this.doc.querySelectorAll<HTMLElement>(`${WIDGET_SELECTOR}.swt-table`)).filter((widget) => {
+    return Array.from(this.doc.querySelectorAll<HTMLElement>(`${widgetSelector()}.swt-table`)).filter((widget) => {
       const info = this.infos.get(widget);
       return !!info && renderedTable(widget) === info.table;
     });
@@ -1599,8 +1632,8 @@ export class Controller implements TableHost {
     this.adapter.applyLooks(info, mergeLooks(this.features.map((f) => f.looks?.(info, table))), editing, only);
   }
 
-  panel(className: string): Panel {
-    return this.panels.create(className);
+  panel(className: string, testId: string): Panel {
+    return this.panels.create(className, testId);
   }
 
   hideHeaderTags(owner: string, tags: { readonly exact: readonly string[]; readonly prefixes: readonly string[] }): void {
@@ -1640,7 +1673,7 @@ export class Controller implements TableHost {
     for (const [mark, tables] of this.tableMarks) if (tables.has(info.key)) this.adapter.tableMark(info, mark, true);
   }
 
-  outlineLayer(name: string, pieces: (sides: readonly Side[]) => readonly string[]): OutlineLayer {
+  outlineLayer(name: string, pieces: (sides: readonly Side[]) => readonly OutlinePiece[]): OutlineLayer {
     const layer: { pieces: typeof pieces; at?: { key: TableKey; rows: readonly number[]; columns: readonly [number, number] } } = { pieces };
     this.outlines.set(name, layer);
     return {
@@ -1814,9 +1847,9 @@ export class Controller implements TableHost {
     return this.features.flatMap((f) => f.lineMenu?.(info, target, menu) ?? []);
   }
 
-  /** The element a table's info was rendered in (the hooks that still take it: docs/silverware-table-isolation.md) */
+  /** The element a table's info was rendered in (the hooks that still take it: docs/archive/silverware-table-isolation.md) */
   widgetOf(info: WidgetInfo): HTMLElement {
-    return info.table.closest<HTMLElement>(WIDGET_SELECTOR) ?? info.table;
+    return info.table.closest<HTMLElement>(widgetSelector()) ?? info.table;
   }
 
   rectOf(info: WidgetInfo, part: { readonly row: number; readonly column: number } | { readonly row: number } | { readonly column: number } | "table" | "view"): Rect | undefined {
@@ -1876,7 +1909,7 @@ export class Controller implements TableHost {
   async openSettings(): Promise<void> {
     if (this.settingsDialog?.isOpen || this.settingsOpening) return;
     this.settingsOpening = true;
-    // Made anew each time: with the platform as it is now (SilverBullet hands a new bridge over when it loads the configuration again)
+    // Made anew each time: with the platform as it is now (made anew as SilverBullet loads the configuration again)
     const { platform } = this;
     this.settingsDialog = new SettingsDialog({
       doc: this.doc,
@@ -1908,7 +1941,7 @@ export class Controller implements TableHost {
     return this.metadata.removeFromPage();
   }
 
-  /** SilverBullet's `page:index` event */
+  /** A page indexed, told once the index has it whole (Silverware Core's settled index) */
   async pageIndexed(name: string): Promise<void> {
     for (const feature of this.features) await feature.pageIndexed?.(name);
   }
@@ -1926,7 +1959,7 @@ export class Controller implements TableHost {
 
   /**
    * A table as read with the edits features hold for it, as a write would put them: the rules of an edit applied
-   * (a value held over a formula ends it, shared/table/rules.ts); the same table where none is held
+   * (a value held over a formula ends it, model/rules.ts); the same table where none is held
    */
   private withHeld(before: TableModel, held: readonly PendingEdits[]): TableModel {
     if (!held.length) return before;
@@ -2057,6 +2090,7 @@ export class Controller implements TableHost {
         if (!box) {
           box = this.doc.createElement("div");
           box.className = "swt-cell-content";
+          box.dataset.testid = "swt-cell-content";
           cell.prepend(box);
         }
         box.append(...loose);
@@ -2078,7 +2112,9 @@ export class Controller implements TableHost {
     const body = info.table.tBodies[0] ?? info.table;
     rows.forEach((tr, i) => {
       const pinned = i < top || i >= rows.length - bottom;
-      tr.classList.toggle("swt-hidden", !pinned && !shown.has(i));
+      const hidden = !pinned && !shown.has(i);
+      tr.classList.toggle("swt-hidden", hidden);
+      tr.toggleAttribute("data-swt-hidden", hidden);
     });
     // Rows pinned to the top go with the header, rows pinned to the bottom into
     // the footer: both stay in view (features/sticky.ts). Then the shown rows,
@@ -2145,6 +2181,7 @@ export class Controller implements TableHost {
   private pinColumns(info: WidgetInfo): void {
     for (const cell of Array.from(info.table.querySelectorAll<HTMLElement>(".swt-pin-left, .swt-pin-right"))) {
       cell.classList.remove("swt-pin-left", "swt-pin-right", "swt-pin-edge");
+      delete cell.dataset.swtPin;
       cell.style.left = "";
       cell.style.right = "";
     }
@@ -2159,6 +2196,7 @@ export class Controller implements TableHost {
         const cell = tr.cells[column];
         if (!cell) continue;
         cell.classList.add(side === "left" ? "swt-pin-left" : "swt-pin-right");
+        cell.dataset.swtPin = side;
         cell.classList.toggle("swt-pin-edge", edge);
         cell.style[side] = `${offset}px`;
       }
@@ -2184,7 +2222,7 @@ export class Controller implements TableHost {
 
   enhancedWidgetOf(target: EventTarget | null): [HTMLElement, WidgetInfo] | undefined {
     if (!(target instanceof Element)) return undefined;
-    const widget = target.closest<HTMLElement>(WIDGET_SELECTOR);
+    const widget = target.closest<HTMLElement>(widgetSelector());
     const info = widget && this.infos.get(widget);
     return widget && info && renderedTable(widget) === info.table ? [widget, info] : undefined;
   }
@@ -2219,8 +2257,6 @@ export class Controller implements TableHost {
       e.stopPropagation();
       return;
     }
-    // A press anywhere but the toolbar or its menu closes the menu
-    if (e.target instanceof Node && !this.tableMenu.owns(e.target) && !this.toolbar.owns(e.target)) this.tableMenu.close(false);
     for (const feature of this.features) if (feature.mouseDown?.(e)) return;
     // A press on a + or in the band beside the table is the +'s (SilverBullet would show the table's markdown)
     if (this.insert.mouseDown(e)) return;
@@ -2234,7 +2270,7 @@ export class Controller implements TableHost {
     if (!hit) return;
     const [widget, info] = hit;
     const element = e.target as Element;
-    if (element.closest(NATIVE_ACTION_SELECTOR)) return;
+    if (element.closest(pageMarks().nativeActionSelector)) return;
     // Keep SilverBullet from moving the cursor into the table, which shows its markdown
     e.stopPropagation();
     if (element.closest("[data-swt-action]")) {
@@ -2254,13 +2290,35 @@ export class Controller implements TableHost {
     if (!cell || this.cellEditor.active?.cell === cell) return;
     const ref = this.cellRef(info, cell);
     if (!ref) return;
-    for (const feature of this.features) if (feature.beforeCellPress?.(info, ref, e)) return;
+    this.leaveOwnField();
+    for (const feature of this.features) {
+      if (!feature.beforeCellPress?.(info, ref, e)) continue;
+      // Taken with no cell edited after it (a cell selected as the edit before is saved): no cell's field is to come
+      if (!this.cellEditor.active) this.touchKeyboard.letGoOfKeeper();
+      return;
+    }
     // The selectOnClick setting selects the cell's text; Shift the reverse (where no feature took Shift+click to select cells)
     const select = e.shiftKey !== this.cellEditor.selectOnClick;
     if (this.cellEditor.active) void this.cellEditor.finish(true, { widget, ...ref, select });
     else this.cellEditor.open(widget, info, cell, select);
     for (const feature of this.features) feature.afterCellPress?.(info, ref, e);
   };
+
+  /**
+   * A press on a cell is taken with its default prevented (SilverBullet would move its cursor into the table), which
+   * also keeps the browser from moving the focus: a field of the table's own that has it (a filter's, in its row or
+   * under its header) would keep it, its help shown and its caret in it, while the press only selects the cell. It
+   * leaves the focus as a press anywhere else would take it, its blur doing what a blur does (a filter stored). Not the
+   * cell editor's field, which its press saves or keeps, nor what lies over the page (a menu, a dialog: Silverware
+   * Core's overlays, which a press beside them closes or keeps), nor anything outside the table (SilverBullet's text)
+   */
+  private leaveOwnField(): void {
+    const active = deepActiveElement(this.doc);
+    if (!(active instanceof HTMLElement) || active === this.doc.body) return;
+    if (active.closest(".swt-cell-editor, .swt-menu") || overlays.at(active) || this.dialogs.contains(active)) return;
+    const inOwnRow = !!this.enhancedWidgetOf(active) && !!active.closest(`tr.${UI_CLASS}`);
+    if (inOwnRow || this.isFloating(active)) active.blur();
+  }
 
   /**
    * Alt+click shows the markdown, as in SilverBullet, but with the cursor in
@@ -2320,7 +2378,7 @@ export class Controller implements TableHost {
       }
       return;
     }
-    if (target.closest(NATIVE_ACTION_SELECTOR)) return;
+    if (target.closest(pageMarks().nativeActionSelector)) return;
     e.stopPropagation();
     const action = target.closest<HTMLElement>("[data-swt-action]");
     if (action?.dataset.swtAction === "sort") {
@@ -2335,20 +2393,20 @@ export class Controller implements TableHost {
   private onDoubleClick = (e: MouseEvent): void => {
     if (e.altKey) return;
     const hit = this.enhancedWidgetOf(e.target);
-    if (hit && !(e.target as Element).closest(NATIVE_ACTION_SELECTOR)) e.stopPropagation();
+    if (hit && !(e.target as Element).closest(pageMarks().nativeActionSelector)) e.stopPropagation();
   };
 
-  private onScroll = (e: Event): void => {
+  private onScroll = (target: EventTarget | null): void => {
     this.queueStickyUpdate();
     // Remember a wide table's sideways scroll: the editor re-renders tables
     // after edits and when they scroll far out of view
-    const scrolled = e.target instanceof HTMLElement ? this.infos.get(e.target) : undefined;
+    const scrolled = target instanceof HTMLElement ? this.infos.get(target) : undefined;
     // A table drawn by Silverware Table (the sheet's box) scrolls as its own: the page's table keeps its scroll
-    if (scrolled && e.target instanceof HTMLElement && !e.target.classList.contains(DRAWN_CLASS)) {
-      this.scrollLefts.set(scrolled.key, e.target.scrollLeft);
-      this.scrollTops.set(scrolled.key, e.target.scrollTop);
+    if (scrolled && target instanceof HTMLElement && !target.classList.contains(DRAWN_CLASS)) {
+      this.scrollLefts.set(scrolled.key, target.scrollLeft);
+      this.scrollTops.set(scrolled.key, target.scrollTop);
     }
-    this.anchor.scrolled(e.target);
+    this.anchor.scrolled(target);
   };
 
   /**
@@ -2445,16 +2503,17 @@ export class Controller implements TableHost {
       this.navigating = true;
       this.markNavigating();
     }
+    // Keys typed in an overlay of Silverware Core's stack are its own, any plugin's (Silverware Toolbar's popup over a
+    // column selected: its Esc closes it, the selection kept), not the selection's under it
+    const from = e.composedPath()[0];
+    if (from instanceof Node && overlays.at(from)) return;
+    // (An Esc an overlay asking it from anywhere took, Silverware Core's stack's: not the selection's too)
+    if (e.key === "Escape" && e.defaultPrevented) return;
     // A name typed in a menu's title: its keys are the field's (Esc leaves the name, not the menu)
     if (e.target instanceof HTMLInputElement && e.target.closest(".swt-menu")) return;
-    if (e.key === "Escape" && this.tableMenu.kind) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.tableMenu.close(true);
-      return;
-    }
-    // A menu's keys are its own (arrows go along it, Enter runs a button): not the selection's under it; Esc closes a feature's menu
-    if (e.key !== "Escape" && e.target instanceof Element && e.target.closest(".swt-menu")) return;
+    // A menu's keys are its own (arrows go along it, Enter runs a button, Esc closes it: Silverware Core's), not the
+    // selection's under it
+    if (e.target instanceof Element && e.target.closest(".swt-menu")) return;
     if (this.cellMenuKey(e)) return;
     // A feature picking a place with the next press (Move table…) has the keys first
     const picking = this.features.find((f) => f.pointerBusy?.() === "pick");
@@ -2505,11 +2564,13 @@ export class Controller implements TableHost {
   private markNavigating(): void {
     const pointer = this.lastPointer;
     const under = this.navigating && pointer ? this.doc.elementFromPoint?.(pointer.clientX, pointer.clientY) : null;
-    const table = `${WIDGET_SELECTOR}.swt-table`;
+    const table = `${widgetSelector()}.swt-table`;
     const target = under?.closest<HTMLElement>(`${table} td, ${table} th`) ?? under?.closest<HTMLElement>(table) ?? undefined;
     if (target === this.navigatingAt) return;
     this.navigatingAt?.classList.remove(NAVIGATING_CLASS);
+    this.navigatingAt?.removeAttribute(`data-${NAVIGATING_CLASS}`);
     target?.classList.add(NAVIGATING_CLASS);
+    target?.setAttribute(`data-${NAVIGATING_CLASS}`, "");
     this.navigatingAt = target;
   }
 
@@ -2528,7 +2589,7 @@ export class Controller implements TableHost {
    */
   private underOthers(target: EventTarget | null): boolean {
     const over = overWindowOf(target);
-    return !!over && !over.matches(WIDGET_SELECTOR) && !over.querySelector(WIDGET_SELECTOR);
+    return !!over && !over.matches(widgetSelector()) && !over.querySelector(widgetSelector());
   }
 
   private onMouseMove = (e: MouseEvent): void => {
@@ -2635,7 +2696,7 @@ export class Controller implements TableHost {
   /**
    * A change of the model as the write pipeline takes it: made on its model,
    * what an edit does with attributes their owners declare a rule for applied
-   * (shared/table/rules.ts)
+   * (model/rules.ts)
    */
   private modelChange(change: (table: TableModel) => TableModel | undefined, options: WriteOptions): TableWriteChange {
     return (before) => {
@@ -2669,7 +2730,7 @@ export class Controller implements TableHost {
       // After the table (where it is now; gone: at the page's end), at the cursor as it is now (the editor moved it with
       // any edit made meanwhile, a dialog open), else at the page's end; an empty line around it
       const after = place && "after" in place && tables.some((table) => table.key === place.after.key) ? place.after.key : undefined;
-      const at = place && "at" in place ? await this.store.insertAtCursor?.(document) : undefined;
+      const at = place && "at" in place ? await this.store.placeAtCursor?.(document) : undefined;
       const changed = also && tables.find((table) => table.key === also.key);
       if (also && !changed) {
         this.notify(NOT_SAVED, "error");
@@ -2960,9 +3021,12 @@ export class Controller implements TableHost {
   floating<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     className: string,
+    testId: string,
   ): HTMLElementTagNameMap[K] {
     const element = this.doc.createElement(tag);
     element.className = `swt-floating ${className}`;
+    // (Its kind, given by its maker: what a test finds it by, apart from its classes)
+    element.dataset.testid = testId;
     this.made.add(element);
     element.addEventListener("mousedown", (e) => {
       // keep the focus where it is (e.g. in a filter field); a field takes the press
@@ -2972,8 +3036,8 @@ export class Controller implements TableHost {
     return element;
   }
 
-  private floatingButton(className: string, title: string, icon: string): HTMLButtonElement {
-    const button = this.floating("button", className);
+  private floatingButton(className: string, testId: string, title: string, icon: string): HTMLButtonElement {
+    const button = this.floating("button", className, testId);
     button.type = "button";
     button.tabIndex = -1;
     button.title = title;
@@ -2986,20 +3050,10 @@ export class Controller implements TableHost {
     return this.dialogs.open(options);
   }
 
-  floatingMenu(title: string, entries: readonly MenuEntry[], options: { readonly back?: MenuBack; readonly naming?: MenuNaming; readonly close: () => void; readonly owner?: object }): HTMLElement {
-    // One menu at a time: another's open (a grip's while the ⋯ menu opens) is closed as its × would close it; an
-    // owner's menu replacing its own (a submenu) is its own to close
-    for (const [open, made] of this.openMenus) {
-      if (!open.isConnected) this.openMenus.delete(open);
-      else if (!options.owner || made.owner !== options.owner) {
-        this.openMenus.delete(open);
-        made.close();
-      }
-    }
+  floatingMenu(title: string, entries: readonly MenuEntry[], options: FloatingMenuOptions): FloatingMenu {
+    // (One menu at a time, across plugins: Silverware Core's closes the one open as another opens)
     const menu = floatingMenu(this.doc, title, entries, options);
-    this.made.add(menu);
-    this.openMenus.set(menu, { close: options.close, owner: options.owner });
-    this.doc.body.append(menu);
+    this.made.add(menu.element);
     return menu;
   }
 
@@ -3016,14 +3070,11 @@ export class Controller implements TableHost {
     win.setTimeout(() => win.URL.revokeObjectURL(url), 60_000);
   }
 
-  focusMenu(menu: HTMLElement): void {
-    focusMenu(menu);
-  }
-
   isFloating(node: Node): boolean {
-    // In what the core made floating (floating, the panels, menus), whoever fills it; a dialog, the adapter's marks inside cells
+    // In what the core made floating (floating, the panels, menus), whoever fills it; a dialog (the settings' too, of
+    // their own: a press in them is no press beside the tables), the adapter's marks inside cells
     for (let el: Node | null = node; el; el = el.parentNode) if (el instanceof Element && this.made.has(el)) return true;
-    return this.dialogs.contains(node) || this.adapter.owns(node);
+    return this.dialogs.contains(node) || !!this.settingsDialog?.contains(node) || this.adapter.owns(node);
   }
 
   place(element: HTMLElement, left: number, top: number): void {
@@ -3058,7 +3109,7 @@ export class Controller implements TableHost {
 
   private hideFloating(closeMenus = false): void {
     this.endHover(closeMenus);
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     this.toolbar.hide();
     this.insert.hidePointers();
     this.hoverWidget = undefined;
@@ -3089,7 +3140,7 @@ export class Controller implements TableHost {
   /** Opens a feature's own menu (pointMenuAt); the others' menus end, as for the cell menu */
   private openPointMenu(menu: { readonly feature: AdapterFeature; readonly open: () => void } | undefined): boolean {
     if (!menu) return false;
-    this.tableMenu.close(false);
+    this.tableMenu.close();
     for (const feature of this.features) if (feature !== menu.feature) feature.cellMenuOpened?.();
     if (this.pressedWith === "touch") this.takePress();
     menu.open();
@@ -3181,7 +3232,7 @@ export class Controller implements TableHost {
       return;
     }
     // Its press saved a cell being edited and the table was rendered anew, not enhanced yet: the menu once it is
-    const widget = !hit && e.target instanceof Element ? e.target.closest<HTMLElement>(WIDGET_SELECTOR) : null;
+    const widget = !hit && e.target instanceof Element ? e.target.closest<HTMLElement>(widgetSelector()) : null;
     const table = widget && renderedTable(widget);
     if (!widget || !table || this.infos.get(widget)?.table === table || this.ownTable(widget) || widget.dataset.swtUnsupported) return;
     e.preventDefault();

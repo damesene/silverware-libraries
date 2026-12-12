@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Load more (docs/silverware-database-load-more.md): a view draws its first items of each group, as many more each
+// Load more (docs/archive/silverware-database-load-more.md): a view draws its first items of each group, as many more each
 // press, an item added past them shown, a listing changed starting anew; kept for the window as a place drawn anew
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCore } from "../../core/core.ts";
@@ -67,12 +67,12 @@ describe("Load more", () => {
     const items = Array.from({ length: 30 }, (_, n) => ({ key: `i${n}`, name: `I${n}`, values: {} }) as unknown as Item);
     const key = { key: `limit${++databases}`, signature: () => "" };
     let drawn = 0;
-    const limit = viewLimit({ ...key, size: 10, document, refresh: () => drawn++ });
+    const limit = viewLimit({ ...key, size: 10, ended: () => false, pressed: () => drawn++ });
     for (const item of items.slice(10, 20)) revealItem(key, item.key);
     expect(limit.shown(items)).toHaveLength(20);
-    const [button, count] = limit.more(items)!;
-    expect([button!.textContent, count!.textContent]).toEqual(["Load 10 more", "20 of 30"]);
-    button!.click();
+    const more = limit.more(items)!;
+    expect([more.shown, more.total, more.next]).toEqual([20, 30, 10]);
+    more.more();
     expect([drawn, limit.shown(items).length, limit.more(items)]).toEqual([1, 30, undefined]);
   });
 
@@ -132,6 +132,8 @@ describe("Load more", () => {
     const view = await setup(25, { [VIEW_KEY]: "table", "table.sort": [{ key: "status", direction: "asc" }] });
     const cell = view.element.querySelector<HTMLElement>('tr[data-item] td[data-key="status"]')!;
     cell.click();
+    // (Its editor drawn in it)
+    await settled(() => expect(cell.querySelector("select")).not.toBeNull());
     const select = cell.querySelector<HTMLSelectElement>("select")!;
     select.value = "B";
     select.dispatchEvent(new Event("change", { bubbles: true }));

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { ICONS_VERSION, type Icons, iconsOf, isReference, referenceOf } from "./icons.ts";
+import { definedIconMarkup, type Icons, iconsOf, isReference, isSvgMarkup, referenceOf } from "./icons.tsx";
 
 describe("An icon's value", () => {
   it("a reference by its form alone: a set's name and an icon's; anything else text (an emoji, H1, a colon in text)", () => {
@@ -11,12 +11,10 @@ describe("An icon's value", () => {
 });
 
 describe("The icons a plugin gets", () => {
-  const api: Icons = { version: ICONS_VERSION, markup: () => "<i>", text: () => "t", pick: () => () => undefined };
+  const api: Icons = { markup: () => "<i>", text: () => "t", pick: () => () => undefined };
 
-  it("Silverware Icons' API where it is there, of this version", () => {
+  it("Silverware Icons' API where it was taken (its version the services' to check)", () => {
     expect(iconsOf(api)).toBe(api);
-    expect(iconsOf({ ...api, version: ICONS_VERSION + 1 })).not.toBe(api);
-    expect(iconsOf({ version: ICONS_VERSION })).not.toBe(api);
   });
 
   it("else the stand-in: text as itself (escaped), an icon of a set a dotted box saying why, as text its name", () => {
@@ -34,5 +32,23 @@ describe("The icons a plugin gets", () => {
     iconsOf(undefined).pick(into, { picked: () => undefined });
     expect(into.textContent).toBe("Emoji and icons need Silverware Icons. Install it as you installed this plugin.");
     expect(into.querySelector("a")?.getAttribute("href")).toContain("silverware-icons/silverware-icons.md");
+  });
+});
+
+describe("A definition's icon", () => {
+  // (Silverware Icons' API as a fake: what it was asked to draw, marked)
+  const icons: Icons = { markup: (value, base) => `<i class="${base}-icon">${value}</i>`, text: (value) => value, pick: () => () => {} };
+
+  it("is drawn alike in every plugin: SVG's text as it is, an icon of a set or an emoji by Silverware Icons", () => {
+    const svg = '<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>';
+    expect(isSvgMarkup(`  ${svg}`)).toBe(true);
+    expect(definedIconMarkup(icons, svg, "swt-own")).toBe(svg);
+    expect(definedIconMarkup(icons, "lucide:rocket", "swt-own")).toBe('<i class="swt-own-icon">lucide:rocket</i>');
+    expect(definedIconMarkup(icons, "🚀", "swt-own")).toBe('<i class="swt-own-icon">🚀</i>');
+  });
+
+  it("without Silverware Icons is an emoji as itself and an icon of a set a dotted box", () => {
+    expect(definedIconMarkup(iconsOf(undefined), "🚀", "swa-defined")).toBe('<span class="swa-defined-icon">🚀</span>');
+    expect(definedIconMarkup(iconsOf(undefined), "lucide:rocket", "swa-defined")).toContain("swa-defined-icon-missing");
   });
 });

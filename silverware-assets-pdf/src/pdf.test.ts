@@ -2,8 +2,8 @@
 // Silverware Assets PDF's preview where pdf.js is not loaded (as in a test: it is a file beside the built bundle, not beside
 // src/), and the sizes it draws by. The pages drawn are tested in SilverBullet (ui-tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSETS_VERSION, type Assets, type AssetType, type RenderContext } from "../../shared/assets.ts";
-import { init } from "./index.ts";
+import type { RenderContext } from "../../shared/assets.ts";
+import { types } from "./index.ts";
 import { fittedScale, pdfPreview } from "./preview.ts";
 
 describe("a PDF's preview", () => {
@@ -36,30 +36,15 @@ describe("a PDF's preview", () => {
 });
 
 describe("Silverware Assets PDF", () => {
-  it("registers its type with Silverware Assets' API once while the same API is handed over, again with another", () => {
-    const registered: AssetType[] = [];
-    const off = vi.fn();
-    const api = (): Assets => ({ version: ASSETS_VERSION, types: { register: (type) => (registered.push(type), off) }, actions: { register: () => () => undefined } });
-    const assets = api();
-    init({ assets });
-    expect(registered.map((type) => type.name)).toEqual(["pdf"]);
-    expect(registered[0]!.match.ext).toEqual(["pdf"]);
-    // (Space Lua loaded again, the same API: the type kept, no file drawn anew)
-    init({ assets });
-    expect(registered).toHaveLength(1);
-    expect(off).not.toHaveBeenCalled();
-    init({ assets: api() });
-    expect(off).toHaveBeenCalledTimes(1);
-    expect(registered).toHaveLength(2);
-    // (Without Silverware Assets: nothing registered, nothing thrown)
-    expect(() => init({})).not.toThrow();
+  it("gives Silverware Assets' defineTypes its type, the same object at each load of Space Lua (kept as it is, no file drawn anew)", () => {
+    const given = types();
+    expect(given.map((type) => type.name)).toEqual(["pdf"]);
+    expect(given[0]!.match.ext).toEqual(["pdf"]);
+    expect(types()).toBe(given);
   });
 
   it("draws a preview only where it has room and a URL, and no full view of its own (the browser's viewer, Assets')", () => {
-    const registered: AssetType[] = [];
-    init({ assets: { version: ASSETS_VERSION, types: { register: (type: AssetType) => (registered.push(type), () => undefined) }, actions: { register: () => () => undefined } } });
-    expect(registered).toHaveLength(1);
-    const type = registered.at(-1)!;
+    const type = types()[0]!;
     const context = (width: number): RenderContext => ({
       asset: { kind: "file", path: "a.pdf", url: ".fs/a.pdf" },
       viewport: { width, height: 160, onChange: () => undefined },

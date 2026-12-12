@@ -6,6 +6,21 @@ tags: meta
 The look of [Silverware Table](silverware-table.md): its controls, menus and dialogs, and the built-in themes. It is installed with the library; your own themes go in a `space-style` block of your own (see *Themes* on the library's page).
 
 ```space-style
+/* No browser's tap highlight on the table's controls (a phone's grey or blue box over what a finger taps): what a tap
+   does shows itself (a menu, a dialog, a selection, the look a tap gives as a hover's). Inherited, so set on the
+   plugin's own outermost elements alone, never on SilverBullet's (its widgets, tables and images keep theirs) */
+.swt-ui,
+.swt-floating,
+.swt-sheet-board {
+  -webkit-tap-highlight-color: transparent;
+}
+/* (A sheet's table on its board is drawn as SilverBullet draws its tables, its cells SilverBullet's markdown: they keep
+   the browser's highlight, as in the page, the table's controls in it their own rule above, the board's empty cells
+   (its own) none; `initial`, as an inherited property's `unset` would take the board's. No weight of its own
+   (`:where`): it only stands in for what is inherited, an element's own rule wins) */
+:where(.swt-sheet-board .sb-table-widget) {
+  -webkit-tap-highlight-color: initial;
+}
 /* The table's first line of markdown, emptied, that SilverBullet's editor keeps
    right under the table's widget (its other lines hidden so): it looked like an
    empty line under the table, and a press there showed the table's markdown.
@@ -48,22 +63,26 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   gap: 8px;
   margin-bottom: 6px;
   padding: 6px 10px;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--sw-font, var(--ui-font, system-ui, sans-serif));
   font-size: 13px;
   white-space: normal;
-  color: var(--root-color);
-  background: color-mix(in srgb, var(--ui-accent-color) 10%, transparent);
-  border-left: 3px solid var(--ui-accent-color);
+  color: var(--sw-color, var(--root-color));
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 10%, transparent);
+  border-left: 3px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 4px;
 }
 .swt-notice button {
   padding: 2px 10px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--ui-accent-color);
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 4px;
   cursor: pointer;
+}
+/* Pressed: a ground, as no hover's look shows one (and a phone draws no tap highlight over it) */
+.swt-notice button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, var(--sw-background, var(--root-background-color)));
 }
 
 /* A header on one line (layOutHeaderCell): its name, then the icons after it,
@@ -95,9 +114,12 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   font-size: 0.8em;
   font-weight: normal;
   color: inherit;
-  cursor: pointer !important;
   opacity: 0;
   transition: opacity 0.12s;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.swt-sort {
+  cursor: pointer !important;
 }
 .sb-table-widget.swt-table thead tr:hover .swt-sort {
   opacity: 0.5;
@@ -119,6 +141,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .sb-table-widget.swt-table thead tr .swt-sort.swt-active {
   opacity: 1;
 }
+/* (!important: hidden over any display SilverBullet or a theme gives a table's rows and cells, an id each) */
 .sb-table-widget .swt-hidden,
 .sb-table-widget tr.swt-meta-row {
   display: none !important;
@@ -128,16 +151,17 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
    swt-sticky-native): its box is clipped, not scrolled, so it captures no
    sticky positioning, and the header (with the rows pinned to the top) and the
    rows pinned to the bottom stick to the page, moved by the browser itself
-   (smooth on a phone too). The gap above the header is STICKY_GAP in the
-   script; keep both in step. */
+   (smooth on a phone too). Held at the view's top (STICKY_GAP in the script:
+   none), the toolbar then over the header's right end. */
+/* (!important: over SilverBullet's overflow of its tables, an id) */
 .sb-table-widget.swt-table.swt-sticky-native {
   overflow: clip !important;
 }
 .sb-table-widget.swt-sticky-native thead,
 .sb-table-widget.swt-sticky-native thead.swt-stuck {
   position: sticky;
-  /* STICKY_GAP, less for a table nearer the page's top (the script: --swt-sticky-top) */
-  top: var(--swt-sticky-top, 66px);
+  /* STICKY_GAP (none; the script: --swt-sticky-top) */
+  top: var(--swt-sticky-top, 0px);
   z-index: 3;
 }
 .sb-table-widget.swt-sticky-native tfoot,
@@ -150,7 +174,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 }
 /* A table laid over the window (full screen, swt-sticky-box): it scrolls in
    its own box only, which captures the sticky positioning: the header held
-   STICKY_GAP below the box's top (room for the toolbar), the bottom rows at
+   OVER_WINDOW_GAP below the box's top (room for the letters and the toolbar), the bottom rows at
    its bottom, moved by the browser */
 .sb-table-widget.swt-sticky-box thead,
 .sb-table-widget.swt-sticky-box thead.swt-stuck {
@@ -186,24 +210,23 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
       var(--editor-table-head-background-color, transparent),
       var(--editor-table-head-background-color, transparent)
     ),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
-/* The room above a held header (STICKY_GAP) covered in the page's color: a
+/* The room above a header held in a box over the window (OVER_WINDOW_GAP) covered in the page's color: a
    band above each of the header's top cells (positioned: relative, or sticky
    where pinned), under the cell's own content (the columns' letters) as it is
    behind it in the header's stacking context (z-index 3). Not a shadow of the
    cells: a theme collapsing the table's borders (border-collapse: collapse)
    has the browser paint no cell's box-shadow, and rows showed there. Only the
    top row has it: from the filter row it would cover the header row. */
-.sb-table-widget.swt-sticky-box thead tr:first-child > td::after,
-.sb-table-widget:not(.swt-sticky-inside) thead.swt-stuck tr:first-child > td::after {
+.sb-table-widget.swt-sticky-box thead tr:first-child > td::after {
   content: "";
   position: absolute;
   left: -1px;
   right: -1px;
   bottom: 100%;
   height: 66px;
-  background: var(--root-background-color, #fff);
+  background: var(--sw-background, var(--root-background-color, #fff));
   pointer-events: none;
   z-index: -1;
 }
@@ -216,7 +239,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
       var(--editor-table-head-background-color, transparent),
       var(--editor-table-head-background-color, transparent)
     ),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
 
 /* Header held at the top of the view while the table scrolls past (moved by
@@ -228,13 +251,13 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
 }
 /* The header color may be see-through (dark theme): lay it over the page color
-   (the gap above it is covered by the band above) */
+   (held in a box over the window, the room above it is covered by the band above) */
 .sb-table-widget thead.swt-stuck td {
   background: linear-gradient(
       var(--editor-table-head-background-color, transparent),
       var(--editor-table-head-background-color, transparent)
     ),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
 /* And under their cells the page's color on the header and the bottom rows themselves, whatever paints the cells, held
    or about to be (the browser holds a sticky one a frame before the script marks it): SilverBullet after 2.12.1 paints
@@ -244,13 +267,14 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .sb-table-widget:is(.swt-sticky-native, .swt-sticky-inside, .swt-sticky-box) thead,
 .sb-table-widget tfoot.swt-stuck,
 .sb-table-widget:is(.swt-sticky-native, .swt-sticky-inside, .swt-sticky-box) tfoot {
-  background-color: var(--root-background-color, #fff);
+  background-color: var(--sw-background, var(--root-background-color, #fff));
 }
 
 /* Pinned rows and columns stay in view (moved there by script); they need an
    opaque background over the rows and columns scrolling under them.
    SilverBullet clips tables with overflow: hidden, which would make the table
    the box sticky columns stick in; clip cuts the same without that. */
+/* (!important, here and below: over SilverBullet's overflow of its tables, an id) */
 .sb-table-widget.swt-table table {
   overflow: clip !important;
 }
@@ -283,13 +307,13 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, 0.25));
 }
 .sb-table-widget tfoot.swt-stuck td {
-  background: var(--root-background-color, #fff);
+  background: var(--sw-background, var(--root-background-color, #fff));
 }
 .sb-table-widget td.swt-pin-left,
 .sb-table-widget td.swt-pin-right {
   position: sticky;
   z-index: 1;
-  background: var(--root-background-color, #fff);
+  background: var(--sw-background, var(--root-background-color, #fff));
 }
 .sb-table-widget tbody tr:nth-of-type(even) td.swt-pin-left,
 .sb-table-widget tbody tr:nth-of-type(even) td.swt-pin-right {
@@ -297,7 +321,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
       var(--editor-table-even-background-color, transparent),
       var(--editor-table-even-background-color, transparent)
     ),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
 .sb-table-widget thead td.swt-pin-left,
 .sb-table-widget thead td.swt-pin-right {
@@ -305,23 +329,23 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
       var(--editor-table-head-background-color, transparent),
       var(--editor-table-head-background-color, transparent)
     ),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
 /* Pinned rows and the body cells of pinned columns: a light tint of the accent
    color, so they show apart from the rows and columns that scroll (still
    opaque, over the page color; a selected or edited cell's tint, an inset
    shadow, shows over it) */
 .sb-table-widget.swt-table {
-  --swt-pinned-tint: color-mix(in srgb, var(--ui-accent-color, #464cfc) 12%, transparent);
+  --swt-pinned-tint: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #464cfc))) 12%, transparent);
 }
 .sb-table-widget.swt-table :is(tbody, tfoot) td:is(.swt-pin-left, .swt-pin-right),
 .sb-table-widget.swt-table :is(thead, tfoot) tr[data-swt-row] > td {
-  background: linear-gradient(var(--swt-pinned-tint), var(--swt-pinned-tint)), var(--root-background-color, #fff);
+  background: linear-gradient(var(--swt-pinned-tint), var(--swt-pinned-tint)), var(--sw-background, var(--root-background-color, #fff));
 }
 .sb-table-widget.swt-table tbody tr:nth-of-type(even) td:is(.swt-pin-left, .swt-pin-right) {
   background: linear-gradient(var(--swt-pinned-tint), var(--swt-pinned-tint)),
     linear-gradient(var(--editor-table-even-background-color, transparent), var(--editor-table-even-background-color, transparent)),
-    var(--root-background-color, #fff);
+    var(--sw-background, var(--root-background-color, #fff));
 }
 .sb-table-widget td.swt-pin-left.swt-pin-edge {
   box-shadow: 3px 0 4px -2px rgba(0, 0, 0, 0.3);
@@ -353,6 +377,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 }
 /* In a header the name ends in the sort control: the pin icon gets its own
    room there instead of covering it (SilverBullet's header padding is 8px) */
+/* (!important: over SilverBullet's padding of a header's cells, an id) */
 .sb-table-widget thead tr:first-child > td:has(> .swt-pin-mark) {
   padding-right: 22px !important;
 }
@@ -361,6 +386,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 /* Ctrl held in a cell editor: the move cursor on the cell under the pointer
    (a class on that cell only: one on an ancestor of every cell made the
    browser recalculate the whole page's style on every press of Ctrl) */
+/* (!important: over every cursor of the cells' content, SilverBullet's by an id) */
 .sb-table-widget.swt-table.swt-navigating-here,
 .sb-table-widget.swt-table :is(td, th).swt-navigating-here,
 .sb-table-widget.swt-table :is(td, th).swt-navigating-here * {
@@ -374,8 +400,8 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
    columns scrolling under it do not show through */
 .sb-table-widget td.swt-editing {
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-accent-color) 45%, transparent),
-    inset 0 0 0 9999px color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 45%, transparent),
+    inset 0 0 0 9999px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent);
 }
 .swt-cell-editor {
   display: block;
@@ -395,6 +421,18 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   outline: none;
 }
 
+/* Its text selected: clearly apart from the cell's tint, the accent at 40% over it, in the light and the dark look
+   alike (the user's bug, 2026-12-10: the page's selection, the accent at 25%, was all but the tint at 18%); a theme's
+   own by --swt-selection */
+.swt-cell-editor::selection {
+  background-color: var(--swt-selection, color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 40%, transparent));
+}
+/* (In the page: SilverBullet sets the selection of what is focused in its editor's content with !important, by its
+   editor's id: matched with one more class, so the rule above holds there too) */
+#sb-main .cm-editor .cm-content .sb-table-widget .swt-cell-editor:focus::selection {
+  background-color: var(--swt-selection, color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 40%, transparent)) !important;
+}
+
 /* A body cell's content is in a box as wide as its text (layOutCells), which
    modules size and limit. An inline block, so the column's alignment still
    applies. Alone it shows the cell as SilverBullet does. */
@@ -409,29 +447,32 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
    Silverware Table's controls (toolbar, grips, menus: z-index 49 and up) and SilverBullet's
    dialogs, over its page and top bar; the Maximum table height (set inline) does not apply */
 .sb-table-widget.swt-over-window {
-  position: fixed !important;
   inset: 0;
   z-index: var(--sw-layer-over-window);
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
-  max-height: none !important;
+  max-height: none !important; /* (!important: the Maximum table height is set inline on the widget) */
   margin: 0;
   /* Room only where Silverware Table's controls need it: left of the rows (the +,
      the grips) and above the header (the toolbar). At the left a border, not
      padding: a border does not scroll away with the table. At the top the
      table's margin, as high as the header is held below the box's top
-     (STICKY_GAP, swt-sticky-box); rows scrolled into it are covered by the
+     (OVER_WINDOW_GAP, swt-sticky-box); rows scrolled into it are covered by the
      held header's shadow in the page's color. Important: SilverBullet after 2.12.1 draws its tables as a card
      (a border, rounded corners, a shadow, its box clipped) by a rule of more weight */
   padding: 0;
+  background: var(--sw-background, var(--root-background-color, #fff));
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.sb-table-widget.swt-over-window {
+  position: fixed !important;
   border: 0 !important;
-  border-left: 28px solid var(--root-background-color, #fff) !important;
+  border-left: 28px solid var(--sw-background, var(--root-background-color, #fff)) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   overflow: auto !important;
-  background: var(--root-background-color, #fff);
 }
 .sb-table-widget.swt-over-window > table {
   margin-top: 66px;
@@ -473,8 +514,9 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 /* Full screen keeps the same room right of the table: else the table ends at the
    window's edge, the + of a new column is pushed back over the toolbar and its
    line drawn on the edge (the sheet view shows its empty columns there) */
+/* (!important: over SilverBullet's border of its tables' card, an id) */
 .sb-table-widget.swt-over-window.swt-fullscreen {
-  border-right: 28px solid var(--root-background-color, #fff) !important;
+  border-right: 28px solid var(--sw-background, var(--root-background-color, #fff)) !important;
 }
 /* The columns' letters above the header and the rows' numbers left of the
    rows, in that room (as formulas count them). Shown over the window only. The
@@ -483,6 +525,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .sb-table-widget .swt-col-letter {
   display: none;
 }
+/* (!important: over SilverBullet's overflow of its tables, an id) */
 .sb-table-widget.swt-over-window.swt-table > table {
   overflow: visible !important;
 }
@@ -498,10 +541,10 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   height: 22px;
   line-height: 22px;
   text-align: center;
-  font: 12px/22px var(--ui-font, system-ui, sans-serif);
+  font: 12px/22px var(--sw-font, var(--ui-font, system-ui, sans-serif));
   font-weight: normal;
   font-variant-numeric: tabular-nums;
-  color: var(--root-color, #333);
+  color: var(--sw-color, var(--root-color, #333));
   opacity: 0.5;
   pointer-events: none;
 }
@@ -511,10 +554,10 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   width: 28px;
   overflow: hidden;
   pointer-events: none;
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 .swt-floating.swt-over-window-rows:not(.swt-visible) {
-  display: none !important;
+  display: none !important; /* (!important: see .swt-floating) */
 }
 .swt-floating.swt-over-window-rows.swt-at-right {
   left: auto;
@@ -527,9 +570,9 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  font: 11px var(--ui-font, system-ui, sans-serif);
+  font: 11px var(--sw-font, var(--ui-font, system-ui, sans-serif));
   font-variant-numeric: tabular-nums;
-  color: var(--root-color, #333);
+  color: var(--sw-color, var(--root-color, #333));
   opacity: 0.5;
 }
 .swt-over-window-rows.swt-at-right > span {
@@ -549,18 +592,25 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
    a gradient, the columns' (their widths differ) elements. The empty cell
    selected or edited is a td laid over its place. */
 .swt-sheet-board {
-  --swt-sheet-line: var(--swt-border, color-mix(in srgb, currentColor 14%, transparent));
+  /* Opaque, and the page's colors' alone: the line through a table's cells is drawn over each cell's ground, and one
+     see-through (or of the table's text color) looked other on a striped row than on a plain one. On the page's ground,
+     as the grid shows it, the same color as before */
+  --swt-sheet-line: var(--swt-line-color, color-mix(in srgb, var(--sw-color, var(--root-color, #333)) 14%, var(--sw-background, var(--root-background-color, #fff))));
   position: fixed;
   inset: 0;
+  /* Clear of a bar another plugin docks at the window's top or bottom (the room Silverware Core tells taken there), its
+     letters and its tabs with it */
+  top: var(--sw-room-top, 0px);
+  bottom: var(--sw-room-bottom, 0px);
   z-index: var(--sw-layer-over-window);
   box-sizing: border-box;
-  border-left: 28px solid var(--root-background-color, #fff);
-  border-top: 66px solid var(--root-background-color, #fff);
+  border-left: 28px solid var(--sw-background, var(--root-background-color, #fff));
+  border-top: 66px solid var(--sw-background, var(--root-background-color, #fff));
   /* The room for the sheets' tabs (TABS_ROOM) */
-  border-bottom: 30px solid var(--root-background-color, #fff);
+  border-bottom: 30px solid var(--sw-background, var(--root-background-color, #fff));
   overflow: auto;
-  background: var(--root-background-color, #fff);
-  color: var(--root-color, #333);
+  background: var(--sw-background, var(--root-background-color, #fff));
+  color: var(--sw-color, var(--root-color, #333));
 }
 .swt-sheet-board:focus {
   outline: none;
@@ -590,15 +640,18 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .sb-table-widget.swt-table.swt-sheet-table {
   position: absolute;
   display: block;
-  overflow: clip !important;
-  max-height: none !important;
+  max-height: none !important; /* (!important: the Maximum table height is set inline on the widget) */
   cursor: auto;
   /* A light line round it, stronger than the grid's: where the table ends among the empty cells (a shadow: its box
      clips what is in it, not what is drawn round it) */
   box-shadow: 0 0 0 1px var(--swt-sheet-table-line, color-mix(in srgb, currentColor 40%, transparent));
 }
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.sb-table-widget.swt-table.swt-sheet-table {
+  overflow: clip !important;
+}
 /* Held by the browser against the board (its scrolling box, under the letters' room, right of the numbers'):
-   the header with the rows pinned to the top at its top (not STICKY_GAP below it: the toolbar has the room above),
+   the header with the rows pinned to the top at its top (not OVER_WINDOW_GAP below it: the toolbar has the room above),
    the rows pinned to the bottom at its bottom, pinned columns at its sides (their offsets the core's) */
 /* A table drawn anew, until it is laid out: the copy of what it replaced shows in its place (presses go through
    to the table, unseen under it) */
@@ -609,16 +662,22 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   opacity: 0;
 }
 .sb-table-widget.swt-table.swt-sheet-table :is(thead, thead.swt-stuck) {
-  position: sticky !important;
-  top: 0 !important;
-  transform: none !important;
+  transform: none !important; /* (!important: the sticky module holds the header and the foot by a transform set inline) */
   z-index: 3;
 }
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.sb-table-widget.swt-table.swt-sheet-table :is(thead, thead.swt-stuck) {
+  position: sticky !important;
+  top: 0 !important;
+}
+.sb-table-widget.swt-table.swt-sheet-table :is(tfoot, tfoot.swt-stuck) {
+  transform: none !important; /* (!important: the sticky module holds the header and the foot by a transform set inline) */
+  z-index: 3;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
 .sb-table-widget.swt-table.swt-sheet-table :is(tfoot, tfoot.swt-stuck) {
   position: sticky !important;
   bottom: 0 !important;
-  transform: none !important;
-  z-index: 3;
 }
 .sb-table-widget.swt-sheet-table table {
   border-spacing: 0;
@@ -626,6 +685,9 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .sb-table-widget.swt-sheet-table tr > td {
   box-sizing: border-box;
   height: var(--swt-sheet-row);
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.sb-table-widget.swt-sheet-table tr > td {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
@@ -636,6 +698,13 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 :is(#sb-main, html) .sb-table-widget.swt-table.swt-sheet-table tr > td {
   border-left: 0;
   border-right: 1px solid var(--swt-sheet-line);
+}
+/* The sheet's row lines through its tables alike: each cell's at its bottom edge, where the board draws them (within the
+   row's height, as its box is sized), the header's and the last row's too (a theme without lines between rows showed
+   none in a table, its stripes alone: the user's report, 2026-12-11). !important over a theme's own lines between rows
+   and under its header, of more weight than this rule */
+:is(#sb-main, html) .sb-table-widget.swt-table.swt-sheet-table tr > td {
+  border-bottom: 1px solid var(--swt-sheet-line) !important;
 }
 /* The cell is not clipped itself (what sits on its edges stays reachable: the
    fill handle, the pin mark, the selection's handles); its content is, at the
@@ -680,27 +749,27 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   align-items: center;
   box-sizing: border-box;
   padding: 0 6px;
-  background: var(--root-background-color, #fff);
-  box-shadow: inset 0 0 0 2px var(--ui-accent-color, #3b82f6);
+  background: var(--sw-background, var(--root-background-color, #fff));
+  box-shadow: inset 0 0 0 2px var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #3b82f6)));
 }
 .swt-floating.swt-sheet-letters {
   z-index: calc(var(--sw-layer-over-window) + 1);
   overflow: hidden;
-  background: var(--root-background-color, #fff);
+  background: var(--sw-background, var(--root-background-color, #fff));
   pointer-events: none;
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 .swt-floating.swt-sheet-letters:not(.swt-visible) {
-  display: none !important;
+  display: none !important; /* (!important: see .swt-floating) */
 }
 .swt-sheet-letters > span {
   position: absolute;
   bottom: 0;
   height: 22px;
   text-align: center;
-  font: 12px/22px var(--ui-font, system-ui, sans-serif);
+  font: 12px/22px var(--sw-font, var(--ui-font, system-ui, sans-serif));
   font-variant-numeric: tabular-nums;
-  color: var(--root-color, #333);
+  color: var(--sw-color, var(--root-color, #333));
   opacity: 0.5;
 }
 .swt-sheet-letters > span[hidden] {
@@ -718,7 +787,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 }
 .swt-sheet-letters > span > .swt-sheet-width:hover,
 .swt-sheet-letters > span > .swt-sheet-width.swt-active {
-  background: linear-gradient(var(--ui-accent-color), var(--ui-accent-color)) center / 2px 100% no-repeat;
+  background: linear-gradient(var(--swt-accent, var(--sw-accent, var(--ui-accent-color))), var(--swt-accent, var(--sw-accent, var(--ui-accent-color)))) center / 2px 100% no-repeat;
 }
 /* A letter's edge lit: its letter whole */
 .swt-sheet-letters > span:has(> .swt-sheet-width:is(:hover, .swt-active)) {
@@ -730,25 +799,39 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
     display: none;
   }
 }
+/* After a touch, the edge of each column the selection is in: a handle a finger takes, 40px wide across the edge and
+   40px tall (up into the room above the letters), a pill on the line; a swipe on it sets the width, not the board's
+   scroll */
+html[data-swt-pointer="touch"] .swt-sheet-letters > span > .swt-sheet-width.swt-sheet-width-shown {
+  display: block;
+  top: -18px;
+  right: -20px;
+  width: 40px;
+  touch-action: none;
+  background: linear-gradient(var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7))), var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)))) center bottom 2px / 6px 18px no-repeat;
+}
+html[data-swt-pointer="touch"] .swt-sheet-letters > span:has(> .swt-sheet-width.swt-sheet-width-shown) {
+  opacity: 1;
+}
 .swt-floating.swt-sheet-numbers {
-  background: var(--root-background-color, #fff);
+  background: var(--sw-background, var(--root-background-color, #fff));
 }
 /* The page's sheets, one tab each, at the board's bottom (as a spreadsheet's): the one shown marked, + a new one */
 .swt-floating.swt-sheet-tabs {
   z-index: calc(var(--sw-layer-over-window) + 1);
-  display: flex !important;
+  display: flex !important; /* (!important: see .swt-floating) */
   align-items: stretch;
   gap: 2px;
   box-sizing: border-box;
   padding: 0 8px 4px 28px;
   overflow-x: auto;
-  background: var(--root-background-color, #fff);
-  border-top: 1px solid var(--swt-border, color-mix(in srgb, currentColor 14%, transparent));
-  font: 12px var(--ui-font, system-ui, sans-serif);
-  color: var(--root-color, #333);
+  background: var(--sw-background, var(--root-background-color, #fff));
+  border-top: 1px solid var(--swt-line-color, color-mix(in srgb, currentColor 14%, transparent));
+  font: 12px var(--sw-font, var(--ui-font, system-ui, sans-serif));
+  color: var(--sw-color, var(--root-color, #333));
 }
 .swt-floating.swt-sheet-tabs:not(.swt-visible) {
-  display: none !important;
+  display: none !important; /* (!important: see .swt-floating) */
 }
 .swt-sheet-tabs > button {
   display: inline-flex;
@@ -773,14 +856,14 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .swt-sheet-tabs > button:focus-visible,
 .swt-sheet-tabs > button.swt-active {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
   outline: none;
 }
 .swt-sheet-tabs > .swt-sheet-tab[aria-selected="true"] {
   font-weight: 600;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   opacity: 1;
-  box-shadow: inset 0 2px 0 var(--ui-accent-color);
+  box-shadow: inset 0 2px 0 var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-sheet-tabs > .swt-sheet-tab.swt-muted {
   font-style: italic;
@@ -799,8 +882,9 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 
 /* CodeMirror's scroller is a stacking context (z-index 0) under SilverBullet's
    top bar (z-index 20): lifted over it while it holds a table shown so */
+/* (Over CodeMirror's own z-index of its scroller, a class's weight more; SilverBullet sets none) */
 .cm-scroller:has(.sb-table-widget.swt-over-window) {
-  z-index: var(--sw-layer-lifted) !important;
+  z-index: var(--sw-layer-lifted);
 }
 /* The largeTables module: a large table scrolls in its own box, at most the
    window's height (the Maximum table height setting, set inline, wins); the
@@ -817,11 +901,12 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
    kept (the table does not move), back as the box's top is in view; the wheel and a finger scroll it as ever */
 .sb-table-widget.swt-table:not(.swt-over-window) {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--root-color, #333) 30%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--sw-color, var(--root-color, #333)) 30%, transparent) transparent;
 }
 .sb-table-widget.swt-table.swt-held-by-page:not(.swt-over-window) {
   scrollbar-color: transparent transparent;
 }
+/* (!important: over SilverBullet's and a theme's look of a table's cells, an id each) */
 .sb-table-widget tr.swt-large-spacer > td {
   padding: 0 !important;
   border: 0 !important;
@@ -886,8 +971,8 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--root-color, #222);
-  background: var(--root-background-color, #fff);
+  color: var(--sw-color, var(--root-color, #222));
+  background: var(--sw-background, var(--root-background-color, #fff));
   border-radius: 0.2em;
 }
 /* A named table's tab (the tableLabels module): its name on a quiet tint of the page's text color at its top right corner, above it, or in
@@ -904,13 +989,13 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   line-height: 16px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--root-color, #222) 70%, transparent);
-  background: color-mix(in srgb, var(--root-color, #222) 9%, var(--root-background-color, #fff));
+  color: color-mix(in srgb, var(--sw-color, var(--root-color, #222)) 70%, transparent);
+  background: color-mix(in srgb, var(--sw-color, var(--root-color, #222)) 9%, var(--sw-background, var(--root-background-color, #fff)));
   border-radius: 5px 5px 0 0;
   pointer-events: none;
 }
 .swt-floating.swt-table-label.swt-visible {
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 .swt-floating.swt-table-label.swt-inside {
   border-radius: 0 0 0 5px;
@@ -932,8 +1017,8 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
 .swt-table-label .swt-table-badge.swt-attention {
   padding: 0 4px;
   margin: 0 -3px;
-  color: var(--ui-accent-color);
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
   border-radius: 4px;
 }
 .swt-table-label .swt-table-badge-icon svg {
@@ -950,15 +1035,15 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   padding: 0;
   align-items: center;
   justify-content: center;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 4px;
   opacity: 0.75;
   cursor: pointer;
 }
 .swt-expand:hover {
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   opacity: 1;
 }
 .swt-expand svg {
@@ -971,12 +1056,13 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   position: relative;
 }
 .sb-table-widget .swt-col-resize {
-  /* Inside its cell, at its right edge: past it, the table clips it (the last
-     column) or a pinned neighbour covers it (pinned cells stack) */
+  /* At its cell's right edge, as wide on either side of its line as the other (the line the cell's last 2px): a zone
+     inside the cell alone lost the pointer just right of the line. Past the edge the next cell lies under it; the
+     table clips it (the last column) or a pinned neighbour covers it (pinned cells stack) */
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
+  right: -3px;
   z-index: 2;
   width: 8px;
   cursor: col-resize;
@@ -986,13 +1072,14 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   position: absolute;
   top: 20%;
   bottom: 20%;
-  right: 0;
+  /* (At the cell's edge: the handle reaches 3px past it) */
+  right: 3px;
   width: 2px;
   border-radius: 1px;
 }
 .sb-table-widget .swt-col-resize:hover::after,
 .sb-table-widget .swt-col-resize.swt-active::after {
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 /* While its header cell is hovered, selected or edited: quiet (a grey dashed
    line) until the pointer is on it */
@@ -1000,7 +1087,7 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
   .sb-table-widget.swt-table thead tr:first-child > td:is(:hover, .swt-selected, .swt-editing) > .swt-col-resize:not(:hover):not(.swt-active)::after {
     width: 0;
     background: none;
-    border-right: 1px dashed color-mix(in srgb, var(--root-color) 45%, transparent);
+    border-right: 1px dashed color-mix(in srgb, var(--sw-color, var(--root-color)) 45%, transparent);
   }
 }
 @media (pointer: coarse) {
@@ -1008,10 +1095,44 @@ body.swt-select-mode .sb-table-widget.swt-table td.swt-selected-alone {
     pointer-events: none;
   }
 }
+/* After a touch (data-swt-pointer on the page's root), on a header cell selected or edited: a handle a finger takes,
+   40px wide across the edge (inside the cell for the last column, past whose edge the table clips it: the handle's
+   swt-at-right) and at least 40px tall, a pill on the line; a swipe on it moves the edge, not the page. (:root: over
+   the mouse's quiet line on a selected header, where a device with a mouse is touched) */
+html[data-swt-pointer="touch"] .sb-table-widget.swt-table thead tr:first-child > td:is(.swt-selected, .swt-editing) > .swt-col-resize {
+  top: min(0px, calc(50% - 20px));
+  bottom: min(0px, calc(50% - 20px));
+  right: -20px;
+  width: 40px;
+  pointer-events: auto;
+  touch-action: none;
+}
+html[data-swt-pointer="touch"] .sb-table-widget.swt-table thead tr:first-child > td:is(.swt-selected, .swt-editing) > .swt-col-resize.swt-at-right {
+  right: 0;
+}
+html[data-swt-pointer="touch"]:root .sb-table-widget.swt-table thead tr:first-child > td:is(.swt-selected, .swt-editing) > .swt-col-resize::after {
+  top: 50%;
+  bottom: auto;
+  right: 17px;
+  width: 6px;
+  height: 24px;
+  margin-top: -12px;
+  box-sizing: border-box;
+  border: 1px solid var(--sw-background, var(--root-background-color, #fff));
+  border-radius: 3px;
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
+}
+html[data-swt-pointer="touch"]:root .sb-table-widget.swt-table thead tr:first-child > td:is(.swt-selected, .swt-editing) > .swt-col-resize.swt-at-right::after {
+  right: 1px;
+}
+body.swt-resizing,
+body.swt-resizing * {
+  user-select: none;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
 body.swt-resizing,
 body.swt-resizing * {
   cursor: col-resize !important;
-  user-select: none;
 }
 
 /* A column with a width set: its cells' text never spills over (cut; with an
@@ -1039,30 +1160,42 @@ body.swt-resizing * {
 /* The settings dialog (Silverware Table settings… in a table's ⋯ menu, "Silverware Table:
    Settings"): tabs, rows in cards (the name and what it does left, the control
    right), switches */
+/* Its frame the template's (Silverware Core's dialogs, base swt-settings), its size its own */
+/* <shared-dialog-settings> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swt-settings` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swt-settings-backdrop {
   position: fixed;
   inset: 0;
+  top: var(--sw-view-top, 0);
+  bottom: auto;
+  height: 100vh;
+  height: var(--sw-view-height, 100dvh);
   z-index: var(--sw-layer-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--sw-font, var(--ui-font, system-ui, sans-serif));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swt-settings-backdrop,
+.swt-settings {
+  -webkit-tap-highlight-color: transparent;
 }
 .swt-settings {
-  --swt-settings-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swt-settings-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
-  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
-     its body scrolls (a phone: the whole screen, below) */
+  --swt-settings-line: var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  --swt-settings-card: color-mix(in srgb, var(--sw-color, var(--root-color)) 4%, var(--sw-background, var(--root-background-color)));
   display: flex;
   flex-direction: column;
-  /* (Its border within the height: SilverBullet sets no box-sizing, the playground border-box) */
+  /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  width: min(600px, calc(100vw - 24px));
-  height: min(720px, calc(100vh - 32px));
-  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-settings-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
@@ -1078,6 +1211,7 @@ body.swt-resizing * {
   cursor: pointer;
 }
 .swt-settings-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1097,7 +1231,8 @@ body.swt-resizing * {
   font-size: 12px;
   opacity: 0.65;
 }
-.swt-settings-close {
+.swt-settings-close,
+.swt-settings-peek {
   display: inline-flex;
   padding: 5px;
   background: none;
@@ -1105,13 +1240,74 @@ body.swt-resizing * {
   border-radius: 6px;
   opacity: 0.65;
 }
-.swt-settings-close:hover {
+.swt-settings-close:hover,
+.swt-settings-peek:hover,
+.swt-settings-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swt-settings-card);
 }
-.swt-settings-close svg {
+.swt-settings-close svg,
+.swt-settings-peek svg {
   width: 16px;
   height: 16px;
+}
+.swt-settings-peek {
+  touch-action: none;
+}
+.swt-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swt-settings-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swt-settings-backdrop.swt-settings-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
+.swt-settings-backdrop.swt-settings-peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.swt-settings-peeking > .swt-settings {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.swt-settings-peek-back {
+  display: none;
+}
+.swt-settings-peeking > .swt-settings-peek-back {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  font: inherit;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.swt-settings-peeking > .swt-settings-peek-back:focus-visible {
+  outline: 2px solid var(--sw-color, var(--root-color, #000));
+  outline-offset: 2px;
+}
+/* </shared-dialog-settings> */
+.swt-settings {
+  /* Of one height whatever its tab shows (switching tabs moves nothing), 720px where the window has room;
+     its body scrolls (a phone: the whole screen, below) */
+  width: min(600px, calc(100vw - 24px));
+  height: min(720px, calc(100vh - 32px));
+  height: min(720px, calc(var(--sw-view-height, 100dvh) - 32px));
 }
 /* One row however many tabs: too wide for the dialog (a phone), it scrolls sideways */
 .swt-settings-tabs {
@@ -1141,12 +1337,9 @@ body.swt-resizing * {
 .swt-settings-tab[aria-selected="true"] {
   opacity: 1;
   font-weight: 600;
-  border-bottom-color: var(--ui-accent-color);
+  border-bottom-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   padding: 4px 16px 12px;
 }
 .swt-settings-panel[hidden] {
@@ -1196,7 +1389,7 @@ body.swt-resizing * {
   flex: none;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-settings-line);
   border-radius: 6px;
   padding: 4px 8px;
@@ -1208,7 +1401,7 @@ body.swt-resizing * {
   width: 6.5em;
 }
 .swt-settings-row input.swt-settings-invalid {
-  border-color: var(--danger-color, #c62828);
+  border-color: var(--sw-danger, var(--danger-color, #c62828));
 }
 /* A switch: the checkbox (invisible, still focusable) drawn as a track and a knob */
 .swt-settings-switch {
@@ -1230,7 +1423,7 @@ body.swt-resizing * {
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--root-color) 22%, var(--root-background-color));
+  background: color-mix(in srgb, var(--sw-color, var(--root-color)) 22%, var(--sw-background, var(--root-background-color)));
   transition: background 0.15s;
   pointer-events: none;
 }
@@ -1247,13 +1440,13 @@ body.swt-resizing * {
   transition: transform 0.15s;
 }
 .swt-settings-switch input:checked + .swt-settings-knob {
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-settings-switch input:checked + .swt-settings-knob::after {
   transform: translateX(14px);
 }
 .swt-settings-switch input:focus-visible + .swt-settings-knob {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 2px;
 }
 .swt-settings-switch input:disabled + .swt-settings-knob {
@@ -1287,22 +1480,28 @@ body.swt-resizing * {
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swt-settings-line);
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
 }
-.swt-settings-save {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color and font) */
+.swt-settings .swt-settings-save {
+  color: #fff;
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-settings-save:disabled {
   opacity: 0.45;
   cursor: default;
 }
-/* A feature's dialog (the Functions dialog): as the settings dialog looks */
+/* A feature's dialog (the Functions dialog; Silverware Core's dialogs, base swt-dialog): as the settings dialog looks,
+   its frame the template's; its width, its subtitle (a page's name, on one line), the way back's motion, its room from
+   the top and its body's its own */
+/* <shared-dialog> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A dialog's frame (Silverware Core's dialogs, silverware-core/src/ui/dialog.tsx; `swt-dialog` the dialog's base (e.g. swt-dialog)):
+   over the page and SilverBullet's top bar, in the part of the window an on-screen keyboard leaves (--sw-view-*), in the
+   page's colors. Its size, its subtitle's font and what is in its body and foot are the plugin's page's own */
 .swt-dialog-backdrop {
   position: fixed;
   inset: 0;
-  /* Over the part of the window in view (an on-screen keyboard leaves the rest): the shared dialog's --sw-view-* */
   top: var(--sw-view-top, 0);
   bottom: auto;
   height: 100vh;
@@ -1312,20 +1511,25 @@ body.swt-resizing * {
   align-items: center;
   justify-content: center;
   background: var(--modal-backdrop-color, rgba(0, 0, 0, 0.35));
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--sw-font, var(--ui-font, system-ui, sans-serif));
+}
+/* No browser's tap highlight in a dialog (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swt-dialog-backdrop,
+.swt-dialog {
+  -webkit-tap-highlight-color: transparent;
 }
 .swt-dialog {
-  --swt-dialog-line: var(--button-border-color, rgba(128, 128, 128, 0.3));
-  --swt-dialog-card: color-mix(in srgb, var(--root-color) 4%, var(--root-background-color));
+  --swt-dialog-line: var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  --swt-dialog-card: color-mix(in srgb, var(--sw-color, var(--root-color)) 4%, var(--sw-background, var(--root-background-color)));
   display: flex;
   flex-direction: column;
-  width: min(640px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
   /* (Its border within the height: SilverBullet sets no box-sizing) */
   box-sizing: border-box;
-  color: var(--root-color);
-  background: var(--root-background-color);
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--sw-view-height, 100dvh) - 32px);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
@@ -1341,6 +1545,7 @@ body.swt-resizing * {
   cursor: pointer;
 }
 .swt-dialog-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1357,30 +1562,10 @@ body.swt-resizing * {
 }
 .swt-dialog-subtitle {
   margin: 2px 0 0;
-  overflow: hidden;
-  font-family: var(--editor-font, monospace);
   font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   opacity: 0.65;
 }
-.swt-dialog-close {
-  display: inline-flex;
-  padding: 5px;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  opacity: 0.65;
-}
-.swt-dialog-close:hover {
-  opacity: 1;
-  background: var(--swt-dialog-card);
-}
-.swt-dialog-close svg {
-  width: 16px;
-  height: 16px;
-}
-/* The look at the page under the dialog: its button by the ×, the dialog gone meanwhile, a way back on a touch screen */
+.swt-dialog-close,
 .swt-dialog-peek {
   display: inline-flex;
   padding: 5px;
@@ -1388,24 +1573,39 @@ body.swt-resizing * {
   border: 0;
   border-radius: 6px;
   opacity: 0.65;
-  touch-action: none;
 }
+.swt-dialog-close:hover,
 .swt-dialog-peek:hover,
 .swt-dialog-peek[aria-pressed="true"] {
   opacity: 1;
   background: var(--swt-dialog-card);
 }
+.swt-dialog-close svg,
 .swt-dialog-peek svg {
   width: 16px;
   height: 16px;
 }
-/* The page under it is the user's meanwhile (presses, scrolling): its way back alone takes presses */
+.swt-dialog-peek {
+  touch-action: none;
+}
+.swt-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swt-dialog-foot {
+  flex: none;
+}
+/* Held at the window's top (anchor: "top"; whether the page under it is darkened is the plugin's page's) */
+.swt-dialog-backdrop.swt-dialog-backdrop-top {
+  align-items: flex-start;
+}
+/* The look at the page under the dialog: the page the user's meanwhile (presses, scrolling), the way back alone taking
+   presses, the dialog gone */
 .swt-dialog-backdrop.swt-dialog-peeking {
   background: transparent;
   pointer-events: none;
-}
-.swt-dialog-peeking > .swt-dialog-peek-back {
-  pointer-events: auto;
 }
 .swt-dialog-peeking > .swt-dialog {
   opacity: 0;
@@ -1424,11 +1624,28 @@ body.swt-resizing * {
   font: inherit;
   white-space: nowrap;
   color: #fff;
-  background: var(--ui-accent-color, #4a7cf0);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0)));
   border: 0;
   border-radius: 999px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   cursor: pointer;
+  pointer-events: auto;
+}
+.swt-dialog-peeking > .swt-dialog-peek-back:focus-visible {
+  outline: 2px solid var(--sw-color, var(--root-color, #000));
+  outline-offset: 2px;
+}
+/* </shared-dialog> */
+.swt-dialog {
+  width: min(640px, calc(100vw - 24px));
+}
+.swt-dialog-subtitle {
+  overflow: hidden;
+  font-family: var(--editor-font, monospace);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.swt-dialog-peeking > .swt-dialog-peek-back {
   transition:
     background-color 0.12s,
     box-shadow 0.12s,
@@ -1436,7 +1653,7 @@ body.swt-resizing * {
 }
 /* Hovered: darker, lifted, as a button that takes a click */
 .swt-dialog-peeking > .swt-dialog-peek-back:hover {
-  background: color-mix(in srgb, var(--ui-accent-color, #4a7cf0) 80%, #000);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0))) 80%, #000);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
   transform: translateX(-50%) translateY(-2px);
 }
@@ -1444,13 +1661,8 @@ body.swt-resizing * {
   transform: translateX(-50%);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
-.swt-dialog-peeking > .swt-dialog-peek-back:focus-visible {
-  outline: 2px solid var(--root-color, #000);
-  outline-offset: 2px;
-}
-/* A dialog held from the top (DialogOptions' anchor): what grows in it grows downwards; a gap above it */
+/* A dialog held from the top (DialogOptions' anchor): a gap above it */
 .swt-dialog-backdrop.swt-dialog-backdrop-top {
-  align-items: flex-start;
   box-sizing: border-box;
   padding-top: min(6vh, 48px);
 }
@@ -1462,15 +1674,8 @@ body.swt-resizing * {
 .swt-dialog-body {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
   padding: 0 16px 12px;
   overflow: auto;
-  overscroll-behavior: contain;
-}
-.swt-dialog-head,
-.swt-dialog-foot {
-  flex: none;
 }
 /* A phone: the dialog nearly the whole screen, a section's name over its fields */
 @media (max-width: 600px) {
@@ -1521,12 +1726,13 @@ body.swt-resizing * {
   padding: 6px 16px;
   border-radius: 6px;
   border: 1px solid var(--swt-dialog-line);
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
 }
-.swt-dialog-primary {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+/* (Within the dialog: over its rule giving every button its text's color and font) */
+.swt-dialog .swt-dialog-primary {
+  color: #fff;
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-dialog-primary:disabled {
   opacity: 0.45;
@@ -1629,16 +1835,16 @@ body.swt-resizing * {
   width: 20px;
   height: 20px;
   padding: 0;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 4px;
   cursor: pointer;
   opacity: 0.85;
 }
 .swt-result-button:hover {
   opacity: 1;
-  color: var(--ui-accent-color, inherit);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, inherit)));
 }
 .swt-result-button svg {
   width: 14px;
@@ -1700,7 +1906,7 @@ body.swt-resizing * {
   padding: 4px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 6px;
   min-width: 0;
@@ -1724,8 +1930,9 @@ body.swt-resizing * {
   border-radius: 6px;
   cursor: pointer;
 }
-.swt-pivot-add {
-  color: var(--ui-accent-color) !important;
+/* (Within the dialog: over its rule giving every button its text's color and font) */
+.swt-dialog .swt-pivot-add {
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-pivot-remove,
 .swt-pivot-formula,
@@ -1786,7 +1993,7 @@ body.swt-resizing * {
   position: sticky;
   top: 0;
   /* (Not SilverBullet's table header's colors: this is no table of the page) */
-  color: var(--root-color);
+  color: var(--sw-color, var(--root-color));
   background: var(--swt-dialog-card);
 }
 .swt-pivot-table td.swt-pivot-number,
@@ -1815,7 +2022,7 @@ body.swt-resizing * {
   padding: 6px 10px;
   font-size: 12px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ui-accent-color, #4a7cf0) 12%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cf0))) 12%, transparent);
 }
 .swt-pivot-foot,
 .swt-view-foot {
@@ -1884,7 +2091,7 @@ body.swt-resizing * {
   padding: 4px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 6px;
   min-width: 0;
@@ -1909,7 +2116,7 @@ body.swt-resizing * {
 .swt-view-problem {
   align-self: center;
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
 }
 /* The Functions dialog: a search, the groups, the list beside the one picked */
 .swt-functions {
@@ -1922,7 +2129,7 @@ body.swt-resizing * {
   padding: 7px 10px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 6px;
 }
@@ -1933,15 +2140,20 @@ body.swt-resizing * {
 }
 .swt-functions-group {
   padding: 3px 10px;
-  font-size: 13px !important;
   background: none;
   border: 1px solid var(--swt-dialog-line);
   border-radius: 999px;
 }
+/* (Within the dialog: over its rule giving every button its text's color and font) */
+.swt-dialog .swt-functions-group {
+  font-size: 13px;
+}
 .swt-functions-group[aria-pressed="true"] {
-  color: #fff !important;
-  background: var(--ui-accent-color);
-  border-color: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+}
+.swt-dialog .swt-functions-group[aria-pressed="true"] {
+  color: #fff;
 }
 .swt-functions-main {
   display: grid;
@@ -1963,6 +2175,7 @@ body.swt-resizing * {
   cursor: pointer;
 }
 .swt-functions-option code {
+  font-family: var(--editor-monospace-font, monospace);
   font-weight: 600;
 }
 .swt-functions-option span {
@@ -1976,7 +2189,7 @@ body.swt-resizing * {
   background: var(--swt-dialog-card);
 }
 .swt-functions-option[aria-selected="true"] {
-  background: color-mix(in srgb, var(--ui-accent-color, #4a7cc7) 18%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7))) 18%, transparent);
 }
 .swt-functions-none {
   margin: 10px;
@@ -1990,6 +2203,7 @@ body.swt-resizing * {
   font-size: 15px;
 }
 .swt-functions-syntax {
+  font-family: var(--editor-monospace-font, monospace);
   display: block;
   font-weight: 600;
   white-space: pre-wrap;
@@ -2007,6 +2221,7 @@ body.swt-resizing * {
   border-radius: 6px;
 }
 .swt-functions-example code {
+  font-family: var(--editor-monospace-font, monospace);
   white-space: pre-wrap;
 }
 .swt-functions-label {
@@ -2077,11 +2292,11 @@ body.swt-resizing * {
 .swt-choices-way:has(input:checked) {
   /* As the primary button: SilverBullet's --ui-accent-text-color is the accent itself */
   color: #fff;
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   font-weight: 600;
 }
 .swt-choices-way:has(input:focus-visible) {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: -4px;
 }
 .swt-choices-way:has(input:disabled) {
@@ -2117,7 +2332,7 @@ body.swt-resizing * {
   font: inherit;
   font-weight: normal;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 6px;
 }
@@ -2205,14 +2420,14 @@ body.swt-resizing * {
   margin: 0;
   pointer-events: none;
   box-sizing: border-box;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   cursor: grabbing;
   opacity: 0.95;
 }
 .swt-choices-problem {
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
   opacity: 1;
 }
 /* The Excel dialog: the formulas written as values, each with its cell and why */
@@ -2223,7 +2438,7 @@ body.swt-resizing * {
 }
 .swt-excel-option {
   padding: 8px 10px;
-  border: 1px solid var(--button-border-color);
+  border: 1px solid var(--sw-line, var(--button-border-color));
   border-radius: 6px;
 }
 .swt-excel-option-head {
@@ -2274,7 +2489,7 @@ body.swt-resizing * {
 }
 .swt-excel-file-input:focus {
   border-bottom-style: solid;
-  border-bottom-color: var(--ui-accent-color, currentColor);
+  border-bottom-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, currentColor)));
 }
 .swt-excel-formulas {
   margin-top: 8px;
@@ -2316,6 +2531,7 @@ html[data-theme="dark"] .swt-excel-error {
   font-weight: 600;
 }
 .swt-excel-skipped-formula {
+  font-family: var(--editor-monospace-font, monospace);
   overflow-wrap: anywhere;
 }
 .swt-excel-skipped-reason {
@@ -2400,16 +2616,16 @@ html[data-theme="dark"] .swt-excel-error {
 
 /* The cell's popup: its editor over the cell, the whole text wrapped */
 .swt-floating.swt-cell-popup.swt-visible {
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 .swt-cell-popup {
   z-index: calc(var(--sw-layer-control) + 5);
   box-sizing: border-box;
   /* The font is the cell's (set by the script) */
   padding: 6px 8px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--ui-accent-color);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
@@ -2424,8 +2640,11 @@ html[data-theme="dark"] .swt-excel-error {
 
 /* Filter row: a field per column; the one filtering is marked */
 .sb-table-widget .swt-filter-row td {
-  padding: 4px 6px !important;
   vertical-align: middle;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.sb-table-widget .swt-filter-row td {
+  padding: 4px 6px !important;
 }
 /* Its field gives the row its height: no empty line before it */
 .sb-table-widget.swt-table .swt-filter-row td::before {
@@ -2439,17 +2658,17 @@ html[data-theme="dark"] .swt-excel-error {
   padding: 2px 4px;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: 4px;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  font-family: var(--sw-font, var(--ui-font, system-ui, sans-serif));
   font-size: 12px;
   font-weight: normal;
 }
 .swt-filter-box:focus-within {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-filter-active .swt-filter-box,
 .swt-filter-popover.swt-filter-typed .swt-filter-box {
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
-  border-color: color-mix(in srgb, var(--ui-accent-color) 60%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
+  border-color: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 60%, transparent);
 }
 .swt-filter-icon {
   display: inline-flex;
@@ -2457,7 +2676,7 @@ html[data-theme="dark"] .swt-excel-error {
   opacity: 0.45;
 }
 .swt-filter-active .swt-filter-icon {
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   opacity: 1;
 }
 .swt-filter-icon svg {
@@ -2475,6 +2694,9 @@ html[data-theme="dark"] .swt-excel-error {
   background: transparent;
   border: 0;
   outline: none;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+.swt-filter {
   cursor: text !important;
 }
 .swt-filter::placeholder {
@@ -2483,11 +2705,11 @@ html[data-theme="dark"] .swt-excel-error {
 }
 /* An invalid regular expression: it filters nothing, the tooltip says why */
 .swt-filter-box:has(.swt-filter.swt-invalid) {
-  border-color: var(--danger-color, #c62828);
+  border-color: var(--sw-danger, var(--danger-color, #c62828));
 }
 /* Clears the field: shown while it holds something (!important: see .swt-floating) */
 .swt-filter-clear {
-  display: none !important;
+  display: none !important; /* (!important: a button: a theme may set display on every button with !important, Tiniri's flex) */
   flex: none;
   padding: 0;
   color: inherit;
@@ -2498,11 +2720,11 @@ html[data-theme="dark"] .swt-excel-error {
   opacity: 0.6;
 }
 .swt-filter-typed .swt-filter-clear {
-  display: inline-flex !important;
+  display: inline-flex !important; /* (!important: a button: a theme may set display on every button with !important, Tiniri's flex) */
 }
 .swt-filter-clear:hover {
   opacity: 1;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-filter-clear svg {
   width: 12px;
@@ -2512,7 +2734,7 @@ html[data-theme="dark"] .swt-excel-error {
 .swt-filter-mark {
   display: none;
   margin-left: 4px;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   vertical-align: -2px;
   cursor: pointer;
 }
@@ -2531,9 +2753,9 @@ html[data-theme="dark"] .swt-excel-error {
   max-width: 300px;
   padding: 6px;
   font-size: 12px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
@@ -2567,7 +2789,7 @@ html[data-theme="dark"] .swt-excel-error {
 }
 .swt-filter-close:hover {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swt-filter-close svg {
   width: 14px;
@@ -2581,6 +2803,8 @@ html[data-theme="dark"] .swt-excel-error {
 .swt-filter-bubble-body:empty {
   display: none;
 }
+/* <shared-filterhelp> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* A filter field's help (shared/filterhelp.tsx): its hints, a button each, and the values to tick */
 .swt-filter-hints {
   display: flex;
   flex-wrap: wrap;
@@ -2597,11 +2821,12 @@ html[data-theme="dark"] .swt-excel-error {
   white-space: nowrap;
 }
 .swt-filter-hint:hover {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swt-filter-hint code {
+  font-family: var(--editor-monospace-font, monospace);
   font-size: 11px;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-filter-values {
   display: flex;
@@ -2620,7 +2845,7 @@ html[data-theme="dark"] .swt-excel-error {
   cursor: pointer;
 }
 .swt-filter-value:hover {
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
 }
 .swt-filter-value input {
   margin: 0;
@@ -2636,6 +2861,12 @@ html[data-theme="dark"] .swt-excel-error {
   opacity: 0.55;
   font-variant-numeric: tabular-nums;
 }
+/* (Holding the focus, its boxes turned by a press of their value alone, the box itself too: a press on the box would
+   turn it by the browser and by the help, the browser's undone as the press is taken) */
+.swt-filter-values-held input {
+  pointer-events: none;
+}
+/* </shared-filterhelp> */
 /* A toolbar chip's icon before its text (the filters') */
 .swt-chip > svg {
   width: 12px;
@@ -2649,21 +2880,21 @@ html[data-theme="dark"] .swt-excel-error {
 .swt-floating {
   position: fixed;
   z-index: var(--sw-layer-control);
-  display: none !important;
-  font-family: var(--ui-font, system-ui, sans-serif);
+  display: none !important; /* (!important: see .swt-floating) */
+  font-family: var(--sw-font, var(--ui-font, system-ui, sans-serif));
 }
 .swt-floating.swt-visible {
-  display: flex !important;
+  display: flex !important; /* (!important: see .swt-floating) */
 }
 /* Shown for its table while none of the table is in view across (a panel of SilverBullet's over it: its space tree on
    a phone): hidden until it is again, never over that panel */
 .swt-floating.swt-visible.swt-out-of-view {
-  display: none !important;
+  display: none !important; /* (!important: see .swt-floating) */
 }
 /* Two boxes, each as wide as what it holds, at the toolbar's right edge: the
    names left of how the table is shown and the icons where both fit in the
    table's width (the toolbar's max-width, set as it is placed), else above
-   them (both kept in the room above a held header, STICKY_GAP) */
+   them (both kept in the room above a header held over the window, OVER_WINDOW_GAP) */
 .swt-bar {
   flex-flow: row wrap;
   justify-content: flex-end;
@@ -2671,18 +2902,18 @@ html[data-theme="dark"] .swt-excel-error {
   gap: 2px 4px;
   font-size: 12px;
   white-space: nowrap;
-  color: var(--root-color);
+  color: var(--sw-color, var(--root-color));
 }
 /* Each of one height whatever it holds (a chip is taller than an icon): the
-   two rows fit the room above a held header (STICKY_GAP) */
+   two rows fit the room above a header held over the window (OVER_WINDOW_GAP) */
 .swt-bar-names,
 .swt-bar-main {
   flex: none;
   box-sizing: border-box;
   height: 24px;
   padding: 1px 2px;
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 6px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
@@ -2697,7 +2928,7 @@ html[data-theme="dark"] .swt-excel-error {
 }
 .swt-bar button:hover,
 .swt-bar button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
 }
 /* The toolbar's rows: the names (what holds the table, the table), then how it
    is shown and the icons */
@@ -2722,7 +2953,7 @@ html[data-theme="dark"] .swt-excel-error {
 .swt-bar button.swt-bar-name {
   padding: 2px 4px;
   font-weight: 600;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-bar button.swt-bar-name.swt-muted {
   font-weight: normal;
@@ -2733,7 +2964,7 @@ html[data-theme="dark"] .swt-excel-error {
 /* (In the ⋯ menu alike: the shared menu's style) */
 .swt-bar button.swt-bar-name.swt-attention {
   font-weight: 600;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
   opacity: 1;
 }
 /* A long name cut, whole in its tooltip */
@@ -2745,14 +2976,14 @@ html[data-theme="dark"] .swt-excel-error {
   white-space: nowrap;
 }
 .swt-bar button.swt-bar-name.swt-active {
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
 }
 /* At the left, what the table is and how it is shown: its name, its sorting,
    its rows filtered; set off from the icons at the right */
 .swt-bar .swt-bar-label {
   padding: 2px 6px;
   font-weight: 600;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-bar .swt-bar-label,
 .swt-bar .swt-chip,
@@ -2761,7 +2992,52 @@ html[data-theme="dark"] .swt-excel-error {
 }
 /* The ⋯ button while its menu is open */
 .swt-bar button.swt-bar-more.swt-active {
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
+}
+/* Folded over a header with no room above it (the user's decision, 2026-12-07): its ⋯ alone seen, in a frame of its
+   own where its row's frame is drawn unfolded, so as little of the last column's name is covered; the whole bar (laid out all the time, the
+   ⋯ where it is) by a mouse over it, a tap on the ⋯ (swt-unfolded) or a menu of its own open. What is not seen takes
+   no press: the header's under it */
+html:not([data-swt-pointer="touch"]) .swt-bar.swt-folded:not(.swt-unfolded, :hover, :has(.swt-active)),
+html[data-swt-pointer="touch"] .swt-bar.swt-folded:not(.swt-unfolded, :has(.swt-active)) {
+  visibility: hidden;
+}
+html:not([data-swt-pointer="touch"]) .swt-bar.swt-folded:not(.swt-unfolded, :hover, :has(.swt-active)) .swt-bar-more,
+html[data-swt-pointer="touch"] .swt-bar.swt-folded:not(.swt-unfolded, :has(.swt-active)) .swt-bar-more {
+  visibility: visible;
+  background: var(--sw-background, var(--root-background-color));
+  box-shadow:
+    0 0 0 1px var(--sw-background, var(--root-background-color)),
+    0 0 0 2px var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4))),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+/* Unfolded by a mouse over it, it stays so while the mouse is within 10 px of it (the user's wish, 2026-12-08, 10 px
+   since 2026-12-10: the bar is small, and it folded as the mouse left it by a pixel): a box of its own round it, under
+   its buttons, there only while it is hovered, so a folded bar takes no press there (a press within it while unfolded is the bar's, not the
+   header's under it). A tap unfolds it as before */
+html:not([data-swt-pointer="touch"]) .swt-bar.swt-folded:hover::before {
+  content: "";
+  position: absolute;
+  /* (Above, as far as the view goes: not over the host's top bar; --swt-bar-grace-top, set as it is placed) */
+  inset: calc(-1 * var(--swt-bar-grace-top, 10px)) -10px -10px;
+  z-index: -1;
+}
+/* Folded, what asks for attention in the bar (Recalculate highlighted, lazy saving's edits not saved, a name in the
+   danger color) is not seen: a dot on the ⋯ says so (the user's decision, 2026-12-10) */
+html:not([data-swt-pointer="touch"]) .swt-bar.swt-folded:not(.swt-unfolded, :hover, :has(.swt-active)) .swt-bar-more.swt-bar-more-asking,
+html[data-swt-pointer="touch"] .swt-bar.swt-folded:not(.swt-unfolded, :has(.swt-active)) .swt-bar-more.swt-bar-more-asking {
+  position: relative;
+}
+html:not([data-swt-pointer="touch"]) .swt-bar.swt-folded:not(.swt-unfolded, :hover, :has(.swt-active)) .swt-bar-more.swt-bar-more-asking::after,
+html[data-swt-pointer="touch"] .swt-bar.swt-folded:not(.swt-unfolded, :has(.swt-active)) .swt-bar-more.swt-bar-more-asking::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 /* Icon buttons (Recalculate, Filter, ⋯), highlighted when they ask to be used */
 .swt-bar button.swt-bar-icon {
@@ -2774,14 +3050,14 @@ html[data-theme="dark"] .swt-excel-error {
   height: 14px;
 }
 .swt-bar button.swt-attention {
-  color: var(--ui-accent-color);
-  background: color-mix(in srgb, var(--ui-accent-color) 16%, transparent);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 16%, transparent);
 }
 /* A switch that is on and asks for attention (lazy saving with edits not saved
    yet): stronger than a switch that is only on, with a dot */
 .swt-bar button.swt-attention[aria-pressed="true"] {
   position: relative;
-  background: color-mix(in srgb, var(--ui-accent-color) 32%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 32%, transparent);
 }
 .swt-bar button.swt-attention[aria-pressed="true"]::after {
   content: "";
@@ -2791,7 +3067,7 @@ html[data-theme="dark"] .swt-excel-error {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 
 .swt-status {
@@ -2804,7 +3080,7 @@ html[data-theme="dark"] .swt-excel-error {
   gap: 2px;
   padding: 1px 2px 1px 8px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
 }
 .swt-bar .swt-chip-clear,
 .swt-bar .swt-chip-apply {
@@ -2814,8 +3090,8 @@ html[data-theme="dark"] .swt-excel-error {
 }
 .swt-bar .swt-chip-clear:hover,
 .swt-bar .swt-chip-apply:hover {
-  color: var(--ui-accent-color);
-  background: color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent);
 }
 .swt-chip-clear svg,
 .swt-chip-apply svg {
@@ -2828,7 +3104,7 @@ html[data-theme="dark"] .swt-excel-error {
   padding: 0;
   align-items: center;
   justify-content: center;
-  color: var(--root-color);
+  color: var(--sw-color, var(--root-color));
   background: none;
   opacity: 0.5;
   border: 0;
@@ -2842,10 +3118,10 @@ html[data-theme="dark"] .swt-excel-error {
 }
 .swt-handle:hover,
 .swt-handle.swt-active {
-  color: var(--ui-accent-color);
-  background: color-mix(in srgb, var(--ui-accent-color) 18%, var(--root-background-color));
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, var(--sw-background, var(--root-background-color)));
   /* A border that takes no room: set off from the tinted row (column) */
-  box-shadow: 0 0 0 1px var(--ui-accent-color);
+  box-shadow: 0 0 0 1px var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   opacity: 1;
 }
 .swt-handle.swt-no-drag {
@@ -2860,7 +3136,7 @@ html[data-theme="dark"] .swt-excel-error {
 }
 /* What the hovered grip acts on */
 .sb-table-widget.swt-table .swt-handle-hover {
-  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--ui-accent-color) 10%, transparent);
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 10%, transparent);
 }
 .swt-insert {
   /* Over its line */
@@ -2872,7 +3148,7 @@ html[data-theme="dark"] .swt-excel-error {
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   border: 0;
   border-radius: 50%;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
@@ -2885,7 +3161,7 @@ html[data-theme="dark"] .swt-excel-error {
 /* The border a row (column) goes to, shown with its +: over the table, not
    taking the pointer */
 .swt-insert-line {
-  background: var(--ui-accent-color);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   pointer-events: none;
 }
 /* A dot on each border a + inserts at, while the table has the focus: one
@@ -2900,10 +3176,10 @@ html[data-theme="dark"] .swt-excel-error {
   pointer-events: none;
 }
 .swt-floating.swt-insert-dots.swt-visible {
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
-  display: none !important;
+  display: none !important; /* (!important: see .swt-floating) */
 }
 .swt-insert-dots > span {
   position: absolute;
@@ -2911,7 +3187,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   height: 4px;
   margin: -2px 0 0 -2px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--root-color) 22%, transparent);
+  background: color-mix(in srgb, var(--sw-color, var(--root-color)) 22%, transparent);
 }
 .swt-insert-dots > span[hidden] {
   display: none;
@@ -2924,20 +3200,25 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   min-width: 200px;
   padding: 4px;
   font-size: 13px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   outline: none;
 }
 /* <shared-menu> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* The look of shared/menu.ts's menus: one template for every plugin drawing them, its classes those renderMenu gives
+/* The look of the menus (shared/menu.tsx' entries): one template for every plugin drawing them, its classes those MenuView gives
    (`<base>-menu-item`…) with a placeholder for the base; scripts/sharedstyles.mjs writes it, the plugin's base (`swt`,
    `swc`, `swd`) in place, into each plugin's style page (between its marks; npm run build), and check-build fails where
    one differs.
    The menu's box (where it shows, its size, its font, its background) is the plugin's own, `.<base>-menu`. */
 
+/* No browser's tap highlight in a menu (a phone's grey or blue box over what a finger taps): its controls show what a
+   tap does (their hover's look, or what the tap opens). Inherited by all in it */
+.swt-menu {
+  -webkit-tap-highlight-color: transparent;
+}
 /* The menu's entries one under another */
 [role="menu"].swt-menu,
 .swt-menu > [role="menu"] {
@@ -2978,7 +3259,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-menu-back:hover,
 .swt-menu-back:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swt-menu .swt-menu-back svg {
@@ -3003,7 +3284,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 .swt-menu-close:hover,
 .swt-menu-close:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swt-menu .swt-menu-close svg {
@@ -3028,7 +3309,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 .swt-menu-rename:hover,
 .swt-menu-rename:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swt-menu-rename[aria-disabled] {
@@ -3051,8 +3332,8 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   font: inherit;
   font-weight: 400;
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--ui-accent-color);
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   border-radius: 5px;
   outline: none;
 }
@@ -3064,7 +3345,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   font-weight: 400;
   color: inherit;
   background: none;
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 5px;
   cursor: pointer;
 }
@@ -3072,7 +3353,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   max-width: 260px;
   padding: 0 8px 6px;
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
 }
 /* An item: its icon, its label (and its value), a mark where it opens a submenu or is checked */
 .swt-menu-item {
@@ -3090,7 +3371,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-menu-item:hover,
 .swt-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 /* A list opened in the menu's place: its choice highlighted (focusMenu), not
@@ -3100,7 +3381,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   background: none;
 }
 .swt-menu-item.swt-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swt-menu-item[aria-disabled="true"] {
   cursor: default;
@@ -3118,10 +3399,10 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-menu-item[aria-checked="true"]::after {
   content: "\2713";
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-menu-item.swt-danger {
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
 }
 .swt-icon {
   display: inline-flex;
@@ -3160,9 +3441,9 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   pointer-events: none;
@@ -3185,9 +3466,10 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   margin-bottom: 6px;
 }
 .swt-menu-detail-code code {
+  font-family: var(--editor-monospace-font, monospace);
   padding: 1px 5px;
   font-size: 11px;
-  background: color-mix(in srgb, var(--ui-accent-color) 12%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 12%, transparent);
   border-radius: 4px;
 }
 .swt-menu-detail p {
@@ -3210,7 +3492,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 .swt-menu-separator {
   height: 1px;
   margin: 4px 2px;
-  background: var(--button-border-color, rgba(128, 128, 128, 0.3));
+  background: var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
 }
 /* A row of icon buttons after a label: a choice (Align) or a pair of actions (Move up, Move down). Its buttons under
    the label, at the right, where they do not fit beside it (a menu as wide as a phone lets it: a grid's columns, eight
@@ -3244,7 +3526,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 /* Something missing (a table shown as a sheet on none): its label in the danger color */
 .swt-menu-segmented .swt-label.swt-attention {
   font-weight: 600;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
   opacity: 1;
 }
 /* (Its buttons, swt-segments and swt-segment, are shared/segments.css's) */
@@ -3280,7 +3562,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-action:not([aria-disabled="true"]):hover,
 .swt-action:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 15%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 15%, transparent);
   outline: none;
 }
 .swt-action-caption {
@@ -3308,11 +3590,11 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   cursor: pointer;
 }
 .swt-menu-tile[aria-checked="true"] {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-menu-tile[aria-checked="true"] .swt-label::after {
   content: " \2713";
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-menu-tile[aria-disabled="true"] {
   cursor: default;
@@ -3321,7 +3603,7 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 .swt-menu-tile:not([aria-disabled="true"]):hover,
 .swt-menu-tile:focus-visible,
 .swt-menu-tile.swt-menu-current {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swt-menu-tile svg {
@@ -3332,14 +3614,14 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 /* <shared-segments> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
 /* Joined buttons side by side, one of them pressed: a choice (a menu's Align,
    a width's unit px or %) or a pair of actions (Move up, Move down). Drawn
-   by a menu's segmented entry (shared/menu.ts) and by segmentedControl
-   (shared/controls.ts) */
+   by a menu's segmented entry (shared/menu.tsx) and by Segments
+   (shared/controls.tsx) */
 .swt-segments {
   display: flex;
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--root-color) 6%, transparent);
+  background: color-mix(in srgb, var(--sw-color, var(--root-color)) 6%, transparent);
 }
 .swt-segment {
   display: inline-flex;
@@ -3355,12 +3637,12 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-segment:not([aria-disabled="true"]):hover,
 .swt-segment:focus-visible {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
   outline: none;
 }
 .swt-segment[aria-checked="true"] {
-  color: var(--ui-accent-color);
-  background: var(--root-background-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
+  background: var(--sw-background, var(--root-background-color));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 .swt-segment[aria-disabled="true"] {
@@ -3406,9 +3688,9 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   overflow-y: auto;
   padding: 4px;
   font-size: 13px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color, rgba(128, 128, 128, 0.4));
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.4)));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
@@ -3422,12 +3704,12 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
 }
 .swt-choice:hover,
 .swt-choice.swt-active {
-  background: color-mix(in srgb, var(--ui-accent-color) 14%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 14%, transparent);
 }
 .swt-choice.swt-current::after {
   content: "\2713";
   margin-left: auto;
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 
 /* Middle-button autoscroll over a wide table: the start point */
@@ -3437,13 +3719,14 @@ html[data-swt-pointer="touch"] .swt-floating.swt-insert-dots {
   height: 24px;
   box-sizing: border-box;
   pointer-events: none;
-  border: 2px solid var(--root-color);
+  border: 2px solid var(--sw-color, var(--root-color));
   border-radius: 50%;
   background:
-    radial-gradient(circle, var(--root-color) 2px, transparent 3px),
-    var(--root-background-color);
+    radial-gradient(circle, var(--sw-color, var(--root-color)) 2px, transparent 3px),
+    var(--sw-background, var(--root-background-color));
   opacity: 0.8;
 }
+/* (!important: over every element's own cursor while it lasts, SilverBullet's by an id) */
 body.swt-autoscrolling,
 body.swt-autoscrolling * {
   cursor: all-scroll !important;
@@ -3459,14 +3742,14 @@ body.swt-autoscrolling * {
   position: relative;
 }
 .sb-table-widget.swt-table td.swt-named {
-  --swt-name-mark: linear-gradient(225deg, color-mix(in srgb, var(--ui-accent-color) 70%, transparent) 50%, transparent 50%);
+  --swt-name-mark: linear-gradient(225deg, color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 70%, transparent) 50%, transparent 50%);
 }
 .sb-table-widget.swt-table td.swt-row-named {
-  --swt-row-name-mark: linear-gradient(135deg, color-mix(in srgb, var(--ui-accent-color) 70%, transparent) 50%, transparent 50%);
+  --swt-row-name-mark: linear-gradient(135deg, color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 70%, transparent) 50%, transparent 50%);
 }
 /* A cell edited in lazy saving, not saved yet: a mark in its bottom right corner */
 .sb-table-widget.swt-table td.swt-lazy-pending {
-  --swt-lazy-mark: linear-gradient(315deg, var(--ui-accent-color) 50%, transparent 50%);
+  --swt-lazy-mark: linear-gradient(315deg, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 50%, transparent 50%);
 }
 .sb-table-widget.swt-table td:is(.swt-named, .swt-row-named, .swt-lazy-pending)::after {
   content: "";
@@ -3494,27 +3777,27 @@ body.swt-autoscrolling * {
   height: 14px;
 }
 .sb-table-widget.swt-table td.swt-type-invalid {
-  color: var(--danger-color);
+  color: var(--sw-danger, var(--danger-color));
 }
 
 /* Cells selected by dragging, to copy */
 .sb-table-widget.swt-table td.swt-selected {
   /* An inset shadow over the background, as for the cell edited (td.swt-editing) */
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-accent-color) 45%, transparent),
-    inset 0 0 0 9999px color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 45%, transparent),
+    inset 0 0 0 9999px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent);
 }
 /* A pinned column's edge keeps its shadow when selected or edited */
 .sb-table-widget.swt-table td.swt-pin-left.swt-pin-edge:is(.swt-selected, .swt-editing) {
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-accent-color) 45%, transparent),
-    inset 0 0 0 9999px color-mix(in srgb, var(--ui-accent-color) 18%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 45%, transparent),
+    inset 0 0 0 9999px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent),
     3px 0 4px -2px rgba(0, 0, 0, 0.3);
 }
 .sb-table-widget.swt-table td.swt-pin-right.swt-pin-edge:is(.swt-selected, .swt-editing) {
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-accent-color) 45%, transparent),
-    inset 0 0 0 9999px color-mix(in srgb, var(--ui-accent-color) 18%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 45%, transparent),
+    inset 0 0 0 9999px color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent),
     -3px 0 4px -2px rgba(0, 0, 0, 0.3);
 }
 /* Cells copied or cut (Ctrl+C, Ctrl+X, Copy, Cut): outlined dashed, as a
@@ -3530,7 +3813,7 @@ body.swt-autoscrolling * {
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 0 dashed var(--ui-accent-color, #4a7cc7);
+  border: 0 dashed var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
   pointer-events: none;
 }
 .swt-cut-edge.swt-cut-top {
@@ -3579,8 +3862,8 @@ html[data-swt-pointer="touch"] .swt-select-handle::after {
   position: absolute;
   inset: 7px;
   box-sizing: border-box;
-  background: var(--ui-accent-color, #4a7cc7);
-  border: 2px solid var(--root-background-color, #fff);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
+  border: 2px solid var(--sw-background, var(--root-background-color, #fff));
   border-radius: 50%;
 }
 .swt-select-start {
@@ -3602,6 +3885,41 @@ html[data-swt-pointer="touch"] .swt-select-handle::after {
 }
 .swt-select-end.swt-at-right {
   right: -7px;
+}
+/* Whole rows (columns) also have a handle in the middle of their first and
+   last edge, which keeps them whole as it is dragged: a ring, where the
+   corners' are dots (and a header's width handle a pill), quieter than
+   they, in a bigger area (40px) as it lies in a line of cells */
+html[data-swt-pointer="touch"] .swt-select-handle.swt-select-mid {
+  width: 40px;
+  height: 40px;
+}
+html[data-swt-pointer="touch"] .swt-select-handle.swt-select-mid::after {
+  inset: 13px;
+  background: var(--sw-background, var(--root-background-color, #fff));
+  border: 2px solid color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7))) 80%, var(--sw-background, var(--root-background-color, #fff)));
+  box-shadow: 0 0 0 1px var(--sw-background, var(--root-background-color, #fff));
+}
+.swt-select-mid.swt-select-start {
+  top: -20px;
+  left: -20px;
+}
+.swt-select-mid.swt-select-end {
+  right: -20px;
+  bottom: -20px;
+}
+/* On the table's edges: its ring inside the cell as a corner's dot is */
+.swt-select-mid.swt-select-start.swt-at-top {
+  top: -13px;
+}
+.swt-select-mid.swt-select-start.swt-at-left {
+  left: -13px;
+}
+.swt-select-mid.swt-select-end.swt-at-bottom {
+  bottom: -13px;
+}
+.swt-select-mid.swt-select-end.swt-at-right {
+  right: -13px;
 }
 /* The band on the selection's edge a mouse drags the cells by (not after a
    touch: there Move to… in their menu); the cells where they go outlined, and
@@ -3648,7 +3966,7 @@ html[data-swt-pointer="touch"] .swt-select-edge {
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 0 dashed var(--ui-accent-color, #4a7cc7);
+  border: 0 dashed var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
   pointer-events: none;
 }
 .swt-move-edge.swt-move-top {
@@ -3667,14 +3985,15 @@ html[data-swt-pointer="touch"] .swt-select-edge {
   z-index: calc(var(--sw-layer-control) + 7);
   padding: 2px 6px;
   font-size: 12px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color));
   border-radius: 4px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
   pointer-events: none;
   white-space: nowrap;
 }
+/* (!important: over every element's own cursor while it lasts, SilverBullet's by an id) */
 body.swt-moving-cells,
 body.swt-moving-cells * {
   cursor: move !important;
@@ -3693,16 +4012,16 @@ body.swt-move-picking .sb-table-widget.swt-table td {
   justify-content: center;
   padding: 0;
   color: inherit;
-  background: var(--root-background-color, #fff);
-  border: 1px solid var(--swt-line, rgba(127, 127, 127, 0.45));
+  background: var(--sw-background, var(--root-background-color, #fff));
+  border: 1px solid var(--swt-sheet-handle-line, rgba(127, 127, 127, 0.45));
   border-radius: 4px;
   cursor: move;
   /* A finger's drag is the handle's, not a scroll of the board */
   touch-action: none;
 }
 .swt-floating.swt-sheet-grab:hover {
-  color: var(--ui-accent-color, #3b6fd4);
-  border-color: var(--ui-accent-color, #3b6fd4);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #3b6fd4)));
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #3b6fd4)));
 }
 .swt-sheet-grab svg {
   width: 14px;
@@ -3712,15 +4031,15 @@ body.swt-move-picking .sb-table-widget.swt-table td {
   position: absolute;
   z-index: 4;
   box-sizing: border-box;
-  border: 2px dashed var(--ui-accent-color, #3b6fd4);
+  border: 2px dashed var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #3b6fd4)));
   pointer-events: none;
 }
 .swt-sheet-move[hidden] {
   display: none;
 }
 .swt-sheet-move.swt-invalid {
-  border-color: var(--swt-invalid, #c62828);
-  background: color-mix(in srgb, var(--swt-invalid, #c62828) 8%, transparent);
+  border-color: var(--swt-sheet-invalid, #c62828);
+  background: color-mix(in srgb, var(--swt-sheet-invalid, #c62828) 8%, transparent);
 }
 .swt-sheet-move-tip {
   position: absolute;
@@ -3728,15 +4047,16 @@ body.swt-move-picking .sb-table-widget.swt-table td {
   bottom: 100%;
   margin-bottom: 2px;
   padding: 1px 6px;
-  font: 12px var(--ui-font, system-ui, sans-serif);
+  font: 12px var(--sw-font, var(--ui-font, system-ui, sans-serif));
   color: #fff;
-  background: var(--ui-accent-color, #3b6fd4);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #3b6fd4)));
   border-radius: 4px;
   white-space: nowrap;
 }
 .swt-sheet-move.swt-invalid .swt-sheet-move-tip {
-  background: var(--swt-invalid, #c62828);
+  background: var(--swt-sheet-invalid, #c62828);
 }
+/* (!important: over every element's own cursor while it lasts, SilverBullet's by an id) */
 body.swt-moving-table,
 body.swt-moving-table * {
   cursor: move !important;
@@ -3759,13 +4079,13 @@ body.swt-select-dragging .swt-select-handle {
    the content box too: a decoration does not reach into an inline block. */
 .sb-table-widget.swt-table td.swt-formula:not(.swt-editing),
 .sb-table-widget.swt-table td.swt-formula:not(.swt-editing) > .swt-cell-content {
-  text-decoration: underline dotted color-mix(in srgb, var(--ui-accent-color) 75%, transparent);
+  text-decoration: underline dotted color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 75%, transparent);
   text-decoration-thickness: 2px;
   /* Clear of the digits, which have no descenders to leave room */
   text-underline-offset: 0.3em;
 }
 .sb-table-widget.swt-table td.swt-formula-error {
-  color: var(--danger-color);
+  color: var(--sw-danger, var(--danger-color));
 }
 .swt-formula-hint {
   z-index: calc(var(--sw-layer-control) + 6);
@@ -3773,12 +4093,14 @@ body.swt-select-dragging .swt-select-handle {
   flex-direction: row;
   align-items: flex-start;
   gap: 8px;
-  max-width: 460px;
+  /* (Within a phone's window too, 4 px from each edge as the table's floating boxes are placed: its padding and
+     border outside its width) */
+  max-width: min(460px, calc(100vw - 26px));
   padding: 5px 8px;
   font-size: 12px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color));
   border-radius: 4px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
   pointer-events: none;
@@ -3802,6 +4124,7 @@ body.swt-select-dragging .swt-select-handle {
   opacity: 0.7;
 }
 .swt-formula-help code {
+  font-family: var(--editor-monospace-font, monospace);
   margin-right: 6px;
   font-weight: 600;
 }
@@ -3831,6 +4154,7 @@ body.swt-select-dragging .swt-select-handle {
   white-space: nowrap;
 }
 .swt-formula-choice code {
+  font-family: var(--editor-monospace-font, monospace);
   min-width: 6em;
   font-weight: 600;
 }
@@ -3840,14 +4164,14 @@ body.swt-select-dragging .swt-select-handle {
   opacity: 0.75;
 }
 .swt-formula-choice:hover {
-  background: color-mix(in srgb, var(--ui-accent-color, #4a7cc7) 10%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7))) 10%, transparent);
 }
 .swt-formula-choice[aria-selected="true"] {
-  background: color-mix(in srgb, var(--ui-accent-color, #4a7cc7) 22%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7))) 22%, transparent);
 }
 .swt-formula-choices + .swt-formula-help {
   padding-top: 4px;
-  border-top: 1px solid var(--button-border-color);
+  border-top: 1px solid var(--sw-line, var(--button-border-color));
 }
 .swt-formula-functions {
   display: inline-flex;
@@ -3858,7 +4182,7 @@ body.swt-select-dragging .swt-select-handle {
   font: inherit;
   color: inherit;
   background: none;
-  border: 1px solid var(--button-border-color);
+  border: 1px solid var(--sw-line, var(--button-border-color));
   border-radius: 4px;
   cursor: pointer;
   pointer-events: auto;
@@ -3884,8 +4208,8 @@ body.swt-select-dragging .swt-select-handle {
   box-sizing: border-box;
   width: 8px;
   height: 8px;
-  background: var(--ui-accent-color, #4a7cc7);
-  border: 1px solid var(--root-background-color, #fff);
+  background: var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
+  border: 1px solid var(--sw-background, var(--root-background-color, #fff));
   cursor: crosshair;
   touch-action: none;
 }
@@ -3911,7 +4235,7 @@ html[data-swt-pointer="touch"] .swt-fill-handle {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: 0 dashed var(--ui-accent-color, #4a7cc7);
+  border: 0 dashed var(--swt-accent, var(--sw-accent, var(--ui-accent-color, #4a7cc7)));
   pointer-events: none;
 }
 .swt-fill-edge.swt-fill-top {
@@ -3930,14 +4254,15 @@ html[data-swt-pointer="touch"] .swt-fill-handle {
   z-index: calc(var(--sw-layer-control) + 7);
   padding: 2px 6px;
   font-size: 12px;
-  color: var(--root-color);
-  background: var(--root-background-color);
-  border: 1px solid var(--button-border-color);
+  color: var(--sw-color, var(--root-color));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--sw-line, var(--button-border-color));
   border-radius: 4px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
   pointer-events: none;
   white-space: nowrap;
 }
+/* (!important, here and below: over every element's own cursor while it lasts, SilverBullet's by an id) */
 body.swt-filling,
 body.swt-filling * {
   cursor: crosshair !important;
@@ -3966,7 +4291,7 @@ body.swt-filling * {
   background: color-mix(in srgb, var(--swt-ref-color) 10%, transparent);
 }
 .swt-floating.swt-ref-mark.swt-visible {
-  display: block !important;
+  display: block !important; /* (!important: see .swt-floating) */
 }
 .swt-ref-edge {
   position: absolute;
@@ -4008,12 +4333,16 @@ body.swt-filling * {
   touch-action: none;
   cursor: nwse-resize;
   background: var(--swt-ref-color);
-  border: 1px solid var(--root-background-color);
+  border: 1px solid var(--sw-background, var(--root-background-color));
 }
 body.swt-ref-dragging,
 body.swt-ref-dragging * {
-  cursor: move !important;
   user-select: none;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+body.swt-ref-dragging,
+body.swt-ref-dragging * {
+  cursor: move !important;
 }
 
 /* Dragging */
@@ -4026,7 +4355,7 @@ body.swt-ref-dragging * {
 /* Opaque: the table's cells take their background from their rows */
 .swt-drag-ghost table {
   border-collapse: collapse;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
 }
 /* Its place is covered by the rows (columns) moving aside: the gap left is where it goes */
 .sb-table-widget .swt-dragged {
@@ -4042,15 +4371,19 @@ body.swt-dragging .sb-table-widget.swt-table :is(td, th) {
 }
 body.swt-dragging,
 body.swt-dragging * {
-  cursor: grabbing !important;
   user-select: none;
+}
+/* (!important: over SilverBullet's rules and the themes', an id each) */
+body.swt-dragging,
+body.swt-dragging * {
+  cursor: grabbing !important;
 }
 /* ---- Themes (the themes module) ----------------------------------------------
    A table with data-swt-theme="<name>" takes its look from --swt-* variables,
    set by the theme for that name (below, or a space-style block of your own):
 
-   .sb-table-widget[data-swt-theme="mine"] { --swt-head-bg: #eef; --swt-row-line: 1px; }
-   html[data-theme="dark"] .sb-table-widget[data-swt-theme="mine"] { --swt-head-bg: #223; }
+   [data-swt-theme="mine"] { --swt-head-bg: #eef; --swt-row-line: 1px; }
+   html[data-theme="dark"] [data-swt-theme="mine"] { --swt-head-bg: #223; }
 
    Every variable is optional: one a theme leaves out is as SilverBullet has it.
    The rules key on data-swt-theme (data-swt-stripes) alone, which only Silverware Table
@@ -4073,14 +4406,14 @@ html {
   --editor-table-head-color: var(--swt-head-color, var(--swt-sb-head-color));
   --editor-table-even-background-color: var(--swt-stripe, var(--swt-sb-stripe));
   --ui-accent-color: var(--swt-accent, var(--swt-sb-accent));
-  color: var(--swt-color, currentColor);
+  color: var(--swt-cell-color, currentColor);
   font-size: var(--swt-font-size, 1em);
-  /* No fallback: without --swt-font the declaration is invalid, so the font is inherited (as SilverBullet's) */
-  font-family: var(--swt-font);
+  /* No fallback: without --swt-cell-font the declaration is invalid, so the font is inherited (as SilverBullet's) */
+  font-family: var(--swt-cell-font);
   /* The table's box: its corners, its shadow, a line around it (inside the box, so it follows the corners) */
   border-radius: var(--swt-radius, 4px 4px 0 0);
   box-shadow: var(--swt-shadow, none);
-  outline: var(--swt-outline, 0px) solid var(--swt-border, transparent);
+  outline: var(--swt-outline, 0px) solid var(--swt-line-color, transparent);
   outline-offset: calc(-1 * var(--swt-outline, 0px));
 }
 /* Over the whole window (full screen, the sheet view): a box without corners or shadow */
@@ -4090,7 +4423,7 @@ html {
 }
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] thead tr {
   font-weight: var(--swt-head-weight, bold);
-  font-family: var(--swt-head-font, var(--swt-font));
+  font-family: var(--swt-head-font, var(--swt-cell-font));
   /* As SilverBullet colors it (colors.scss), also where nothing else does (the playground) */
   color: var(--editor-table-head-color, currentColor);
 }
@@ -4099,18 +4432,18 @@ html {
   font-size: var(--swt-head-size, 1em);
   text-transform: var(--swt-head-transform, none);
   letter-spacing: var(--swt-head-spacing, normal);
-  border-bottom: var(--swt-head-line, var(--swt-row-line, 0px)) solid var(--swt-border, transparent);
+  border-bottom: var(--swt-head-line, var(--swt-row-line, 0px)) solid var(--swt-line-color, transparent);
 }
 /* Lines between rows (the last one has the box's), between columns */
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] :is(tbody, tfoot) td {
   padding: var(--swt-padding, 8px);
-  border-bottom: var(--swt-row-line, 0px) solid var(--swt-border, transparent);
+  border-bottom: var(--swt-row-line, 0px) solid var(--swt-line-color, transparent);
 }
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] :is(tbody, tfoot):last-child tr:last-child > td {
   border-bottom-width: 0;
 }
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] tr > td + td {
-  border-left: var(--swt-column-line, 0px) solid var(--swt-border, transparent);
+  border-left: var(--swt-column-line, 0px) solid var(--swt-line-color, transparent);
 }
 /* Stripes (the setting, or the table's stripes="…"), whatever the theme: it
    gives only their color. Rows are SilverBullet's own (no mark); none: every
@@ -4120,7 +4453,7 @@ html {
   --swt-stripe-color: var(--swt-stripe, var(--swt-sb-stripe));
   --editor-table-even-background-color: transparent;
 }
-:is(#sb-main, html) .sb-table-widget[data-swt-stripes="columns"] :is(tbody, tfoot) td:nth-child(even):not(.swt-pin-left):not(.swt-pin-right) {
+:is(#sb-main, html) .sb-table-widget[data-swt-stripes="columns"] :is(tbody, tfoot) td:nth-child(even):not(.swt-pin-left):not(.swt-pin-right):not(.swt-cf-fill):not(.swt-cf-bar) {
   background-image: linear-gradient(var(--swt-stripe-color), var(--swt-stripe-color));
 }
 /* The row under the pointer: a tint over a stripe's color (none if the theme sets none), on each of its cells, so it
@@ -4128,7 +4461,7 @@ html {
    them (its `background`, over a tint of the row's). A cell drawing a fill of its own keeps it (pinned: opaque, as
    before; a conditional fill: over the tint, as its rule says); a data bar under the tint. One declaration each: a
    theme without --swt-hover makes it invalid, the row then as it is. (Of more weight than SilverBullet's rule for a
-   striped row's cells, by the hover and the cells left out) */
+   striped row's cells, by the hover and the cells left out. A data bar's !important as its bar's, of more weight) */
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] tbody tr:not(.swt-large-spacer):hover > td:not(.swt-pin-left, .swt-pin-right, .swt-cf-fill) {
   background-image: linear-gradient(var(--swt-hover), var(--swt-hover)),
     linear-gradient(var(--editor-table-even-background-color, transparent), var(--editor-table-even-background-color, transparent));
@@ -4136,6 +4469,7 @@ html {
 :is(#sb-main, html) .sb-table-widget[data-swt-stripes="columns"] tbody tr:not(.swt-large-spacer):hover > td:nth-child(even):not(.swt-pin-left, .swt-pin-right, .swt-cf-fill, .swt-cf-bar) {
   background-image: linear-gradient(var(--swt-hover), var(--swt-hover)), linear-gradient(var(--swt-stripe-color), var(--swt-stripe-color));
 }
+/* (!important as the data bar's own, below, of more weight: its bar under the tint) */
 :is(#sb-main, html) .sb-table-widget[data-swt-theme] tbody tr:not(.swt-large-spacer):hover > td.swt-cf-bar:not(.swt-pin-left, .swt-pin-right, .swt-cf-fill) {
   background-image: linear-gradient(
       to right,
@@ -4143,12 +4477,14 @@ html {
       transparent var(--swt-cf-bar)
     ),
     linear-gradient(var(--swt-hover), var(--swt-hover)),
-    linear-gradient(var(--editor-table-even-background-color, transparent), var(--editor-table-even-background-color, transparent));
-  background-repeat: no-repeat, repeat, repeat;
+    linear-gradient(var(--editor-table-even-background-color, transparent), var(--editor-table-even-background-color, transparent)) !important;
+  background-repeat: no-repeat, repeat, repeat !important;
 }
 
+/* The built-in themes, each block of no weight (:where): a user's rule on a theme's own selector
+   ([data-swt-theme="slate"] { --swt-head-bg: … }) changes that variable, wherever its page sorts */
 /* plain: no lines, fills nor bold header: text in rows and columns, as for a layout */
-.sb-table-widget[data-swt-theme="plain"] {
+:where(.sb-table-widget[data-swt-theme="plain"]) {
   --swt-head-bg: transparent;
   --swt-head-color: currentColor;
   --swt-head-weight: normal;
@@ -4158,18 +4494,18 @@ html {
 }
 
 /* playground: the look of Silverware Table's playground (a light header, soft striping) */
-.sb-table-widget[data-swt-theme="playground"] {
+:where(.sb-table-widget[data-swt-theme="playground"]) {
   --swt-head-bg: #e8e8ee;
   --swt-head-color: currentColor;
   --swt-stripe: #f4f4f8;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="playground"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="playground"]) {
   --swt-head-bg: #2e2f38;
   --swt-stripe: #26272e;
 }
 
 /* minimal: a quiet small-caps header over a line, thin lines between rows, barely tinted stripes */
-.sb-table-widget[data-swt-theme="minimal"] {
+:where(.sb-table-widget[data-swt-theme="minimal"]) {
   --swt-head-bg: transparent;
   --swt-head-color: #6b7280;
   --swt-head-weight: 600;
@@ -4177,27 +4513,27 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="playground"] {
   --swt-head-transform: uppercase;
   --swt-head-spacing: 0.06em;
   --swt-stripe: rgba(0, 0, 0, 0.025);
-  --swt-border: #e5e7eb;
+  --swt-line-color: #e5e7eb;
   --swt-row-line: 1px;
   --swt-head-line: 2px;
   --swt-hover: rgba(0, 0, 0, 0.03);
   --swt-radius: 0;
   --swt-padding: 10px 12px;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="minimal"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="minimal"]) {
   --swt-head-color: #9ca3af;
   --swt-stripe: rgba(255, 255, 255, 0.03);
-  --swt-border: #30333b;
+  --swt-line-color: #30333b;
   --swt-hover: rgba(255, 255, 255, 0.04);
 }
 
 /* slate: a card with rounded corners and a soft shadow, a cool grey header */
-.sb-table-widget[data-swt-theme="slate"] {
+:where(.sb-table-widget[data-swt-theme="slate"]) {
   --swt-head-bg: #f1f5f9;
   --swt-head-color: #334155;
   --swt-head-weight: 600;
   --swt-stripe: #f8fafc;
-  --swt-border: #e2e8f0;
+  --swt-line-color: #e2e8f0;
   --swt-row-line: 1px;
   --swt-outline: 1px;
   --swt-radius: 10px;
@@ -4205,24 +4541,24 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="minimal"] {
   --swt-hover: #eef2f7;
   --swt-padding: 9px 14px;
   --swt-head-padding: 11px 14px;
-  --swt-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --swt-cell-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="slate"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="slate"]) {
   --swt-head-bg: #1e293b;
   --swt-head-color: #cbd5e1;
   --swt-stripe: rgba(148, 163, 184, 0.05);
-  --swt-border: #334155;
+  --swt-line-color: #334155;
   --swt-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
   --swt-hover: rgba(148, 163, 184, 0.08);
 }
 
 /* grid: a spreadsheet, every cell outlined, compact */
-.sb-table-widget[data-swt-theme="grid"] {
+:where(.sb-table-widget[data-swt-theme="grid"]) {
   --swt-head-bg: #f3f4f6;
   --swt-head-color: #111827;
   --swt-head-weight: 600;
   --swt-stripe: #f9fafb;
-  --swt-border: #d1d5db;
+  --swt-line-color: #d1d5db;
   --swt-row-line: 1px;
   --swt-column-line: 1px;
   --swt-outline: 1px;
@@ -4232,19 +4568,19 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="slate"] {
   --swt-font-size: 0.92em;
   --swt-hover: rgba(37, 99, 235, 0.06);
   --swt-accent: #2563eb;
-  --swt-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --swt-cell-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="grid"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="grid"]) {
   --swt-head-bg: #262a33;
   --swt-head-color: #e5e7eb;
   --swt-stripe: rgba(255, 255, 255, 0.03);
-  --swt-border: #3a3f4b;
+  --swt-line-color: #3a3f4b;
   --swt-hover: rgba(96, 165, 250, 0.08);
   --swt-accent: #60a5fa;
 }
 
 /* ocean: a deep teal header, light teal striping, rounded */
-.sb-table-widget[data-swt-theme="ocean"] {
+:where(.sb-table-widget[data-swt-theme="ocean"]) {
   --swt-head-bg: #0e7490;
   --swt-head-color: #ffffff;
   --swt-head-weight: 600;
@@ -4255,7 +4591,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="grid"] {
   --swt-accent: #0891b2;
   --swt-padding: 9px 12px;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="ocean"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="ocean"]) {
   --swt-head-bg: #155e75;
   --swt-head-color: #ecfeff;
   --swt-stripe: rgba(34, 211, 238, 0.06);
@@ -4265,12 +4601,12 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="ocean"] {
 }
 
 /* paper: warm tones, a header over a double-weight line, lines between rows */
-.sb-table-widget[data-swt-theme="paper"] {
+:where(.sb-table-widget[data-swt-theme="paper"]) {
   --swt-head-bg: #f5efe6;
   --swt-head-color: #5b4636;
   --swt-head-weight: 600;
   --swt-stripe: #fbf8f3;
-  --swt-border: #e8dccb;
+  --swt-line-color: #e8dccb;
   --swt-row-line: 1px;
   --swt-head-line: 2px;
   --swt-outline: 1px;
@@ -4278,45 +4614,45 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="ocean"] {
   --swt-hover: #f7f1e8;
   --swt-accent: #b45309;
   --swt-padding: 8px 12px;
-  --swt-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --swt-cell-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="paper"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="paper"]) {
   --swt-head-bg: #3a3128;
   --swt-head-color: #f0e2cf;
   --swt-stripe: rgba(240, 226, 207, 0.04);
-  --swt-border: #4a3f34;
+  --swt-line-color: #4a3f34;
   --swt-hover: rgba(240, 226, 207, 0.07);
   --swt-accent: #f59e0b;
 }
 
 /* contrast: high contrast for reading: a black header, strong lines, roomy cells */
-.sb-table-widget[data-swt-theme="contrast"] {
+:where(.sb-table-widget[data-swt-theme="contrast"]) {
   --swt-head-bg: #111827;
   --swt-head-color: #ffffff;
   --swt-head-weight: 700;
   --swt-stripe: #eef0f3;
-  --swt-color: #000000;
-  --swt-border: #374151;
+  --swt-cell-color: #000000;
+  --swt-line-color: #374151;
   --swt-row-line: 1px;
   --swt-outline: 2px;
   --swt-radius: 4px;
   --swt-hover: #e2e5ea;
   --swt-accent: #1d4ed8;
   --swt-padding: 10px 12px;
-  --swt-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --swt-cell-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="contrast"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="contrast"]) {
   --swt-head-bg: #f9fafb;
   --swt-head-color: #000000;
   --swt-stripe: rgba(255, 255, 255, 0.09);
-  --swt-color: #ffffff;
-  --swt-border: #d1d5db;
+  --swt-cell-color: #ffffff;
+  --swt-line-color: #d1d5db;
   --swt-hover: rgba(255, 255, 255, 0.14);
   --swt-accent: #93c5fd;
 }
 
 /* compact: for tables of data: small type, tight cells, no lines, soft stripes */
-.sb-table-widget[data-swt-theme="compact"] {
+:where(.sb-table-widget[data-swt-theme="compact"]) {
   --swt-head-bg: #f3f4f6;
   --swt-head-color: #374151;
   --swt-head-weight: 600;
@@ -4326,9 +4662,9 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="contrast"] {
   --swt-padding: 2px 6px;
   --swt-head-padding: 4px 6px;
   --swt-font-size: 0.85em;
-  --swt-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --swt-cell-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="compact"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="compact"]) {
   --swt-head-bg: #23262d;
   --swt-head-color: #d1d5db;
   --swt-stripe: rgba(255, 255, 255, 0.03);
@@ -4336,7 +4672,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="compact"] {
 }
 
 /* bold: thick black lines, square corners, a hard offset shadow, an upper-case header on yellow accents */
-.sb-table-widget[data-swt-theme="bold"] {
+:where(.sb-table-widget[data-swt-theme="bold"]) {
   --swt-head-bg: #111111;
   --swt-head-color: #fde047;
   --swt-head-weight: 800;
@@ -4344,7 +4680,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="compact"] {
   --swt-head-spacing: 0.04em;
   --swt-head-font: "Arial Black", "Helvetica Neue", Arial, ui-sans-serif, sans-serif;
   --swt-stripe: #fefce8;
-  --swt-border: #111111;
+  --swt-line-color: #111111;
   --swt-row-line: 2px;
   --swt-outline: 3px;
   --swt-radius: 0;
@@ -4352,20 +4688,20 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="compact"] {
   --swt-hover: #fef9c3;
   --swt-accent: #ca8a04;
   --swt-padding: 10px 14px;
-  --swt-font: "Helvetica Neue", Arial, ui-sans-serif, sans-serif;
+  --swt-cell-font: "Helvetica Neue", Arial, ui-sans-serif, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="bold"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="bold"]) {
   --swt-head-bg: #fde047;
   --swt-head-color: #111111;
   --swt-stripe: rgba(253, 224, 71, 0.06);
-  --swt-border: #fde047;
+  --swt-line-color: #fde047;
   --swt-shadow: 6px 6px 0 rgba(253, 224, 71, 0.35);
   --swt-hover: rgba(253, 224, 71, 0.1);
   --swt-accent: #fde047;
 }
 
 /* soft: airy and rounded: a pastel violet header, large corners, a deep soft shadow, no lines */
-.sb-table-widget[data-swt-theme="soft"] {
+:where(.sb-table-widget[data-swt-theme="soft"]) {
   --swt-head-bg: #ede9fe;
   --swt-head-color: #5b21b6;
   --swt-head-weight: 600;
@@ -4375,9 +4711,9 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="bold"] {
   --swt-shadow: 0 8px 24px rgba(91, 33, 182, 0.12);
   --swt-accent: #7c3aed;
   --swt-padding: 12px 16px;
-  --swt-font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  --swt-cell-font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="soft"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="soft"]) {
   --swt-head-bg: #2e1065;
   --swt-head-color: #e9d5ff;
   --swt-stripe: rgba(167, 139, 250, 0.06);
@@ -4388,7 +4724,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="soft"] {
 
 /* ledger: an account book: lines between columns, a heavy rule under a small-caps
    header, green-bar stripes, figures in a monospace font, so they line up */
-.sb-table-widget[data-swt-theme="ledger"] {
+:where(.sb-table-widget[data-swt-theme="ledger"]) {
   --swt-head-bg: #f0fdf4;
   --swt-head-color: #14532d;
   --swt-head-weight: 700;
@@ -4396,7 +4732,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="soft"] {
   --swt-head-transform: uppercase;
   --swt-head-spacing: 0.05em;
   --swt-stripe: #f0fdf4;
-  --swt-border: #86efac;
+  --swt-line-color: #86efac;
   --swt-column-line: 1px;
   --swt-head-line: 3px;
   --swt-outline: 1px;
@@ -4405,13 +4741,13 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="soft"] {
   --swt-accent: #15803d;
   --swt-padding: 6px 12px;
   --swt-font-size: 0.92em;
-  --swt-font: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --swt-cell-font: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
-html[data-theme="dark"] .sb-table-widget[data-swt-theme="ledger"] {
+:where(html[data-theme="dark"] .sb-table-widget[data-swt-theme="ledger"]) {
   --swt-head-bg: #052e16;
   --swt-head-color: #bbf7d0;
   --swt-stripe: rgba(74, 222, 128, 0.06);
-  --swt-border: #166534;
+  --swt-line-color: #166534;
   --swt-hover: rgba(74, 222, 128, 0.1);
   --swt-accent: #4ade80;
 }
@@ -4420,10 +4756,13 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="ledger"] {
    A cell a rule formats has the mark swt-cf and custom properties of its
    style (--swt-cf-fill, --swt-cf-color, …, each with its -dark value): these
    rules read them, one set for every format, so a format of any colors and
-   levels needs no CSS of its own. No !important: a theme that uses it wins. */
+   levels needs no CSS of its own. Its fill, text color, bold, italic, bar and icon !important: a theme's or a user's
+   rule on cells, a row's hover or stripes leaves a formatted cell as its rule says; the palette's variables below
+   change its colors on purpose, its values being variables throughout. */
 
-/* The palette: a tint to fill a cell, a shade for its text, a strong color for bars and icons; light and dark */
-:root {
+/* The palette: a tint to fill a cell, a shade for its text, a strong color for bars and icons; light and dark. Of no
+   weight (:where): a user's style sets them anew on :root */
+:where(:root) {
   --swt-cf-red-fill: #ffc7ce;
   --swt-cf-red-text: #9c0006;
   --swt-cf-red-solid: #e5534b;
@@ -4452,7 +4791,7 @@ html[data-theme="dark"] .sb-table-widget[data-swt-theme="ledger"] {
   --swt-cf-gray-text: #3d3d3d;
   --swt-cf-gray-solid: #8a8a8a;
 }
-html[data-theme="dark"] {
+:where(html[data-theme="dark"]) {
   --swt-cf-red-fill: #5c1f24;
   --swt-cf-red-text: #ffb3b8;
   --swt-cf-red-solid: #f0716a;
@@ -4495,16 +4834,24 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   --swt-cf-bar-color-now: var(--swt-cf-bar-color-dark, var(--swt-cf-bar-color));
   --swt-cf-icon-color-now: var(--swt-cf-icon-color-dark, var(--swt-cf-icon-color));
 }
-/* A fill over the stripes and the row's hover tint; a selected or edited cell's tint (an inset shadow) over it */
-:is(#sb-main, html) .sb-table-widget td.swt-cf-fill,
+/* A fill over the stripes and the row's hover tint; a selected or edited cell's tint (an inset shadow) over it.
+   !important, here and in the formats' rules below, over SilverBullet's rule for a striped row's cells (#sb-main
+   .cm-editor .sb-table-widget tbody tr:nth-child(even) td, its `background`), which hid it on every other row, and a
+   theme's; the columns' stripes leave it out */
+:is(#sb-main, html) .sb-table-widget.swt-table :is(tbody, tfoot) tr > td.swt-cf.swt-cf-fill,
 .swt-cf-sample.swt-cf-fill {
-  background-color: var(--swt-cf-fill-now);
+  background-color: var(--swt-cf-fill-now) !important;
+}
+/* (No tint drawn over it as an image either: a theme's stripes or hover by background-image would cover the fill; a data
+   bar's cell draws its own) */
+:is(#sb-main, html) .sb-table-widget.swt-table :is(tbody, tfoot) tr > td.swt-cf.swt-cf-fill:not(.swt-cf-bar) {
+  background-image: none !important;
 }
 /* A text color: not over a typed cell's invalid mark, which is told first */
 :is(#sb-main, html) .sb-table-widget td.swt-cf-color:not(.swt-type-invalid),
 :is(#sb-main, html) .sb-table-widget td.swt-cf-color:not(.swt-type-invalid) a,
 .swt-cf-sample.swt-cf-color {
-  color: var(--swt-cf-color-now);
+  color: var(--swt-cf-color-now) !important;
 }
 .sb-table-widget td.swt-cf-text,
 .sb-table-widget td.swt-cf-text > .swt-cell-content,
@@ -4513,25 +4860,36 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   font-style: var(--swt-cf-style, inherit);
   text-decoration-line: var(--swt-cf-line, none);
 }
-/* A data bar: under the content, from the cell's left edge, the fill (if any) around it */
-:is(#sb-main, html) .sb-table-widget td.swt-cf-bar,
+/* Its weight and its style, each where the format sets it, !important as a fill's (a theme's own left where the
+   format sets none; its line as above: a formula's underline is over it) */
+:is(#sb-main, html) .sb-table-widget td.swt-cf-bold,
+:is(#sb-main, html) .sb-table-widget td.swt-cf-bold > .swt-cell-content {
+  font-weight: var(--swt-cf-weight) !important;
+}
+:is(#sb-main, html) .sb-table-widget td.swt-cf-italic,
+:is(#sb-main, html) .sb-table-widget td.swt-cf-italic > .swt-cell-content {
+  font-style: var(--swt-cf-style) !important;
+}
+/* A data bar: under the content, from the cell's left edge, the fill (if any) around it. !important as a fill's (over
+   SilverBullet's striped rows; the columns' stripes leave it out), under the row's hover, which draws it with its tint */
+:is(#sb-main, html) .sb-table-widget.swt-table :is(tbody, tfoot) tr > td.swt-cf.swt-cf-bar,
 .swt-cf-sample.swt-cf-bar {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--swt-cf-bar-color-now) 45%, transparent) var(--swt-cf-bar),
     transparent var(--swt-cf-bar)
-  );
-  background-repeat: no-repeat;
+  ) !important;
+  background-repeat: no-repeat !important;
 }
-/* An icon before the content (an arrow, a dot) */
+/* An icon before the content (an arrow, a dot), !important as a fill's */
 :is(#sb-main, html) .sb-table-widget td.swt-cf-icon > .swt-cell-content::before,
 .swt-cf-sample.swt-cf-icon::before {
-  content: var(--swt-cf-icon);
-  color: var(--swt-cf-icon-color-now);
-  margin-right: 0.35em;
-  font-weight: normal;
-  text-decoration: none;
-  display: inline-block;
+  content: var(--swt-cf-icon) !important;
+  color: var(--swt-cf-icon-color-now) !important;
+  margin-right: 0.35em !important;
+  font-weight: normal !important;
+  text-decoration: none !important;
+  display: inline-block !important;
 }
 
 /* The rules' dialog */
@@ -4558,7 +4916,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   border-radius: 6px;
 }
 .swt-cf-line.swt-cf-open {
-  border-color: var(--ui-accent-color);
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-cf-unread {
   opacity: 0.75;
@@ -4659,7 +5017,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   gap: 8px;
   margin: 0 0 6px 12px;
   padding: 8px 10px;
-  border-left: 2px solid var(--ui-accent-color);
+  border-left: 2px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-cf-section {
   display: grid;
@@ -4690,6 +5048,10 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   align-items: center;
   gap: 6px;
 }
+/* (A label's, as a field's has it; a group of buttons is no label) */
+.swt-cf-param-group {
+  cursor: default;
+}
 .swt-cf-param-list {
   flex-direction: column;
   align-items: flex-start;
@@ -4707,27 +5069,29 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   border: 1px dashed var(--swt-dialog-line);
   border-radius: 6px;
 }
-.swt-cf select,
-.swt-cf input[type="text"],
-.swt-cf input[type="number"] {
+/* (The dialog's fields, by its box: `swt-cf` alone is also the mark of a cell a rule formats, whose field edited takes
+   none of this) */
+.swt-cf-dialog select,
+.swt-cf-dialog input[type="text"],
+.swt-cf-dialog input[type="number"] {
   padding: 4px 6px;
   font: inherit;
   color: inherit;
-  background: var(--root-background-color);
+  background: var(--sw-background, var(--root-background-color));
   border: 1px solid var(--swt-dialog-line);
   border-radius: 6px;
   min-width: 0;
 }
-.swt-cf input[type="text"] {
+.swt-cf-dialog input[type="text"] {
   width: 16em;
   max-width: 100%;
 }
-.swt-cf input[type="number"] {
+.swt-cf-dialog input[type="number"] {
   width: 6em;
 }
 .swt-cf-problem {
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
 }
 .swt-cf-problem:empty {
   display: none;
@@ -4747,11 +5111,11 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   cursor: pointer;
 }
 .swt-cf-swatch[aria-pressed="true"] {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 1px;
 }
 .swt-cf-swatch-none {
-  background: linear-gradient(to top right, transparent 45%, var(--danger-color, #c62828) 45% 55%, transparent 55%);
+  background: linear-gradient(to top right, transparent 45%, var(--sw-danger, var(--danger-color, #c62828)) 45% 55%, transparent 55%);
 }
 .swt-cf-colors input[type="color"] {
   width: 26px;
@@ -4763,7 +5127,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   cursor: pointer;
 }
 .swt-cf-colors input[type="color"].swt-cf-picked {
-  outline: 2px solid var(--ui-accent-color);
+  outline: 2px solid var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
   outline-offset: 1px;
 }
 .swt-cf-style {
@@ -4793,8 +5157,8 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   cursor: pointer;
 }
 .swt-cf-flag[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--ui-accent-color) 22%, transparent);
-  border-color: var(--ui-accent-color);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 22%, transparent);
+  border-color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-cf-flag-bold {
   font-weight: bold;
@@ -4816,7 +5180,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   gap: 8px;
   min-width: 0;
 }
-/* A formula's field (shared/formulafield.ts): its look the shared block's, its lines the dialog's */
+/* A formula's field (shared/formulafield.tsx): its look the shared block's, its lines the dialog's */
 .swt-formulafield {
   --swt-formulafield-line: var(--swt-dialog-line);
 }
@@ -4828,7 +5192,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   padding-top: 6px;
 }
 /* <shared-formulafield> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
-/* A formula's field (shared/formulafield.ts, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--swt-formulafield-line` its lines' color, where the plugin's differ */
+/* A formula's field (shared/formulafield.tsx, any plugin's dialog): the choices for the name typed in a list under it, the syntax of the function the caret is in. `--swt-formulafield-line` its lines' color, where the plugin's differ */
 .swt-formulafield {
   display: inline-flex;
   flex-direction: column;
@@ -4846,10 +5210,10 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   max-width: 100%;
   padding: 4px 6px;
   font: inherit;
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
   color: inherit;
-  background: var(--root-background-color);
-  border: 1px solid var(--swt-formulafield-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--swt-formulafield-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   border-radius: 6px;
   min-width: 0;
 }
@@ -4862,8 +5226,8 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   max-height: 14em;
   overflow: auto;
   padding: 3px;
-  background: var(--root-background-color);
-  border: 1px solid var(--swt-formulafield-line, var(--button-border-color, rgba(128, 128, 128, 0.3)));
+  background: var(--sw-background, var(--root-background-color));
+  border: 1px solid var(--swt-formulafield-line, var(--sw-line, var(--button-border-color, rgba(128, 128, 128, 0.3))));
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
@@ -4880,10 +5244,10 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
 }
 .swt-formulafield-choice:hover,
 .swt-formulafield-choice-active {
-  background: color-mix(in srgb, var(--ui-accent-color) 18%, transparent);
+  background: color-mix(in srgb, var(--swt-accent, var(--sw-accent, var(--ui-accent-color))) 18%, transparent);
 }
 .swt-formulafield-choice-name {
-  font-family: var(--editor-font, monospace);
+  font-family: var(--editor-monospace-font, monospace);
 }
 .swt-formulafield-choice-kind {
   font-size: 11px;
@@ -4891,7 +5255,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
 }
 .swt-formulafield-problem {
   font-size: 12px;
-  color: var(--danger-color, #c62828);
+  color: var(--sw-danger, var(--danger-color, #c62828));
 }
 .swt-formulafield-problem:empty {
   display: none;
@@ -4909,7 +5273,7 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
   font-size: 12px;
 }
 .swt-formulafield-syntax b {
-  color: var(--ui-accent-color);
+  color: var(--swt-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swt-formulafield-description {
   margin: 0;
@@ -4963,7 +5327,33 @@ html[data-theme="dark"] :is(td, .swt-cf-sample).swt-cf {
    them (a strip whose scrollbar is hidden) still holds. A theme sets another thumb by `--sw-scrollbar-thumb` */
 :where(.sb-table-widget.swt-table, .swt-view-scroll, .swt-sheet-board, .swt-dialog-body, .swt-settings-body, .swt-choices, .swt-choices-preview-values, .swt-filter-values, .swt-functions-list, .swt-functions-detail, .swt-formula-choices, .swt-formulafield-choices, .swt-result-box, .swt-excel-skipped, .swt-cell-popup .swt-cell-popup-field, .swt-menu) {
   scrollbar-width: thin;
-  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--root-color, #333) 30%, transparent)) transparent;
+  scrollbar-color: var(--sw-scrollbar-thumb, color-mix(in srgb, var(--sw-color, var(--root-color, #333)) 30%, transparent)) transparent;
 }
 /* </shared-scrollbar> */
+
+/* <shared-icons> generated from its template by scripts/sharedstyles.mjs (npm run build): edit the template, not this */
+/* An icon of the plugin's own (shared/icons.tsx; Silverware Icons draws it as markup in this box): text (an emoji,
+   "H1") or an SVG, on the line and of the text's size, in its color; an icon of a set while Silverware Icons is not
+   installed a dotted box, its title saying so */
+.swt-own-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1em;
+  height: 1em;
+  line-height: 1;
+  vertical-align: -0.125em;
+}
+.swt-own-icon > svg {
+  width: 1em;
+  height: 1em;
+}
+.swt-own-icon-missing {
+  box-sizing: border-box;
+  width: 1em;
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+/* </shared-icons> */
 ```

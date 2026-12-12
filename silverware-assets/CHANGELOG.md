@@ -1,5 +1,18 @@
 # Silverware Assets: changelog
 
+## 3.0.0 (2026-12-12)
+
+- **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release, Silverware Assets PDF, DOCX and XLSX among them: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.
+- **Breaking:** `silverware.assets.api` is gone. Define your own types of file and actions on files with `silverware.assets.defineTypes` and `silverware.assets.defineActions` (a type's icon as an image is written `url:…`, `data:…` or `file:…`), described in *Your own types and actions*.
+- **Breaking:** files are shown as a preview unless you choose otherwise (was full). A picture shown full before because full was the default, or whose Full you chose then, shows as a preview now: set **Shown as** to **Full** on the settings' **Files** tab to have them all full again, or choose Full on the file.
+- Styling by CSS variables: a `space-style` block sets Silverware Assets' colors and font (see *Styling*), also those of Silverware Assets PDF, DOCX and XLSX, or every Silverware plugin's at once by `--sw-*`. Its classes are internal and may change.
+- Clicking a picture shown full opens it as your settings say, the pointer showing it can be clicked.
+- An image's preview takes the picture's own shape.
+- The side panel's text is in the interface's font, and on a phone it covers the whole window.
+- The insert dialog closes as another page opens, so its files never go into a page it was not opened for.
+- A mistake in what your script defines shows in a notification until you close it, naming the pages calling the function with a button opening each; when SilverBullet loads Space Lua again, your definitions stay until it has loaded, those no script gives again taken off then.
+- Fixes: a document's reader in the side panel stays drawn as the embed it was opened from is drawn again or zoomed; a file's menu and rename close as another page opens; Copy markdown keeps the page's cursor; a preview's … under its label.
+
 ## 2.0.0 (2026-11-25)
 
 - **Breaking:** needs SilverBullet 3.0 or later. On SilverBullet 2.12, use the versions kept for it in the branch `silverbullet-2.12`: add its repository, `https://github.com/damesene/silverware-libraries/blob/silverbullet-2.12/REPO.md` (*Library: Add Repository*), then remove this library and install it again from there (or change `blob/main/` to `blob/silverbullet-2.12/` in the `share.uri` of its page).

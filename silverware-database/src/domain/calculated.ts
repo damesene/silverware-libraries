@@ -1,4 +1,4 @@
-// Calculated properties (docs/silverware-database-formulas.md, decided 4): values no one types, never read from an
+// Calculated properties (docs/archive/silverware-database-formulas.md, decided 4): values no one types, never read from an
 // item's page nor kept in one, set or taken off as the items are read, read only. A system property's (given by where
 // an item is kept, domain/system.ts) and a formula property's (given by its formula). Only their values share this
 // rule; what of their settings may change is each kind's (a system property's type and key are fixed, a formula's not).

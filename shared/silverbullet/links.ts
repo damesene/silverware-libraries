@@ -1,5 +1,5 @@
 // A link pressed in a plugin's field (shared/editor.ts `openLink`: a database's peek, a grid's cell edited) followed as
-// SilverBullet follows one in the page (docs/silverware-editor-links.md): a wiki link's target from the space's root, a
+// SilverBullet follows one in the page (docs/archive/silverware-editor-links.md): a wiki link's target from the space's root, a
 // markdown link's from the page's folder, its section kept (`Page#Part`); a URL of the web in a tab of its own; a new
 // tab asked for by the page's address. The binding gives how SilverBullet goes to a page and how a tab opens.
 import type { LinkOpening } from "../editor.ts";

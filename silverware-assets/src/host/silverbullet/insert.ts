@@ -1,5 +1,5 @@
 // Files pasted, dropped and uploaded in SilverBullet, taken from it into Silverware Assets' dialog
-// (docs/silverware-assets-insert.md): its editor's `paste` and `drop` of files taken at the document's capture before
+// (docs/archive/silverware-assets-insert.md): its editor's `paste` and `drop` of files taken at the document's capture before
 // its own handlers (`client/codemirror/editing/editor_paste.ts`, 2.12.1 and main 2026-11-15), its event
 // `silverbullet:upload-files` too (a desktop shell's), and its *File: Upload* replaced by the init page. In the page's
 // editor (found by SilverBullet's elements: here alone) and in a field of another plugin's (a grid's cell: the
@@ -12,10 +12,12 @@
 // left alone, its drop and paste not taken, wherever it is.
 import type { EditingSurface } from "../../../../shared/editor.ts";
 import { takesFilesAt } from "../../../../shared/takesfiles.ts";
-import type { Bridge } from "../../bridge.ts";
+import type { AssetsHost } from "../../host.ts";
 import { joinedMarkdown, type LinkStyle, mappedPlace, markdownOf, placeIn, takesPaste, webMarkdownOf, webNameOf, webUrlOf } from "../../core/insert.ts";
-import type { InsertChoice, InsertFile } from "../../ui/insertdialog.ts";
+import type { InsertChoice, InsertFile } from "../../ui/insertdialog.tsx";
 import { editorPositionAt } from "./editorposition.ts";
+import { surfaces } from "silverware-core";
+import { errorText } from "../../../../shared/errors.ts";
 
 // SilverBullet's elements: its page's editor's text, a line of fenced code, an indented one, the front matter
 const PAGE_TEXT = "#sb-main .cm-editor .cm-content";
@@ -42,6 +44,12 @@ export type InsertWatch = {
   // The dialog opened for these files, to put them there
   open(files: readonly InsertFile[], target: InsertTarget): void;
 };
+
+/** The field of another plugin's a node is in (Silverware Core's editing surfaces: Silverware Editor's, registered there), none where it is in none */
+export function fieldAt(node: Node): EditingSurface | undefined {
+  const surface = surfaces.at(node);
+  return surface?.kind === "field" ? surface.field : undefined;
+}
 
 /** Whether the page's editor takes edits now (SilverBullet's read-only mode makes its text not editable) */
 const pageEditable = (doc: Document): boolean => doc.querySelector(PAGE_TEXT)?.getAttribute("contenteditable") !== "false";
@@ -148,8 +156,9 @@ export function watchInserts(doc: Document, watch: InsertWatch, signal: AbortSig
 export const uploadBy = (doc: Document, enabled: boolean): "assets" | "silverbullet" | "none" => (!pageEditable(doc) ? "none" : enabled ? "assets" : "silverbullet");
 
 /** Where files go in the page now: a drop's place, else its selection (none told: its end) */
-async function pagePlace(bridge: Bridge, target: Extract<InsertTarget, { kind: "page" }>, text: string): Promise<{ from: number; to: number }> {
-  const selection = target.at === undefined && bridge.getSelection ? ((await bridge.getSelection()) as { from?: unknown; to?: unknown } | undefined) : undefined;
+async function pagePlace(host: AssetsHost, target: Extract<InsertTarget, { kind: "page" }>, text: string): Promise<{ from: number; to: number }> {
+  const { editor } = host.platform;
+  const selection = target.at === undefined && editor.selection ? await editor.selection() : undefined;
   const at = target.at ?? (typeof selection?.from === "number" ? selection.from : text.length);
   const from = Math.min(Math.max(at, 0), text.length);
   const to = target.at === undefined && typeof selection?.to === "number" ? Math.min(Math.max(selection.to, from), text.length) : from;
@@ -157,11 +166,11 @@ async function pagePlace(bridge: Bridge, target: Extract<InsertTarget, { kind: "
 }
 
 /** The text and where files go in it now (none: the page not read) */
-async function placeNow(bridge: Bridge, target: InsertTarget): Promise<{ readonly text: string; readonly from: number; readonly to: number } | undefined> {
+async function placeNow(host: AssetsHost, target: InsertTarget): Promise<{ readonly text: string; readonly from: number; readonly to: number } | undefined> {
   try {
     if (target.kind === "surface") return { text: target.surface.getText(), ...target.surface.getSelection() };
-    const text = String(await bridge.getText());
-    return { text, ...(await pagePlace(bridge, target, text)) };
+    const text = String(await host.platform.editor.text());
+    return { text, ...(await pagePlace(host, target, text)) };
   } catch {
     return undefined;
   }
@@ -181,7 +190,7 @@ export type UploadState = (index: number, state: "uploading" | "done" | "failed"
  * The files chosen written into the space, each in turn (one that fails said, the rest still written): those written,
  * in their order. What a page inserts (`insertChosen`) and what another plugin uploads (the API's `insertFiles`) alike
  */
-export async function writeChosen(bridge: Bridge, chosen: readonly InsertChoice[], progress?: UploadState): Promise<InsertChoice[]> {
+export async function writeChosen(host: AssetsHost, chosen: readonly InsertChoice[], progress?: UploadState): Promise<InsertChoice[]> {
   const written: InsertChoice[] = [];
   const failed: string[] = [];
   for (const [index, one] of chosen.entries()) {
@@ -192,18 +201,17 @@ export async function writeChosen(bridge: Bridge, chosen: readonly InsertChoice[
     }
     progress?.(index, "uploading");
     try {
-      if (!bridge.writeDocument) throw new Error("this SilverBullet hands over no way to write a file");
       // (A link typed kept in the space: fetched first, its data not in hand)
       const data = one.fetch ? await fetchedData(one.fetch) : new Uint8Array(await one.file.arrayBuffer());
-      await bridge.writeDocument(one.path, data);
+      await host.files.write(one.path, data);
       written.push(one);
       progress?.(index, "done");
     } catch (error) {
-      failed.push(`${one.path} (${error instanceof Error ? error.message : String(error)})`);
+      failed.push(`${one.path} (${errorText(error)})`);
       progress?.(index, "failed");
     }
   }
-  if (failed.length) void bridge.flash(`Silverware Assets: not written: ${failed.join(", ")}`, "error");
+  if (failed.length) host.platform.ui.notify(`Silverware Assets: not written: ${failed.join(", ")}`, { type: "error" });
   return written;
 }
 
@@ -212,32 +220,33 @@ export async function writeChosen(bridge: Bridge, chosen: readonly InsertChoice[
  * in where they go, one edit; what was not put in (another page open, the field closed, a failure) said with its
  * markdown
  */
-export async function insertChosen(bridge: Bridge, target: InsertTarget, chosen: readonly InsertChoice[], write: (chosen: readonly InsertChoice[]) => Promise<readonly InsertChoice[]>): Promise<void> {
+export async function insertChosen(host: AssetsHost, target: InsertTarget, chosen: readonly InsertChoice[], write: (chosen: readonly InsertChoice[]) => Promise<readonly InsertChoice[]>): Promise<void> {
   // Where they go is where it is as Insert is pressed, moved by what is typed
   // elsewhere while they upload; where it is typed over, where the cursor is then
-  const asPressed = await placeNow(bridge, target);
+  const asPressed = await placeNow(host, target);
   const written = await write(chosen);
   if (!written.length) return;
   let style: LinkStyle = "wikilink";
   try {
-    style = (bridge.getConfig ? await bridge.getConfig("defaultLinkStyle", "wikilink") : "wikilink") === "wikilink" ? "wikilink" : "markdown";
+    style = (await host.platform.settings.get("defaultLinkStyle", "wikilink")) === "wikilink" ? "wikilink" : "markdown";
   } catch {
     // (SilverBullet's own style then)
   }
   const parts = written.map((one) => ({ text: one.url ? webMarkdownOf(one.url, webNameOf(one.url), one.as, one.configured, one.title) : markdownOf(one.path, one.as, one.configured, style, one.title), embed: one.as !== "link" }));
   try {
-    await putIn(bridge, target, parts, asPressed);
+    await putIn(host, target, parts, asPressed);
   } catch (error) {
-    void bridge.flash(`Silverware Assets: written, but not put in (${error instanceof Error ? error.message : String(error)}); their markdown: ${joinedMarkdown(parts, false)}`, "error");
+    host.platform.ui.notify(`Silverware Assets: written, but not put in (${errorText(error)}); their markdown: ${joinedMarkdown(parts, false)}`, { type: "error" });
   }
 }
 
 /** The files' markdown put in where they go (as Insert was pressed, `asPressed`, moved by what changed since) */
-async function putIn(bridge: Bridge, target: InsertTarget, parts: readonly { readonly text: string; readonly embed: boolean }[], asPressed: { readonly text: string; readonly from: number; readonly to: number } | undefined): Promise<void> {
+async function putIn(host: AssetsHost, target: InsertTarget, parts: readonly { readonly text: string; readonly embed: boolean }[], asPressed: { readonly text: string; readonly from: number; readonly to: number } | undefined): Promise<void> {
+  const { editor, ui } = host.platform;
   if (target.kind === "surface") {
     // (The field closed meanwhile, a grid's cell written: its markdown said, not put into a field no more shown)
     if (!target.surface.element.isConnected) {
-      void bridge.flash(`Silverware Assets: written, but the field they go into was closed; their markdown: ${joinedMarkdown(parts, false)}`, "info");
+      ui.notify(`Silverware Assets: written, but the field they go into was closed; their markdown: ${joinedMarkdown(parts, false)}`, { type: "info" });
       return;
     }
     const text = target.surface.getText();
@@ -249,16 +258,16 @@ async function putIn(bridge: Bridge, target: InsertTarget, parts: readonly { rea
     target.surface.focus();
     return;
   }
-  const page = String(await bridge.getCurrentPage());
+  const page = String(await editor.documentName());
   if (page !== target.page) {
     const markdown = joinedMarkdown(parts, false);
-    void bridge.flash(`Silverware Assets: written, but another page is open now; their markdown: ${markdown}`, "info");
+    ui.notify(`Silverware Assets: written, but another page is open now; their markdown: ${markdown}`, { type: "info" });
     return;
   }
-  const text = String(await bridge.getText());
+  const text = String(await editor.text());
   const mapped = asPressed && mappedPlace(asPressed.text, text, asPressed.from, asPressed.to);
   // (Where it was is changed over: the cursor now, not the drop's place, which is another text's)
-  const { from, to } = mapped ?? (await pagePlace(bridge, { kind: "page", page: target.page }, text));
+  const { from, to } = mapped ?? (await pagePlace(host, { kind: "page", page: target.page }, text));
   // A drop on a widget: a line of their own beside it (CodeMirror gives its start for its top half, its end for its
   // bottom); none in the front matter (it starts the page: after it)
   if (target.block && mapped) {
@@ -266,9 +275,9 @@ async function putIn(bridge: Bridge, target: InsertTarget, parts: readonly { rea
     const at = front && from < front[0].length ? front[0].length : from;
     const lineStart = at === 0 || text[at - 1] === "\n";
     const markdown = joinedMarkdown(parts, false);
-    await bridge.replaceRange(at, at, lineStart ? `${markdown}\n` : `\n${markdown}`);
+    await host.writer.replace(at, at, lineStart ? `${markdown}\n` : `\n${markdown}`);
     return;
   }
   const place = placeIn(text, from, to);
-  await bridge.replaceRange(from, to, place.before + joinedMarkdown(parts, place.inLine, place.indent) + place.after);
+  await host.writer.replace(from, to, place.before + joinedMarkdown(parts, place.inLine, place.indent) + place.after);
 }

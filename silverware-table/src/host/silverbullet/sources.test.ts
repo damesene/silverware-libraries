@@ -142,12 +142,13 @@ describe("LuaSources", () => {
     sources.anew();
     sources.define({ name: "y", data: () => ["c"] });
     await vi.runAllTimersAsync();
+    sources.done();
     expect(sources.names()).toEqual(["y"]);
     expect(sources.read("x")).toBeUndefined();
     expect(sources.read("y")?.rows).toEqual([["c"]]);
   });
 
-  it("keeps reading the definitions of before until a script defines one, or for a while where none does", async () => {
+  it("keeps reading the definitions of before while Space Lua loads again, those none defines gone as it ends", async () => {
     sources.define({ name: "x", data: () => ["a"] });
     await vi.runAllTimersAsync();
     sources.anew();
@@ -155,8 +156,7 @@ describe("LuaSources", () => {
     await sources.refresh();
     expect(sources.read("x")?.rows).toEqual([["a"]]);
     const told = changes;
-    await vi.advanceTimersByTimeAsync(REFRESH_MS);
-    await vi.runAllTimersAsync();
+    sources.done();
     expect(sources.names()).toEqual([]);
     expect(changes).toBeGreaterThan(told);
   });
@@ -170,23 +170,25 @@ describe("LuaSources", () => {
     expect(sources.read("overdue")).toEqual({ columns: ["name", "due"], rows: [] });
   });
 
-  it("has the sources of before unread, not gone, while a new load of Space Lua defines them again", async () => {
+  it("has the sources of before read while a new load of Space Lua defines them again", async () => {
     sources.define({ name: "x", data: () => ["a"] });
     sources.define({ name: "y", data: () => ["b"] });
     await vi.runAllTimersAsync();
     sources.anew();
     sources.define({ name: "x", data: () => ["c"] });
-    // y not defined again yet: known, not read
-    expect(sources.names()).toEqual(["y", "x"]);
-    expect(sources.read("y")).toBeUndefined();
+    // y not defined again yet: known and read as before
+    expect(sources.names()).toEqual(["x", "y"]);
+    expect(sources.read("y")?.rows).toEqual([["b"]]);
     sources.define({ name: "y", data: () => ["d"] });
     await vi.runAllTimersAsync();
+    sources.done();
     expect(sources.read("y")?.rows).toEqual([["d"]]);
     // One no script defines again goes once the load is over
     sources.anew();
     sources.define({ name: "x", data: () => ["e"] });
-    await vi.advanceTimersByTimeAsync(REFRESH_MS);
     await vi.runAllTimersAsync();
+    expect(sources.names()).toEqual(["x", "y"]);
+    sources.done();
     expect(sources.names()).toEqual(["x"]);
   });
 

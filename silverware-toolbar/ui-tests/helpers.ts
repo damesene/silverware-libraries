@@ -19,15 +19,14 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { SETTINGS_STORE } from "../../playground/toolbar-store.ts";
-import { withConfigSettings } from "../../shared/configpage.ts";
-import { OWN_MARKER } from "../src/bridge.ts";
+import { withConfigSettings } from "../../silverware-core/src/host/silverbullet/configpage.ts";
+import { OWN_MARKER } from "../src/config.ts";
 import type { Favorites } from "../src/core/favorites.ts";
 import { SETTINGS_VERSION } from "../src/migrations/index.ts";
 
-import { boxOf } from "../../scripts/ui-test-helpers.ts";
-import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
+import { answerConfirm as answerConfirmOn, boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onTopAt, pageErrors, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua };
 
 export { expect };
 
@@ -60,7 +59,7 @@ export const TEST_FAVORITES: Favorites = [
 const favoriteSettings = (favorites: Favorites) => ({
   // The same rows for a mouse (by the selection, after selecting text) and a finger (docked at the bottom while
   // writing), as the defaults show them
-  "silverware.toolbar.favorites": [
+  "silverware.toolbar.toolbars": [
     { name: "Test", useFor: ["click"], placement: "selection", show: "selection", rows: favorites },
     { name: "Test touch", useFor: ["touch"], placement: "bottom", show: "writing", rows: favorites },
   ],
@@ -74,19 +73,15 @@ export const test = base.extend<{ favorites: Favorites | null }>({
   baseURL: async ({ baseURL }, use) => {
     await use(target === "silverbullet" ? `http://127.0.0.1:${server().port}/` : baseURL);
   },
-  page: async ({ page, favorites }, use, testInfo) => {
+  page: async ({ page, favorites, hasTouch }, use, testInfo) => {
     // A mouse's tests on a machine without touch, whatever this one has: a touchscreen or a pen makes Chromium report
     // touch points (navigator.maxTouchPoints 10 on a Windows machine with a digitizer), and the toolbar then offers
-    // what a finger needs (src/index.ts) as on a phone
-    if (testInfo.project.name !== "touch") await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: () => 0 }));
-    const errors: string[] = [];
-    // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
-    page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
-    page.on("console", (m) => {
-      // (SilverBullet answers what it looks for and does not find with a 404, which the page logs: a file's preview kept
-      // in the space looked for by Silverware Assets, as Assets' own tests allow)
-      if (m.type() === "error" && !/404/.test(m.text()) && !silverBulletsOwnError(m.text())) errors.push(m.text());
-    });
+    // what a finger needs (src/index.ts) as on a phone. A phone emulated (the touch project, a baseline's phone) keeps
+    // its touch
+    if (!hasTouch) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: () => 0 }));
+    // (A 404 allowed among them: a file's preview kept in the space looked for by Silverware Assets, as Assets' own
+    // tests allow)
+    const errors = pageErrors(page);
     const name = `UiToolbar/${testInfo.testId}`;
     const config = configFile(server().space);
     try {
@@ -120,11 +115,24 @@ export const test = base.extend<{ favorites: Favorites | null }>({
         // Closed first, so the page saves nothing after it is gone; the settings a test saved go with it
         await page.close();
         await rm(join(server().space, `${name}.md`), { force: true });
+        for (const path of putIntoSpace.splice(0)) await rm(join(server().space, path), { force: true });
         await writeFile(config, "");
       }
     }
   },
 });
+
+// Files a test put into its worker's space (an upload, by their paths in the space), taken away after it
+const putIntoSpace: string[] = [];
+
+/**
+ * A file a test puts into its worker's space (an upload, by its path in the space) taken away after the test, once its
+ * page is closed (never while SilverBullet has the space open): the space is the worker's for the whole run, and a file
+ * left there is found by the next test uploading one of that name (another name given then, `photo-1.png`)
+ */
+export function removeAfterTest(path: string): void {
+  putIntoSpace.push(path);
+}
 
 /** Waits for the page's editor: in SilverBullet its client and widgets too */
 export async function ready(page: Page): Promise<void> {
@@ -187,28 +195,8 @@ export async function caret(page: Page, needle: string, offset: number): Promise
   );
 }
 
-/**
- * Runs `action`, which asks a question to confirm, and answers it (`yes`: OK):
- * the browser's confirm in the playground, SilverBullet's own dialog there
- * (`editor.confirm`, which the browser's dialog event misses)
- */
-export async function answerConfirm(page: Page, yes: boolean, action: () => Promise<void>): Promise<void> {
-  if (target === "silverbullet") {
-    await action();
-    const prompt = page.locator("dialog.sb-modal-box .sb-prompt");
-    await prompt.locator(".sb-prompt-buttons button", { hasText: yes ? "Ok" : "Cancel" }).click();
-    await expect(prompt).toHaveCount(0);
-    return;
-  }
-  const asked = new Promise<void>((resolve) =>
-    page.once("dialog", (dialog) => {
-      resolve();
-      void (yes ? dialog.accept() : dialog.dismiss());
-    }),
-  );
-  await action();
-  await asked;
-}
+/** Runs `action`, which asks a question to confirm, and answers it (`yes`: OK; scripts/ui-test-helpers.ts) */
+export const answerConfirm = (page: Page, yes: boolean, action: () => Promise<void>): Promise<string> => answerConfirmOn(page, target === "silverbullet", yes, action);
 
 /** Where a line of the page's text is on screen, once the editor shows it (boundingBox alone does not wait) */
 export async function lineBox(page: Page, hasText: string): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -217,10 +205,14 @@ export async function lineBox(page: Page, hasText: string): Promise<{ x: number;
   return (await line.boundingBox())!;
 }
 
-export const bar = (page: Page): Locator => page.locator(".swb-bar.swb-visible");
+export const bar = (page: Page): Locator => page.getByRole("toolbar", { name: "Format the selection" });
 export const barButton = (page: Page, action: string): Locator => bar(page).locator(`[data-swb-action="${action}"]`);
-export const popup = (page: Page): Locator => page.locator(".swb-popup.swb-visible");
-export const gestureButton = (page: Page): Locator => bar(page).locator(".swb-gesture");
+export const popup = (page: Page): Locator => page.getByRole("dialog", { name: "Every action" });
+export const gestureButton = (page: Page): Locator => bar(page).getByTestId("swb-gesture");
+/** The toolbar docked at an edge: its rows drawn as lines (shown alone: the toolbar shown and docked) */
+export const docked = (page: Page): Locator => bar(page).getByTestId("swb-dock-line").first();
+/** The toolbar floating by the selection: its rows drawn as rows (shown alone: the toolbar shown and not docked) */
+export const floating = (page: Page): Locator => bar(page).getByTestId("swb-row").first();
 
 /**
  * A gesture button added at the end of the second row through the settings
@@ -231,12 +223,12 @@ export const gestureButton = (page: Page): Locator => bar(page).locator(".swb-ge
 export async function addGesture(page: Page, tap: string, up: string | undefined, down?: string, needle = "some text"): Promise<void> {
   await select(page, needle);
   await barButton(page, "actions.more").click();
-  await popup(page).locator(".swb-search-field").fill("settings");
-  await popup(page).locator('.swb-popup-tool[data-swb-action="actions.settings"]').click();
-  const dialog = page.locator(".swb-settings");
+  await popup(page).getByRole("combobox", { name: "Search actions" }).fill("settings");
+  await popup(page).locator('[data-testid="swb-popup-tool"][data-swb-action="actions.settings"]').click();
+  const dialog = page.getByRole("dialog", { name: "Silverware Toolbar settings" });
   await dialog.locator('[data-swb-tab="toolbars"]').click();
-  await dialog.locator('[data-swb-row="1"] .swb-settings-add').click();
-  const field = dialog.locator(".swb-settings-pick-field");
+  await dialog.locator('[data-swb-row="1"] [data-testid="swb-settings-add"]').click();
+  const field = dialog.getByTestId("swb-settings-pick-field");
   await field.fill("gesture");
   await page.keyboard.press("Enter");
   await expect(field).toHaveAttribute("placeholder", "Search an action for Click");
@@ -248,7 +240,7 @@ export async function addGesture(page: Page, tap: string, up: string | undefined
     await page.keyboard.press("Enter");
   }
   await expect(field).toHaveCount(0);
-  await dialog.locator(".swb-settings-save").click();
+  await dialog.getByTestId("swb-settings-save").click();
   await expect(dialog).toHaveCount(0);
   await select(page, needle);
   await expect(gestureButton(page)).toBeVisible();

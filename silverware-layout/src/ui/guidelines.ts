@@ -45,8 +45,8 @@ export class GuideLines {
     this.clear();
     for (const target of targets) {
       const width = Math.round(target.width);
-      const left = el(this.doc, "div", `${BASE}-guide`);
-      const right = el(this.doc, "div", { class: `${BASE}-guide`, attrs: { "data-swl-guide": target.name } }, el(this.doc, "span", { class: `${BASE}-guide-label`, text: target.name }));
+      const left = el(this.doc, "div", { class: `${BASE}-guide`, attrs: { "data-testid": `${BASE}-guide` } });
+      const right = el(this.doc, "div", { class: `${BASE}-guide`, attrs: { "data-testid": `${BASE}-guide`, "data-swl-guide": target.name } }, el(this.doc, "span", { class: `${BASE}-guide-label`, attrs: { "data-testid": `${BASE}-guide-label` }, text: target.name }));
       (this.host.guideLayer() ?? this.doc.body).append(left, right);
       this.guides.push({ name: target.name, width, lines: [left, right] });
     }

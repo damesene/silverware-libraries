@@ -1,6 +1,6 @@
 # Silverware Icons
 
-Sets of icons (Lucide, emoji) that the other plugins draw and offer to pick from, in the page's colors. **A library for the other plugins, nothing on its own**: no init page, no commands, no settings. Its API page (`-- priority: 50`) imports the bundle and sets `silverware.icons.api` and `silverware.icons.defineSets`. Prefix `swi-`. Uses: Silverware Toolbar (own icons, the Emoji action), Silverware Database (items' and properties' icons).
+Sets of icons (Lucide, emoji) that the other plugins draw and offer to pick from, in the page's colors. **A library for the other plugins, nothing on its own**: no init page, no commands, no settings. Its API page (`-- priority: 50`) imports the bundle, which offers its API through Silverware Core's services (`ICONS`, shared/icons.tsx) as it is evaluated, and sets `silverware.icons.defineSets`. Prefix `swi-`. Uses: Silverware Toolbar (own icons, the Emoji action), Silverware Database (items' and properties' icons).
 
 Plan, decisions (2026-11-10), sizes and steps: [docs/silverware-icons.md](../docs/silverware-icons.md).
 
@@ -13,15 +13,16 @@ Plan, decisions (2026-11-10), sizes and steps: [docs/silverware-icons.md](../doc
 
 ## How a plugin gets it
 
-- A plugin's init page hands `silverware.icons and silverware.icons.api` over in its bridge (the API page, priority 50, runs before the init pages). JS objects through Lua come back the same object, their methods called synchronously (verified in the local SilverBullet, 2026-11-10).
-- The plugin calls `iconsOf(bridge.icons)` (`shared/icons.ts`) once and uses what it gets: the API where its `version` is `ICONS_VERSION`, else the **stand-in** (text as itself, a reference a dotted box titled *Needs Silverware Icons*, the picker's place a note linking the library page). Plugins and Silverware Icons are updated apart; a plugin never asks whether it is installed.
+- A plugin takes it from Silverware Core's services by `ICONS` (shared/icons.tsx; in its start's `wants`, shared/entry.ts `startPlugin`, which takes them by `startWith`: started again where it is offered later), the core giving it only where its version fits and telling the user where it does not.
+- The plugin calls `iconsOf(taken)` (`shared/icons.tsx`) and uses what it gets: the API where it was taken, else the **stand-in** (text as itself, a reference a dotted box titled *Needs Silverware Icons*, the picker's place a note linking the library page). Plugins and Silverware Icons are updated apart; a plugin never asks whether it is installed.
 - **No plugin imports `silverware-icons/src`**: each plugin's isolation test refuses other plugins' code. Only the playground imports it directly.
 - `shared/icons.css` (the `<base>-icon` box and `<base>-icon-missing`) is a template that scripts/sharedstyles.mjs writes into each consumer's style page (`shared-icons` marks). The stand-in's note is styled inline: without Silverware Icons none of its CSS is installed.
 
 ## Markup and placeholders
 
-- `markup(value, base)` gives markup in `<base>-icon swi-icon`: text escaped; an icon of a loaded set its SVG; a set still loading a placeholder (`data-swi-icon`, `data-swi-state="pending"`); no such set or icon a stand-in (`swi-missing`, its title why).
-- **Markup is meant to be put into the page at once, not kept.** Silverware Icons fills placeholders itself: one pass over `[data-swi-icon]` as a set loads (or a user's set is defined), and while any set loads a MutationObserver of the body fills those added meanwhile, ended `LINGER_MS` (1 s) after the last load. Markup kept out of the document past that stays blank. Plugins know nothing of loading.
+- `markup(value, base)` gives markup in `<base>-icon swi-icon`: text escaped (a `span`); an icon of a set an element `<swi-icon>`: its SVG where its set is loaded, a placeholder (`data-swi-icon`, `data-swi-state="pending"`) while it loads, a stand-in where no such set or icon is (`swi-missing`, its title why).
+- **An icon draws itself** (src/element.ts): `<swi-icon>`, a custom element defined once per window, is drawn as it comes into a page (a document's or a shadow root's) where it is not as its set is now, and every icon in a page is drawn anew as a set loads (or a user's set is defined). So markup may be kept and put in any time after (`ICONS` 1.1): no watch of the page, no time after a load. The class calls the drawing of the bundle evaluated last, kept on the window (`Symbol.for("silverware.icons.element")`). An icon kept out of a page while a user's set is defined again shows the set of before until it is drawn again (not followed: rare, and costless to leave). Plugins know nothing of loading.
+- **Markup, not elements** (judged in R1b): the plugins compose icons into markup (a menu's entries, the toolbar's buttons, a view's given elements copied as markup), and an element drawing itself keeps markup valid wherever it goes, so the API hands no element.
 - SVG is written by the plugin from nodes (24×24, stroke `currentColor`, width 2, round), only the elements and attributes in `ALLOWED_ELEMENTS` / `ALLOWED_ATTRIBUTES` (set.ts), values escaped; never `style`, `href`, `on*`. Not a protection against a user's set (`defineSets` runs their JS anyway) but so a set of any source cannot break the page.
 - `text(value)`: text itself, an icon its label (its set's search data where loaded, else made from its name; a tooltip never loads a file).
 
@@ -32,20 +33,19 @@ Plan, decisions (2026-11-10), sizes and steps: [docs/silverware-icons.md](../doc
 - **Adding a built-in set**: a script in `scripts/icons/` returning `{ name, label, kind, license, draw?, search }`, a line in `SETS` (order = tab order), the files in the library page's `files:`. Nothing in `src/`. `npm run build` writes the files and the manifest; `check-build` compares them.
 - **Updating Lucide** (`lucide-static`, devDependency): its categories and aliases are in no npm package (checked 2026-11-10), only in Lucide's repository. After updating lucide-static run `node scripts/icons/lucide-meta.mjs` by hand (fetches the tag of the installed version, writes `scripts/icons/lucide-meta.json`, committed), then build. The build fails where the meta's version differs, an icon lacks an entry, or a category or its icon is unknown, so building needs no network.
 - **Emoji** come from emojibase-data (`scripts/icons/emoji.mjs`): one search file only (a character needs no drawing data); each group's icon must be one of its emoji or the build fails.
-- **The user's sets** (`defineSets`, one file with drawing and picking data): checked by `setOf` (set.ts); a set that is wrong refused whole, a wrong icon left out, said in a notification. A built-in name replaces that set in place. Replaced as Space Lua loads again (`resetDefinitions`): those of before stay until the first new definition.
+- **The user's sets** (`defineSets`, one file with drawing and picking data): checked by `setOf` (set.ts); a set that is wrong refused whole, a wrong icon left out, said in a notification. A built-in name replaces that set in place. Replaced as Space Lua loads again (`resetDefinitions`): those of before stay until this load defines them again or ends (`definitionsDone`, at -900; shared/definitions.ts `LoadDefinitions`).
 - Lucide's renames are followed through its aliases (`lucide:home` draws `house`). A set taking another's names (`replaces`) is left for when needed.
 
 ## The picker
 
-- One picker (`src/picker.ts`), its markup and CSS Silverware Icons' own, scoped under `.swi-picker` (the toolbar's dialog sets `button { font: inherit }`, which shrank the emoji). The caller gives the element it fills and sets colors and size by CSS variables on it.
+- One picker (`src/picker.tsx`, Preact), its markup and CSS Silverware Icons' own, scoped under `.swi-picker` (the toolbar's dialog sets `button { font: inherit }`, which shrank the emoji). The caller gives the element it fills and sets colors and size by CSS variables on it.
 - A tab per set in the sets' order, the last used open (localStorage `silverware.icons.lastSet`); `sets` narrows them (one: no tabs). `picked(value)` gets the value as written.
 - **Groups as a filter, its look by count, a rule for every set**: up to `ROW_GROUPS` (10) a row of icons over the search (emoji: 9), more a dropdown (Lucide: 43). *All* first; no set is an exception.
 - Search with shared/search.ts `findByWords` (labels, keywords, groups' labels); arrows and Enter.
 - The last used of every set first (`silverware.icons.recent`, 24). The old lists `silverware.toolbar.recentEmoji` and `silverware.database.recentEmoji` are read in once and removed.
-- No windowing: Lucide's 2046 icons in *All* draw in about 106 ms (playground, 2026-11-10).
+- **The list is drawn in view alone** (docs/archive/silverware-icons-picker-speed.md): its sections' titles and icons' rows one list of rows of a fixed height, absolutely placed in `.swi-rows`, only those in view and a few round them drawn (keyed), the columns from the list's width (a `ResizeObserver`, and the box read again after a painting that changed the rows' height: a set already loaded is drawn in the task its tab is pressed, its "Loading…" box gone by the next frame, which no observer tells); the keys move by index, the current icon scrolled into view before the field names it, Enter picks it even scrolled away. A test reads the icons listed by scrolling the list (`shownValues` in ui-tests/helpers.ts), never by the elements drawn.
 
 ## Tests and playground
 
 - `/icons.html` in the playground: the picker in a panel, the icon picked drawn as the plugins draw it.
 - `ui-tests/`: the picker on the playground (`@playground`), the API from Space Lua against SilverBullet. The picker inside a plugin is tested by that plugin's tests (those picking emoji need Silverware Icons deployed).
-- Not measured: the observer's cost while a set loads.

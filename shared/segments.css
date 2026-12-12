@@ -1,7 +1,7 @@
 /* Joined buttons side by side, one of them pressed: a choice (a menu's Align,
    a width's unit px or %) or a pair of actions (Move up, Move down). Drawn
-   by a menu's segmented entry (shared/menu.ts) and by segmentedControl
-   (shared/controls.ts) */
+   by a menu's segmented entry (shared/menu.tsx) and by Segments
+   (shared/controls.tsx) */
 .__base__-segments {
   display: flex;
   gap: 2px;

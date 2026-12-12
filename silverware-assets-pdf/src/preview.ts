@@ -1,13 +1,14 @@
 // A PDF's preview: its first page as an image (docs/silverware-viewers.md). A box of the preview's size at once, the
 // page in it once drawn; where pdf.js is not loaded or cannot read the file, the browser's viewer in it (Silverware
 // Assets lays its layer over a viewer a preview puts in later, so its click stays the preview's). Where Silverware Assets
-// keeps previews in the space (`stored`, docs/silverware-assets-stored-previews.md), the page is drawn once at one size
+// keeps previews in the space (`stored`, docs/archive/silverware-assets-stored-previews.md), the page is drawn once at one size
 // and kept there, read back after.
 import type { StoredPreview } from "../../shared/assets.ts";
 import { fileVersion, readTurns } from "../../shared/reads.ts";
 import { el } from "../../shared/elements.ts";
 import { drawPage, openPdf, screenRatio } from "./pdfjs/load.ts";
-import { contentScaleOf, scaledPx } from "../../shared/contentscale.ts";
+import { scaledPx } from "../../shared/contentscale.ts";
+import { page as pageGeometry } from "silverware-core";
 
 // At most so many PDFs read at once: a page of many previews does not read them all together
 const AT_ONCE = 2;
@@ -136,8 +137,9 @@ async function firstPage(doc: Document, address: string, box: PageBox, signal: A
   const url = new URL(address, doc.baseURI).href;
   const version = `${await fileVersion(url, doc.baseURI)} ${url}`;
   // (Drawn sharper than the screen asks: the image is shown at its own size within the box, which grows with the
-  // content's scale (shared/contentscale.ts) without the page drawn again; as large as the scale now, twice the box at least)
-  const ratio = Math.max(2, screenRatio(doc)) * Math.max(1, contentScaleOf(doc));
+  // content's scale (Silverware Core's `page.contentScale`, read as the page is drawn: nothing followed) without the page
+  // drawn again; as large as the scale now, twice the box at least)
+  const ratio = Math.max(2, screenRatio(doc)) * Math.max(1, pageGeometry.contentScale.peek());
   const key = keyOf(version, box, ratio);
   const known = kept.get(key);
   if (known) {
@@ -166,7 +168,7 @@ async function firstPage(doc: Document, address: string, box: PageBox, signal: A
 
 /** A PDF's preview: a box at once, its first page in it as an image once drawn; the browser's viewer where it cannot be */
 export function pdfPreview(doc: Document, url: string, name: string, box: PageBox, signal: AbortSignal, stored?: StoredPreview): HTMLElement {
-  const preview = el(doc, "div", { class: "swa-pdf-preview", attrs: { "data-swa-pdf-state": "drawing" } });
+  const preview = el(doc, "div", { class: "swa-pdf-preview", attrs: { "data-swa-pdf-state": "drawing", "data-testid": "swa-pdf-preview" } });
   // (Its sizes as the content's scale makes them, at once as it changes: shared/contentscale.ts)
   preview.style.setProperty("--swa-pdf-box-width", scaledPx(Math.round(box.width)));
   preview.style.setProperty("--swa-pdf-box-height", scaledPx(Math.round(box.height)));

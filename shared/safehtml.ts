@@ -1,5 +1,5 @@
 // HTML from outside the code made safe before it is shown in the page: a document's drawing (Silverware Assets DOCX), a
-// preview kept in the space (docs/silverware-assets-stored-previews.md), which anyone who can write the space can write.
+// preview kept in the space (docs/archive/silverware-assets-stored-previews.md), which anyone who can write the space can write.
 // Nothing that runs is kept: no element that runs, loads a document of its own or animates an attribute (an SVG
 // animation can set a link's address after it was checked), no `on…` attribute, no value that is a script's URL, nothing
 // loaded from elsewhere by its styles (a style sheet imported, a URL that is not data); a link the web's or mail's
@@ -14,7 +14,7 @@ const UNSAFE = "script, iframe, object, embed, frame, frameset, base, meta, link
 // A value that is a script's URL (spaces and control characters, which a browser skips, taken out first)
 const SCRIPT_URL = /^(javascript|vbscript):/i;
 // Attributes that hold a document of their own
-const DOCUMENT_ATTRIBUTES = new Set(["srcdoc"]);
+const DOCUMENT_ATTRIBUTES: ReadonlySet<string> = new Set(["srcdoc"]);
 // A URL in a style that is not data (loaded from elsewhere: what was shown told to another server)
 const OUTSIDE_URL = /url\(\s*(['"]?)(?!\s*data:)[^)]*\)/gi;
 

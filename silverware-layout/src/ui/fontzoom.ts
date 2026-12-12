@@ -1,4 +1,4 @@
-// Font zoom (docs/silverware-layout-font-size.md): Ctrl + scroll over the editor makes its font a pixel larger or
+// Font zoom (docs/archive/silverware-layout-font-size.md): Ctrl + scroll over the editor makes its font a pixel larger or
 // smaller a step, Ctrl+0 (Cmd+0 on a Mac) puts the default back, as the browser zooms the page; the browser's own zoom
 // held back there alone. A label at the window's bottom left says the size for a moment, naming the default. Where
 // asked (`pinches`), a pinch with two fingers zooms as well (core/pinch.ts): two fingers on the page are then ours, held
@@ -47,7 +47,7 @@ export class FontZoom {
     doc: Document,
     private readonly host: FontZoomHost,
   ) {
-    this.label = el(doc, "div", { class: `${BASE}-label`, attrs: { role: "status", hidden: "" } });
+    this.label = el(doc, "div", { class: `${BASE}-label`, attrs: { "data-testid": `${BASE}-label`, role: "status", hidden: "" } });
     doc.body.append(this.label);
     // (Not passive: the browser's zoom held back; captured, ahead of the editor's own)
     doc.addEventListener("wheel", (e) => this.wheeled(e), { capture: true, passive: false });

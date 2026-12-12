@@ -1,6 +1,7 @@
 // The shape of a set of icons (docs/silverware-icons.md, *The sets*): what the built-in sets' files hold, as
 // scripts/icons/ writes them, and what a user's set gives (`defineSets`, checked by this file's checks).
-import { iconLabelOf } from "../../shared/icons.ts";
+import { iconLabelOf } from "../../shared/icons.tsx";
+import { isRecord } from "../../shared/objects.ts";
 
 /** How a set's icons are drawn: from nodes (24×24, currentColor), or as a character (an emoji) */
 export type SetKind = "svg" | "text";
@@ -59,6 +60,8 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
 
 const NAME_RE = /^[a-z][a-z0-9-]*$/;
 const ICON_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+// The names no set takes: an icon written url:…, data:… or file:… is an image (Silverware Assets' icons)
+const RESERVED_NAMES = new Set(["url", "data", "file"]);
 
 /**
  * A user's set made a set, checked (docs/silverware-icons.md, *The sets*): `{ name, label, kind, license, groups,
@@ -68,16 +71,18 @@ const ICON_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
  */
 export function setOf(value: unknown): { set?: DefinedSet; problems: string[] } {
   const problems: string[] = [];
-  if (!isObject(value)) return { problems: ["a set is not { name, label, kind, icons }"] };
+  if (!isRecord(value)) return { problems: ["a set is not { name, label, kind, icons }"] };
   const { name, label, kind, license } = value;
   if (typeof name !== "string" || !NAME_RE.test(name)) return { problems: [`a set's name is not lower case letters, digits and dashes: ${String(name)}`] };
+  // (A type's icon of Silverware Assets given as an image is written url:, data: or file:: no set of those names)
+  if (RESERVED_NAMES.has(name)) return { problems: [`a set cannot be named ${name}: ${name}:… is an image (Silverware Assets' icons: url:, data: and file:)`] };
   if (typeof label !== "string" || !label.trim()) return { problems: [`the set ${name} has no label`] };
   if (kind !== "svg" && kind !== "text") return { problems: [`the set ${name}'s kind is not "svg" or "text"`] };
   if (license !== undefined && typeof license !== "string") return { problems: [`the set ${name}'s license is not text`] };
   if (!Array.isArray(value.icons)) return { problems: [`the set ${name} has no list of icons`] };
   const groups: IconGroup[] = [];
   for (const group of Array.isArray(value.groups) ? value.groups : []) {
-    if (isObject(group) && typeof group.id === "string" && group.id && typeof group.label === "string" && typeof group.icon === "string") groups.push({ id: group.id, label: group.label, icon: group.icon });
+    if (isRecord(group) && typeof group.id === "string" && group.id && typeof group.label === "string" && typeof group.icon === "string") groups.push({ id: group.id, label: group.label, icon: group.icon });
     else problems.push(`the set ${name}: a group is not { id, label, icon }`);
   }
   const ids = new Set(groups.map((group) => group.id));
@@ -112,7 +117,7 @@ export function setOf(value: unknown): { set?: DefinedSet; problems: string[] } 
 
 /** One icon of a user's set, or what is wrong with it */
 function iconOf(value: unknown, kind: SetKind, groups: ReadonlySet<string>): { search: SearchIcon; nodes?: IconNode[]; aliases: string[] } | string {
-  if (!isObject(value) || typeof value.name !== "string" || !value.name) return "an icon has no name";
+  if (!isRecord(value) || typeof value.name !== "string" || !value.name) return "an icon has no name";
   const name = value.name;
   if (kind === "svg" && !ICON_NAME_RE.test(name)) return `the icon ${name}'s name is not lower case letters, digits and dashes`;
   const label = typeof value.label === "string" && value.label.trim() ? value.label.trim() : kind === "svg" ? iconLabelOf(name) : name;
@@ -136,7 +141,7 @@ function iconOf(value: unknown, kind: SetKind, groups: ReadonlySet<string>): { s
 /** A node of an icon as given: a path's `d`, or `[tag, attrs]` of the elements and attributes allowed (numbers as text) */
 function nodeOf(value: unknown): IconNode | { problem: string } {
   if (typeof value === "string") return value ? value : { problem: "a path without d" };
-  if (!Array.isArray(value) || typeof value[0] !== "string" || !isObject(value[1])) return { problem: "a node is not a path's d or [tag, attrs]" };
+  if (!Array.isArray(value) || typeof value[0] !== "string" || !isRecord(value[1])) return { problem: "a node is not a path's d or [tag, attrs]" };
   const tag = value[0];
   if (!ALLOWED_ELEMENTS.has(tag)) return { problem: `<${tag}> is not drawn (only ${[...ALLOWED_ELEMENTS].join(", ")})` };
   const attrs: Record<string, string> = {};
@@ -146,8 +151,4 @@ function nodeOf(value: unknown): IconNode | { problem: string } {
     attrs[key] = String(one);
   }
   return [tag, attrs];
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }

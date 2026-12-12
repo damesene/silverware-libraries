@@ -1,13 +1,13 @@
 // The modules in the order their views, commands and parts of the tag picked
 // are listed: the core creates only those turned on, and knows none of them.
-import type { ModuleName, Settings } from "./bridge.ts";
+import type { ModuleName, Settings } from "./config.ts";
 import type { ModuleHost, TagsModule } from "./core/module.ts";
-import { cleanupModule } from "./modules/cleanup.ts";
+import { cleanupModule } from "./modules/cleanup.tsx";
 import { customModule } from "./modules/custom.ts";
-import { pagesModule } from "./modules/pages.ts";
+import { pagesModule } from "./modules/pages.tsx";
 import { panelModule } from "./modules/panel.ts";
 import { removeModule } from "./modules/remove.ts";
-import { renameModule } from "./modules/rename.ts";
+import { renameModule } from "./modules/rename.tsx";
 
 // Each made with its host and the settings (a module reads its own: the panel's order)
 const FACTORIES: readonly (readonly [ModuleName, (host: ModuleHost, settings: Settings) => TagsModule])[] = [

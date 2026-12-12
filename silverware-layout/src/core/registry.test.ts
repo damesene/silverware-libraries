@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { LAYOUT_VERSION, type LayoutProvider, layoutOf } from "../../../shared/layout.ts";
+import { type LayoutProvider, layoutOf } from "../../../shared/layout.ts";
 import { Registry } from "./registry.ts";
 
 const provider = (name: string, selector = `.${name}`): LayoutProvider => ({ name, selector, read: () => ({}), write: async () => undefined });
 
 describe("The providers' registry", () => {
-  it("is the API a widget's plugin takes (layoutOf: this version)", () => {
+  it("is the API a widget's plugin takes", () => {
     const api = new Registry(() => undefined).api();
-    expect(api.version).toBe(LAYOUT_VERSION);
     expect(layoutOf(api)).toBe(api);
   });
 

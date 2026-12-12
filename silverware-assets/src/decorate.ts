@@ -3,6 +3,7 @@
 // order among those of the same target), its type matched, its view chosen, and it is left as the host drew it (a view
 // the type renders none of), replaced by the type's rendering, or by the card. A click on a card or a preview runs the
 // action the user set for it. A render that fails shows the host's drawing (else the card) with an error mark.
+import { dragged } from "../../shared/clickordrag.ts";
 import { type ActionContext, type Asset, assetName, type AssetType, type Capabilities, type RenderContext, type Viewport } from "../../shared/assets.ts";
 import { type Embed, type EmbedChanges, embedAsLink, isFileTarget, type Link, linkAsEmbed, linkAsText, linkWithText, readEmbeds, readLinks, writeEmbed } from "../../shared/markdown/embed.ts";
 import { renamable } from "./core/rename.ts";
@@ -14,28 +15,26 @@ import type { AssetRegistry } from "./core/registry.ts";
 import { type AssetSettings, fullHeight, type Gesture, insertAsFor, labelFor, previewSize, type View, VIEWS } from "./model/settings.ts";
 import { addCardFields, dateText, drawCard, drawMissing, iconElement, markFailed, menuMarker, sizeText } from "./ui/card.ts";
 import { drawLabelLine, labelTexts, type LabelValues } from "./ui/label.ts";
-import { opensMenu } from "../../shared/popupmenu.ts";
 import { writeClipboard, writeClipboardLater } from "../../shared/clipboard.ts";
-import { addMoreButton, type MoreMenu, popupOf, type ShowAs } from "./ui/moremenu.ts";
+import { addMoreButton, type MoreMenu, opensMoreMenu, type ShowAs } from "./ui/moremenu.ts";
 import { VIEW_CARD, VIEW_FULL, VIEW_LINK, VIEW_PREVIEW } from "../../shared/glyphs.ts";
 import type { EditorEmbed, EmbedEdit, FieldDrawing } from "../../shared/editor.ts";
 import { CONTENT_SCALE, scaledPx } from "../../shared/contentscale.ts";
 import { hasPlainMedium, plainMedium } from "./ui/plainmedium.ts";
-import type { InsertType } from "./ui/insertdialog.ts";
+import type { InsertType } from "./ui/insertdialog.tsx";
 import type { SheetArea } from "../../shared/sheetarea.ts";
-import { Dialogs } from "../../shared/dialog.ts";
+import { type Dialogs, overlays } from "silverware-core";
 import { DIALOG_LOOK } from "./ui/dialoglook.ts";
-import { openRenameDialog } from "./ui/renamedialog.ts";
+import { openRenameDialog } from "./ui/renamedialog.tsx";
+import { errorText } from "../../shared/errors.ts";
 
-// The popup menu's classes: Silverware Assets'
-const POPUP = { base: "swa" } as const;
 // How long a burst of types registered is waited out before a file in an editor's field is drawn again (ms)
 const TYPES_SETTLE_MS = 50;
 // The highest a file is drawn in the insert dialog (px)
 const SAMPLE_HEIGHT = 320;
 /** An item of a file's menu */
 type MenuItem = { readonly label: string; readonly run: () => void };
-// How a file can be shown, as a file's menu names and draws each (docs/silverware-assets-menu.md)
+// How a file can be shown, as a file's menu names and draws each (docs/archive/silverware-assets-menu.md)
 const VIEW_NAMES: Readonly<Record<View, string>> = { card: "Card", preview: "Preview", full: "Full" };
 const VIEW_ICONS: Readonly<Record<View, string>> = { card: VIEW_CARD, preview: VIEW_PREVIEW, full: VIEW_FULL };
 
@@ -129,6 +128,9 @@ export type AssetHost = {
 };
 
 const NATIVE_HIDDEN = "swa-native-hidden";
+// A picture shown full whose click does what the settings say: the pointer's cursor over it, as over a preview (the
+// style page)
+const CLICKS = "swa-clicks";
 // The host's medium of a file (its image, video, PDF's viewer), marked: what the style page zooms with the content's
 // scale, never a picture a type draws inside its own (a document's)
 const MEDIUM = "swa-medium";
@@ -236,7 +238,7 @@ export class AssetDecorator {
       if (!type) continue;
       this.linkDecorated.set(link.element, { asset: assetKey!, type, settings: settingsKey });
       // Its type's icon before it (where the user shows it), a picture alone; its menu's way in a small arrow after it,
-      // always (an icon that opened the menu was found by nobody new: docs/silverware-assets-menu.md, *The arrow*)
+      // always (an icon that opened the menu was found by nobody new: docs/archive/silverware-assets-menu.md, *The arrow*)
       if (settings.link.fields.includes("icon")) link.element.prepend(this.linkIcon(type));
       const marker = this.linkMarker(asset, keptMarker ?? undefined);
       if (marker !== link.element.lastElementChild) link.element.append(marker);
@@ -257,7 +259,7 @@ export class AssetDecorator {
           ...(this.deletable(asset, "link") ? { deleteFile: (file: Asset & { readonly kind: "file" }) => void this.deleteLinked(now(), file) } : {}),
           ...(this.host.writeLinkText ? { rename: () => void this.renameLinked(now(), asset) } : {}),
         });
-      opensMenu(this.doc, POPUP, marker, () => popupOf(menu()), control.signal);
+      opensMoreMenu(this.doc, marker, menu, control.signal);
     }
   }
 
@@ -265,6 +267,7 @@ export class AssetDecorator {
   private linkIcon(type: AssetType): HTMLElement {
     const icon = iconElement(this.doc, type.icon);
     icon.classList.add(LINK_ICON);
+    icon.setAttribute("data-testid", LINK_ICON);
     return icon;
   }
 
@@ -278,7 +281,7 @@ export class AssetDecorator {
   }
 
   /**
-   * A linked file's menu (docs/silverware-assets-menu.md), in the page or in a field: how it is shown (an embed of a
+   * A linked file's menu (docs/archive/silverware-assets-menu.md), in the page or in a field: how it is shown (an embed of a
    * view chosen in its place, written at once: `toEmbed`, the settings' own as none), what can be done with it, its
    * markdown copied, the file deleted; what changes the link written where it is (`writes`: the page's, a field's)
    */
@@ -287,7 +290,8 @@ export class AssetDecorator {
     // preview its drawing smaller; an image of the space has no preview of its type's own, and still has one)
     const native = !!plainMedium(this.doc, asset, mimeOf(asset));
     const capabilities: Capabilities = { views: ["card", ...(type.views?.preview || native ? (["preview"] as const) : []), ...(type.views?.full || native ? (["full"] as const) : [])] };
-    const actions = this.actionItems(asset, capabilities, (container, as, ends) => this.drawInto(container, as, type, asset, settings, eitherEnds(signal, ends)));
+    // (Drawn in an action's container until the action's end where it gives one, its panel's; else the link's drawing's)
+    const actions = this.actionItems(asset, capabilities, (container, as, ends) => this.drawInto(container, as, type, asset, settings, ends ?? signal));
     const settled = settings.views.types[type.name] ?? settings.views.default;
     const { toEmbed, deleteFile } = writes;
     return {
@@ -305,7 +309,7 @@ export class AssetDecorator {
         {
           label: "Copy markdown",
           // (Read first where it must be found: the clipboard given the text as it comes, the click's leave kept)
-          run: () => void writeClipboardLater(this.doc, writes.markdown()).catch((error: unknown) => this.host.problem(`Silverware Assets: not copied: ${message(error)}`)),
+          run: () => void writeClipboardLater(this.doc, writes.markdown()).catch((error: unknown) => this.host.problem(`Silverware Assets: not copied: ${errorText(error)}`)),
         },
         ...actions.file,
       ],
@@ -391,14 +395,24 @@ export class AssetDecorator {
     if (left) this.host.problem(`Silverware Assets: the file was deleted, its link left in the page: ${left}`);
   }
 
+  /**
+   * Another page opened: what acts on a file of the page left closed, a file's menu and Rename (what they would write
+   * is that page's, or a field's on it: a file's menu in another plugin's field closed too, its field gone with the
+   * page); a side panel, the file's own, stays
+   */
+  pageLeft(): void {
+    this.dialogsMade?.close();
+    for (const menu of this.doc.querySelectorAll<HTMLElement>(".swa-popup")) overlays.at(menu)?.close();
+  }
+
   /** Its dialogs (Rename), made as the first opens */
   private dialogsMade?: Dialogs;
   private get dialogs(): Dialogs {
-    return (this.dialogsMade ??= new Dialogs(this.doc, DIALOG_LOOK));
+    return (this.dialogsMade ??= overlays.dialogs(this.doc, DIALOG_LOOK));
   }
 
   /**
-   * Rename… (docs/silverware-assets-rename.md): the dialog asked, then what changed written. The title alone: written
+   * Rename… (docs/archive/silverware-assets-rename.md): the dialog asked, then what changed written. The title alone: written
    * where the embed or the link is (`writeTitle`). The file's name: the file renamed first (SilverBullet saves the page
    * and rewrites every reference to it by its index, which a title written just before could have outrun), its previews
    * kept taken away (of the old path's version), then the title written to the same reference once the page refers to
@@ -421,7 +435,7 @@ export class AssetDecorator {
     const file = asset.kind === "file" && !why ? { path: asset.path, paths: async () => (await this.host.filePaths?.()) ?? [] } : undefined;
     const said = (problem: string) => this.host.problem(`Silverware Assets: ${problem}`);
     const what = of === "link" ? "text" : "title";
-    openRenameDialog(this.doc, this.dialogs, { of, title, untitled: assetName(bare as Asset), ...(file ? { file } : { why: why! }), companion: !!renaming.companion }, (result) => {
+    openRenameDialog(this.dialogs, { of, title, untitled: assetName(bare as Asset), ...(file ? { file } : { why: why! }) }, (result) => {
       if (!result) return;
       void (async () => {
         const titled = result.title !== title.trim();
@@ -439,7 +453,7 @@ export class AssetDecorator {
         if (files && facts) await forgetPreviews(files, (await this.host.settings()).previewFolder, asset.path, facts);
         const left = titled ? await inPage.titleAt(result.path, order!, result.title) : undefined;
         if (left) said(`the file was renamed, its ${what} not written: ${left}`);
-      })().catch((error: unknown) => said(message(error)));
+      })().catch((error: unknown) => said(errorText(error)));
     });
   }
 
@@ -479,7 +493,6 @@ export class AssetDecorator {
       of: "embed",
       title: found.embed.alt,
       writeTitle: (title) => write(alt(title)),
-      companion: !!fieldEdit,
       ...(!fieldEdit && asset.kind === "file"
         ? {
             inPage: {
@@ -595,7 +608,7 @@ export class AssetDecorator {
         label: action.label ?? action.name,
         run: () => {
           const context: ActionContext = { asset, open: (url) => this.host.open(url), render: (as, container, ends) => render(container, as, ends), sheetArea: this.host.sheetArea };
-          void Promise.resolve(action.run(context)).catch((error: unknown) => this.host.problem(`Silverware Assets: ${action.name}: ${message(error)}`));
+          void Promise.resolve(action.run(context)).catch((error: unknown) => this.host.problem(`Silverware Assets: ${action.name}: ${errorText(error)}`));
         },
       }));
     const plain = ({ label, run }: (typeof items)[number]) => ({ label, run });
@@ -609,7 +622,7 @@ export class AssetDecorator {
   }
 
   /**
-   * How a file can be shown in the page, as the menu's row (docs/silverware-assets-menu.md): a link (where the host
+   * How a file can be shown in the page, as the menu's row (docs/archive/silverware-assets-menu.md): a link (where the host
    * writes one), a card, a preview, the file shown full; the one shown active, the settings' own named "(default)", one it
    * cannot be shown as disabled. `choose` writes the one chosen (a view: the settings' own as none)
    */
@@ -708,14 +721,14 @@ export class AssetDecorator {
         const context: ActionContext = { asset, open: (url) => this.host.open(url), render: (as, container, ends) => this.drawInto(container, as, type, asset, settings, ends ?? NEVER_ENDS), sheetArea: this.host.sheetArea };
         return action.run(context);
       })
-      .catch((error: unknown) => this.host.problem(`Silverware Assets: ${SIDE_PANEL}: ${message(error)}`));
+      .catch((error: unknown) => this.host.problem(`Silverware Assets: ${SIDE_PANEL}: ${errorText(error)}`));
   }
 
   /** Files deleted for another plugin (the API's `deleteFiles`), each as *Delete file…* deletes one, its previews kept with it, nothing asked: those not deleted */
   async deleteFiles(paths: readonly string[]): Promise<string[]> {
     if (!this.host.deleteFile) return [...paths];
     const left: string[] = [];
-    for (const path of paths) if (await this.deleteWithPreviews(path).catch((error: unknown) => message(error))) left.push(path);
+    for (const path of paths) if (await this.deleteWithPreviews(path).catch((error: unknown) => errorText(error))) left.push(path);
     return left;
   }
 
@@ -749,6 +762,7 @@ export class AssetDecorator {
         // nothing of the host's is drawn in an editor's field)
         const frame = doc.createElement("span");
         frame.className = "swa-frame";
+        frame.dataset.testid = "swa-frame";
         const native = plainMedium(doc, asset, mimeOf(asset));
         if (native) {
           // (Its size as its markdown gives it, as the page draws it)
@@ -847,16 +861,16 @@ export class AssetDecorator {
                 markdown: async () => markdown,
                 ...(this.deletableInField(asset) ? { deleteFile: (file: Asset & { readonly kind: "file" }) => void this.deleteInField(file, "link", () => inField(linkAsText(link))) } : {}),
                 // (Its text alone: in a field its file is not renamed)
-                rename: () => this.rename(asset, { of: "link", title: link.alias, writeTitle: (shown) => inField(linkWithText(link, shown)), companion: true }),
+                rename: () => this.rename(asset, { of: "link", title: link.alias, writeTitle: (shown) => inField(linkWithText(link, shown)) }),
               });
-            opensMenu(this.doc, POPUP, marker, () => popupOf(menu()), signal);
+            opensMoreMenu(this.doc, marker, menu, signal);
           })
           .catch(() => undefined),
     };
   }
 
   /**
-   * What the insert dialog is told of a file's type (ui/insertdialog.ts): the type that takes it (none: the card's
+   * What the insert dialog is told of a file's type (ui/insertdialog.tsx): the type that takes it (none: the card's
    * alone), the views it can be drawn in, the one *Show as* gives it, how it is inserted as set, whether it is costly
    */
   insertTypeOf(file: File, path: string, settings: AssetSettings): InsertType {
@@ -887,6 +901,7 @@ export class AssetDecorator {
     const type = typeFor(this.registry.types.all, asset);
     const frame = doc.createElement("span");
     frame.className = "swa-frame";
+    frame.dataset.testid = "swa-frame";
     const native = plainMedium(doc, asset, mimeOf(asset));
     if (native) frame.append(native);
     container.replaceChildren(frame);
@@ -947,7 +962,12 @@ export class AssetDecorator {
   private locate(one: DrawnEmbed, text: string, page: string, told: number | undefined): Found | undefined {
     const embeds = readEmbeds(text);
     const at = one.position?.();
-    if (one.position) return at === undefined ? undefined : embedAt(embeds, at);
+    // (Of its own file as written alone: a place told a change of the text behind may fall on another embed, never
+    // taken for it)
+    if (one.position) {
+      const there = at === undefined ? undefined : embedAt(embeds, at);
+      return there && sameTarget(there.embed.target) === sameTarget(one.target) ? there : undefined;
+    }
     const widgetsEmbeds = outside(embeds, this.host.renderedRanges(text)).filter((embed) => isFileTarget(embed.target));
     // Where the host says it is (`told`), an embed of its file starting there; else by the text around it, the run drawn
     const there = told === undefined ? undefined : widgetsEmbeds.find((embed) => embed.from === told && sameTarget(this.host.resolved(embed, page)) === sameTarget(one.target));
@@ -1023,9 +1043,10 @@ export class AssetDecorator {
     readOnly?.addEventListener("abort", () => control.abort(), { once: true, signal: control.signal });
     const { frame, native } = drawn;
     native?.classList.add(MEDIUM);
+    native?.setAttribute("data-testid", MEDIUM);
     frame.querySelectorAll(":scope > .swa-own, :scope > .swa-failed, .swa-missing").forEach((own) => own.remove());
     frame.removeAttribute("data-swa-missing");
-    native?.classList.remove(NATIVE_HIDDEN);
+    native?.classList.remove(NATIVE_HIDDEN, CLICKS);
     frame.classList.remove("swa-has-error");
     frame.removeAttribute("data-swa-label-above");
     frame.removeAttribute("data-swa-label-named");
@@ -1055,7 +1076,7 @@ export class AssetDecorator {
       return now ? this.host.writeEmbed({ text: now.embed.text, occurrence: now.occurrence, of: now.of, changes }) : NOT_FOUND;
     };
     // Its width laid out by Silverware Layout's handle (not a card's): written as SilverBullet's size, the height taken off so the ratio holds
-    // Its width (not a card's) and its alignment, Silverware Layout's to give meaning to (docs/silverware-layout-align.md):
+    // Its width (not a card's) and its alignment, Silverware Layout's to give meaning to (docs/archive/silverware-layout-align.md):
     // kept in its embed, its width as SilverBullet's size (the height taken off so the ratio holds), its alignment in its
     // metadata (`{ align: right }`)
     const own = found.embed.metadata.align;
@@ -1067,7 +1088,7 @@ export class AssetDecorator {
       write: (width) => write({ width: width ?? null, height: null }),
       writeAlign: (align) => write({ metadata: { align: align ?? null } }),
     });
-    // (A preview of a file kept in the space where its type keeps one: docs/silverware-assets-stored-previews.md)
+    // (A preview of a file kept in the space where its type keeps one: docs/archive/silverware-assets-stored-previews.md)
     const files = settings.storePreviews && type.storesPreview && asset.kind === "file" ? this.host.previewFiles : undefined;
     const stored = files && asset.kind === "file" && view === "preview" ? storedPreview(files, settings.previewFolder, asset.path, this.anew.delete(frame)) : undefined;
     const context: RenderContext = {
@@ -1084,9 +1105,11 @@ export class AssetDecorator {
     let missingFace: HTMLElement | undefined;
     const fileName = assetName({ ...asset, alt: undefined } as Asset);
     // The asset drawn into a container of an action's (a panel): its type's view, else a copy of the host's drawing (or
-    // of what stands in its place), else its card
+    // of what stands in its place), else its card. Ended by the action alone where it gives an end (a panel's: closed,
+    // or another file shown in it), never by this drawing's, which the panel outlives (the frame drawn anew, scrolled
+    // away, the page left); else by this drawing's
     const renderInto = async (as: "preview" | "full", container: HTMLElement, ends?: AbortSignal) => {
-      const signal = eitherEnds(control.signal, ends);
+      const signal = ends ?? control.signal;
       const element = await type.views?.[as]?.({ ...context, viewport: viewportOf(container, found.embed, as, settings, signal), signal, fills: true });
       container.replaceChildren(element ?? (missingFace ? missingIn(container) : undefined) ?? shownCopy(native) ?? this.card(type, asset, settings));
     };
@@ -1101,7 +1124,7 @@ export class AssetDecorator {
       const action = actionFor(gesture, type.name, settings, (name) => this.registry.actions.get(name), asset, capabilities);
       if (!action) return;
       const actionContext: ActionContext = { asset, open: (url) => this.host.open(url), render: renderInto, sheetArea: this.host.sheetArea };
-      void Promise.resolve(action.run(actionContext)).catch((error: unknown) => this.host.problem(`Silverware Assets: ${action.name}: ${message(error)}`));
+      void Promise.resolve(action.run(actionContext)).catch((error: unknown) => this.host.problem(`Silverware Assets: ${action.name}: ${errorText(error)}`));
     };
     // Its menu: how it is shown (the one the settings give left unwritten), what can be done with it. Opened by the "…"
     // at its top right; a card's by its icon, as a link's (no "…" over a card's name)
@@ -1129,7 +1152,7 @@ export class AssetDecorator {
             // while the click still lets the page copy (read from the page first, a browser refused the copy that late)
             {
               label: "Copy markdown",
-              run: () => void writeClipboard(this.doc, found.embed.text).catch((error: unknown) => this.host.problem(`Silverware Assets: not copied: ${message(error)}`)),
+              run: () => void writeClipboard(this.doc, found.embed.text).catch((error: unknown) => this.host.problem(`Silverware Assets: not copied: ${errorText(error)}`)),
             },
             ...actions.file,
             // Its kept preview made anew (its file's previews taken away, its preview drawn again: made then)
@@ -1170,16 +1193,38 @@ export class AssetDecorator {
         },
         { signal: control.signal },
       );
+    // (A picture shown full, which a drag across may select text or a width over: its click alone where the pointer
+    // stayed where it was pressed)
+    const clickedUnlessDragged = (element: HTMLElement) => {
+      if (!acts) return;
+      element.classList.add(CLICKS);
+      let pressed: { readonly x: number; readonly y: number } | undefined;
+      element.addEventListener("pointerdown", (event) => (pressed = { x: event.clientX, y: event.clientY }), { signal: control.signal });
+      element.addEventListener(
+        "click",
+        (event) => {
+          const moved = pressed && dragged(pressed, event.clientX, event.clientY);
+          pressed = undefined;
+          if (moved) return;
+          event.preventDefault();
+          event.stopPropagation();
+          runAction(event.shiftKey ? "shift+click" : "click");
+        },
+        { signal: control.signal },
+      );
+    };
     // A preview showing a document of its own (a PDF's viewer: the page told of no click on it) given a layer over it
     // that takes its click, as an image's preview does (a full file's viewer left to be read)
     const shielded = () => {
       if (!frame.querySelector(DOCUMENT_VIEWERS)) return clicked(frame);
       const shield = this.doc.createElement("div");
       shield.className = "swa-own swa-shield";
+      shield.dataset.testid = "swa-shield";
+      shield.setAttribute("data-testid", "swa-shield");
       clicked(shield);
       frame.append(shield);
     };
-    // A preview's label (docs/silverware-assets-label.md): its lines above and under what is drawn, a click on them the
+    // A preview's label (docs/archive/silverware-assets-label.md): its lines above and under what is drawn, a click on them the
     // preview's; drawn at once with what is known, again as the host tells the file's size and date
     // (A view's label: a preview's, a full file's; a click on a preview's the preview's action, a full file's text alone)
     const labelled = (as: "preview" | "full" = "preview") => {
@@ -1251,7 +1296,7 @@ export class AssetDecorator {
       card.append(opener);
       opener.title = "Show…";
       opener.setAttribute("role", "button");
-      opensMenu(this.doc, POPUP, opener, () => popupOf(menu()), control.signal);
+      opensMoreMenu(this.doc, opener, menu, control.signal);
       return;
     }
     if (acts) addMoreButton(this.doc, frame, menu, control.signal);
@@ -1279,7 +1324,12 @@ export class AssetDecorator {
     const hostDrawn = () => {
       if (native) watchLoaded(native, control.signal, (loaded) => missingShown(!loaded));
       if (view === "preview") previewDone();
-      else labelled("full");
+      else {
+        // An image shown full: its click the settings' action, as a preview's (a player's, a viewer's controls left to
+        // them; the user's report, 2026-12-11)
+        if (native?.tagName === "IMG") clickedUnlessDragged(native);
+        labelled("full");
+      }
     };
     const renderer = type.views?.[view];
     if (!renderer) {
@@ -1310,7 +1360,7 @@ export class AssetDecorator {
           clicked(card);
           frame.append(card);
         } else hostDrawn();
-        markFailed(this.doc, frame, message(error));
+        markFailed(this.doc, frame, errorText(error));
       });
   }
 
@@ -1380,8 +1430,6 @@ function watchLoaded(medium: HTMLElement, signal: AbortSignal, told: (loaded: bo
   }
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /**
  * The room an asset is drawn in: the frame's width; its height the stored one, else the view's default. As at the
  * content's scale of 1 (shared/contentscale.ts): a type draws its sizes as CSS following the scale (`scaledPx`), so
@@ -1443,8 +1491,6 @@ type Renaming = {
     readonly order: () => Promise<number | undefined>;
     readonly titleAt: (path: string, order: number, title: string) => Promise<string | undefined>;
   };
-  // Opened from another plugin's field: the dialog that editor's companion
-  readonly companion?: boolean;
 };
 
 // How long a title waits for the page to refer to its file by the new name SilverBullet's rename gave it, and how often
@@ -1457,20 +1503,9 @@ const NOT_FOUND = "this file was not found in the page";
 // What no one ends: a file drawn for another plugin by an action that gives no signal of its own
 const NEVER_ENDS = new AbortController().signal;
 
-/** A signal that ends as either ends (`b` none: `a` itself): a file's drawing in an action's container, ended by the file drawn anew or the action's end */
-function eitherEnds(a: AbortSignal, b: AbortSignal | undefined): AbortSignal {
-  if (!b || b === a) return a;
-  if (a.aborted || b.aborted) return a.aborted ? a : b;
-  const both = new AbortController();
-  const end = () => both.abort();
-  a.addEventListener("abort", end, { once: true, signal: both.signal });
-  b.addEventListener("abort", end, { once: true, signal: both.signal });
-  return both.signal;
-}
-
 // A target that is an address of the web (a scheme before it), not a path of the space
 const WEB_TARGET = /^[a-z][a-z0-9+.-]*:/i;
-// The side panel's action (builtin/panels.ts), by its name as anyone's: another plugin's file shown there
+// The side panel's action (builtin/panels.tsx), by its name as anyone's: another plugin's file shown there
 const SIDE_PANEL = "open-panel";
 const READ_ONLY = "this file is drawn in a field being edited";
 

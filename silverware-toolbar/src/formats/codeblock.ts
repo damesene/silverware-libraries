@@ -63,8 +63,12 @@ export function inCodeBlock(context: Context): boolean {
   return !!blockAround(context);
 }
 
-/** Whether a code block can be made of the lines selected or taken off them: none of them in a code block but one holding them all */
+/**
+ * Whether a code block can be made of the lines selected or taken off them: none of them in a code block but one holding
+ * them all; never in a text of one inline line (a table's cell)
+ */
 export function canCodeBlock(context: Context): boolean {
+  if (context.inline) return false;
   if (blockAround(context)) return true;
   const { lines, first, last } = selectedLines(context);
   return !blocksOf(lines).some((b) => b.open <= last && first <= b.close);
@@ -72,6 +76,7 @@ export function canCodeBlock(context: Context): boolean {
 
 /** The lines selected put in a code block, or the code block they are in taken off them */
 export function toggleCodeBlock(context: Context): Change | undefined {
+  if (context.inline) return undefined;
   const around = blockAround(context);
   if (around) {
     const { open, close, closed, lines, at } = around;

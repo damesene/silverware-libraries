@@ -5,7 +5,8 @@
 // the browser lays it out: as a table's look is read), so Silverware Layout lays it out before it is painted; written
 // through the core's write (one edit). With the metadata setting off nothing new is stored: the write says so.
 import type { LayoutChanges, LayoutEntries, LayoutProvider } from "../../../../shared/layout.ts";
-import { renderedTable, WIDGET_SELECTOR } from "../../dom.ts";
+import { renderedTable } from "../../dom.ts";
+import { WIDGET_SELECTOR } from "./dom.ts";
 import type { LayoutTables } from "../../core/binding.ts";
 import { ownMeta } from "../../core/metaaccess.ts";
 import { renderedModel } from "./adapter.ts";

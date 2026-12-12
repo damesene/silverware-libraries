@@ -1,18 +1,19 @@
 // What Silverware Layout and a plugin drawing widgets (a table, a database, a chart) agree on, so that Silverware
 // Layout lays the page out, widgets' boxes included, knowing no widget by name or format (docs/silverware-layout.md,
-// *The contract between Silverware Layout and a widget's plugin*): Silverware Layout's API as a plugin's init page
-// hands it over, or its stand-in without it (`layoutOf`), and the provider a widget's plugin registers with it.
+// *The contract between Silverware Layout and a widget's plugin*): Silverware Layout's API, offered through Silverware
+// Core's services by its key (`LAYOUT`), or its stand-in without it (`layoutOf`), and the provider a widget's plugin
+// registers with it.
 //
 // Responsibilities: the widget's plugin draws the widget and keeps Silverware Layout's entries for it in its own
 // markdown, in its own form, without understanding them; Silverware Layout alone reads their meaning and shows them,
 // on the element the provider's selector matches. Without Silverware Layout nothing of the layout shows.
 
-/** The version of Silverware Layout's API this file is written for: another is taken as none (updated apart) */
-export const LAYOUT_VERSION = 1;
+import type { Rendered } from "./rendered.ts";
+import type { ServiceKey } from "./services.ts";
 
 /**
  * Silverware Layout's entries for one widget: its keys and their values, as text whose meaning is Silverware Layout's
- * (`width`; `align`: where it stands, `left`, `center` or `right`, docs/silverware-layout-align.md). The widget's
+ * (`width`; `align`: where it stands, `left`, `center` or `right`, docs/archive/silverware-layout-align.md). The widget's
  * plugin keeps every key apart from its own, under the name `layout` in its own form (`layout.width` in a table's
  * metadata, a chart's `%% layout.width: 1100`, a database block's `layout.width: 1100`), and gives back what it kept
  * as it was written: a key it does not know is kept like any other. Silverware Layout reads and writes them through
@@ -108,32 +109,31 @@ export type LayoutMenuChoices = {
 /** An entry of a provider's section of the handle's menu: an item, or a row of choices */
 export type LayoutMenuEntry = LayoutMenuItem | LayoutMenuChoices;
 
-/** What a widget's plugin registers its providers with: Silverware Layout's API (`silverware.layout.api`), or the stand-in without it */
+/** What a widget's plugin registers its providers with: Silverware Layout's API (`LAYOUT`), or the stand-in without it */
 export type Layout = {
-  readonly version: number;
   // A provider registered, its widgets laid out from now on (one of the same name replaced); the function given back
   // unregisters it
   register(provider: LayoutProvider): () => void;
   // Optional: every widget laid out again, where a plugin changed what its provider reads of a widget already in the
   // page without putting a node into it (a medium's view changed by its menu). The stand-in's does nothing
   layOutAgain?(): void;
+  // Optional: what its grids draw outside the editor, for a plugin decorating it (shared/rendered.ts)
+  readonly rendered?: Rendered;
 };
 
+/** Silverware Layout's API as Silverware Core's services offer it (its version: a member added is a minor, one changed a major) */
+export const LAYOUT: ServiceKey<Layout> = { name: "layout", version: "1.0", title: "Silverware Layout" };
+
 /**
- * What a widget's plugin registers its providers with: Silverware Layout's API as the plugin's init page hands it
- * over, where it is there and of the version this file is written for; else the stand-in, which lays nothing out. A
- * plugin calls it once and never asks which it got
+ * What a widget's plugin registers its providers with: Silverware Layout's API as taken from Silverware Core's services
+ * (`LAYOUT`), where it is there; else the stand-in, which lays nothing out. A plugin calls it once and never asks which
+ * it got
  */
-export function layoutOf(given: unknown): Layout {
-  if (given && typeof given === "object") {
-    const api = given as Partial<Layout>;
-    if (api.version === LAYOUT_VERSION && typeof api.register === "function") return api as Layout;
-  }
-  return STAND_IN;
+export function layoutOf(given: Layout | undefined): Layout {
+  return given ?? STAND_IN;
 }
 
 const STAND_IN: Layout = {
-  version: LAYOUT_VERSION,
   register: () => () => undefined,
   layOutAgain: () => undefined,
 };

@@ -1,6 +1,7 @@
 // A table's theme as it is drawn: its colors where SilverBullet paints a table's cells otherwise
 import type { Locator, Page } from "@playwright/test";
-import { expect, setSettings, stableBox, startingOn, table, test } from "./helpers.ts";
+import { setTheme } from "../../scripts/ui-test-baselines.ts";
+import { editCell, expect, paintedAt, stableBox, startingOn, startsWith, table, target, test, withSettings } from "./helpers.ts";
 
 // Six rows, the striped ones among them
 const SIX_ROWS = `# Test\n\n| Name | Qty |\n|---|---|\n${Array.from({ length: 6 }, (_, i) => `| Row ${i + 1} | ${i * 3} |`).join("\n")}\n\nAfter\n`;
@@ -27,8 +28,7 @@ async function fillOf(page: Page, cell: Locator): Promise<string> {
 
 // (On a page of its own: one set after another's table showed, the test waited on that table, slate too, and hovered
 // where its row was before the page's own was drawn)
-test("the row under the pointer in a theme's tint, apart from the striped rows and the plain ones alike", startingOn(SIX_ROWS), async ({ page }) => {
-  await setSettings(page, { "silverware.table.modules.themes.theme": "slate" });
+test("the row under the pointer in a theme's tint, apart from the striped rows and the plain ones alike", startsWith(startingOn(SIX_ROWS), withSettings({ "silverware.table.modules.themes.theme": "slate" })), async ({ page }) => {
   await expect(table(page)).toHaveAttribute("data-swt-theme", "slate");
   const cellOf = (row: number) => table(page).locator(`tr[data-swt-row="${row}"] > td`).nth(1);
   // (The pointer away: no row under it)
@@ -46,3 +46,27 @@ test("the row under the pointer in a theme's tint, apart from the striped rows a
     expect(hovered, `row ${row} under the pointer`).not.toBe(striped);
   }
 });
+
+// Text selected in a cell's field stands apart from the cell edited's tint, in the light and the dark look, filled by a
+// conditional format or not (the user's bug, 2026-12-10: in the dark look the selection was barely seen, its color
+// almost the cell's)
+const SPACED = (meta: string) => `# Test\n\n| Name | Qty |\n|---|---|\n| a${" ".repeat(12)}b | 60 |\n| Row 2 | 2 |\n${meta}\nAfter\n`;
+const FILLED = (fill: string) => `| <meta core.table conditions.-c-name.rules='[{"when":["formula",{"formula":"[@Qty] &gt; 50"}],"format":"${fill}"}]'> |\n`;
+for (const [look, fill] of [["light", ""], ["dark", ""], ["light", "yellowFill"], ["dark", "blueFill"]] as const) {
+  test(`a cell edited, its text selected: the selection apart from the cell's tint (${look}${fill ? `, ${fill}` : ""})`, startingOn(SPACED(fill ? FILLED(fill) : "")), async ({ page }) => {
+    test.skip(target !== "silverbullet", "SilverBullet's look, its selection's rule and dark theme: SilverBullet only");
+    await setTheme(page, look);
+    const cellTarget = table(page).locator("tr[data-swt-row]").first().locator("td").first();
+    await editCell(page, cellTarget);
+    const field = page.getByTestId("swt-cell-editor");
+    await field.press("Control+a");
+    const box = await stableBox(field);
+    const y = box.y + box.height / 2;
+    // The cell's tint (its padding, left of the field) and the selection's (among the spaces selected, no glyph there)
+    const tint = await paintedAt(page, box.x - 2, y);
+    const selected = await paintedAt(page, box.x + Math.min(box.width / 2, 40), y);
+    const [a, b] = [tint, selected].map((c) => c.split(",").map(Number));
+    const distance = Math.hypot(a![0]! - b![0]!, a![1]! - b![1]!, a![2]! - b![2]!);
+    expect(distance, `${tint} against ${selected}`).toBeGreaterThan(40);
+  });
+}

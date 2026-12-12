@@ -1,4 +1,4 @@
-// The sheet module over the memory store (docs/silverware-table-store-plan.md,
+// The sheet module over the memory store (docs/archive/silverware-table-store-plan.md,
 // step 5): its write hooks given a page's tables as models, their result
 // written by a store's transaction, no text anywhere, the proof that a module
 // needs none. Its host only what the hooks ask: the sheet's own attributes and

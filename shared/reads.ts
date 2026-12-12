@@ -36,3 +36,22 @@ export function readTurns(atOnce: number): <T>(work: () => Promise<T>) => Promis
     }
   };
 }
+
+/**
+ * What a document's preview read is kept by in memory (a file's version and its URL: a preview drawn anew shows at once,
+ * a file replaced is read again), the oldest let go past `most`; a failure not kept (tried again next time), `anew`
+ * made again whatever was kept
+ */
+export function keptReads<T>(most: number): (key: string, anew: boolean | undefined, make: () => Promise<T>) => Promise<T> {
+  const kept = new Map<string, Promise<T>>();
+  return (key, anew, make) => {
+    const known = anew ? undefined : kept.get(key);
+    if (known) return known;
+    const made = make();
+    kept.delete(key);
+    kept.set(key, made);
+    made.catch(() => kept.get(key) === made && kept.delete(key));
+    while (kept.size > most) kept.delete(kept.keys().next().value!);
+    return made;
+  };
+}

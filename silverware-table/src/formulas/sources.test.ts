@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import { headsOf } from "../columns.ts";
 import { sourceTable } from "../store/sources.ts";
 import { parseTable, type Table } from "../markdown.ts";
-import { CELLS, formulaCell, formulaErrors, formulaOf, model, pageTables, recalculate, shiftReferences } from "../testing/formulas.ts";
-import { evaluateFormula, formulaChoices, FormulaError, formulaSources, formulaTableNames, listResult, references, sourceChoices, tokenize, withColumnKeys } from "../../../shared/formulas/index.ts";
-import { parse } from "../../../shared/formulas/parser.ts";
-import { isError } from "../../../shared/formulas/values.ts";
+import { CELLS, formulaCell, formulaErrors, formulaOf, model, pageTables, recalculate, followOwnTable } from "../testing/formulas.ts";
+import { evaluateFormula, formulaChoices, FormulaError, formulaReads, isError, listResult, parseFormula as parse, references, sourceChoices, tokenize, withColumnKeys } from "silverware-core/formulas";
 
 const TASKS = sourceTable({
   columns: ["name", "due", "done"],
@@ -69,7 +67,7 @@ describe("sources in formulas", () => {
     expect(tokenize("=@ + 1").error?.detail).toMatch(/followed by a source's name/);
     const thisRow = parse("=@tasks[@due]");
     expect(isError(thisRow) && thisRow.detail).toMatch(/no row of the formula's/);
-    expect(formulaSources("=SUM(@tasks[n]) + COUNTA(@people)")).toEqual(["tasks", "people"]);
+    expect(formulaReads("=SUM(@tasks[n]) + COUNTA(@people)").sources).toEqual(["tasks", "people"]);
   });
 
   it("leaves a source's columns out of the page's references: nothing follows the table's own columns into them", () => {
@@ -78,7 +76,7 @@ describe("sources in formulas", () => {
     // The table's column due renamed: its own reference follows, the source's stays
     const before = parseTable(["| Due | Late |", "|---|---|", `| x | ${formulaCell("", "=COUNTIFS(@tasks[due], [@due])")} |`].join("\n"));
     const after = parseTable(["| When | Late |", "|---|---|", `| x | ${formulaCell("", "=COUNTIFS(@tasks[due], [@due])")} |`].join("\n"));
-    const followed = shiftReferences(before, after);
+    const followed = followOwnTable(before, after);
     expect(formulaOf(followed.rows[1]!.cells[1]!)?.formula).toBe("=COUNTIFS(@tasks[due], [@when])");
   });
 });
@@ -132,6 +130,6 @@ describe("a list's formula (a choice list made by one)", () => {
 
 describe("the tables a formula reads", () => {
   it("names the page's tables a formula reads, not another page's", () => {
-    expect(formulaTableNames("=SORT(People![name]) & [[Other]]x!A1 & tasks!#REF!")).toEqual(["people", "tasks"]);
+    expect(formulaReads("=SORT(People![name]) & [[Other]]x!A1 & tasks!#REF!").tables).toEqual(["people", "tasks"]);
   });
 });

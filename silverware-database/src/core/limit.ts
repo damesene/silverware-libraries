@@ -1,11 +1,11 @@
-// How many items a view draws of each group (docs/silverware-database-load-more.md): its first `pageSize`, as many
+// How many items a view draws of each group (docs/archive/silverware-database-load-more.md): its first `pageSize`, as many
 // more each Load more, and any item added, changed or moved past them (+ New at the end of thousands), after them in
 // their order. Kept for the window by database, view and listing (its filter, sort and grouping), as a place's scroll is
 // (a block written makes a new place, which takes it back), never written into the block; as presses, so a larger page's
 // size shows more. A listing of another filter, sort or grouping starts from its first items: two blocks of one view
 // listing otherwise each keep their own.
-import { moreParts } from "../views/more.ts";
 import type { Item } from "../model/database.ts";
+import type { MoreItems } from "./view.ts";
 
 /**
  * A view's state: Load more pressed by group (`""` its one list), the items shown wherever they are past a cut (added
@@ -24,15 +24,18 @@ const KEPT = 50;
 export type ViewLimit = {
   /** The items of a group (none: the view's) to draw: its first page's size times the presses, then those shown past them */
   shown(items: readonly Item[], group?: string): readonly Item[];
-  /** The row's parts under a group's items drawn (Load N more, how many are shown), none where all are */
-  more(items: readonly Item[], group?: string): HTMLElement[] | undefined;
+  /** Load more under a group's items drawn (how many are shown, of how many, how many a press draws), none where all are */
+  more(items: readonly Item[], group?: string): MoreItems | undefined;
 };
 
 /** Where a view's limit is kept (its database and view) and the listing it belongs to (its filter, sort and grouping) */
 export type LimitKey = { readonly key: string; readonly signature: () => string };
 
-/** What a view's limit is made of besides: the page's size, the document, the view drawn anew */
-export type LimitOptions = LimitKey & { readonly size: number; readonly document: Document; readonly refresh: () => void };
+/**
+ * What a view's limit is made of besides: the page's size, whether its drawing ended (a press then does nothing: the
+ * kept state left as it is), what a press tells (the view drawn with more)
+ */
+export type LimitOptions = LimitKey & { readonly size: number; readonly ended: () => boolean; readonly pressed: () => void };
 
 /** The state of a view's listing (its signature's), made where it has none: another listing starts every group anew */
 function viewShown({ key, signature }: LimitKey): ViewShown {
@@ -71,14 +74,20 @@ export function viewLimit(options: LimitOptions): ViewLimit {
     more(items, group = "") {
       const { count, past, next, pages } = cut(items, group);
       if (count + past.length >= items.length) return undefined;
-      return moreParts(options.document, count + past.length, items.length, next.length, () => {
-        const now = viewShown(options);
-        // (The first of those it draws has the focus once drawn: the keys go on from there)
-        const first = next[0];
-        now.focus = first && { item: first.key, group };
-        now.presses.set(group, (now.presses.get(group) ?? 0) + pages);
-        options.refresh();
-      });
+      return {
+        shown: count + past.length,
+        total: items.length,
+        next: next.length,
+        more: () => {
+          if (options.ended()) return;
+          const now = viewShown(options);
+          // (The first of those it draws has the focus once drawn: the keys go on from there)
+          const first = next[0];
+          now.focus = first && { item: first.key, group };
+          now.presses.set(group, (now.presses.get(group) ?? 0) + pages);
+          options.pressed();
+        },
+      };
     },
   };
 }

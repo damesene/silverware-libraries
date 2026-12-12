@@ -7,7 +7,7 @@
 //   write of a table brings the blocks of the page's charts up to their
 //   sources, in the same edit (one undo step), their references following
 //   what the write renamed (a column, the table), as its context tells.
-import type { Block } from "../core/blocks.ts";
+import type { CodeBlock } from "../../../shared/pages/blocks.ts";
 import type { Source, Unreadable } from "../core/model.ts";
 import type { ChartModule, ModuleHost, SourceContext, SourceData, TableApi, WriteContext } from "../core/module.ts";
 import { columnsOf, dataOf, pageOf, tableByPlace } from "../sources/markdown.ts";
@@ -32,7 +32,7 @@ async function read(host: ModuleHost, table: TableApi, source: Source, context: 
  * its place: above, below, a heading): the table's name and its columns' as
  * they are now; another page's, the same (that page was not written)
  */
-function followed(context: WriteContext, source: Source, block: Block, text: string): Source {
+function followed(context: WriteContext, source: Source, block: CodeBlock, text: string): Source {
   const { page, rest } = pageOf(source.table);
   if (page) return source;
   const byName = isName(rest);

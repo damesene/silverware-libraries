@@ -18,6 +18,7 @@ import { afterOf } from "./after.ts";
 import type { Format, Found, Side } from "./format.ts";
 import { type TextLine, textLines } from "./lines.ts";
 import { formatsIn } from "./registry.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 type Part = { readonly from: number; readonly to: number; readonly line: TextLine };
 
@@ -449,7 +450,7 @@ export function clear(context: Context): Change | undefined {
             span = found(context, f, { from: a, to: b, line: p.line });
           } catch (e) {
             // (A format whose read fails: left, the others cleared)
-            console.error(`Silverware Toolbar: ${e instanceof Error ? e.message : String(e)}`);
+            console.error(`Silverware Toolbar: ${errorText(e)}`);
             continue;
           }
           if (!span || (span.from === a && span.to === b)) continue;
@@ -471,7 +472,7 @@ function clearedBy(format: Format, text: string): string {
   try {
     return format.clearInline!(text);
   } catch (e) {
-    console.error(`Silverware Toolbar: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Silverware Toolbar: ${errorText(e)}`);
     return text;
   }
 }

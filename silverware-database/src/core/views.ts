@@ -6,15 +6,23 @@ import type { ViewDefinition } from "./view.ts";
 
 // A view's name as its settings and a place's state name it
 const VIEW_NAME_RE = /^[a-z][a-z0-9-]*$/;
+// Names a view cannot take: a block's other keys sit beside a view's state (`<view>.<key>`), Silverware Layout's
+// `layout.width` among them; `id` and `view` kept for clarity
+const RESERVED_VIEW_NAMES = new Set(["layout", "id", "view"]);
 // A setting's key: one segment of its path (a dot would nest it in SilverBullet's config)
 const SETTING_KEY_RE = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 
 /** Why a view cannot be one (its name, its parts), undefined where it can */
 export function validateView(view: ViewDefinition): string | undefined {
   if (typeof view?.name !== "string" || !VIEW_NAME_RE.test(view.name)) return `"${String(view?.name)}" is no view's name: lower case letters, digits and -, starting with a letter`;
+  if (RESERVED_VIEW_NAMES.has(view.name)) return `"${view.name}" is reserved: a view cannot take the names ${[...RESERVED_VIEW_NAMES].join(", ")}`;
   if (typeof view.label !== "string" || !view.label.trim()) return `the view "${view.name}" has no label`;
   if (typeof view.icon !== "string") return `the view "${view.name}" has no icon`;
-  if (typeof view.render !== "function") return `the view "${view.name}" has no render`;
+  // (A view of 2.x's, drawn into an element: told how to move it; one giving both is drawn by its component)
+  if (typeof (view as { component?: unknown }).component !== "function")
+    return typeof (view as { render?: unknown }).render === "function"
+      ? `the view "${view.name}" is written for Silverware Database 2 (render(host, element)): give it a component, see "Moving a view to 3.0" in Silverware Database's page`
+      : `the view "${view.name}" has no component`;
   if (view.settings !== undefined && !Array.isArray(view.settings)) return `the view "${view.name}": its settings are no list`;
   if (view.menu !== undefined && typeof view.menu !== "function") return `the view "${view.name}": its menu is no function`;
   const groupBy = view.groupBy as false | { types?: unknown; required?: unknown; draws?: unknown; prefer?: unknown } | undefined;

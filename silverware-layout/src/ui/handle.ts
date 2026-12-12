@@ -1,4 +1,4 @@
-// The handle of a widget's width and place (docs/silverware-layout.md, *What it does*; docs/silverware-layout-align.md):
+// The handle of a widget's width and place (docs/silverware-layout.md, *What it does*; docs/archive/silverware-layout-align.md):
 // a bar beside the widget the pointer is over (its right edge; its left one where it stands at the right), outside its
 // box (as Confluence's beside a table), quiet until the pointer is on it. Dragging it widens or narrows the widget as
 // it stands (centred: on both sides; at the left or right: on its one side), snapping to the text's width and to the
@@ -13,12 +13,13 @@
 import { el } from "../../../shared/elements.ts";
 import { ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT } from "../../../shared/glyphs.ts";
 import type { LayoutAlign, LayoutMenuEntry } from "../../../shared/layout.ts";
-import { type PopupMenu, showPopup } from "../../../shared/popupmenu.ts";
-import { COMPANION_ATTRIBUTE } from "../../../shared/editor.ts";
+import { type MenuEntry, menuItem, menuSections, menuSegmented } from "../../../shared/menu.tsx";
 import { composedTarget, deepElementFromPoint, inShadow } from "../../../shared/shadow.ts";
+import { placedClear, widgetControlBoxes } from "../../../shared/widgetcontrols.ts";
 import { ALIGN_NAMES, ALIGNS, type Guide } from "../model/settings.ts";
 import { draggedAtLeft, offsetAtLeft, draggedRoomWidth, draggedWidth, type LayoutAnchor, MIN_ROOM_WIDTH, MIN_WIDGET_WIDTH, PANE_GUTTER, roomTargets, type SnapTarget, snapped, snapTargets, type WidgetWidth, widestAtLeft, widestWidth, widthName } from "../core/widgetwidth.ts";
 import { edgesFrom, type GuideEdges, GuideLines } from "./guidelines.ts";
+import { overlays } from "silverware-core";
 
 const BASE = "swl-handle";
 // A widget whose width is dragged, marked (its look may say so)
@@ -26,6 +27,13 @@ const RESIZING = "data-swl-resizing";
 // The bar's height at most and at least (px): centred on the part of the widget in view, so a tall table's is in view
 const BAR_MAX = 120;
 const BAR_MIN = 24;
+// How far a finger's target reaches past the bar on a touch screen (px): the style page's `.swl-handle-bar::before`,
+// `inset: -6px -12px` under `(any-pointer: coarse)`: what a widget's own controls are kept clear of there
+const FINGER = { x: 12, y: 6 } as const;
+// And how far above and below them the bar stays anywhere (px)
+const CONTROL_GAP = 2;
+// The least part of a widget its own controls leave for the bar to be placed in it alone (px)
+const BAR_FREE_MIN = 16;
 // How long the pointer may be off the widget and the handle before the handle goes (ms): the way from one to the other
 const LEAVE_MS = 400;
 // How far right of a widget's edge the pointer shows its handle (px): where the bar is. A widget showing a document of
@@ -37,7 +45,7 @@ const KEYS_MS = 400;
 // The most between two taps of a finger on the bar for a double tap (ms)
 const DOUBLE_TAP_MS = 400;
 // The menu's classes: Silverware Layout's
-const POPUP = { base: "swl" } as const;
+const MENU_LOOK = { base: "swl" } as const;
 const ALIGN_ICONS: Readonly<Record<LayoutAlign, string>> = { left: ALIGN_LEFT, center: ALIGN_CENTER, right: ALIGN_RIGHT };
 
 /** What the handle asks of whoever lays the widgets out */
@@ -59,6 +67,8 @@ export type HandleHost<W> = {
   view(): { readonly top: number; readonly bottom: number; readonly left?: number; readonly right?: number };
   // Told as what lies over the page may have changed the view without a scroll or a resize (such a panel opened)
   watchView?(listener: () => void): () => void;
+  // Told as the page scrolls (anything in it) or the window is resized, for as long as the handle lives
+  watchScroll?(listener: () => void): () => void;
   // The part of a widget the user sees, where its plugin says it is not its whole box (a held header)
   seen(widget: W): { readonly top: number; readonly bottom: number } | undefined;
   // Where a drag's guides go: the box the page scrolls in, so they lie under its widgets (none: over the page)
@@ -66,7 +76,7 @@ export type HandleHost<W> = {
   // Whether widgets are laid out now (not in a narrow pane)
   enabled(): boolean;
   // Where the text starts where it stands at the pane's left (x in the window, and px from the pane's left edge); none
-  // where it is centred (docs/silverware-layout-text-align.md): a widget wider than the text grows from there then
+  // where it is centred (docs/archive/silverware-layout-text-align.md): a widget wider than the text grows from there then
   textAtLeft?(): { readonly x: number; readonly start: number } | undefined;
   // Where a widget stays as its width changes (none: centred): a drag widens it on both sides, or on its one side alone
   anchor?(widget: W): LayoutAnchor;
@@ -84,6 +94,9 @@ export type HandleHost<W> = {
   // title, the widget's kind's name (none: Widget)
   menu?(widget: W): readonly (readonly LayoutMenuEntry[])[];
   title?(widget: W): string | undefined;
+  // An element of the handle's marked a companion of an editor (`on`; else unmarked): the focus or a press there not the
+  // field left (Silverware Core's editing surfaces)
+  markCompanion(element: HTMLElement, on: boolean): void;
 };
 
 // (`anchor`: where the widget stays, settled as the drag starts: with the text at the left, one at its end wider than the
@@ -118,14 +131,13 @@ export class WidthHandle<W> {
     private readonly doc: Document,
     private readonly host: HandleHost<W>,
   ) {
-    this.bar = el(doc, "button", { class: `${BASE}-bar`, attrs: { "aria-label": "Widget width: drag, or the arrow keys; a double click for the text's width" } });
-    this.box = el(doc, "div", { class: BASE, attrs: { hidden: "" } }, this.bar);
+    this.bar = el(doc, "button", { class: `${BASE}-bar`, attrs: { "data-testid": `${BASE}-bar`, "aria-label": "Widget width: drag, or the arrow keys; a double click for the text's width" } });
+    this.box = el(doc, "div", { class: BASE, attrs: { hidden: "", "data-testid": BASE } }, this.bar);
     this.lines = new GuideLines(doc, host);
     doc.body.append(this.box);
     doc.addEventListener("pointermove", (e) => this.pointed(e), { passive: true });
     doc.addEventListener("pointerdown", (e) => this.touched(e), { capture: true, passive: true });
-    doc.addEventListener("scroll", () => this.follow(), { capture: true, passive: true });
-    doc.defaultView?.addEventListener("resize", () => this.follow());
+    host.watchScroll?.(() => this.follow());
     host.watchView?.(() => this.follow());
     this.bar.addEventListener("pointerdown", (e) => this.pressed(e));
     this.bar.addEventListener("pointermove", (e) => this.dragged(e));
@@ -158,7 +170,7 @@ export class WidthHandle<W> {
     const target = composedTarget(e);
     if (!target) return;
     // (Its own and its menu's: the pointer on its way to an item, or resting on it, is not off the widget)
-    if (this.box.contains(target) || target.closest(`.${POPUP.base}-popup`)) return this.stay();
+    if (this.box.contains(target) || target.closest(`.${MENU_LOOK.base}-popup`)) return this.stay();
     // (Beside the edge of a widget inside the one it is over, the inner one's: the way to its bar beside it crosses the
     // outer one. Not one in a room, a grid's cell, whose bar is inside it: beside it is the grid's, its column's grip)
     const over = this.widgetAt(target);
@@ -207,7 +219,7 @@ export class WidthHandle<W> {
     // (What is under it in a shadow root too: a file in a grid's cell edited, its field's)
     const target = composedTarget(e);
     // (Its own and its menu's: a finger on the menu is no touch beside the widget, which would close the menu first)
-    if (!target || this.box.contains(target) || target.closest(`.${POPUP.base}-popup`)) return;
+    if (!target || this.box.contains(target) || target.closest(`.${MENU_LOOK.base}-popup`)) return;
     const widget = this.shown(this.widgetAt(target));
     if (widget) {
       this.stay();
@@ -231,8 +243,8 @@ export class WidthHandle<W> {
     if (!this.widget || this.host.element(widget) !== this.host.element(this.widget)) this.closeMenu?.();
     this.widget = widget;
     // (For a widget in an editor's field, a grid's cell edited: the handle acts on that editor, so a press on it, its
-    // menu, is not the field left: shared/editor.ts' companions)
-    this.box.toggleAttribute(COMPANION_ATTRIBUTE, inShadow(this.host.element(widget)));
+    // menu, is not the field left: an editor's companion, marked by its host through Silverware Core)
+    this.host.markCompanion(this.box, inShadow(this.host.element(widget)));
     this.box.hidden = false;
     this.place();
     this.label();
@@ -265,17 +277,34 @@ export class WidthHandle<W> {
     const seen = this.host.seen(this.widget!) ?? rect;
     const top = Math.max(seen.top, view.top);
     const bottom = Math.max(top, Math.min(seen.bottom, view.bottom));
-    const height = Math.min(BAR_MAX, Math.max(BAR_MIN, bottom - top));
     this.middle = { x: rect.left + rect.width / 2, y: top + Math.min((bottom - top) / 2, 20) };
-    // (Held in the view: a sliver of a widget in view gets the least bar, not out over the top bar)
-    const at = Math.min(Math.max(top + (bottom - top - height) / 2, view.top), view.bottom - height);
     // (Beside its right edge; a widget at the end grows to the left: beside its left edge, the bar's width before it. In
     // a room, a grid's cell, within the widget at that edge: beside it, it stood on the grip between the grid's columns,
-    // alike, neither told from the other: docs/silverware-layout-room-handles.md)
+    // alike, neither told from the other: docs/archive/silverware-layout-room-handles.md)
     const bar = this.box.offsetWidth || 12;
     const inside = this.roomOf() !== undefined;
     const end = this.anchorOf() === "end";
     const left = inside ? (end ? rect.left + 4 : rect.right - 4 - bar) : end ? rect.left - 6 - bar : rect.right + 6;
+    // Centred on it as ever, moved only where it would meet the widget's own controls laid over it in the bar's column
+    // (a file's "…" at its top right, the bar inside it in a cell), on a touch screen with a finger's room round each
+    // as the bar's target has: then the least it must be within the longest part of the span they leave, no taller than
+    // it; where too little is left (a short widget), centred as before
+    const finger = this.doc.defaultView?.matchMedia?.("(any-pointer: coarse)").matches ? FINGER : { x: 0, y: 0 };
+    const placed = placedClear(
+      top,
+      bottom,
+      Math.min(BAR_MAX, Math.max(BAR_MIN, bottom - top)),
+      widgetControlBoxes(element, (control) => {
+        const owner = this.widgetAt(control);
+        return !!owner && this.host.element(owner) === element;
+      })
+        .filter((box) => box.right > left - finger.x && box.left < left + bar + finger.x)
+        .map((box) => ({ from: box.top - finger.y - CONTROL_GAP, to: box.bottom + finger.y + CONTROL_GAP })),
+      BAR_FREE_MIN,
+    );
+    const { height } = placed;
+    // (Held in the view: a sliver of a widget in view gets the least bar, not out over the top bar)
+    const at = Math.min(Math.max(placed.at, view.top), view.bottom - height);
     // Not over a panel of the host's lying over the page (its space tree): hidden while it would be, its widget kept, so
     // it comes back as the panel goes (not while it is dragged: it ends as it is let go); its menu closed with it
     if (!this.drag && ((view.left !== undefined && left < view.left) || (view.right !== undefined && left + bar > view.right))) {
@@ -379,12 +408,11 @@ export class WidthHandle<W> {
     if (this.closeMenu) return this.closeMenu();
     const align = this.host.alignOf?.(widget);
     const placed = align ? (align.own ?? align.default ?? "center") : undefined;
-    const sections: PopupMenu["sections"][number][] = [];
+    const sections: MenuEntry[][] = [];
     if (align && this.host.writeAlign) {
       const name = (to: LayoutAlign) => `${ALIGN_NAMES[to]}${to === align.default ? " (default)" : ""}`;
       sections.push([
-        {
-          kind: "segmented",
+        menuSegmented({
           label: "Align",
           options: ALIGNS.map((to) => ({
             icon: ALIGN_ICONS[to],
@@ -392,10 +420,10 @@ export class WidthHandle<W> {
             active: placed === to,
             run: () => void this.host.writeAlign!(widget, to).then(() => this.settle()),
           })),
-        },
+        }),
       ]);
     }
-    if (this.resizable() && this.host.kept(widget) !== undefined) sections.push([{ label: "Width: as the page's", run: () => this.takeOff() }]);
+    if (this.resizable() && this.host.kept(widget) !== undefined) sections.push([menuItem({ label: "Width: as the page's", run: () => this.takeOff() })]);
     // (The plugin's own after Layout's, each item settled as Align's: the widget drawn anew by what it writes)
     for (const section of this.host.menu?.(widget) ?? [])
       if (section.length)
@@ -403,15 +431,22 @@ export class WidthHandle<W> {
           section.map((entry) =>
             // (Placed again once what it writes is done, as Align's: the widget drawn anew by then)
             "kind" in entry
-              ? { ...entry, options: entry.options.map((option) => ({ ...option, run: option.keepsOpen ? this.shownAnew(option.run) : this.settled(option.run) })) }
-              : { ...entry, run: this.settled(entry.run) },
+              ? menuSegmented({ ...entry, options: entry.options.map((option) => ({ ...option, run: option.keepsOpen ? this.shownAnew(option.run) : this.settled(option.run) })) })
+              : menuItem({ ...entry, run: this.settled(entry.run) }),
           ),
         );
     if (!sections.length) return;
-    this.closeMenu = showPopup(this.doc, POPUP, this.box, { title: this.host.title?.(widget) ?? "Widget", sections }, () => {
-      this.closeMenu = undefined;
-      this.bar.setAttribute("aria-expanded", "false");
+    const menu = overlays.menu(this.doc, {
+      look: MENU_LOOK,
+      at: this.box,
+      title: this.host.title?.(widget) ?? "Widget",
+      entries: menuSections(sections),
+      closed: () => {
+        this.closeMenu = undefined;
+        this.bar.setAttribute("aria-expanded", "false");
+      },
     });
+    this.closeMenu = () => menu.close();
     this.bar.setAttribute("aria-expanded", "true");
   }
 

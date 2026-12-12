@@ -1,17 +1,21 @@
 // The toolbar playground: Silverware Toolbar on a CodeMirror editor of
-// markdown, as SilverBullet's (its sources, not the committed bundle). The
-// bridge is SilverBullet's editor API in short, over this editor; the
-// style page's space-style block is applied as SilverBullet would, and the
-// command's key bound as SilverBullet binds a command's (a keymap of the editor).
-// Settings are the playground's own store (no configuration page here), which the
-// settings dialog writes through `saveSettings`.
+// markdown, as SilverBullet's (its sources, not the committed bundle). Its host
+// is Silverware Core's test host (a SilverBullet in memory), SilverBullet's
+// editor API in it over this editor; the style page's space-style block is
+// applied as SilverBullet would, and the command's key bound as SilverBullet
+// binds a command's (a keymap of the editor). The settings are the playground's
+// own store, values by path (the UI tests set and read them there): written
+// into the configuration page in memory as it starts, as the settings dialog
+// writes them, and read back into the store after each save, as SilverBullet
+// reads its configuration page back (an empty list an empty table, `{}`).
 import { autocompletion, type CompletionContext, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { DEFAULT_SHORTCUT, PATHS } from "../silverware-toolbar/src/bridge.ts";
-import { init, openSettings, showActions } from "../silverware-toolbar/src/index.ts";
+import { silverBulletPage, testHost } from "silverware-core/testing";
+import { MODULE_NAMES, PATHS, readShortcut } from "../silverware-toolbar/src/config.ts";
+import { init, openSettings, saveSettings, showActions } from "../silverware-toolbar/src/index.ts";
 import { SETTINGS_STORE } from "./toolbar-store.ts";
 import stylePage from "../silverware-toolbar/silverware-toolbar-style.md";
 // Silverware Icons beside it, as a space with both installed: its API handed over, its style applied
@@ -36,14 +40,75 @@ const load = (key: string) => {
 };
 const stored = load(STORE);
 
-// The settings by path, as config.get gives them
+// The settings by path (what is not an object of them: none, the defaults then)
 let settings: Record<string, unknown> = {};
 try {
-  settings = JSON.parse(load(SETTINGS_STORE) ?? "{}");
+  const read: unknown = JSON.parse(load(SETTINGS_STORE) ?? "{}");
+  if (read && typeof read === "object" && !Array.isArray(read)) settings = read as Record<string, unknown>;
 } catch {
   settings = {};
 }
-const shortcut = typeof settings[PATHS.shortcut] === "string" ? (settings[PATHS.shortcut] as string) : DEFAULT_SHORTCUT;
+
+// The editor (made below), for SilverBullet's editor API in the host
+let view: EditorView;
+
+// (Its page laid out as SilverBullet's: the overlays' stack knows its editor, an Esc there the top overlay's at once)
+silverBulletPage(document);
+
+/** The core's host over a SilverBullet in memory, its editor this one, its configuration page kept in the browser */
+const made = testHost({
+  overrides: {
+    getText: async () => view.state.doc.toString(),
+    getSelection: async () => view.state.selection.main,
+    setSelection: async (from, to) => view.dispatch({ selection: { anchor: from, head: to } }),
+    replaceRange: async (from, to, text) => view.dispatch({ changes: { from, to, insert: text } }),
+    // As SilverBullet's editor.focus: CodeMirror's own, which shows its selection again
+    focus: async () => view.focus(),
+    flash: (message, type, options) => flash(message, type, options),
+    // (The browser's: the UI tests answer it so here)
+    confirm: async (message) => window.confirm(message),
+    reloadUI: async () => location.reload(),
+    // A few of SilverBullet's commands, as system.listCommands gives them (Text: Bold as its own wraps the selection)
+    listCommands: async () => ({
+      "Text: Bold": { name: "Text: Bold" },
+      "Navigate: Home": { name: "Navigate: Home" },
+      "Hidden command": { name: "Hidden command", hide: true },
+    }),
+    // No pages to open here: said so
+    navigate: async (page) => flash(`Playground: would open ${page}`),
+    invokeCommand: async (name) => {
+      if (name !== "Text: Bold") {
+        flash(`Playground: would run ${name}`);
+        return;
+      }
+      const { from, to } = view.state.selection.main;
+      view.dispatch({ changes: { from, to, insert: `**${view.state.sliceDoc(from, to)}**` }, selection: { anchor: from + 2, head: to + 2 } });
+    },
+  },
+});
+// The settings in the configuration page, as the dialog writes them; each save read back into the store, every
+// setting of the toolbar's by path (one taken out of the page gone from it)
+await saveSettings(made.host, settings);
+const { saveConfigPage } = made.api;
+const paths = new Set([PATHS.toolbars, PATHS.shortcut, PATHS.wordAtCaret, PATHS.version, ...MODULE_NAMES.map(PATHS.module), ...Object.keys(settings)]);
+made.hand({
+  ...made.api,
+  saveConfigPage: async (text, set) => {
+    await saveConfigPage(text, set);
+    const saved: Record<string, unknown> = {};
+    for (const path of paths) {
+      const value = await made.api.getConfig(path, undefined);
+      if (value !== undefined) saved[path] = value;
+    }
+    settings = saved;
+    try {
+      localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings));
+    } catch {
+      // A private window: they hold until the page is loaded again
+    }
+  },
+});
+const shortcut = await readShortcut(made.host.platform.settings);
 
 /**
  * A few slash commands, completed after "/" as SilverBullet completes its own
@@ -62,7 +127,7 @@ function slashCommands(context: CompletionContext) {
   return { from: slash + 1, options: [command("today", "2026-11-10"), command("hr", "---"), command("task", "* [ ] ")] };
 }
 
-const view = new EditorView({
+view = new EditorView({
   parent: document.getElementById("sb-editor")!,
   state: EditorState.create({
     doc: stored ?? sample,
@@ -96,50 +161,8 @@ const view = new EditorView({
 // For the interaction tests: the editor, to read and set its text and selection
 (window as unknown as { playgroundView: EditorView }).playgroundView = view;
 
-void init({
-  icons,
-  getSelection: () => {
-    const { from, to } = view.state.selection.main;
-    return { from, to, text: view.state.sliceDoc(from, to) };
-  },
-  setSelection: (from, to) => view.dispatch({ selection: { anchor: from, head: to } }),
-  replaceRange: (from, to, text) => view.dispatch({ changes: { from, to, insert: text } }),
-  getText: () => view.state.doc.toString(),
-  // As SilverBullet's editor.focus: CodeMirror's own, which shows its selection again
-  focus: () => view.focus(),
-  flash,
-  getConfig: (path, fallback) => (path in settings ? settings[path] : fallback),
-  saveSettings: (values) => {
-    for (const [path, value] of Object.entries(values)) {
-      if (value === undefined) delete settings[path];
-      else settings[path] = value;
-    }
-    try {
-      localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings));
-    } catch {
-      // A private window: they hold until the page is loaded again
-    }
-  },
-  reloadUI: () => location.reload(),
-  // A few of SilverBullet's commands, as system.listCommands gives them (Text: Bold as its own wraps the selection)
-  listCommands: () => ({
-    "Text: Bold": { name: "Text: Bold" },
-    "Navigate: Home": { name: "Navigate: Home" },
-    "Hidden command": { name: "Hidden command", hide: true },
-  }),
-  startCompletion: () => startCompletion(view),
-  // No pages to open here: said so
-  navigate: (page) => flash(`Playground: would open ${page}`),
-  invokeCommand: (name) => {
-    if (name !== "Text: Bold") {
-      flash(`Playground: would run ${name}`);
-      return;
-    }
-    const { from, to } = view.state.selection.main;
-    view.dispatch({ changes: { from, to, insert: `**${view.state.sliceDoc(from, to)}**` }, selection: { anchor: from + 2, head: to + 2 } });
-  },
-});
-
+// Silverware Icons' API given, as the services give it in SilverBullet; the editor's completion its own here
+void init(made.host, { startCompletion: () => startCompletion(view) }, icons);
 document.getElementById("swb-settings")!.addEventListener("click", () => void openSettings());
 
 // The sample and the toolbar's settings as they start (its settings are read once it starts: the page loaded anew)

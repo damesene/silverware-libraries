@@ -15,9 +15,9 @@ function changeable(lines: readonly TextLine[]): TextLine[] {
   return lines.filter((line) => !line.fixed && (line.text.trim() !== "" || lines.length === 1));
 }
 
-/** Whether any line selected can be turned into another block */
+/** Whether any line selected can be turned into another block (none in a text of one inline line: a table's cell) */
 export function canTurn(context: Context): boolean {
-  return changeable(textLines(context)).length > 0;
+  return !context.inline && changeable(textLines(context)).length > 0;
 }
 
 /** The block format every line it may change has (undefined: none, or several) */
@@ -28,6 +28,7 @@ export function blockFormatOf(context: Context): Format | undefined {
 
 /** The lines turned into a format (the paragraph when they all are it already); undefined: nothing changes */
 export function turnInto(context: Context, target: Format): Change | undefined {
+  if (context.inline) return undefined;
   const lines = textLines(context);
   const can = changeable(lines);
   if (!can.length) return undefined;

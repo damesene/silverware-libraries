@@ -8,7 +8,7 @@ import type { Database, Value } from "../../model/database.ts";
 import { MemoryStore } from "../../store/memory.ts";
 import { MemoryViewState } from "../../store/viewstate.ts";
 import { BUILT_IN_VIEWS } from "./index.ts";
-import { HOLD_MS } from "./timeline.ts";
+import { HOLD_MS } from "./timeline.tsx";
 
 const TASKS: Database = {
   id: "tl",
@@ -239,7 +239,7 @@ describe("the timeline", () => {
     const timeline = () => element.querySelector(".swd-tl")!;
     expect(timeline().classList.contains("swd-tl-folded")).toBe(false);
     element.querySelector<HTMLButtonElement>(".swd-tl-fold")!.click();
-    expect([timeline().classList.contains("swd-tl-folded"), element.querySelector(".swd-tl-fold")!.getAttribute("aria-expanded")]).toEqual([true, "false"]);
+    await vi.waitFor(() => expect([timeline().classList.contains("swd-tl-folded"), element.querySelector(".swd-tl-fold")!.getAttribute("aria-expanded")]).toEqual([true, "false"]), { timeout: 5_000 });
     // (A row without a bar names its item in what it says, shown so where the names are folded)
     expect(element.querySelector(".swd-tl-empty .swd-tl-hint")!.textContent).toBe("Someday · No Start: press a day");
     // Kept: drawn anew, still folded
@@ -259,12 +259,12 @@ describe("the timeline", () => {
       { "timeline.endBy": "end", "timeline.colorBy": "phase" },
     );
     // (Design the options' first, gray; Build the second, blue; none: no color)
-    expect([bar("Sketch").dataset.swdItemColor, bar("Code").dataset.swdItemColor, bar("Plain").dataset.swdItemColor]).toEqual(["0", "1", undefined]);
+    expect([bar("Sketch").dataset.swdItemColor, bar("Code").dataset.swdItemColor, bar("Plain").dataset.swdItemColor]).toEqual(["gray", "blue", undefined]);
     // An item's own color first
     const code = (await store.items(database.id)).value.find((one) => one.name === "Code")!;
     await core.setLook(database.id, code, { color: "red" });
     await place.refresh();
-    expect(bar("Code").dataset.swdItemColor).toBe("5");
+    expect(bar("Code").dataset.swdItemColor).toBe("red");
   });
 
   it("draws a day at Weeks 14px, at Months 4px, kept in the view", async () => {

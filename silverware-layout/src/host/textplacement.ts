@@ -1,4 +1,4 @@
-// Where the page's text stands, as Silverware Layout places it (docs/silverware-layout-text-align.md): at the pane's left
+// Where the page's text stands, as Silverware Layout places it (docs/archive/silverware-layout-text-align.md): at the pane's left
 // or centred by a margin of its own, which the style page gives the content (SilverBullet centres it by auto margins,
 // which no transition moves), moved from one to the other (the root marked moving a moment as the alignment changes,
 // never as the pane is resized); the host's elements placed by the text moved with it; where its lines start in the pane

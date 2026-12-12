@@ -18,8 +18,9 @@ import { SAMPLE_PAGES } from "../../playground/tags-sample.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
+import { commandDefined, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
 
-export { expect };
+export { commandDefined, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua };
 
 const target = process.env.SW_TARGET === "silverbullet" ? "silverbullet" : "playground";
 export const onSilverBullet = target === "silverbullet";
@@ -40,6 +41,8 @@ export const test = base.extend({
   },
   page: async ({ page }, use) => {
     const errors: string[] = [];
+    // (Read by `expectNoPageErrorsYet` too, before a known bug's mark)
+    gatherPageErrors(page, errors);
     // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
     page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
     page.on("console", (m) => {
@@ -135,13 +138,13 @@ export async function openPage(page: Page, name: string): Promise<void> {
 
 /** The window open by tag, its tags listed (SilverBullet's index caught up with the sample's pages: the tag shown) */
 export async function openManager(page: Page, tag: string): Promise<Locator> {
-  const manager = page.locator(".swg-workspace");
+  const manager = page.getByRole("dialog", { name: "Tags", exact: true });
   await expect(async () => {
     if (!(await manager.isVisible())) await command(page, "Silverware Tags: Manager");
     await expect(manager).toBeVisible({ timeout: 2000 });
     if (!(await manager.locator(`[data-swg-tag="${tag}"]`).isVisible())) {
       // Not indexed yet: opened again
-      await manager.locator(".swg-dialog-close").click();
+      await manager.getByTestId("swg-dialog-close").click();
       throw new Error(`${tag} not listed yet`);
     }
   }).toPass({ timeout: onSilverBullet ? 30_000 : 5_000 });

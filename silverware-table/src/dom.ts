@@ -1,22 +1,7 @@
-// Everything Silverware Table assumes about SilverBullet's rendered tables lives here,
-// so a SilverBullet update that changes it has one place to fix.
+// What Silverware Table assumes about the page its tables are drawn in: CodeMirror's (the editor's) and its own classes;
+// what is SilverBullet's own is its binding's (host/silverbullet/dom.ts, told to the rest as the page's marks, core/page.ts).
 
-// The element SilverBullet renders a markdown table into
-export const WIDGET_CLASS = "sb-table-widget";
-export const WIDGET_SELECTOR = `.${WIDGET_CLASS}`;
-
-// A cell's alignment, as SilverBullet's tables mark it
-export const alignClass = (align: "left" | "right" | "center") => `sb-table-align-${align}`;
-
-/**
- * The body rows of a table SilverBullet's markdown.markdownToHtml made (its
- * header row first, then the body: those of the outer table only, a `${…}`'s
- * result may hold a table of its own)
- */
-export function renderedTableRows(fragment: ParentNode): HTMLTableRowElement[] {
-  const table = fragment.querySelector("table");
-  return table ? Array.from(table.rows).slice(1) : [];
-}
+import { widgetSelector } from "./core/page.ts";
 
 // CodeMirror's editable area: focusing it hands the keyboard back to the editor
 export const EDITOR_SELECTOR = ".cm-content";
@@ -24,9 +9,6 @@ export const EDITOR_SELECTOR = ".cm-content";
 // CodeMirror's scroller: the page's view, below SilverBullet's top bar, even
 // while the page is too short to scroll
 export const SCROLLER_SELECTOR = ".cm-scroller";
-
-// The page's view less SilverBullet's panels lying over it (its space tree, from 3.0): the controls stay out of them
-export { besideNavPanels, watchNavPanels } from "../../shared/silverbullet/navpanels.ts";
 
 // The lines of a table's markdown follow its widget in SilverBullet's editor,
 // hidden (`hideBlockSource` in client/codemirror/util.ts; the first, which it
@@ -39,7 +21,7 @@ const LINE_SELECTOR = ".cm-line";
 
 /** Whether the target is in a line of the page's text (a press there is the text's: CodeMirror puts the cursor in it) */
 export function inTextLine(target: EventTarget | null): boolean {
-  return target instanceof Element && !!target.closest(LINE_SELECTOR) && !target.closest(WIDGET_SELECTOR);
+  return target instanceof Element && !!target.closest(LINE_SELECTOR) && !target.closest(widgetSelector());
 }
 
 /** The widget of the table right above an empty line the target is in, its hidden lines between */
@@ -48,13 +30,8 @@ export function widgetOfLineBelow(target: Element): HTMLElement | undefined {
   if (!line || line.textContent !== "") return undefined;
   let before = line.previousElementSibling;
   while (before?.matches(LINE_SELECTOR) && before.getClientRects().length === 0) before = before.previousElementSibling;
-  return before instanceof HTMLElement && before.matches(WIDGET_SELECTOR) ? before : undefined;
+  return before instanceof HTMLElement && before.matches(widgetSelector()) ? before : undefined;
 }
-
-// Elements inside a table with SilverBullet's own click behaviour (links,
-// mentions, command buttons, extended task states); their clicks are left alone
-export const NATIVE_ACTION_SELECTOR =
-  "a[data-ref], [data-mention-name], button[data-onclick], span.sb-task-state";
 
 // Other interactive elements: they keep their default action, but the click
 // does not reach SilverBullet's "click shows the markdown" handler
@@ -127,6 +104,7 @@ export function layOutHeaderCell(cell: HTMLTableCellElement): void {
   head.className = HEAD_CLASS;
   const name = doc.createElement("span");
   name.className = HEAD_NAME_CLASS;
+  name.dataset.testid = HEAD_NAME_CLASS;
   head.append(name);
   for (const node of Array.from(cell.childNodes)) {
     const ui = node instanceof Element && node.classList.contains(UI_CLASS);

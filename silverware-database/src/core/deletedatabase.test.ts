@@ -4,7 +4,7 @@ import { TypeRegistry } from "../domain/types/registry.ts";
 import type { Database } from "../model/database.ts";
 import { MemoryStore } from "../store/memory.ts";
 import { DatabaseCore } from "./core.ts";
-import { openDeleteDatabase } from "./deletedatabase.ts";
+import { openDeleteDatabase } from "./deletedatabase.tsx";
 
 const TASKS: Database = { id: "tasks", name: "Tasks", properties: [{ key: "status", label: "Status", type: "select", params: { options: ["Todo", "Done"] }, readonly: false }] };
 
@@ -20,9 +20,11 @@ function setup() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-function type(field: HTMLInputElement, text: string): void {
+// (Typed, then drawn: the dialog's state in signals draws a moment after the change)
+async function type(field: HTMLInputElement, text: string): Promise<void> {
   field.value = text;
   field.dispatchEvent(new Event("input"));
+  await settle();
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -36,12 +38,12 @@ describe("deleting a database", () => {
     const confirm = q<HTMLButtonElement>(".swd-delete-confirm")!;
     const field = q<HTMLInputElement>(".swd-delete-name")!;
     expect(confirm.disabled).toBe(true);
-    type(field, "Task");
+    await type(field, "Task");
     expect(confirm.disabled).toBe(true);
     confirm.click();
     await settle();
     expect(await store.database("tasks")).toBeDefined();
-    type(field, "Tasks");
+    await type(field, "Tasks");
     expect(confirm.disabled).toBe(false);
     confirm.click();
     await settle();
@@ -68,7 +70,7 @@ describe("deleting a database", () => {
     await settle();
     const item = (await store.items("tasks")).value[0]!;
     await store.changeOutside("tasks", item.key, { name: "Fix the login" });
-    type(q<HTMLInputElement>(".swd-delete-name")!, "Tasks");
+    await type(q<HTMLInputElement>(".swd-delete-name")!, "Tasks");
     q<HTMLButtonElement>(".swd-delete-confirm")!.click();
     await settle();
     expect(await store.database("tasks")).toBeDefined();

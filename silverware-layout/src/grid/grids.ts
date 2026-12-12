@@ -1,4 +1,4 @@
-// The grids of a host's page (docs/silverware-layout-grid.md): each drawn as the host asks for it (SilverBullet: its
+// The grids of a host's page (docs/archive/silverware-layout-grid.md): each drawn as the host asks for it (SilverBullet: its
 // custom syntax's renderer, given the grid's body), its cells' markdown rendered by the host, its columns as its
 // `<grid>` line's attributes say. The host hands the renderer no attributes and draws a grid anew only as its body
 // changes, so the attributes are read from the page's text, and set again on the grids drawn as the page changes
@@ -7,19 +7,22 @@
 // A click in a cell edits its markdown in place, written when the cell is left (one edit); an Alt+click shows the raw
 // text with the cursor where the click was. Which of the page's grids a grid drawn is: the one of its body, of several
 // alike the one its place in the text falls in, as the host says (`GridHost.positionOf`, shared/placed.ts).
+import { dragged } from "../../../shared/clickordrag.ts";
+import { page } from "silverware-core";
 import type { Attributes } from "../../../shared/markdown/attributes.ts";
 import { type Grid, readGridBody, readGrids } from "../../../shared/markdown/grid.ts";
 import { blockAt } from "../../../shared/placed.ts";
+import { caretBesideDrawn } from "./core/besidedrawn.ts";
 import { gridsOfBody } from "./core/match.ts";
 import { borderAttribute, borderOf } from "./model/border.ts";
+import { mappedThrough } from "./model/textchange.ts";
 import { columnsWithout, columnTemplate, fitsColumns, minWidthOf, validateMinWidth } from "./model/columns.ts";
-import { RENDERED_VERSION, type Rendered, type RenderedItem, type RenderedRange } from "../../../shared/rendered.ts";
+import { type Rendered, type RenderedItem, type RenderedRange } from "../../../shared/rendered.ts";
 import { type Drawn, drawnIn, itemsOf } from "./drawn.ts";
 import type { LayoutMenuEntry } from "../../../shared/layout.ts";
 import { addCellGrips, type CellAction, gridMenu, type GridMenuState } from "./ui/columngrips.ts";
 import { caretWord, type CellEditing, editCell } from "./ui/celleditor.ts";
 import { type EditorLook, type Editors, editorsOf, type FieldDrawing, type LinkOpening } from "../../../shared/editor.ts";
-import { LOOK_SAMPLE, sampleLook } from "../../../shared/editorlook.ts";
 import { addColumnDividers } from "./ui/dividers.ts";
 import { drawGrid, keepBlankLines, plainCell, showBorder, showColumns, showFit } from "./ui/view.ts";
 import { takeOver } from "./takeover.ts";
@@ -27,7 +30,8 @@ import { offsetOf } from "./ui/offsets.ts";
 import { blankLineAt, type Caret, type CellPoint, endAt, offsetInCell, selectionInCell } from "./ui/cellpoint.ts";
 import { GridDrag } from "./drag.ts";
 import type { GridPlace, MoveMode } from "../../../shared/markdown/gridbuild.ts";
-import { type Picked, type Picking, pickPlace } from "./ui/placepicker.ts";
+import { type Picked, type Picking, pickPlace } from "./ui/placepicker.tsx";
+import { errorText } from "../../../shared/errors.ts";
 
 /** A cell to write: the grid by its body as read and its place among those alike, the cell, its new markdown */
 export type CellWrite = { readonly body: string; readonly occurrence: number; readonly of: number; readonly cell: number; readonly content: string };
@@ -89,6 +93,8 @@ export type GridHost = {
   highlightCode?(grid: HTMLElement): void;
   /** The look of what the host's editor draws of its own (headings, code, a rule; none: the rendering's alone) */
   pageEditorLook?(): EditorLook;
+  /** The look of what the host renders (a task's box, a hashtag, a table's cells) read in `place`, with its editor's own; none where it cannot be (none: the field's own) */
+  lookAt?(place: HTMLElement): Promise<EditorLook | undefined>;
   /** The page's text now */
   pageText(): Promise<string>;
   /** A cell's markdown written into the page (one edit); why not, as text */
@@ -99,8 +105,8 @@ export type GridHost = {
   changeCells?(write: CellsWrite): Promise<string | undefined>;
   /** The page's cursor put at an offset in its text, the raw text shown there */
   moveCursor(at: number): void;
-  /** A problem said to the user */
-  problem(message: string): void;
+  /** A problem said to the user; `typed`: a cell's text that was not written, offered to copy (nothing typed is lost) */
+  problem(message: string, typed?: string): void;
   /** A grid's element handed to the host, which draws it in a frame of its own: the frame made bare once it is in the page (its menu) */
   settle?(element: HTMLElement): void;
   /** What a cell's markdown is edited in (shared/editor.ts: Silverware Editor's API, or the stand-in's `<textarea>`; none: the stand-in) */
@@ -138,8 +144,6 @@ export type GridHost = {
 const SETTLE_MS = 50;
 // How long a grid written is waited for to be drawn anew (the host draws it a moment after its text changed), at most
 const REDRAWN_MS = 3000;
-// How far a press and its release are apart to be a drag that selects (px)
-const DRAG_PX = 4;
 // What a click in a cell leaves to the cell's rendering: a link, a tag, a button, a field, an editor open
 const OWN_CLICKS = "a, button, input, textarea, select, label, [data-ref]";
 
@@ -185,15 +189,22 @@ export class Grids {
   // Each grid drawn: what it drew in its cells (taken as drawn), and the grid in the page's text it was last found as
   private readonly drawnItems = new WeakMap<HTMLElement, readonly Drawn[]>();
   private readonly placed = new WeakMap<HTMLElement, Grid>();
+  // The grids whose place is sure, the one grid of their body in the text last read (as drawn, as refreshed): what one
+  // drew told as it is put in, before the page is painted, not a moment later (`watchMounted`). (Its places may be a
+  // change of the text behind, one drawn while out of the page and put in later: who decorates checks what it finds
+  // there, and every place is read again a moment later)
+  private readonly placedSure = new WeakSet<HTMLElement>();
   // The grid drawn last where each starts in the page: the one a grid drawn anew replaces (taken out of the page by
   // the host before the new one is drawn), its cells' rendering taken over (`takeOverUnchanged`)
   private readonly drawnAt = new Map<number, HTMLElement>();
+  // Each grid replaced, the drawing that replaced it (drawn where it started, as it was out of the page, in a page of
+  // the same text before it): which drawing a place in a grid gone is taken to, by the text, never by order. (Forward:
+  // a drawing in the page keeps none of those before it)
+  private readonly replacedBy = new WeakMap<HTMLElement, HTMLElement>();
   // The page's text a grid was drawn in (`takeOverUnchanged`: the text before it the same)
   private readonly drawnIn = new WeakMap<HTMLElement, string>();
   // The page the grids are drawn in, as the host said (`pageShown`)
   private pageNow: string | undefined;
-  // The sample a cell's field's look is read of, as the host renders it (`lookIn`)
-  private lookSample: Promise<string | undefined> | undefined;
   // What is drawn changed since last told (a grid drawn or placed anew), and who is told
   private changedSinceTold = false;
   // The watch of grids put into the page (`watchMounted`)
@@ -203,9 +214,8 @@ export class Grids {
   private lookChanges = 0;
   private readonly lookTaken = new WeakMap<HTMLElement, number>();
   private readonly listeners = new Set<(items: readonly RenderedItem[]) => void>();
-  /** What the grids drew in their cells and where it is in the page, for another to decorate (shared/rendered.ts; what draws embeds in their fields is the API's, src/index.ts) */
+  /** What the grids drew in their cells and where it is in the page, for another to decorate (shared/rendered.ts; what draws embeds in their fields is the API's, host/silverbullet/index.ts) */
   readonly rendered: Rendered = {
-    version: RENDERED_VERSION,
     items: () => this.items(),
     ranges: (text) => gridRanges(text),
     onChange: (listener) => {
@@ -223,7 +233,7 @@ export class Grids {
   private writes = 0;
   // The cell edited now: its place (its grid the one drawn anew after a write, once it is) and its editing; the places
   // of it and of the writes on their way, each taken to its grid drawn anew
-  private editing: { readonly place: CellPlace; readonly session: CellEditing } | undefined;
+  private editing: { readonly place: CellPlace; readonly session: CellEditing; opened: string } | undefined;
   private readonly places = new Set<CellPlace>();
   // Cells being opened for editing (the page's text read first): a second click on one meanwhile is no second field
   private readonly opening = new WeakSet<HTMLElement>();
@@ -337,7 +347,8 @@ export class Grids {
       Promise.all(cells.map((cell) => this.host.renderMarkdown(cell.content).catch(() => plainCell(this.doc, cell.content)))),
       (this.host.textForDrawing ? this.host.textForDrawing(body) : this.host.pageText()).catch(() => ""),
     ]);
-    const first = gridsOfBody(text, body)[0];
+    const alike = gridsOfBody(text, body);
+    const first = alike[0];
     const attributes = first?.attributes ?? {};
     const element = drawGrid(this.doc, columnTemplate(attributes.columns, cells.length, attributes["min-width"]), html);
     showFit(element, fitsColumns(attributes.columns));
@@ -361,6 +372,8 @@ export class Grids {
       markPlaces(element, first);
       this.placed.set(element, first);
       this.rememberAt(first.from, element);
+      // (The one grid of its body in the text: its place sure, what it drew told as it is put in, `watchMounted`)
+      if (alike.length === 1) this.placedSure.add(element);
     }
     // Each cell's grip: what can be done with it (the grid's own in its handle's menu: `menuOf`)
     if (this.host.changeCells)
@@ -377,7 +390,7 @@ export class Grids {
       addColumnDividers(this.doc, element, (columns, even) => {
         const columnsNow = even && Number(columns) === columnsWithout(cells.length) ? null : columns;
         void this.cellAction(element, 0, { kind: "columns", columns: columnsNow });
-      }, () => this.textEdges?.(), () => this.view?.());
+      }, () => this.textEdges?.(), () => this.view?.(), (listener) => page.onScroll(this.doc, () => listener()));
     }
     this.host.settle?.(element);
     // In the page, its place in the text is known: its own attributes then (and what it drew told)
@@ -400,6 +413,7 @@ export class Grids {
     const isGrid = (node: Node): boolean => node instanceof win.HTMLElement && node.classList.contains("swl-grid") && this.bodies.has(node);
     this.mounted = new win.MutationObserver((records) => {
       let put = false;
+      const sure: HTMLElement[] = [];
       // (The page's look read once for the grids put in together)
       let look: EditorLook | undefined;
       for (const record of records)
@@ -410,11 +424,19 @@ export class Grids {
             // (Drawn before the page's look last changed: it takes the look now)
             if ((this.bodies.has(grid) || grid.classList.contains("swl-grid-shown")) && this.lookTaken.get(grid) !== this.lookChanges) this.showPageLook(grid, (look ??= this.host.pageEditorLook?.() ?? {}));
             if (isGrid(grid)) put = true;
+            if (isGrid(grid) && this.placedSure.has(grid)) sure.push(grid);
           }
         }
       if (!put) return;
+      // (A grid drawn anew by another's write, a cell of it edited or to be written: taken to the new drawing)
+      this.followRedrawn();
       this.changedSinceTold = true;
+      // What a grid of a place sure drew told at once, in this callback, before the page is painted: who decorates it
+      // (Silverware Assets: a file shown as a card or a preview) draws it so before it is seen. Told a moment later, its
+      // picture showed full for some frames first, at each drawing (2026-12-08, the user's). Every grid's places read
+      // again then and told, these too (one decorated already is left as it is)
       this.refreshSoon();
+      if (sure.length) this.tellNow(sure);
     });
     this.mounted.observe(this.doc.body, { childList: true, subtree: true });
   }
@@ -435,6 +457,8 @@ export class Grids {
     this.host.highlightCode?.(element);
     this.showPageLook(element);
     element.classList.add("swl-grid-shown");
+    // (A kind of its own for a test: a grid shown where it is not edited, an embed's, a preview's)
+    element.dataset.testid = "swl-grid-shown";
     // (Put into the page later: the look it takes then, `watchMounted`)
     this.watchMounted();
     return element;
@@ -449,12 +473,17 @@ export class Grids {
     let changed = false;
     for (const element of drawn) {
       const found = await this.found(text, element);
-      if (!found) continue;
+      if (!found) {
+        this.placedSure.delete(element);
+        continue;
+      }
       showColumns(element, columnTemplate(found.grid.attributes.columns, element.querySelectorAll(":scope > .swl-grid-cell").length, found.grid.attributes["min-width"]));
       showFit(element, fitsColumns(found.grid.attributes.columns));
       showBorder(element, borderOf(found.grid.attributes));
       if (markPlaces(element, found.grid)) this.changedSinceTold = true;
       this.placed.set(element, found.grid);
+      if (found.of === 1) this.placedSure.add(element);
+      else this.placedSure.delete(element);
       this.rememberAt(found.grid.from, element);
       if (!sameAttributes(this.attributes.get(element), found.grid.attributes)) changed = true;
       this.attributes.set(element, found.grid.attributes);
@@ -463,13 +492,22 @@ export class Grids {
     this.tell();
   }
 
-  /** What the grids in the page drew, their places known */
-  private items(): RenderedItem[] {
-    return this.drawn().flatMap((element) => {
+  /** What the grids in the page drew (or those given), their places known */
+  private items(grids: readonly HTMLElement[] = this.drawn()): RenderedItem[] {
+    return grids.flatMap((element) => {
       const grid = this.placed.get(element);
       const drawn = this.drawnItems.get(element);
       return grid && drawn ? itemsOf(element, drawn, grid) : [];
     });
+  }
+
+  /**
+   * Who listens told at once of what some grids just put in drew, their places sure (`watchMounted`); what is drawn is
+   * told whole again once its places are read (`changedSinceTold` left as it is)
+   */
+  private tellNow(grids: readonly HTMLElement[]): void {
+    const items = this.items(grids);
+    if (items.length) this.notify(items);
   }
 
   /** Who listens told of what is drawn, where it changed since last told and some of it is in the page */
@@ -478,6 +516,11 @@ export class Grids {
     const items = this.items();
     if (!this.drawn().some((element) => this.placed.has(element))) return;
     this.changedSinceTold = false;
+    this.notify(items);
+  }
+
+  /** Each who listens given items drawn (one failing, the others still told) */
+  private notify(items: readonly RenderedItem[]): void {
     for (const listener of this.listeners) {
       try {
         listener(items);
@@ -549,6 +592,12 @@ export class Grids {
     const old = this.drawnAt.get(place.from);
     const oldBody = old && old !== element && !old.isConnected ? this.bodies.get(old) : undefined;
     if (!old || oldBody === undefined || this.drawnIn.get(old)?.slice(0, place.from) !== text.slice(0, place.from)) return;
+    // (The same grid drawn anew, not another come to its place: the text after it the same too, and what lay between
+    // in the old text that grid alone, of its body)
+    const before = this.drawnIn.get(old)!;
+    const after = text.slice(place.to);
+    const between = before.endsWith(after) ? readGrids(before.slice(place.from, before.length - after.length)) : [];
+    if (between.length === 1 && same(between[0]!.body) === same(oldBody)) this.replacedBy.set(old, element);
     const taken = takeOver(
       { element, contents, drawn: this.drawnItems.get(element) ?? [] },
       { element: old, contents: readGridBody(oldBody).map((cell) => cell.content), drawn: this.drawnItems.get(old) ?? [] },
@@ -564,25 +613,14 @@ export class Grids {
     // (A place being picked in the page before: given up)
     this.picking?.cancel();
     this.drawnAt.clear();
-    // (Rendered again: another page may render otherwise)
-    this.lookSample = undefined;
   }
 
   /**
-   * The page's look of what a cell's field draws as rendered (shared/editorlook.ts): its sample rendered once a page,
-   * its look read in the cell as the field opens (a zoom, a theme changed since read as they are now); none where it
-   * cannot be
+   * The page's look of what a cell's field draws as rendered, read in the cell as the field opens (the host's: its
+   * sample rendered once a load, its editor's own look with it); none where it cannot be
    */
   private async lookIn(cell: HTMLElement): Promise<EditorLook | undefined> {
-    const rendering = (this.lookSample ??= this.host.renderMarkdown(LOOK_SAMPLE).catch(() => undefined));
-    const html = await rendering;
-    // (Not rendered: rendered again next time)
-    if (html === undefined && this.lookSample === rendering) this.lookSample = undefined;
-    if (!cell.isConnected) return undefined;
-    // (The page's editor's own look too, where the host reads it: read as the field opens, nothing drawn between)
-    const own = this.host.pageEditorLook?.() ?? {};
-    const look = html === undefined ? own : { ...sampleLook(cell, html), ...own };
-    return Object.keys(look).length ? look : undefined;
+    return (await this.host.lookAt?.(cell).catch(() => undefined)) ?? undefined;
   }
 
   /** A grid drawn remembered where it starts (the last few places alone: grids moved down the page leave old ones) */
@@ -617,7 +655,7 @@ export class Grids {
   }
 
   /**
-   * The grid's own sections of its handle's menu (docs/silverware-layout-grid-handles.md): its columns, its borders, a
+   * The grid's own sections of its handle's menu (docs/archive/silverware-layout-grid-handles.md): its columns, its borders, a
    * cell at the end, the grid taken apart; none where its cells are not written here (a grid of a page embedded)
    */
   menuOf(element: HTMLElement): LayoutMenuEntry[][] {
@@ -639,7 +677,7 @@ export class Grids {
     if (this.writes > 0) {
       const nth = this.drawn().indexOf(element);
       await this.writing;
-      if (!element.isConnected) element = this.drawn()[nth] ?? element;
+      if (!element.isConnected) element = this.successorOf(element) ?? this.drawn()[nth] ?? element;
     }
     // Its markdown shown by the page, the cursor at the cell's start (as Alt+click there)
     if (action.kind === "source") {
@@ -665,7 +703,7 @@ export class Grids {
     if (action.kind === "clear") {
       const found = await this.foundNow(element);
       if (!found) return void said("this grid changed in the page since it was drawn");
-      const problem = await this.host.writeCell({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cell, content: "" }).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
+      const problem = await this.host.writeCell({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cell, content: "" }).catch((error: unknown) => errorText(error));
       return void (problem && this.host.problem(`Silverware Layout: the cell was not cleared: ${problem}`));
     }
     if (action.kind === "border") {
@@ -688,7 +726,7 @@ export class Grids {
               : action.kind === "addCell"
                 ? { kind: "add" }
                 : { kind: "ungrid" };
-    said(await this.host.changeCells({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cells }).catch((error: unknown) => (error instanceof Error ? error.message : String(error))));
+    said(await this.host.changeCells({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cells }).catch((error: unknown) => errorText(error)));
   }
 
   // A place in a grid being picked (Move to grid)
@@ -697,7 +735,21 @@ export class Grids {
   /** Where in which grid drawn text moved goes, as the user picks it (ui/placepicker.ts); none where they give up. One at a time: one asked again gives the one before up */
   pickPlace(into: boolean, cells: number, what: string): Promise<Picked | undefined> {
     this.picking?.cancel();
-    const picking = pickPlace(this.doc, { grids: () => this.drawn(), into, cells, what });
+    const picking = pickPlace(this.doc, {
+      grids: () => this.drawn(),
+      into,
+      cells,
+      what,
+      // (Silverware Core's one listener of each for the window)
+      watchScroll: (listener) => {
+        const scrolled = page.onScroll(this.doc, () => listener());
+        const resized = page.onResize(this.doc, listener);
+        return () => {
+          scrolled();
+          resized();
+        };
+      },
+    });
     this.picking = picking;
     return picking.picked.finally(() => {
       if (this.picking === picking) this.picking = undefined;
@@ -781,7 +833,7 @@ export class Grids {
     this.writing = this.writing
       .then(task)
       .then((problem) => void (problem && fail(problem)))
-      .catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
+      .catch((error: unknown) => fail(errorText(error)))
       .finally(() => {
         this.writes--;
         for (const place of places) this.places.delete(place);
@@ -805,7 +857,7 @@ export class Grids {
     const selected =
       selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode && at.cell.contains(selection.anchorNode) && at.cell.contains(selection.focusNode)
         ? { anchor: { node: selection.anchorNode, offset: selection.anchorOffset }, focus: { node: selection.focusNode, offset: selection.focusOffset } }
-        : pressed && pressed.cell === at.cell && pressed.caret && caret && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > DRAG_PX
+        : pressed && pressed.cell === at.cell && pressed.caret && caret && dragged(pressed, event.clientX, event.clientY)
           ? { anchor: pressed.caret, focus: caret }
           : undefined;
     const point = { target: event.target as Element, caret, y: event.clientY, ...(selected ? { selected } : {}) };
@@ -825,7 +877,7 @@ export class Grids {
     if (!found || !cell) return this.host.problem("Silverware Layout: this grid changed in the page since it was drawn; toggle the task there");
     const content = toggledTask(cell.content, offsetOf(box));
     if (content === undefined) return this.host.problem("Silverware Layout: the task was not found in the cell's markdown");
-    const problem = await this.host.writeCell({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cell: index, content }).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
+    const problem = await this.host.writeCell({ body: found.grid.body, occurrence: found.occurrence, of: found.of, cell: index, content }).catch((error: unknown) => errorText(error));
     if (problem) this.host.problem(`Silverware Layout: the task was not toggled: ${problem}`);
   }
 
@@ -842,10 +894,12 @@ export class Grids {
     const look = this.lookIn(cellElement);
     let text = await this.host.pageText().catch(() => undefined);
     let found = text === undefined ? undefined : await this.found(text, element);
-    // Read as another cell's write had changed the grid, before it was drawn anew: opened once it is, in that drawing
-    if (!found && this.writes > 0) {
-      await this.writing;
-      const again = this.drawn()[nth];
+    // Read as a write had changed the grid, before it was drawn anew (another cell's, or another's: a file's view
+    // written by its menu, its grid's body in the page no more): opened once it is, in that drawing
+    const writtenMeanwhile = () => text !== undefined && !gridsOfBody(text, this.bodies.get(element) ?? "").length;
+    if (!found && (this.writes > 0 || writtenMeanwhile())) {
+      // (Another's: the drawing that replaces it, none where none comes; ours: as `redrawn` takes it)
+      const again = this.writes > 0 ? (await this.writing, this.successorOf(element)) : await this.drawnAnew(element);
       const againCell = again?.querySelector<HTMLElement>(`:scope > .swl-grid-cell[data-swl-cell="${index}"]`);
       if (again && againCell) [element, cellElement] = [again, againCell];
       text = await this.host.pageText().catch(() => undefined);
@@ -856,11 +910,13 @@ export class Grids {
       this.host.problem("Silverware Layout: this grid changed in the page since it was drawn; edit it there");
       return;
     }
+    // (A caret a press put: after a table it fell in, what is drawn beside it kept drawn, as the page keeps a table
+    // and a file drawn that a press lands beside or in: core/besidedrawn.ts, `keepsDrawn`)
     const at = !point
       ? undefined
       : point.selected
         ? selectionInCell(cell.content, pressed, point.selected)
-        : ((point.y === undefined ? undefined : (endAt(cell.content, pressed, point.y) ?? blankLineAt(cell.content, pressed, point.y))) ?? offsetInCell(cell.content, pressed, point.target, point.caret));
+        : caretBesideDrawn(cell.content, (point.y === undefined ? undefined : (endAt(cell.content, pressed, point.y) ?? blankLineAt(cell.content, pressed, point.y))) ?? offsetInCell(cell.content, pressed, point.target, point.caret));
     const place: CellPlace = { grid: element, nth, index };
     this.places.add(place);
     let session: CellEditing | undefined;
@@ -868,6 +924,7 @@ export class Grids {
     const follow = this.host.followLink?.bind(this.host);
     const cellHost = {
       afterPress: (doc: Document) => this.host.afterPress?.(doc) ?? Promise.resolve(),
+      ...(point && typeof at === "number" ? { keepsDrawn: true } : {}),
       focusPage: (cell: HTMLElement) => this.host.focusPage?.(cell),
       ...(this.host.keyKept ? { keyKept: this.host.keyKept.bind(this.host) } : {}),
       ...(drawn ? { drawing: drawn } : {}),
@@ -881,12 +938,14 @@ export class Grids {
         this.tell();
       },
     };
+    const editing: { place: CellPlace; session: CellEditing; opened: string } = { place, session: undefined!, opened: cell.content };
     session = editCell(cellElement, cell.content, at, this.host.editors ?? editorsOf(undefined), cellHost, (content, settled) => {
       if (session && this.editing?.session === session) this.editing = undefined;
-      if (same(content) !== same(cell.content)) this.writeLater(place, content, settled);
+      if (same(content) !== same(editing.opened)) this.writeLater(place, content, settled);
       else this.places.delete(place);
     });
-    this.editing = { place, session };
+    editing.session = session;
+    this.editing = editing;
   }
 
   /**
@@ -895,6 +954,8 @@ export class Grids {
    * finds it so too
    */
   private writeLater(place: CellPlace, content: string, settled: Promise<void>): void {
+    // (Not written: what was typed offered to copy from the notice, the other's change kept in the page)
+    const fail = (problem: string) => this.host.problem(`Silverware Layout: the cell was not written: ${problem}`, content);
     this.inTurn([place], async () => {
       await settled;
       // (Its grid as drawn now: drawn anew after a write before, taken to it by `redrawn`; not in the page any more,
@@ -907,7 +968,7 @@ export class Grids {
       if (problem) return problem;
       await this.redrawn(grid, place.nth);
       return undefined;
-    });
+    }, fail);
   }
 
   /**
@@ -919,7 +980,7 @@ export class Grids {
     return new Promise((resolve) => {
       const win = this.doc.defaultView;
       const look = () => {
-        const now = this.drawn()[nth];
+        const now = this.successorOf(grid) ?? this.drawn()[nth];
         if (grid.isConnected || !now || now === grid) return false;
         this.retake(grid, now);
         return true;
@@ -938,11 +999,91 @@ export class Grids {
 
   /** The places in a grid taken to it drawn anew, the cell edited moved there, what was typed in it kept */
   private retake(was: HTMLElement, now: HTMLElement): void {
-    for (const place of this.places) if (place.grid === was) place.grid = now;
     const editing = this.editing;
-    if (editing?.place.grid !== now) return;
+    for (const place of this.places) if (place.grid === was && place !== editing?.place) place.grid = now;
+    // (The cell edited where what is in its field holds against the new drawing: one opened again before the write of
+    // what it had is drawn would be written over it)
+    if (editing && editing.place.grid === was) this.takeEditing(editing, now);
+  }
+
+  /**
+   * The places in grids taken out of the page to the grids drawn anew in their stead by a write not theirs (another
+   * plugin's, the host's editor): each to the drawing at its grid's place among those drawn (else the one drawing alike),
+   * where its cell's markdown is still as it was drawn; the cell edited moved there, what was typed in it kept. A cell
+   * whose own markdown changed meanwhile is not taken (written, it would undo the other's change: its write says so),
+   * but the one edited whose field is as it opened, which takes the new markdown with it
+   */
+  private followRedrawn(): void {
+    for (const place of [...this.places]) {
+      if (place.grid.isConnected) continue;
+      const now = this.successorOf(place.grid);
+      if (!now) continue;
+      const [was, drawn] = [readGridBody(this.bodies.get(place.grid) ?? ""), readGridBody(this.bodies.get(now) ?? "")];
+      if (was.length !== drawn.length || drawn[place.index] === undefined) continue;
+      if (this.editing?.place === place) {
+        // (Its field as it opened, the cell's markdown changed: taken only where no other cell changed with it)
+        const others = drawn.every((cell, i) => i === place.index || same(cell.content) === same(was[i]!.content));
+        this.takeEditing(this.editing, now, others);
+      } else if (same(drawn[place.index]!.content) === same(was[place.index]!.content)) place.grid = now;
+    }
+  }
+
+  /** The drawing that replaced a grid gone from the page, drawn anew once or more since (none: none in the page) */
+  private successorOf(grid: HTMLElement): HTMLElement | undefined {
+    const seen = new Set<HTMLElement>();
+    for (let at = this.replacedBy.get(grid); at && !seen.has(at); at = this.replacedBy.get(at)) {
+      if (at.isConnected && this.bodies.has(at)) return at;
+      seen.add(at);
+    }
+    return undefined;
+  }
+
+  /** The drawing that replaces a grid, once it is in the page (none, after `REDRAWN_MS`: none came) */
+  private drawnAnew(grid: HTMLElement): Promise<HTMLElement | undefined> {
+    return new Promise((resolve) => {
+      const win = this.doc.defaultView;
+      const now = this.successorOf(grid);
+      if (now || !win || !this.doc.body) return resolve(now);
+      const observer = new win.MutationObserver(() => {
+        const found = this.successorOf(grid);
+        if (found) done(found);
+      });
+      const timer = win.setTimeout(() => done(undefined), REDRAWN_MS);
+      const done = (found: HTMLElement | undefined) => {
+        observer.disconnect();
+        win.clearTimeout(timer);
+        resolve(found);
+      };
+      observer.observe(this.doc.body, { childList: true, subtree: true });
+    });
+  }
+
+  /**
+   * The cell edited taken to its grid drawn anew, where what is in its field still holds against the cell's markdown
+   * there: unchanged since it opened (what was typed kept), or what the field has (a write of the field's own, a drag
+   * out of it), or a field as it opened where the cell alone changed (`others`), which takes the new markdown, its
+   * selection kept where it can be. Else left where it is: its write says the grid changed, the other's change kept
+   */
+  private takeEditing(editing: { readonly place: CellPlace; readonly session: CellEditing; opened: string }, now: HTMLElement, others = true): boolean {
+    const content = readGridBody(this.bodies.get(now) ?? "")[editing.place.index]?.content;
     const cell = now.querySelector<HTMLElement>(`:scope > .swl-grid-cell[data-swl-cell="${editing.place.index}"]`);
-    if (cell) editing.session.moveTo(cell);
+    if (content === undefined || !cell) return false;
+    const editor = editing.session.editor;
+    const text = editor.getText();
+    const fresh = same(content) !== same(editing.opened) && same(content) !== same(text);
+    if (fresh && (!others || same(text) !== same(editing.opened))) return false;
+    editing.place.grid = now;
+    editing.session.moveTo(cell);
+    if (same(content) === same(text)) editing.opened = content;
+    else if (fresh) {
+      // (Its selection taken through the change: a drag's text taken out of the cell before the field took it out itself
+      // leaves a caret where it was, not the text after it selected)
+      const selection = editor.getSelection();
+      editing.opened = content;
+      editor.setText(content);
+      editor.setSelection(mappedThrough(text, content, selection.from), mappedThrough(text, content, selection.to), selection.backward);
+    }
+    return true;
   }
 
   /** An Alt+press in a cell: the raw text shown, the cursor where it was in the cell's markdown */

@@ -1,6 +1,6 @@
 // Silverware Chart's charts laid out by Silverware Layout, in SilverBullet: the chart's provider keeps the width in the
 // chart's model, which the Mermaid format writes as a comment of the block (`%% layout.width: 1100`).
-import { boxOf, expect, test, textWidthOf } from "./helpers.ts";
+import { boxOf, chartWidget, expect, test, textWidthOf } from "./helpers.ts";
 
 const LOREM = "Quisque placerat sollicitudin leo, quis sollicitudin dui pretium in. Donec vulputate a turpis at convallis.";
 const CHART = "```mermaid\nxychart-beta\n  x-axis [a, b, c]\n  bar [3, 5, 2]\n```";
@@ -14,10 +14,10 @@ test("of two charts written alike far apart, the second widened with the first o
   await page.evaluate(() => document.querySelector(".cm-scroller")!.scrollTo(0, 1e9));
   await expect(page.locator(".cm-line", { hasText: /^Line 1 between\.$/ })).toHaveCount(0);
   await expect(page.locator(".cm-line", { hasText: "Line 160 between." })).toBeVisible();
-  await expect(page.locator(".swc-widget canvas")).toHaveCount(1);
-  const b = await boxOf(page.locator(".swc-widget"));
+  await expect(page.locator('[data-testid="swc-chart"] canvas')).toHaveCount(1);
+  const b = await boxOf(chartWidget(page));
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -34,20 +34,20 @@ test("a chart widened by its handle: the width a comment of its block, drawn ane
   await page.addInitScript(() => {
     const widths: number[] = ((window as unknown as { swlWidths: number[] }).swlWidths = []);
     const tick = () => {
-      const widget = document.querySelector(".swc-widget");
+      const widget = document.querySelector('[data-testid="swc-widget"]');
       if (widget) widths.push(Math.round(widget.getBoundingClientRect().width));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   await space.open({ Page: PAGE }, "Page");
-  const widget = page.locator(".swc-widget");
+  const widget = chartWidget(page);
   await expect(widget.locator("canvas")).toBeVisible();
   const TEXT = await textWidthOf(page, widget);
 
   const b = await boxOf(widget);
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
-  const bar = page.locator(".swl-handle-bar");
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -61,14 +61,14 @@ test("a chart widened by its handle: the width a comment of its block, drawn ane
   await expect.poll(async () => (await space.saved("Page")) ?? "").toMatch(/\n%% layout\.width: (\d+)\n```/);
   const width = Number(/\n%% layout\.width: (\d+)\n```/.exec((await space.saved("Page"))!)![1]);
   expect(width).toBeGreaterThan(TEXT + 250);
-  await expect.poll(async () => Math.round((await page.locator(".swc-widget").boundingBox())?.width ?? Number.NaN)).toBe(width);
+  await expect.poll(async () => Math.round((await chartWidget(page).boundingBox())?.width ?? Number.NaN)).toBe(width);
   // Chart.js draws the chart as wide as its box
-  await expect.poll(async () => Math.round((await page.locator(".swc-widget canvas").boundingBox())?.width ?? Number.NaN)).toBeGreaterThan(TEXT + 200);
+  await expect.poll(async () => Math.round((await page.locator('[data-testid="swc-chart"] canvas').boundingBox())?.width ?? Number.NaN)).toBeGreaterThan(TEXT + 200);
   await page.waitForTimeout(300);
   const after = await page.evaluate((i) => (window as unknown as { swlWidths: number[] }).swlWidths.slice(i), from);
   expect(after.filter((w) => w === TEXT)).toEqual([]);
 
-  const again = await boxOf(page.locator(".swc-widget"));
+  const again = await boxOf(chartWidget(page));
   await page.mouse.move(again.x + 40, again.y + again.height / 2);
   await expect(bar).toBeVisible();
   const at2 = await boxOf(bar);
@@ -76,7 +76,7 @@ test("a chart widened by its handle: the width a comment of its block, drawn ane
   await expect.poll(async () => (await space.saved("Page")) ?? "").not.toContain("layout.width");
   // (The block as the Mermaid format writes it, as any write of the chart: its labels quoted)
   expect(await space.saved("Page")).toContain('xychart-beta\n  x-axis ["a", "b", "c"]\n  bar [3, 5, 2]\n```');
-  await expect.poll(async () => Math.round((await page.locator(".swc-widget").boundingBox())?.width ?? Number.NaN)).toBe(TEXT);
+  await expect.poll(async () => Math.round((await chartWidget(page).boundingBox())?.width ?? Number.NaN)).toBe(TEXT);
 });
 
 /** The size of a chart's tick labels, as Chart.js draws them (its own registry) */
@@ -86,12 +86,12 @@ const tickSize = (page: import("@playwright/test").Page) =>
     const { Chart } = (await import(url)) as {
       Chart: { getChart(canvas: HTMLCanvasElement): { options: { scales: { x: { ticks: { font: { size: number } } } } } } | undefined };
     };
-    return Chart.getChart(document.querySelector<HTMLCanvasElement>(".swc-chart canvas")!)?.options.scales.x.ticks.font.size;
+    return Chart.getChart(document.querySelector<HTMLCanvasElement>('[data-testid="swc-chart"] canvas')!)?.options.scales.x.ticks.font.size;
   });
 
 test("a chart's text in proportion to the page's: Chart.js's 12 px at SilverBullet's 18, larger with the font zoomed", async ({ page, space }) => {
   await space.open({ Page: PAGE }, "Page");
-  await expect(page.locator(".swc-widget canvas")).toBeVisible();
+  await expect(page.locator('[data-testid="swc-chart"] canvas')).toBeVisible();
   await expect.poll(() => tickSize(page)).toBe(12);
   // Font zoom: Ctrl + scroll over the page's text, 9 steps up (27 px)
   const text = await boxOf(page.locator(".cm-line", { hasText: "Quisque placerat" }).first());
@@ -104,21 +104,21 @@ test("a chart's text in proportion to the page's: Chart.js's 12 px at SilverBull
 
 test("a chart after Space Lua is loaded again without the page's widgets drawn anew: drawn anew by the chart's new start, its toolbar shown and its width saved", async ({ page, space }) => {
   await space.open({ Page: PAGE }, "Page");
-  await expect(page.locator(".swc-widget canvas")).toBeVisible();
-  const before = await page.locator(".swc-chart").elementHandle();
+  await expect(page.locator('[data-testid="swc-chart"] canvas')).toBeVisible();
+  const before = await page.getByTestId("swc-chart").elementHandle();
   // SilverBullet's own reload of the scripts alone (`system.loadScripts`, as a script may run it), the widgets kept
   await page.evaluate(async () => {
     const system = (window as unknown as { client: { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } } }).client.clientSystem;
     await system.localSyscall("system.loadScripts", []).catch(() => system.localSyscall("system.loadSpaceScripts", []));
   });
   await expect.poll(() => before!.evaluate((box) => box.isConnected)).toBe(false);
-  await expect(page.locator(".swc-widget canvas")).toBeVisible();
+  await expect(page.locator('[data-testid="swc-chart"] canvas')).toBeVisible();
 
-  const b = await boxOf(page.locator(".swc-widget"));
+  const b = await boxOf(chartWidget(page));
   await page.mouse.move(b.x + 40, b.y + b.height / 2);
   // (Its toolbar the new start's, shown as it is hovered)
-  await expect(page.locator(".swc-bar.swc-visible")).toHaveCount(1);
-  const bar = page.locator(".swl-handle-bar");
+  await expect(page.getByTestId("swc-bar").filter({ visible: true })).toHaveCount(1);
+  const bar = page.getByTestId("swl-handle-bar");
   await expect(bar).toBeVisible();
   const at = await boxOf(bar);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);

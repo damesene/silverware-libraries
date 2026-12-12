@@ -10,12 +10,34 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test as base, expect, type Page, type Locator } from "@playwright/test";
-import { boxOf, commandDefined } from "../../scripts/ui-test-helpers.ts";
+import {
+  boxOf,
+  editorLoaded,
+  expectNoPageErrorsYet,
+  focusedFieldAndSeen,
+  followPageScroll,
+  hostCursorAtTheEnd,
+  hostKeyboardHidden,
+  hostSeesHardwareKeyboard,
+  laidAboveWindowBottom,
+  listedByServer,
+  ON_TOP,
+  onPhone,
+  onTopAt,
+  pageErrors,
+  press,
+  reloadSpaceLua,
+  scrollPage,
+  standInKeyboardDown,
+  standInKeyboardRisen,
+  standInVirtualKeyboard,
+  typeByOnScreenKeyboard,
+  waitForIndex,
+} from "../../scripts/ui-test-helpers.ts";
 
-export { boxOf };
+export { boxOf, editorLoaded, expectNoPageErrorsYet, focusedFieldAndSeen, followPageScroll, hostCursorAtTheEnd, hostKeyboardHidden, hostSeesHardwareKeyboard, laidAboveWindowBottom, ON_TOP, onPhone, onTopAt, press, reloadSpaceLua, scrollPage, standInKeyboardDown, standInKeyboardRisen, standInVirtualKeyboard, typeByOnScreenKeyboard, waitForIndex };
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
-import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
 
 export { expect };
 
@@ -23,29 +45,22 @@ export const onSilverBullet = process.env.SW_TARGET === "silverbullet";
 const server = () => silverbulletServer(test.info().parallelIndex, process.env.SW_SB_SPACE ?? "");
 const FOLDER = "UiDatabase";
 
-/** The views the tests define (a function given HELPERS, as a definition may be): the items' names with a button adding one, and how many items there are */
-const VIEWS = `export default (HELPERS) => [
+/** The views the tests define (a function given HELPERS, as views are given): the items' names with a button adding one, and how many items there are */
+const VIEWS = `export default ({ h }) => [
   {
     name: "names",
     label: "Names",
     icon: "N",
-    render(host, element) {
-      const draw = () => {
-        const add = Object.assign(document.createElement("button"), { textContent: "Add", className: "test-add" });
-        add.addEventListener("click", () => void host.create({ name: "Added " + Date.now() }));
-        element.replaceChildren(...host.items.map((item) => Object.assign(document.createElement("div"), { textContent: item.name, className: "test-item" })), add);
-      };
-      draw();
-      return { update: draw };
-    },
+    component: ({ host }) =>
+      h("div", null,
+        host.items.value.map((item) => h("div", { key: item.key, class: "test-item" }, item.name)),
+        h("button", { type: "button", class: "test-add", onClick: () => void host.create({ name: "Added " + Date.now() }) }, "Add")),
   },
   {
     name: "count",
     label: "Count",
     icon: "#",
-    render(host, element) {
-      element.replaceChildren(Object.assign(document.createElement("p"), { textContent: host.items.length + " of " + host.total, className: "test-count", title: "helpers: " + typeof HELPERS.editValue }));
-    },
+    component: ({ host }) => h("p", { class: "test-count", title: "helpers: " + typeof h }, host.items.value.length + " of " + host.total.value),
   },
 ];
 `;
@@ -72,6 +87,10 @@ const TYPES = `export default (HELPERS) => [
 `;
 
 /** A database's root page, of the version the store writes */
+// A value's editor of any kind (each its own test id), what a test reads as "an editor open there"
+const EDITOR_KINDS = ["swd-editor", "swd-editor-typed", "swd-editor-choices", "swd-editor-link", "swd-editor-documents", "swd-editor-files", "swd-link-address", "swd-link-text"];
+export const anyEditor = (scope: Page | Locator): Locator => scope.locator(EDITOR_KINDS.map((id) => `[data-testid="${id}"]`).join(", "));
+
 export const root = (id: string, name: string) =>
   `---\ntags: [db-root]\n_database:\n  id: ${id}\n  name: ${name}\n  version: 1\n  properties:\n    status: { type: select, label: Status, options: [Todo, Done] }\n---\n`;
 
@@ -81,8 +100,12 @@ export const item = (status: string, rank: string) => `---\ntags: [db]\nstatus: 
 export type Space = {
   /** The folder of this test's pages in the space (`UiDatabase/<test>`) */
   readonly folder: string;
-  /** Pages written (by their names under the folder), and files beside them (a name with its extension), the page `open` of them opened, the test's views defined */
-  open(pages: Readonly<Record<string, string>>, open: string, files?: Readonly<Record<string, Uint8Array | string>>): Promise<void>;
+  /**
+   * Pages written (by their names under the folder), and files beside them (a name with its extension: `views.js` the
+   * test's own views in place of the suite's), pages under `Library/` (by their names under its folder: their
+   * `space-lua` run), the page `open` of them opened, the test's views defined
+   */
+  open(pages: Readonly<Record<string, string>>, open: string, files?: Readonly<Record<string, Uint8Array | string>>, library?: Readonly<Record<string, string>>): Promise<void>;
   /** A page's text as saved (its name under the folder); undefined where there is none */
   saved(name: string): Promise<string | undefined>;
   /** The space's configuration page as saved (the settings dialog writes it; put back as it was after the test) */
@@ -91,24 +114,36 @@ export type Space = {
   hasFile(name: string): boolean;
 };
 
+// The errors a test expects in its page (a view of its own failing on purpose, logged by Silverware Database), by page
+const expectedErrors = new WeakMap<Page, RegExp>();
+
 /**
- * Tests get `page` and `space`: an error in the page fails the test.
- * SilverBullet indexes a space as it first loads, before its Space Lua runs:
- * the page is loaded again once, so the test's views are defined.
+ * A page written as by another client (SilverBullet's own `space.writePage`, in the page): what the database learns of
+ * by the index, as of a change made elsewhere. `name` the page's whole name
+ */
+export async function writtenElsewhere(page: Page, name: string, text: string): Promise<void> {
+  type Client = { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } };
+  await page.evaluate(([name, text]) => (window as unknown as { client: Client }).client.clientSystem.localSyscall("space.writePage", [name, text]).then(() => undefined), [name, text] as const);
+}
+
+/** An error the test causes on purpose (a view of its own failing, which Silverware Database logs): not a failure of it */
+export function expectPageErrors(page: Page, matching: RegExp): void {
+  expectedErrors.set(page, matching);
+}
+
+/**
+ * Tests get `page` and `space`: an error in the page fails the test, but those it expects (`expectPageErrors`).
  */
 export const test = base.extend<{ space: Space }>({
   page: async ({ page }, use) => {
     test.skip(!onSilverBullet, "a database is drawn by SilverBullet's code widget: tested against SilverBullet only");
-    const errors: string[] = [];
-    // (Read by its stack: SilverBullet's own, as it starts, thrown in its client alone)
-    page.on("pageerror", (e) => void (silverBulletsOwnError(e.stack ?? e.message) || errors.push(e.message)));
-    page.on("console", (m) => {
-      // (SilverBullet answers what it looks for and does not find with a 404, which the page logs)
-      if (m.type() === "error" && !/404/.test(m.text()) && !silverBulletsOwnError(m.text())) errors.push(m.text());
-    });
+    const errors = pageErrors(page);
     try {
       await use(page);
-      expect(errors, "errors in the page").toEqual([]);
+      expect(
+        errors.filter((one) => !expectedErrors.get(page)?.test(one)),
+        "errors in the page",
+      ).toEqual([]);
     } finally {
       await page.close();
     }
@@ -117,40 +152,36 @@ export const test = base.extend<{ space: Space }>({
     const folder = `${FOLDER}/${test.info().title.replace(/[^\w ]/g, "").slice(0, 40).trim()}`;
     const path = (name: string) => join(server().space, folder, `${name}.md`);
     const configPath = configFile(server().space);
-    const scriptPath = join(server().space, "Library", folder, "Views.md");
     const configBefore = existsSync(configPath) ? await readFile(configPath, "utf8") : undefined;
     await use({
       folder,
-      open: async (pages, open, files = {}) => {
-        const views = join(server().space, folder, "views.js");
-        await mkdir(dirname(views), { recursive: true });
-        await writeFile(views, VIEWS);
-        await writeFile(join(server().space, folder, "types.js"), TYPES);
-        const lua = `\`\`\`space-lua\nsilverware.database.defineViews(js.importFromSpace("${folder}/views.js"))\nsilverware.database.defineTypes(js.importFromSpace("${folder}/types.js"))\n\`\`\`\n`;
-        // Under Library/: SilverBullet after 2.12.1 runs space-lua only there
-        await mkdir(dirname(scriptPath), { recursive: true });
-        await writeFile(scriptPath, `# Views\n\n${lua}`);
-        for (const [name, text] of Object.entries(pages)) {
-          await mkdir(dirname(path(name)), { recursive: true });
-          await writeFile(path(name), text);
-        }
-        for (const [name, content] of Object.entries(files)) {
-          const file = join(server().space, folder, name);
+      open: async (pages, open, files = {}, library = {}) => {
+        // Every file the test has, by its path in the space: written, then listed by the server before the page opens
+        const written: Record<string, string | Uint8Array> = {
+          [`${folder}/views.js`]: VIEWS,
+          [`${folder}/types.js`]: TYPES,
+          // Under Library/: SilverBullet after 2.12.1 runs space-lua only there
+          [`Library/${folder}/Views.md`]: `# Views\n\n\`\`\`space-lua\nsilverware.database.defineViews(js.importFromSpace("${folder}/views.js"))\nsilverware.database.defineTypes(js.importFromSpace("${folder}/types.js"))\n\`\`\`\n`,
+          ...Object.fromEntries(Object.entries(pages).map(([name, text]) => [`${folder}/${name}.md`, text])),
+          ...Object.fromEntries(Object.entries(files).map(([name, content]) => [`${folder}/${name}`, content])),
+          ...Object.fromEntries(Object.entries(library).map(([name, text]) => [`Library/${folder}/${name}.md`, text])),
+        };
+        for (const [name, content] of Object.entries(written)) {
+          const file = join(server().space, name);
           await mkdir(dirname(file), { recursive: true });
           await writeFile(file, content);
         }
+        // (SilverBullet 3.0 loads the Library pages the server lists as the client starts, the views' and types' script
+        // among them: one load has them, once the server lists them)
+        await listedByServer(server(), Object.keys(written));
         await watchReloads(page);
         await page.goto(`http://127.0.0.1:${server().port}/${folder}/${open}`);
         await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-        // Once the index has the views' Space Lua block: loaded again, it runs
-        await waitForIndex(page, "space-lua", `Library/${folder}/Views@`);
-        await page.reload();
-        await page.waitForFunction(() => !!(window as unknown as { client?: { editorView?: unknown } }).client?.editorView);
-        // (The page loaded whole: what SilverBullet draws again once its index is complete drawn by then)
+        // (The page loaded whole: what SilverBullet draws again once its first index is complete drawn by then)
         await loaded(page);
         // Each database's place drawn: SilverBullet after 2.12.1 renders its widgets anew as they are ready, each place's
         // element empty until its data is read (a test measuring it meanwhile found a block of no height, its lines bare)
-        await expect(page.locator(".swd-place:empty")).toHaveCount(0);
+        await expect(page.locator("[data-testid='swd-place']:empty")).toHaveCount(0);
       },
       saved: async (name) => (existsSync(path(name)) ? (await readFile(path(name), "utf8")).replace(/\r\n/g, "\n") : undefined),
       config: async () => (existsSync(configPath) ? (await readFile(configPath, "utf8")).replace(/\r\n/g, "\n") : undefined),
@@ -165,28 +196,9 @@ export const test = base.extend<{ space: Space }>({
   },
 });
 
-/** The page open's text, as its editor has it */
-export function editorText(page: Page): Promise<string> {
-  return page.evaluate(() => (window as unknown as { client: { editorView: { state: { doc: { toString(): string } } } } }).client.editorView.state.doc.toString());
-}
+export { editorText } from "../../scripts/ui-test-helpers.ts";
 
-/** A command run as the palette would, once Space Lua has defined it (it loads after the page) */
-export async function runCommand(page: Page, name: string): Promise<void> {
-  type Client = { runCommandByName(name: string): Promise<void> };
-  await commandDefined(page, name);
-  await page.evaluate((command) => void (window as unknown as { client: Client }).client.runCommandByName(command), name);
-}
-
-/** Waits until the index has an object of `tag` holding `text` (its page's name, a block's ref): asked of the index itself, not of Space Lua, which loads after the page */
-export async function waitForIndex(page: Page, tag: string, text: string): Promise<void> {
-  type Client = { clientSystem: { localSyscall(name: string, args: unknown[]): Promise<unknown> } };
-  await expect
-    .poll(async () => {
-      const found = await page.evaluate((one) => (window as unknown as { client: Client }).client.clientSystem.localSyscall("index.queryLuaObjects", [one, {}]), tag);
-      return Array.isArray(found) && found.some((object) => JSON.stringify(object).includes(text));
-    })
-    .toBe(true);
-}
+export { runCommand } from "../../scripts/ui-test-helpers.ts";
 
 /**
  * A markdown field's text, whoever draws it: the stand-in's `<textarea>`, or Silverware Editor's editor where it is
@@ -203,10 +215,7 @@ export function fieldText(field: Locator): Promise<string> {
   });
 }
 
-/** Whether a markdown field takes typing: not read only, its content read (`data-reading` gone) */
-export async function fieldReady(field: Locator): Promise<boolean> {
-  return field.evaluate((root: HTMLElement) => root.dataset.reading === undefined && !(root instanceof HTMLTextAreaElement && root.readOnly));
-}
+export { fieldReady } from "../../scripts/ui-test-helpers.ts";
 
 /** The editor's caret put at the page's end */
 export async function caretAtEnd(page: Page): Promise<void> {
@@ -214,4 +223,70 @@ export async function caretAtEnd(page: Page): Promise<void> {
     const view = (window as unknown as { client: { editorView: { state: { doc: { length: number } }; dispatch(spec: unknown): void } } }).client.editorView;
     view.dispatch({ selection: { anchor: view.state.doc.length } });
   });
+}
+
+/** A database of ten text properties and an item (Fix login) of a long content: its peek taller than the window */
+export function longItemPages(): Record<string, string> {
+  const properties = Array.from({ length: 10 }, (_, at) => `    p${at}: { type: text, label: Property ${at} }`).join("\n");
+  const content = Array.from({ length: 60 }, (_, at) => `Line ${at} of the content.`).join("\n\n");
+  return {
+    Page: "# Page\n\n```silverware-database\nid: tasks\nview: list\n```\n",
+    "Page/db-tasks": `---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties:\n${properties}\n---\n`,
+    "Page/db-tasks/Fix login": `${item("Todo", "a0")}${content}\n`,
+  };
+}
+
+/** The peek's places the scenarios scroll it to: its top, its rows under its top held there, its middle, its end */
+export async function peekScrollPlaces(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const scroll = document.querySelector<HTMLElement>("[data-testid='swd-peek-scroll']")!;
+    const top = document.querySelector("[data-testid='swd-peek-top']")!.getBoundingClientRect();
+    const rows = document.querySelector("[data-testid='swd-peek-props-box']")!.getBoundingClientRect();
+    const most = scroll.scrollHeight - scroll.clientHeight;
+    // (Its rows' top laid half way down its top: rows under it, rows still in view)
+    const underTop = Math.round(scroll.scrollTop + rows.top - (top.top + top.height / 2));
+    return [0, underTop, Math.round(most / 2), most];
+  });
+}
+
+/**
+ * The peek scrolled to a place, read there: the properties' grips its top held there overlaps (each by its property's
+ * key), those of them seen past it (what is drawn where the top overlaps a grip differs as the grip is hidden: each grip
+ * drawn as hovered first, as a phone always shows it), and its content's box against its text (Silverware Editor's
+ * content, in its shadow root), with its ground
+ */
+export async function peekScrolledTo(page: Page, place: number) {
+  const read = await page.evaluate((to) => {
+    const scroll = document.querySelector<HTMLElement>("[data-testid='swd-peek-scroll']")!;
+    scroll.scrollTop = to;
+    const held = document.querySelector("[data-testid='swd-peek-top']")!.getBoundingClientRect();
+    // (Each grip's part the top overlaps, within the window)
+    const under = [...document.querySelectorAll<HTMLElement>("[data-testid='swd-peek-grip']")].flatMap((grip) => {
+      const box = grip.getBoundingClientRect();
+      const y = Math.max(box.top, held.top, 0);
+      const bottom = Math.min(box.bottom, held.bottom);
+      if (bottom - y < 2) return [];
+      const clip = { x: Math.floor(box.left), y: Math.floor(y), width: Math.ceil(box.width), height: Math.floor(bottom - y) };
+      return [{ key: grip.closest<HTMLElement>("[data-testid='swd-peek-row']")!.dataset.property!, clip }];
+    });
+    const body = document.querySelector<HTMLElement>("[data-testid='swd-peek-body']")!;
+    const box = body.getBoundingClientRect();
+    const text = (body.shadowRoot ?? body).querySelector(".cm-content")!.getBoundingClientRect();
+    return {
+      under,
+      content: { top: Math.round(box.top), bottom: Math.round(box.bottom) },
+      text: { top: Math.round(text.top), bottom: Math.round(text.bottom) },
+      ground: getComputedStyle(body).backgroundColor,
+    };
+  }, place);
+  const shown = await page.addStyleTag({ content: "[data-testid='swd-peek-grip'] { opacity: 0.7 !important; }" });
+  const drawn = [];
+  for (const { clip } of read.under) drawn.push(await page.screenshot({ clip, caret: "hide", animations: "disabled" }));
+  const hidden = await page.addStyleTag({ content: "[data-testid='swd-peek-grip'] { visibility: hidden !important; }" });
+  const gripsPastTop: string[] = [];
+  for (const [at, { key, clip }] of read.under.entries()) {
+    if (!(await page.screenshot({ clip, caret: "hide", animations: "disabled" })).equals(drawn[at]!)) gripsPastTop.push(key);
+  }
+  await Promise.all([shown, hidden].map((tag) => tag.evaluate((element) => (element as Element).remove())));
+  return { gripsUnderTop: read.under.length, gripsPastTop, content: read.content, text: read.text, ground: read.ground };
 }

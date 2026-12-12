@@ -1,8 +1,8 @@
-/* A document's change as a review shows it (shared/diffview.ts): its runs of lines, each its first line's number, the
+/* A document's change as a review shows it (shared/diffview.tsx): its runs of lines, each its first line's number, the
    lines removed and added */
 .__base__-diff {
   padding: 4px 10px 8px;
-  font: 12px/1.5 var(--editor-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font: 12px/1.5 var(--editor-monospace-font, monospace);
 }
 .__base__-diff-run + .__base__-diff-run {
   margin-top: 6px;

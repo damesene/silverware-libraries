@@ -1,6 +1,8 @@
 # Silverware Tags: plan
 
-Status: decided on 2026-10-31, built on the branch `silverware-tags`, merged
+Status: reference
+
+Decided on 2026-10-31, built on the branch `silverware-tags`, merged
 into `main` on 2026-11-01. *Status and next* at the end says what is done.
 
 ## The request
@@ -69,7 +71,7 @@ abstraction of its own, room for more operations.
    inline code, wiki links, a link's target, URLs, HTML tags, entities,
    `${…}`, `\#`. Since 2026-11-11 its blocks are lezer's parser's, the one
    SilverBullet builds on (shared/markdown/parse.ts;
-   docs/silverware-tags-scanner-on-blocks.md), a hashtag's context SilverBullet's
+   docs/archive/silverware-tags-scanner-on-blocks.md), a hashtag's context SilverBullet's
    index's (task, item, table, heading, the page's tag line). Behind an interface
    (`TagScanner`).
 6. **Every change across pages is previewed**: what changes on each page
@@ -111,46 +113,54 @@ abstraction of its own, room for more operations.
 
 ```text
 silverware-tags/
-  silverware-tags.md   library page: docs, config.define, the Lua that loads the JS and hands over the bridge, commands, CSS
+  silverware-tags.md   library page: user docs (its code pages: config.define, the Lua that loads the JS, commands, CSS)
   silverware-tags.js   the bundle
   src/
-    index.ts           entry: init(bridge), the commands' functions
-    bridge.ts          the SilverBullet API used (Bridge), settings, modules' names
+    index.ts           entry: start, the commands' functions (`commandNames()`, `runCommand(name)`)
+    host.ts            what it takes of Silverware Core's host
+    config.ts          settings, modules' names, read through the platform's settings
+    custom.ts          the user's operations (silverware.tags.defineOperations)
+    settings.tsx       the settings dialog
     modules.ts         the modules in their order, created only when on
+    host/silverbullet/ the binding: Space, Notifier and writing platform of the core's host (index.ts, space.ts)
     tags/              the domain (pure, no DOM, no SilverBullet)
       tree.ts          the tags as a tree by "/" with counts
-                       (how tags are read and written in a page: shared/pages/tags/, moved there in step 2b
-                       of docs/silverware-database.md: names.ts, scan.ts, frontmatter.ts, edit.ts)
-    space/             the abstraction of SilverBullet's space
-      space.ts         Space: pages, tag uses (the index), read, the page open, navigate; nothing written:
-                       the page writer (shared/pages/writer.ts) writes through a WritingPlatform the
-                       controller gets apart (silverBulletPlatform), out of the modules' reach
-      silverbullet.ts  Space over the Bridge (the page open through the editor)
-      memory.ts        Space over a map of pages (tests, the playground), its tag uses by the scanner
+      query.ts         a search of pages by name and tags (`#a`, `-#a`)
+      similar.ts       tags likely one (case, a separator, a plural, a typo)
+                       (how tags are read and written in a page: shared/pages/tags/)
+    space/
+      space.ts         Space: pages, tag uses (the index), read, the page open, navigate; nothing written
+                       (the page writer, shared/pages/, writes through a WritingPlatform the controller gets apart)
+      memory.ts        Space over a map of pages (tests, the playground)
     core/
+      controller.ts    the window, operations planned, reviewed, applied and kept for Undo; knows no module by name
       operation.ts     Operation: a label, the pages it may change, what changes on each in the page writer's terms
-      plan.ts          Plan: an operation over its pages through the page writer (each page planned, skipped and why), applied (each page checked unchanged), undone
-                       (the history of changes applied: shared/pages/history.ts, PageHistory)
-      catalog.ts       the tags of the space (uses by page and context), read from the Space
-      module.ts        TagsModule: what a module gives (commands, a tag's actions in the manager); ModuleHost: what the core gives it
-    ui/                the dialogs (shared/dialog.ts, base swg-dialog), made of Silverware Tags' own elements
-      (elements)       el() of shared/elements.ts
-      manager.ts       the Tag manager: a tree of tags with counts and a search, the tag picked: where it is used, the modules' actions
-      preview.ts       a plan shown, Apply / Cancel, the progress
-      chips.ts         tags typed as chips, with completion from the catalog
-      pagetree.ts      pages as a tree by folder, with check boxes (a folder checks what is under it)
+      plan.ts          an operation planned page by page through the page writer, applied, undone
+      catalog.ts       the tags of the space (uses by page and context)
+      module.ts        TagsModule and ModuleHost
+      offers.ts        what modules offer each other, by contract
+    ui/                Silverware Core's dialog (base swg-dialog), drawn by Preact
+      dialog.tsx       the dialogs, one over another
+      workspace.tsx    the window: views as tabs, the tags as a tree, the tag picked, the review
+      review.tsx       a plan's pages and their lines before and after
+      chips.tsx        tags and a search as chips, completed from the catalog
+      pagetree.tsx     pages as a tree by folder, with check boxes
+      form.tsx         a field, a check box, one of several, a line of what will happen
+      icons.ts         the dialogs' line icons
     modules/
-      rename.ts        Rename (merge into a tag that exists; with its subtags)
-      remove.ts        Remove a tag everywhere (where from, the word kept or not, its subtags: the review's choices)
-      assign.ts        Tag pages: pages picked in a tree (a folder: everything under it), tags added and removed; from the manager for a tag
-      pagetags.ts      the tags of the page open: chips, saved at once
+      rename.tsx       Rename (merge into a tag that exists; with its subtags)
+      remove.ts        Remove a tag everywhere
+      pages.tsx        the view by page: pages checked, their tags added and taken off
+      cleanup.tsx      tags likely one merged, tags used on one page
+      panel.ts         the tags as a panel beside the page (SilverBullet's navigator, wired by the init page)
+      custom.ts        the user's operations as actions on a tag
 ```
 
 ### Isolation
 
 - The domain (`tags/`) knows neither SilverBullet nor the DOM: text in, text
-  out; `space/` is the only part that knows how SilverBullet is reached, and
-  only through the bridge the library page hands over (no internals).
+  out; `host/silverbullet/` is the only part that knows how SilverBullet is
+  reached, and only through Silverware Core's host (no internals).
 - The core knows no module: modules give commands and actions on a tag; an
   action makes an `Operation`, which the core plans, previews, applies and can
   undo. A new operation (a module of its own, later the user's from Space Lua)
@@ -248,7 +258,7 @@ the API the user's operations use.
 - A tag's own page and color, aliases.
 - ~~SilverBullet's parser instead of the scanner (`markdown.parseMarkdown`, async)~~: set aside on 2026-11-11 (a
   plugin depends on no place it runs in); the scanner reads the blocks of lezer's parser, the one SilverBullet builds
-  on (docs/silverware-tags-scanner-on-blocks.md).
+  on (docs/archive/silverware-tags-scanner-on-blocks.md).
 - Tags of a selection of the page's objects (a task's tags in the manager).
 - **A page dragged from the space tree onto a tag of the panel tags it**
   (weighed 2026-10-31, set aside). The space tree's drag carries the page
@@ -280,9 +290,11 @@ the API the user's operations use.
   editor. A table row's and a heading's hashtags are in no `tag` object of the
   index (`plugs/index/tags.ts` takes only paragraphs, items and tasks): the
   rows' (`index.tag "table"`) and headings' (`index.tag "header"`) own `tags`
-  are read too, else a rename missed them.
+  are read too, else a rename missed them. *Since (2026-11-25):* SilverBullet 3.0
+  makes `tag` objects of headings' hashtags too, so only the `tag` objects and
+  the tables' rows' `tags` are read (host/silverbullet/space.ts).
 - Since then the UI tests (silverware-tags/ui-tests/tags.spec.ts) run against
-  SilverBullet 2.12.1 in CI, a job of their own (scripts/ui-test-groups.mjs),
+  SilverBullet in CI (2.12.1 then, 3.0.0 since 2026-11-25), a job of their own (scripts/ui-test-groups.mjs),
   and on the playground: the window, renames and merges, Remove tag, by page,
   the panel, meta pages, Cleanup. Not verified: the notification's Undo button
   in 2.12.1 (its options came later), a phone.

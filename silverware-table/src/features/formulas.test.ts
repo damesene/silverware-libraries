@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bridge, buttonLabel, cell, cellMenuItem, clickOn, controller, cursorMoves, edits, editor, flashes, flush, key, menuButtons, nameInMenu, pointInsert, press, renderPage, setup as setupPage, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "../testing/page.ts";
+import { api, buttonLabel, cell, cellMenuItem, clickOn, controller, cursorMoves, edits, editor, flashes, flush, key, menuButtons, nameInMenu, pointInsert, press, renderPage, setup as setupPage, tableMenuItem, text, toolbarName, useTablePage, tableKey } from "../testing/page.ts";
 import { FORMULAS_NEED_METADATA } from "./formulas.ts";
 import { insertRowWith } from "../core/structure.ts";
-import { clearCustomFunctions, defineCustomFunctions, functionNamed } from "../../../shared/formulas/registry.ts";
-import { toNumber, type Value } from "../../../shared/formulas/values.ts";
-import { defineFunctions, resetDefinitions } from "../index.ts";
+import { functionNamed, type Value } from "silverware-core/formulas";
+import { clearCustomFunctions, defineCustomFunctions, toNumber } from "silverware-core/formulas/testing";
+import { resetDefinitions } from "../index.ts";
+import { defineFunctions as defineFormulasFunctions, formulasAnew, formulasDone } from "silverware-core";
 
 describe("Formulas", () => {
   useTablePage();
 
   // New formulas are stored in the table: the metadata setting is on unless a test turns it off
-  const setup = (page: string, settings: Record<string, unknown> = {}, bridgeExtras: Parameters<typeof setupPage>[2] = {}) =>
-    setupPage(page, { "silverware.table.metadata": true, ...settings }, bridgeExtras);
+  const setup = (page: string, settings: Record<string, unknown> = {}, extras: Parameters<typeof setupPage>[2] = {}) =>
+    setupPage(page, { "silverware.table.metadata": true, ...settings }, extras);
 
   const TOTAL = "| Name | Qty |\n|---|---|\n| Pear | 3 |\n| Apple | 10 |\n| Total | |\n";
   const field = () => editor.querySelector<HTMLInputElement>(".swt-cell-editor")!;
@@ -283,9 +284,11 @@ describe("Formulas", () => {
     const search = () => dialog()!.querySelector<HTMLInputElement>(".swt-functions-search")!;
     const listed = () => Array.from(dialog()!.querySelectorAll(".swt-functions-option code")).map((c) => c.textContent);
     const picked = () => dialog()!.querySelector('.swt-functions-option[aria-selected="true"] code')?.textContent;
-    const find = (query: string) => {
+    // (What a change draws is drawn a moment later: waited for)
+    const find = async (query: string) => {
       search().value = query;
       search().dispatchEvent(new Event("input"));
+      await flush();
     };
     const edit = (value: string) => {
       field().value = value;
@@ -303,7 +306,7 @@ describe("Formulas", () => {
       expect(document.activeElement).toBe(search());
       // The cell editor stays open behind it; keys typed in the dialog are the dialog's
       expect(field().isConnected).toBe(true);
-      find("decimal places");
+      await find("decimal places");
       expect(listed()).toEqual(["ROUND", "ROUNDDOWN", "ROUNDUP"]);
       expect(dialog()!.querySelector(".swt-functions-syntax")!.textContent).toBe("ROUND(number, [digits])");
       expect(dialog()!.querySelector(".swt-functions-example code")!.textContent).toBe("=ROUND([@price] * 1.21, 2)");
@@ -325,8 +328,10 @@ describe("Formulas", () => {
       expect(down.defaultPrevented).toBe(true);
       fx.click();
       Array.from(dialog()!.querySelectorAll<HTMLElement>(".swt-functions-group")).find((b) => b.textContent === "Logic")!.click();
+      await flush();
       expect(listed()).toEqual(["AND", "IF", "IFERROR", "IFS", "ISNUMBER", "NOT", "OR", "SWITCH"]);
       key(search(), "ArrowDown");
+      await flush();
       expect(picked()).toBe("IF");
       key(search(), "Escape");
       expect(dialog()).toBeNull();
@@ -334,7 +339,7 @@ describe("Formulas", () => {
       expect(document.activeElement).toBe(field());
       // Again: Insert puts the one picked in
       fx.click();
-      find("if");
+      await find("if");
       dialog()!.querySelector<HTMLElement>(".swt-dialog-primary")!.click();
       expect(field().value).toBe("=IF(");
     });
@@ -343,7 +348,7 @@ describe("Formulas", () => {
       await setup(TOTAL);
       cellMenuItem(cell(1, 1), /^Insert function/)!.click();
       expect(field().value).toBe("=");
-      find("sum");
+      await find("sum");
       expect(picked()).toBe("SUM");
       key(search(), "Enter");
       expect(field().value).toBe("=SUM(");
@@ -353,7 +358,7 @@ describe("Formulas", () => {
       // On a cell with a formula: its formula edited, the function after a "+" (it follows an operand)
       cellMenuItem(cell(1, 1), /^Insert function/)!.click();
       expect(field().value).toBe("=SUM()");
-      find("abs");
+      await find("abs");
       key(search(), "Enter");
       expect(field().value).toBe("=SUM()+ABS(");
       key(field(), "Escape");
@@ -504,17 +509,19 @@ describe("Formulas", () => {
       await setup("| Name | Price | Gross |\n|---|---|---|\n| Pear | 4 | |\n");
       // As the init page's entry does: the controller is the window's
       (globalThis as Record<string, unknown>)[GLOBAL_KEY] = controller;
-      defineFunctions([vat(1.5)]);
+      defineFormulasFunctions([vat(1.5)]);
       clickOn(cell(1, 2));
       await type("=VAT([@price])");
       expect(text).toContain(`| Pear | 4 | 6 <meta formulas.f='=VAT([@price])'> |`);
       expect(attention()).toBe(false);
-      // Space Lua loaded again: the function is kept until the scripts define theirs
+      // Space Lua loaded again (the core's API page, then the table's): the function is kept until the scripts define theirs
+      formulasAnew();
       resetDefinitions();
       await checked();
       expect(attention()).toBe(false);
-      // Another version: viewing writes nothing, Recalculate is highlighted and writes the new result
-      defineFunctions([vat(2)]);
+      // Another version, by the core's silverware.formulas.defineFunctions: viewing writes nothing, Recalculate is
+      // highlighted and writes the new result
+      defineFormulasFunctions([vat(2)]);
       await checked();
       expect(attention()).toBe(true);
       expect(text).toContain(`| Pear | 4 | 6 <meta formulas.f='=VAT([@price])'> |`);
@@ -524,18 +531,20 @@ describe("Formulas", () => {
       expect(text).toContain(`| Pear | 4 | 8 <meta formulas.f='=VAT([@price])'> |`);
       expect(attention()).toBe(false);
       // Loaded again, defined no more (its file gone): the result stays as written, Recalculate highlighted
+      formulasAnew();
       resetDefinitions();
-      defineFunctions([{ name: "OTHER", call: () => 1 }]);
+      defineFormulasFunctions([{ name: "OTHER", call: () => 1 }]);
+      formulasDone();
       await checked();
       expect(attention()).toBe(true);
       expect(text).toContain(`| Pear | 4 | 8 <meta formulas.f='=VAT([@price])'> |`);
     });
 
     it("says what is wrong with definitions, and defines the others", () => {
-      expect(defineFunctions([{ name: "OK", call: () => 1 }, { name: "NOCALL" }])).toBe(
-        "Silverware Table: custom functions not defined: function 2: NOCALL has no call function.",
+      expect(defineFormulasFunctions([{ name: "OK", call: () => 1 }, { name: "NOCALL" }])).toBe(
+        "Silverware Core: custom functions not defined: function 2: NOCALL has no call function.",
       );
-      expect(defineFunctions([{ name: "OKAY", call: () => 1 }])).toBeUndefined();
+      expect(defineFormulasFunctions([{ name: "OKAY", call: () => 1 }])).toBeUndefined();
       expect(functionNamed("OK")).toBeDefined();
     });
   });
@@ -559,8 +568,8 @@ describe("Formulas", () => {
     it("writes the results of the tables that refer to an edited one, in the same edit", async () => {
       await setup(PAGE2, { "silverware.table.editor.enterKey": "save" });
       let edits = 0;
-      const replace = bridge.replaceRange;
-      bridge.replaceRange = (from, to, insert) => {
+      const replace = api.replaceRange;
+      api.replaceRange = (from, to, insert) => {
         edits++;
         return replace(from, to, insert);
       };
@@ -637,7 +646,7 @@ describe("Formulas", () => {
   describe("referring to tables on other pages", () => {
     const OTHER = `# Prices\n\n| Name | Price |\n|---|---|\n| Pear | 12 |\n| Fig | 3 |\n| <meta core.table core.name='fruit'> |\n`;
     const HERE = "| Item | Cost |\n|---|---|\n| Fig | |\n";
-    // The pages read from `pages` (the bridge's readPage, handed to setup), each name read listed
+    // The pages read from `pages` (the readPage handed to setup), each name read listed
     const withPages = (pages: Record<string, string>) => {
       const read: string[] = [];
       const readPage = (name: string) => {
@@ -1205,7 +1214,7 @@ describe("Formulas when a table they refer to is deleted", () => {
     const prices = (price: number) => `| Item | Price |\n|---|---|\n| Pear | ${price} |\n| <meta core.table core.name='prices'> |\n`;
     await setupPage(`${prices(12)}\n${prices(5)}\n| Double |\n|---|\n| 24 <meta formulas.f='=prices!B1*2'> |\n| <meta core.table core.name='costs'> |\n`, { "silverware.table.metadata": true });
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };
@@ -1221,7 +1230,7 @@ describe("Formulas when a table they refer to is deleted", () => {
   it("say so when asked, and show #REF! in the same edit", async () => {
     await setupPage("| Item | Price |\n|---|---|\n| Pear | 12 |\n| <meta core.table core.name='prices'> |\n\n| Double |\n|---|\n| 24 <meta formulas.f='=prices!B1*2'> |\n| <meta core.table core.name='costs'> |\n", { "silverware.table.metadata": true });
     const questions: string[] = [];
-    bridge.confirm = (message: string) => {
+    api.confirm = (message: string) => {
       questions.push(message);
       return true;
     };

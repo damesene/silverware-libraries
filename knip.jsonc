@@ -1,0 +1,52 @@
+// knip (part of `npm run verify`): files, exports and dependencies nothing uses, an entry's exports too
+// (`includeEntryExports`). What it cannot see is named here, each with why; an export used only in its own file is no
+// finding (`ignoreExportsUsedInFile`: a file's own names exported for its tests or for documentation are not dead code)
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    // Each plugin's bundle entry, the core's four entries, and the files bundled apart (loaded beside a bundle)
+    "silverware-*/src/index.ts",
+    "silverware-core/src/api.ts",
+    "silverware-core/src/formulas.ts",
+    "silverware-core/src/testing.ts",
+    "silverware-core/src/formulas/testing.ts",
+    "silverware-chart/src/chartjs.ts",
+    "silverware-assets-docx/src/vendor.ts",
+    "silverware-assets-xlsx/src/vendor.ts",
+    "silverware-editor/src/vendor.ts",
+    "scripts/*.mjs",
+    "scripts/*.ts",
+    // Run by hand with each update of lucide-static (its header says how)
+    "scripts/icons/lucide-meta.mjs",
+    "playground/*.ts",
+    "**/ui-tests/**/*.{ts,tsx}"
+  ],
+  "project": ["silverware-*/src/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}", "playground/**/*.ts", "**/ui-tests/**/*.{ts,tsx}"],
+  "ignoreExportsUsedInFile": true,
+  "includeEntryExports": true,
+  "ignoreIssues": {
+    // What each bundle exports for its pages' Lua (`js.importFromSpace`: `start`, the `define…` functions, the commands),
+    // which no TypeScript imports
+    "silverware-*/src/host/silverbullet/index.ts": ["exports"],
+    "silverware-core/src/index.ts": ["exports"],
+    "silverware-table/src/host/silverbullet/api.ts": ["exports"],
+    // Silverware Core's API for the plugins' bundles (each `@since`, docs/silverware-core-extensions.md): Preact and its
+    // signals taken from it by every bundle (scripts/coreexternal.mjs), and the types its functions are written with,
+    // for a caller's own, as are those of its formulas (`silverware-core/formulas`) and its test host
+    // (`silverware-core/testing`); overlays.ts and page.ts with it, whose types it re-exports
+    "silverware-core/src/api.ts": ["exports", "types"],
+    "silverware-core/src/formulas.ts": ["types"],
+    "silverware-core/src/overlays.ts": ["types"],
+    "silverware-core/src/page.ts": ["types"],
+    "silverware-core/src/testing.ts": ["types"],
+    // A library bundled apart and loaded beside its plugin's bundle, its exports read by that bundle at run time
+    "silverware-*/src/vendor.ts": ["exports"],
+    "silverware-chart/src/chartjs.ts": ["exports"],
+    // Playwright's reporter, named in playwright.config.ts by its path
+    "scripts/ui-tests-summary.ts": ["exports"]
+  },
+  // pdf.js is copied beside Silverware Assets PDF's bundle by scripts/build.mjs (its worker and module as files), never imported
+  "ignoreDependencies": ["pdfjs-dist"],
+  // The CI workflow's runner has jq of its own
+  "ignoreBinaries": ["jq"]
+}

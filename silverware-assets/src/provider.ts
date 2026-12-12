@@ -1,11 +1,11 @@
 // An embedded medium placed by Silverware Layout, as a widget (shared/layout.ts): the frame the host draws it in,
 // decorated (not a card, which stands at the left, as a line's text). Its entries are Layout's to give meaning to
-// (docs/silverware-layout-align.md): its width, dragged by Layout's handle (a full file's; a preview's size is the
+// (docs/archive/silverware-layout-align.md): its width, dragged by Layout's handle (a full file's; a preview's size is the
 // settings'), kept as SilverBullet's own size in the embed (`|300`); where it stands (`align`), kept in its metadata
 // (`{ align: right }`), its kinds Preview and Full, each at the left unless the user sets otherwise in Layout.
 // Its pixels, or a share of the box it is in (`|50%`): Silverware Layout shows a share of a medium (of its own size) as
 // SilverBullet does, of that box, and gives one only in a grid's cell, its quarters
-// (docs/silverware-layout-room-handles.md), the medium then following the cell; elsewhere its guides as the pixels
+// (docs/archive/silverware-layout-room-handles.md), the medium then following the cell; elsewhere its guides as the pixels
 // they show. Drawn outside the editor (a grid's cell) its room is that box: its quarters its snaps, no wider.
 import type { LayoutChanges, LayoutEntries, LayoutProvider } from "../../shared/layout.ts";
 import type { AssetDecorator } from "./decorate.ts";

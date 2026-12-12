@@ -1,8 +1,8 @@
-// What a formula property's field offers while its formula is typed (docs/silverware-database-formulas.md, decided 2):
+// What a formula property's field offers while its formula is typed (docs/archive/silverware-database-formulas.md, decided 2):
 // the functions and the database's properties offered as a name is typed, the function the caret is in, why the
 // formula cannot be; and its result for one item, calculated over the whole database as the views calculate it. Pure:
-// the field (shared/formulafield.ts) is drawn by the properties' module.
-import { choiceText, type FormulaChoice, formulaChoices, functionHelp, type FormulaHelp, nameTyped, tokenize, withEquals } from "../../../../shared/formulas/index.ts";
+// the field (shared/formulafield.tsx) is drawn by the properties' module.
+import { fieldCompletion, type FormulaChoice, functionHelp, type FormulaHelp, nameTyped, tokenize, withEquals } from "silverware-core/formulas";
 import { type Database, type Item, NAME_KEY, type Params, type Property, type Value } from "../../model/database.ts";
 import { FORMULA_TYPE } from "../types/builtin/formula.ts";
 import { withFormulaValues } from "./calculate.ts";
@@ -75,17 +75,16 @@ export function formulaNameTyped(text: string, caret: number, database?: Databas
  * where nothing is offered. A formula written without its "=" read as one with it
  */
 export function formulaCompletion(database: Database, text: string, caret: number, own?: string): { readonly from: number; readonly to: number; readonly choices: readonly FormulaOffer[] } | undefined {
-  const { formula, shift } = withEquals(text);
-  const made = formulaChoices(formula, caret + shift, caret + shift, [], undefined, columns(database, own), true);
-  const offers = made?.choices.map((choice): FormulaOffer => ({ label: choice.kind === "column" ? choice.name : choiceText(choice).replace(/[([!]$/, ""), insert: choiceText(choice), kind: KINDS[choice.kind] })) ?? [];
+  const made = fieldCompletion(text, caret, { columns: columns(database, own) });
+  const offers = made?.choices.map((choice): FormulaOffer => ({ ...choice, kind: KINDS[choice.kind] })) ?? [];
   const typed = formulaNameTyped(text, caret, database, own);
-  if (!typed || typed.bracket) return made ? { from: made.from - shift, to: made.to - shift, choices: offers } : undefined;
+  if (!typed || typed.bracket) return made ? { from: made.from, to: made.to, choices: offers } : undefined;
   // (A bare name typed: the properties it starts, a property needing no [@ to be found; a function of the whole name
   // typed first, its name's Enter giving it)
   const properties = columns(database, own)
     .filter((one) => propertyStarts({ label: one.name, key: one.id }, typed.typed))
     .map((one): FormulaOffer => ({ label: one.name, insert: propertyReference({ key: one.id }), kind: "property" }));
-  const functions = made && made.from - shift === typed.from ? offers : [];
+  const functions = made && made.from === typed.from ? offers : [];
   const whole = functions.filter((one) => one.label.toLowerCase() === typed.typed.toLowerCase());
   const choices = [...whole, ...properties, ...functions.filter((one) => !whole.includes(one))];
   return choices.length ? { from: typed.from, to: typed.to, choices } : undefined;
@@ -101,7 +100,7 @@ export function formulaFunctionHelp(text: string, caret: number): FormulaHelp | 
  * Why a formula typed cannot be a property's (it does not read, it reads outside the database), as said next to it
  * (`the formula ends too early`, not the params' `its formula: …`); undefined where it can, or nothing is typed
  */
-export function formulaTypedProblem(text: string): string | undefined {
+export function validateTypedFormula(text: string): string | undefined {
   return text.trim() ? validateFormula(text)?.replace(/^its formula: /, "") : undefined;
 }
 

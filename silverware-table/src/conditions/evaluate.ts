@@ -10,6 +10,7 @@ import { conditionNamed, formatNamed } from "./registry.ts";
 import type { Rule } from "./rule.ts";
 import { scopeOf } from "./scope.ts";
 import { checkStyle, combineStyles, emptyStyle } from "./style.ts";
+import { errorText } from "../../../shared/errors.ts";
 
 /** A cell of a rule's scope: where it is (the markdown's row, header 0; its column), as definitions get it, and its row's cells */
 export type Placed = { readonly row: number; readonly column: number; readonly cell: Cell; readonly rowCells: Readonly<Record<string, Cell>> };
@@ -24,8 +25,6 @@ export type Evaluated = { readonly styles: ReadonlyMap<string, Style>; readonly 
 export type RowFormula = (row: number, formula: string) => string | number | boolean | undefined;
 
 const keyOf = (p: Placed) => `${p.row}:${p.column}`;
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 export function evaluateRules(rules: readonly RuleCells[], formula: RowFormula = () => undefined): Evaluated {
   const styles = new Map<string, Style>();
   const stopped = new Set<string>();
@@ -61,7 +60,7 @@ export function evaluateRules(rules: readonly RuleCells[], formula: RowFormula =
           return result;
         });
       } catch (e) {
-        problems.push(`the condition ${condition.name} failed: ${message(e)}`);
+        problems.push(`the condition ${condition.name} failed: ${errorText(e)}`);
         continue;
       }
     }
@@ -88,7 +87,7 @@ export function evaluateRules(rules: readonly RuleCells[], formula: RowFormula =
         if (rule.stop) stopped.add(key);
       });
     } catch (e) {
-      problems.push(`the format ${format.name} failed: ${message(e)}`);
+      problems.push(`the format ${format.name} failed: ${errorText(e)}`);
     }
   }
   return { styles, problems };

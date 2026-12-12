@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { editorsOf } from "../../../../shared/editor.ts";
-import { iconsOf } from "../../../../shared/icons.ts";
+import { iconsOf } from "../../../../shared/icons.tsx";
 import { OVER_WINDOW_ATTRIBUTE } from "../../../../shared/overwindow.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { DatabaseCore } from "../../core/core.ts";
@@ -39,7 +39,6 @@ async function setup(on = true) {
       body: async () => undefined,
       openDocument: async () => {},
       ...documentsHost(undefined, DOCUMENT, ui),
-      editorArea: () => undefined,
       onChanged: () => () => {},
       onDocumentOpened: () => () => {},
       refreshPlaces: () => {},
@@ -51,13 +50,17 @@ async function setup(on = true) {
   document.body.append(element);
   const place = new DatabasePlace({ element, database: "tasks", state: new MemoryViewState({ [VIEW_KEY]: "list" }), store, core, types, views: new ViewRegistry(BUILT_IN_VIEWS), settings: { get: (_path, fallback) => fallback }, ui, moduleTools: (where) => modules.placeTools(where) });
   await place.render();
-  const tool = () => element.querySelector<HTMLButtonElement>('.swd-tool[data-tool="fullscreen"]');
+  const tool = () => element.querySelector<HTMLButtonElement>('.swd-tool[data-tool="fullScreen"]');
   return { element, place, tool };
 }
 
 afterEach(() => document.body.replaceChildren());
 
 describe("full screen", () => {
+  it("is named as Silverware Table's, its setting `modules.fullScreen.enabled` (the key `fullscreen` of before not read)", () => {
+    expect(FULLSCREEN_MODULE.name).toBe("fullScreen");
+  });
+
   it("shows a place over the window by its icon among the tools (marked so for the other plugins), the same icon or Esc putting it back", async () => {
     const { element, tool } = await setup();
     expect([tool()!.getAttribute("aria-pressed"), element.classList.contains("swd-over-window")]).toEqual(["false", false]);

@@ -1127,6 +1127,11 @@ The look of [Silverware Layout](silverware-layout.md): its settings dialog. It i
 .swl-grid-cell img {
   max-width: 100%;
 }
+/* A medium drawn in a grid whose place in the page is not read yet: unseen, its room kept, until who decorates it
+   (Silverware Assets: a file shown as a card or a preview) is told, not shown plain for some frames first */
+.swl-grid-cell [data-swl-untold] {
+  visibility: hidden;
+}
 /* What a cell draws of its markdown in the look the theme gives the page's: a table as a card, a picture's and a code
    block's corners, a quote's bar, by the theme's own variables (SilverBullet's after 2.12.1: its corners, its card's
    border and shadow, its code's ground), else plain (2.12.1 has none of them, nor its page). These rules alone set

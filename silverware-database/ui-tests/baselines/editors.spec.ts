@@ -1,9 +1,10 @@
 // Rendering baselines of Silverware Database's cell editors laid over the page (docs/silverware-core-work.md, step S,
-// item 5): a person's names offered (one typed besides them, Anyone), a multiple select's boxes, a link's fields, a
-// reference's search, a value's files and a file's menu; each opened in a table's cell in its theme on a desktop and a
-// phone as a user there opens it, its DOM, its look and its place against its cell (scripts/ui-test-baselines.ts
-// `recordParts`; written anew only by SW_BASELINES=update). The link is the table's last column: on a phone its panel
-// is held in the window (views/float.ts). A select's and a date's pickers are the browser's (none to record).
+// item 5): a person's names offered (one typed besides them, Anyone), a multiple select's boxes, a person's of several
+// with a field to add one, a link's fields, a reference's search (with a short name alone found too), a value's files
+// and a file's menu; each opened in a table's cell in its theme on a desktop and a phone as a user there opens it, its
+// DOM, its look and its place against its cell (scripts/ui-test-baselines.ts `recordParts`; written anew only by
+// SW_BASELINES=update). The link is the table's last column: on a phone its panel is held in the window
+// (views/float.ts). A select's and a date's pickers are the browser's (none to record).
 import type { Locator, Page } from "@playwright/test";
 import { keptThrough, type Part, recordParts } from "../../../scripts/ui-test-baselines.ts";
 import { boxOf, expect, expectNoPageErrorsYet, onPhone, press, type Space, test } from "../helpers.ts";
@@ -64,6 +65,9 @@ async function filesOpen(page: Page, space: Space): Promise<Locator> {
   return popup;
 }
 
+// A root of a person of several, one typed besides them (Anyone): its boxes and a field to add one under them
+const CREW = "---\ntags: [db-root]\n_database:\n  id: tasks\n  name: Tasks\n  version: 1\n  properties:\n    crew: { type: person, label: Crew, options: [ada, bob], anyone: true, multiple: true }\n---\n";
+
 const PARTS: Readonly<Record<string, Part<Args>>> = {
   personSuggestions: {
     open: async ({ page, space }) => {
@@ -89,6 +93,33 @@ const PARTS: Readonly<Record<string, Part<Args>>> = {
     parts: { panel: "", choice: "[data-testid='swd-editor-choice']", box: 'input[type="checkbox"]' },
     font: FONT,
     place: ({ page }) => ({ anchor: cell(page, "team") }),
+  },
+  // (The field's width its own, not its font's: the panel as wide as it and its Add, its options' names shorter)
+  addTyped: {
+    open: async ({ page, space }) => {
+      await space.open({ Page: BLOCK("table"), "Page/db-tasks": CREW, "Page/db-tasks/Holiday": "---\ntags: [db]\n_database:\n  rank: a0\n---\n" }, "Page");
+      await press(page, cell(page, "crew"));
+      const panel = await floated(page, "[data-testid='swd-editor-choices']");
+      await expect(panel.getByRole("textbox", { name: "Add to Crew" })).toBeVisible();
+      return panel;
+    },
+    parts: { panel: "", add: "input[aria-label='Add to Crew']", button: "button[title^='Add what is typed']" },
+    font: FONT,
+    place: ({ page }) => ({ anchor: cell(page, "crew") }),
+  },
+  // (Its search's width not its font's: with a short name alone found, the panel as wide as its least)
+  referenceShort: {
+    open: async ({ page, space }) => {
+      await opened(page, space);
+      await press(page, cell(page, "refs"));
+      const panel = await floated(page, "[data-testid='swd-editor-documents']");
+      await panel.getByTestId("swd-editor-search").fill("zq");
+      await expect(panel.getByTestId("swd-editor-document-name")).toHaveText(["New: zq"]);
+      return panel;
+    },
+    parts: { panel: "", search: "[data-testid='swd-editor-search']" },
+    font: FONT,
+    place: ({ page }) => ({ anchor: cell(page, "refs") }),
   },
   reference: {
     open: ({ page, space }) => referenceFound(page, space),

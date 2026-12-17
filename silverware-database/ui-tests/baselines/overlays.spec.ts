@@ -58,7 +58,7 @@ const PARTS: Readonly<Record<string, Part<Args>>> = {
       await expect(dialog).toBeVisible();
       return dialog;
     },
-    parts: { dialog: "", title: "h2", body: "[data-testid='swd-properties']", property: "[data-testid='swd-prop-head']", save: "[data-testid='swd-properties-save']", cancel: "[data-testid='swd-properties-cancel']" },
+    parts: { dialog: "", title: "h2", body: "[data-testid='swd-properties']", property: "[data-testid='swd-prop-head']", save: "[data-testid='swd-properties-save']", cancel: "[data-testid='swd-properties-cancel']", newLabel: "[data-testid='swd-property-new-label']", newType: "[data-testid='swd-property-new-type']", add: "[data-testid='swd-property-add']" },
     font: "Inter",
   },
   calendar: {

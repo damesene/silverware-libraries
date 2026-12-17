@@ -35,6 +35,18 @@ async function propertiesChangedElsewhere(page: Page, space: Space): Promise<voi
   await expect(page.locator("[data-testid='swd-table'] th").nth(1)).toHaveText("Phase");
 }
 
+/** A view of the test's own (in place of the suite's views) with a text setting, which no view of the library's has */
+const TEXT_VIEW = `export default ({ h }) => [
+  {
+    name: "notes",
+    label: "Notes",
+    icon: "N",
+    settings: [{ key: "heading", label: "Heading", hint: "Shown above the items", control: "text", default: "" }],
+    component: ({ host }) => h("p", null, host.items.value.length + " items"),
+  },
+];
+`;
+
 const PARTS: Readonly<Record<string, Part<Args>>> = {
   settings: {
     open: async ({ page, space }) => {
@@ -60,6 +72,26 @@ const PARTS: Readonly<Record<string, Part<Args>>> = {
       return dialog;
     },
     parts: { ...FRAME, tab: "[role='tab']", card: "[role='tabpanel']:not([hidden]) [data-testid='swd-settings-card']", row: "[role='tabpanel']:not([hidden]) [data-testid='swd-settings-row']", switch: "[role='tabpanel']:not([hidden]) [data-testid='swd-settings-switch']" },
+    font: FONT,
+    place: () => ({}),
+  },
+  // A view's text setting (no view of the library's has one: a view of the test's own, its setting a text): the field's
+  // width its own, not its font's (a text field's default width came from SilverBullet's Inter, which changed)
+  settingsText: {
+    open: async ({ page, space }) => {
+      await space.open({ Page: BLOCK("table"), ...TASKS }, "Page", { "views.js": TEXT_VIEW });
+      await runCommand(page, "Silverware Database: Settings");
+      const dialog = page.getByRole("dialog", { name: "Silverware Database settings", exact: true });
+      await press(page, dialog.locator('[data-swd-tab="views"]'));
+      const field = dialog.locator('[data-swd-panel="views"] input[type="text"]');
+      await expect(field).toBeVisible();
+      // (Its row the last: scrolled to, as a user would, so it is recorded seen whatever rows the views above it have)
+      const row = dialog.locator('[data-swd-panel="views"] [data-testid="swd-settings-row"]:has(input[type="text"])');
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeInViewport({ ratio: 1 });
+      return dialog;
+    },
+    parts: { ...FRAME, row: "[role='tabpanel']:not([hidden]) [data-testid='swd-settings-row']:has(input[type='text'])", text: '[role="tabpanel"]:not([hidden]) input[type="text"]' },
     font: FONT,
     place: () => ({}),
   },

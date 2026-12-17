@@ -1246,6 +1246,9 @@ html[data-theme="dark"] :is(.swd-widget, .swd-peek, .swd-settings-backdrop) {
 }
 .swd-editor-add {
   flex: 1 1 auto;
+  /* (A width of its own, the panel's least as wide as it and its Add: a text field's default comes from its font's
+     character widths, which change with the font's files and with a font of the user's) */
+  width: 13em;
   min-width: 0;
   font: inherit;
   color: inherit;
@@ -3592,6 +3595,8 @@ tr:focus-within .swd-open {
 .swd-editor-search {
   box-sizing: border-box;
   width: 100%;
+  /* (Not widening the panel by its font's character widths: the panel as wide as its least or its pages' names) */
+  contain: inline-size;
   margin-bottom: 4px;
 }
 .swd-editor-list {
@@ -3833,6 +3838,9 @@ button.swd-editor-document-folder:hover,
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* (A width of its own: its fields' default came from their font's character widths, which change with the font's
+     files and with a font of the user's; in the peek the row's, .swd-peek-value's rule) */
+  width: 14.5em;
 }
 .swd-editor-link input {
   width: 100%;
@@ -4400,7 +4408,10 @@ button.swd-editor-document-folder:hover,
   }
 }
 .swd-properties .swd-property-new-label {
-  flex: 1 1 12em;
+  /* (Its type and Add beside it where they fit, else under it: by a width of its own, not a text field's default,
+     which comes from its font's character widths; about that default's width before, so it wraps where it did) */
+  flex: 1 1 16.8em;
+  min-width: 0;
   border-style: dashed;
 }
 .swd-properties .swd-property-add {

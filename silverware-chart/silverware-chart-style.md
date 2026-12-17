@@ -1057,6 +1057,12 @@ The look of [Silverware Chart](silverware-chart.md): a chart's box, its toolbar,
   accent-color: var(--swc-accent, var(--sw-accent, var(--ui-accent-color)));
 }
 .swc-settings-row input[type="text"] {
+  /* (A width of its own: a text field's default comes from its font's character widths and its size of 20, which
+     change with the font's files, as SilverBullet's Inter did when it was split into subsets. Its padding and border
+     inside it, so it is never wider than its row) */
+  box-sizing: border-box;
+  width: 16.8em;
+  max-width: 100%;
   font: inherit;
   color: inherit;
   background: var(--swc-background, var(--sw-background, var(--root-background-color)));

@@ -2836,7 +2836,8 @@ tr:focus-within .swd-open {
   opacity: 0.62;
 }
 .swd-settings-row select,
-.swd-settings-row input[type="number"] {
+.swd-settings-row input[type="number"],
+.swd-settings-row input[type="text"] {
   flex: none;
   font: inherit;
   color: inherit;
@@ -2850,6 +2851,14 @@ tr:focus-within .swd-open {
 }
 .swd-settings-row input[type="number"] {
   width: 6.5em;
+}
+.swd-settings-row input[type="text"] {
+  /* (A width of its own: a text field's default comes from its font's character widths and its size of 20, which
+     change with the font's files, as SilverBullet's Inter did when it was split into subsets. Its padding and border
+     inside it, so it is never wider than its row) */
+  box-sizing: border-box;
+  width: 16.8em;
+  max-width: 100%;
 }
 .swd-settings-row input.swd-settings-invalid {
   border-color: var(--swd-danger, var(--sw-danger, var(--danger-color, #c62828)));
@@ -3213,7 +3222,8 @@ tr:focus-within .swd-open {
     max-width: 100%;
   }
   .swd-settings-row select,
-  .swd-settings-row input[type="number"] {
+  .swd-settings-row input[type="number"],
+  .swd-settings-row input[type="text"] {
     font-size: 16px;
   }
 }

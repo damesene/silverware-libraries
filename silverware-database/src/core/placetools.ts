@@ -541,7 +541,14 @@ export class PlaceTools {
       caret: (input) => this.typedIn(input),
       // (Changed and left: `change`; left with a condition shown as handed over by the place before, which no change of
       // this field's own typed: `blur`. Either a second time writes nothing, kept so already)
-      left: (input) => void this.apply(input),
+      changed: (input) => void this.apply(input),
+      // (Its typing ended as the focus leaves it for an element out of the panel, before the write: the block it writes
+      // may be drawn anew before that focus is told out, its field gone and no focusout told, and the place drawn for it
+      // would take the typing and focus the field again. Gone to nothing, it went with the place: the typing kept)
+      blurred: (input, event) => {
+        if (this.leftPanel(event)) this.typingEnded();
+        void this.apply(input);
+      },
       key: (input, event) => {
         if (event.key === "Enter") this.apply(input);
         // (Esc leaves the field, applied as it is left, and goes no further: not out of full screen)
@@ -577,11 +584,21 @@ export class PlaceTools {
         // anew, SilverBullet's editor focused as it puts the new block in, took the place out of the page by then, where
         // a drawing costs no style, as it did in the same step, the page restyled whole as the place was then taken out)
         if (left !== undefined && fields.focused.peek() === left) fields.focused.value = undefined;
-        if (!next) return;
-        this.lastField = undefined;
-        place.ui.typing = undefined;
+        if (this.leftPanel(event)) this.typingEnded();
       },
     };
+  }
+
+  /** The focus gone from the panel to an element out of it, by the user (gone to nothing, it went with the place drawn anew: not left) */
+  private leftPanel(event: FocusEvent): boolean {
+    const next = event.relatedTarget;
+    return next instanceof Node && !this.place.fields.panel.current?.contains(next);
+  }
+
+  /** No field typed in: none to go on with, nor to hand to the place drawn next */
+  private typingEnded(): void {
+    this.lastField = undefined;
+    this.place.ui.typing = undefined;
   }
 
   /** The help of a field: a press of it puts its text into the field as typed (shown, written once the field is left) */

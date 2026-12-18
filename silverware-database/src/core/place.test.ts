@@ -748,6 +748,41 @@ describe("a place", () => {
     box.remove();
   });
 
+  it("gives the place drawn after a write no field to focus where the focus left the field for an element out of the panel, though no focusout was told before the block was drawn anew", async () => {
+    const table = listView("table");
+    const { place, element, viewState, store, core, listed } = setup([table.view]);
+    document.body.append(element);
+    await place.render();
+    element.querySelector<HTMLButtonElement>(".swd-filter-button")!.click();
+    // (Its panel shown once drawn)
+    await drawnUntil(() => !element.querySelector<HTMLElement>(".swd-filter")!.hidden);
+    const field = element.querySelector<HTMLInputElement>('.swd-filter input[data-key="status"]')!;
+    field.focus();
+    field.value = "Done";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(listed()).toEqual(["Write docs"]), { timeout: 5_000 });
+    // Pressed beside it: the blur told, its write drawing the block anew at once (SilverBullet since its 3.0.1-160), the
+    // field gone before its focusout, which is never told
+    const beside = document.createElement("button");
+    document.body.append(beside);
+    field.dispatchEvent(new FocusEvent("blur", { relatedTarget: beside }));
+    element.remove();
+    await vi.waitFor(() => expect(viewState.get("table.filter")).toEqual({ status: "Done" }), { timeout: 5_000 });
+    const box = document.createElement("div");
+    document.body.append(box);
+    const next = new DatabasePlace({ element: box, database: "tasks", state: viewState, store, core, types: new TypeRegistry(), views: new ViewRegistry([table.view]), settings: { get: (_path, fallback) => fallback }, ui: { notify: () => {} }, takeOver: () => place.handOver() });
+    await next.render();
+    // (Its panel open as it was, the condition written in its field; no field to focus: no help, which a field to be
+    // focused has drawn with the panel)
+    await drawnUntil(() => !box.querySelector<HTMLElement>(".swd-filter")!.hidden);
+    expect(box.querySelector<HTMLInputElement>('.swd-filter input[data-key="status"]')!.value).toBe("Done");
+    expect(box.querySelector(".swd-filter-help")).toBeNull();
+    place.destroy();
+    next.destroy();
+    box.remove();
+    beside.remove();
+  });
+
   it("carries a condition being typed to no other view: picked, it lists by its own filter alone", async () => {
     const [table, board] = [listView("table", { anew: true }), listView("board")];
     const { place, element, listed, viewState } = setup([table.view, board.view]);

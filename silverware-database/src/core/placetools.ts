@@ -551,9 +551,12 @@ export class PlaceTools {
       },
       key: (input, event) => {
         if (event.key === "Enter") this.apply(input);
-        // (Esc leaves the field, applied as it is left, and goes no further: not out of full screen)
+        // (Esc leaves the field, applied as it is left, and goes no further: not out of full screen. Its typing ended first:
+        // its blur goes to nothing, as a field going with its place, and the place drawn for the block it writes would
+        // focus it again)
         if (event.key === "Escape") {
           event.preventDefault();
+          this.typingEnded();
           input.blur();
         }
       },

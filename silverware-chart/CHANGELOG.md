@@ -1,5 +1,9 @@
 # Silverware Chart: changelog
 
+## 3.0.1 (2026-12-18)
+
+- Fix: the text field in a chart's settings keeps its width when SilverBullet's font changes, instead of narrowing with it.
+
 ## 3.0.0 (2026-12-12)
 
 - **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.

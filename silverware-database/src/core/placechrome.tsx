@@ -51,7 +51,8 @@ export type ToolsShown = {
   readonly field: {
     readonly input: (input: HTMLInputElement) => void;
     readonly caret: (input: HTMLInputElement) => void;
-    readonly left: (input: HTMLInputElement) => void;
+    readonly changed: (input: HTMLInputElement) => void;
+    readonly blurred: (input: HTMLInputElement, event: FocusEvent) => void;
     readonly key: (input: HTMLInputElement, event: KeyboardEvent) => void;
     readonly focusIn: (event: FocusEvent) => void;
     readonly focusOut: (event: FocusEvent) => void;
@@ -244,8 +245,8 @@ function FilterInput({ tools, one }: { readonly tools: ToolsShown; readonly one:
       onKeyUp={(event) => field.caret(event.currentTarget)}
       onMouseUp={(event) => field.caret(event.currentTarget)}
       onSelect={(event) => field.caret(event.currentTarget)}
-      onChange={(event) => field.left(event.currentTarget)}
-      onBlur={(event) => field.left(event.currentTarget)}
+      onChange={(event) => field.changed(event.currentTarget)}
+      onBlur={(event) => field.blurred(event.currentTarget, event)}
       onKeyDown={(event) => field.key(event.currentTarget, event)}
     />
   );

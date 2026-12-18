@@ -1,5 +1,10 @@
 # Silverware Database: changelog
 
+## 3.0.1 (2026-12-18)
+
+- Fix: leaving a filter's field by a click elsewhere, or by Esc, leaves it: the field no longer takes the focus back with its help open once the condition is written (newer SilverBullet versions brought this out).
+- Fix: a view's text setting in the settings dialog looks like its number fields, and it and the fields of a cell's editors (a link, a person's Add, a reference's search) and of a new property keep their width when SilverBullet's font changes.
+
 ## 3.0.0 (2026-12-12)
 
 - **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.

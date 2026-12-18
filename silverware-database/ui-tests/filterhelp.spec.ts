@@ -80,6 +80,26 @@ test("the filter's help: a select's options ticked into =a|b and out, a hint rew
   await expect(rows(page)).toHaveText(["Write docs", "Plan"]);
 });
 
+test("Esc leaves a filter's field: what was typed written, the field not focused again by the block drawn anew, its help gone", async ({ page, space }) => {
+  await space.open(TASKS, "Page");
+  await expect(rows(page)).toHaveCount(3);
+  const field = await filterField(page, "status");
+  await field.pressSequentially("=Done");
+  await expect(rows(page)).toHaveText(["Write docs"]);
+  // (The panel of before marked: the one drawn for the block written told from it)
+  await page.getByTestId("swd-filter").evaluate((panel) => panel.setAttribute("data-test-before", ""));
+  await field.press("Escape");
+  await expect.poll(() => space.saved("Page")).toBe('# Page\n\n```silverware-database\nid: tasks\nview: table\ntable.filter: {"status":"=Done"}\n```\n');
+  // The block drawn anew for it: its panel open, its field as written; no help, which a field to be focused has drawn
+  // with the panel, and nothing focused
+  const panel = page.locator('[data-testid="swd-filter"]:not([data-test-before])');
+  await expect(panel).toBeVisible();
+  expect(await help(page).count()).toBe(0);
+  await expect(panel.locator('input[data-key="status"]')).toHaveValue("=Done");
+  await expect(panel.locator('input[data-key="status"]')).not.toBeFocused();
+  await expect(rows(page)).toHaveText(["Write docs"]);
+});
+
 test("the filter's help of a multiple select: each option on its own, an item kept where it has one ticked among others", async ({ page, space }) => {
   await space.open(TASKS, "Page");
   await expect(rows(page)).toHaveCount(3);

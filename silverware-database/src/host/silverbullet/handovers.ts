@@ -3,7 +3,8 @@
 // block drawn for that text: written over again, its page closed) is let go once it is no longer recent, as another is
 // told or the binding tidies, so none is kept in memory with its place
 
-export type Handover<From> = { readonly from: From; readonly until: number };
+/** `height`: how tall the place was as it wrote (px), held by the one drawn for it until it has drawn */
+export type Handover<From> = { readonly from: From; readonly until: number; readonly height: number };
 
 export class Handovers<From> {
   private readonly told = new Map<string, Handover<From>>();
@@ -14,9 +15,9 @@ export class Handovers<From> {
   ) {}
 
   /** `from` hands over to the place drawn for `key`, until `lasting` from now; those no longer recent let go */
-  tell(key: string, from: From): void {
+  tell(key: string, from: From, height = 0): void {
     this.prune();
-    this.told.set(key, { from, until: this.now() + this.lasting });
+    this.told.set(key, { from, until: this.now() + this.lasting, height });
   }
 
   /** The handover told for `key`, recent or not (left told) */

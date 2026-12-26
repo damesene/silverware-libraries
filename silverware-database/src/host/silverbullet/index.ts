@@ -386,7 +386,17 @@ function startPlace(element: HTMLElement, shown: Shown): void {
   const before = handovers.get(JSON.stringify([shown.page, shown.current]));
   const overWindow = !!before && before.until > Date.now() && before.from !== shown.place && before.from.isOverWindow;
   shown.place = new DatabasePlace({ element, database: id, state, placeUi: shown.ui, store, data, definitions, core, types, views, converters: () => converters.all(), overWindow, settings: platform.settings, ui: platform.ui, editor: platform.editor, documents: platformDocuments(app!.platform), media: app!.media, moduleMenu: (place, menu) => app!.modules.placeMenu(place, menu), moduleTools: (place) => app!.modules.placeTools(place), placeDrawn: (place) => app!.modules.placeDrawn(place), openItem: (item, database, from, how) => app!.modules.openItem(item, database, from, how), editSource: () => void editSource(element, shown), deleteDatabase: (one, name) => deleteDatabase(core, one, name), takeOver });
-  void shown.place.render();
+  // (As tall as the place before it until it has drawn: SilverBullet after 3.0.1 lays the page out with its element put in,
+  // empty still, so a page scrolled near its end was scrolled up)
+  if (before && before.until > Date.now() && before.height > 0) {
+    element.style.boxSizing = "border-box";
+    element.style.minHeight = `${before.height}px`;
+  }
+  void shown.place.render().finally(() => {
+    element.style.removeProperty("box-sizing");
+    element.style.removeProperty("min-height");
+    if (!element.getAttribute("style")) element.removeAttribute("style");
+  });
 }
 
 /**
@@ -404,7 +414,7 @@ async function writeBlock(element: HTMLElement, shown: Shown, body: string, text
   // The place drawn anew for the text written takes over from this one: told before the write, as SilverBullet may draw the
   // block anew before the write is done (a place over the window drawn so from its start); taken back where nothing was written
   const key = JSON.stringify([shown.page, text]);
-  if (place) handovers.tell(key, place);
+  if (place) handovers.tell(key, place, element.offsetHeight);
   const report = await writer.write(pageChanges().page(shown.page, (p) => p.codeBlocks.replace(BLOCK_LANGUAGE, body, text, { occurrence, of: inText })).build());
   for (const left of report.skipped) platform.ui.notify(`Silverware Database: ${left.reason}`, { type: "error" });
   // Written: the block is its new text (SilverBullet draws it anew from it; the blocks alike are counted by it meanwhile)

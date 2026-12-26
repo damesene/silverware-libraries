@@ -3,6 +3,7 @@
 // pages and its gate in each plugin's API page run in Space Lua), every plugin deployed in the test servers' spaces. A
 // test's pages are written into its worker's space (UiCore/<test>/<name>), the first opened, and removed after; the
 // core's files a test changes (`coreAs`) are put back as they were, as the test ends.
+import { readFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test as base, expect } from "@playwright/test";
@@ -70,3 +71,6 @@ export const test = base.extend<{
     }
   },
 });
+
+/** The core's version, as its library page says it (its code's is checked against it: scripts/versions.mjs) */
+export const CORE_VERSION = /^version: (.+)$/m.exec(readFileSync(join(import.meta.dirname, "..", "silverware-core.md"), "utf8"))![1]!;

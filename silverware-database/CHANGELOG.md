@@ -1,5 +1,9 @@
 # Silverware Database: changelog
 
+## 3.0.2 (2026-12-26)
+
+- Fix: a page scrolled near its end keeps its place as a filter or another setting of a view is written, on SilverBullet versions newer than 3.0.1 too.
+
 ## 3.0.1 (2026-12-18)
 
 - Fix: leaving a filter's field by a click elsewhere, or by Esc, leaves it: the field no longer takes the focus back with its help open once the condition is written (newer SilverBullet versions brought this out).

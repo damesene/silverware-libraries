@@ -1,5 +1,9 @@
 # Silverware Assets: changelog
 
+## 3.0.1 (2026-12-26)
+
+- Fix: settings just saved apply to every file and link on the page after the reload, also on SilverBullet versions newer than 3.0.1, which load the saved configuration a moment after the page opens.
+
 ## 3.0.0 (2026-12-12)
 
 - **Breaking:** needs Silverware Core, installed with it, and works only with the other Silverware plugins of this release, Silverware Assets PDF, DOCX and XLSX among them: update every Silverware plugin together with **Library: Update All**, then reload the page in the browser.

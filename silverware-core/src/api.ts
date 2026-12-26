@@ -7,7 +7,7 @@
  * works with a core of the same major and at least the minor it needs (each API page's gate).
  * @since 1.0
  */
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 
 // Preact, one copy per window for every plugin (docs/silverware-preact.md, *Choice*): a plugin writes Preact's own
 // imports, which its bundle takes from here (scripts/coreexternal.mjs), each name of them exported below. Types are a

@@ -18,9 +18,14 @@ import { SAMPLE_PAGES } from "../../playground/tags-sample.ts";
 import { configFile, silverbulletServer } from "../../scripts/silverbullet-servers.ts";
 import { loaded, watchReloads } from "../../scripts/silverbullet-loaded.ts";
 import { silverBulletsOwnError } from "../../scripts/silverbullet-noise.ts";
-import { commandDefined, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua } from "../../scripts/ui-test-helpers.ts";
+import { commandDefined, expectNoPageErrorsYet, gatherPageErrors, ON_TOP, onTopAt, reloadSpaceLua, savedLuaRunning } from "../../scripts/ui-test-helpers.ts";
 
 export { commandDefined, expect, expectNoPageErrorsYet, ON_TOP, onTopAt, reloadSpaceLua };
+
+/** The settings just saved running in the page loaded anew (the playground's at once) */
+export async function savedSettingsRunning(page: Page): Promise<void> {
+  if (onSilverBullet) await savedLuaRunning(page);
+}
 
 const target = process.env.SW_TARGET === "silverbullet" ? "silverbullet" : "playground";
 export const onSilverBullet = target === "silverbullet";

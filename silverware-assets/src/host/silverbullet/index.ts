@@ -113,6 +113,10 @@ export function defineActions(definitions: unknown): string | undefined {
 /** Space Lua has loaded (the API page's last block): the definitions of before this load did not give again taken off */
 export function definitionsDone(): void {
   defined.done();
+  // (The settings may be others than the files were drawn by: SilverBullet after 3.0.1 starts a page on the Space Lua it
+  // kept from before, the configuration page's too, and loads what was saved since a moment later. Those drawn with the
+  // same are left as they are)
+  void decorator?.redecorateAll().catch((error: unknown) => console.error("Silverware Assets: the files could not be drawn again", error));
 }
 
 // The files decorated, one per window (its observers live as long), its host made of the host started last

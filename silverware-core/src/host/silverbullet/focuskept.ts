@@ -22,8 +22,28 @@
 // plain input). A listener on the widget itself, so a widget drawn anew is kept as the plugin marks it, whatever
 // SilverBullet does with its editor's element.
 
+// Its Browse mode on a phone (its `touch_mode.ts`, after 3.0.1: the page read without the on-screen keyboard, its
+// editor's content not editable, the widgets usable still) needs one thing more. CodeMirror takes the document's
+// selection for its cursor wherever it is in a content not editable, a field in a widget too, unless the widget ignores
+// the `selectionchange` telling it (SilverBullet's do). A cell of ours changes its DOM as it is tapped and takes the
+// focus at once, so CodeMirror reads the DOM changed, and the selection with it, before the browser tells that event:
+// its cursor went into the widget, which SilverBullet then showed as its markdown, the field gone with what was typed.
+// So the event is told before CodeMirror reads anything: as the focus comes, and as a press is let go (the browser puts
+// the selection where it was pressed after the focus, and the click that opens a grid's cell comes next).
+
+// The content of SilverBullet's editor (CodeMirror's)
+const PAGE_CONTENT = "#sb-main .cm-content";
+
 // (One function each: added again as a widget is marked again, each is added once)
-const keptFromHost = (event: Event): void => event.stopPropagation();
+const keptFromHost = (event: Event): void => {
+  event.stopPropagation();
+  selectionTold(event);
+};
+// (The selection in the widget told to CodeMirror as the widget's own, where the page is browsed)
+const selectionTold = (event: Event): void => {
+  const widget = event.currentTarget as Element;
+  if (widget.closest(PAGE_CONTENT)?.getAttribute("contenteditable") === "false") widget.ownerDocument.dispatchEvent(new Event("selectionchange"));
+};
 // (The focus still in the widget: the window left, the field keeping it)
 const leftWithin = (event: Event): void => {
   const widget = event.currentTarget as Element;
@@ -35,4 +55,6 @@ const leftWithin = (event: Event): void => {
 export function keepFocusFromHost(widget: Element): void {
   widget.addEventListener("focusin", keptFromHost);
   widget.addEventListener("focusout", leftWithin);
+  // (Capturing: before the widget's own listeners change anything)
+  widget.addEventListener("mouseup", selectionTold, true);
 }

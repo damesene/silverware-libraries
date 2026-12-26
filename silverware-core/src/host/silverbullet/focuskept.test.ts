@@ -61,6 +61,32 @@ describe("The focus in a widget of ours kept from SilverBullet's taking its edit
     expect(seen).toEqual(["focusin INPUT", "focusout INPUT"]);
   });
 
+  it("in SilverBullet's Browse mode (the content not editable) the selection is told as the focus comes and as a press is let go, before CodeMirror reads it with a change of the DOM; never while the page is edited", () => {
+    const { content, widget, field } = editor();
+    const main = document.createElement("div");
+    main.id = "sb-main";
+    content.className = "cm-content";
+    content.replaceWith(main);
+    main.append(content);
+    keepFocusFromHost(widget);
+    let changes = 0;
+    const count = () => void changes++;
+    document.addEventListener("selectionchange", count);
+    const press = () => {
+      field.blur();
+      field.focus();
+      const focused = changes;
+      field.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      const told = [focused, changes];
+      changes = 0;
+      return told;
+    };
+    expect(press()).toEqual([0, 0]);
+    content.setAttribute("contenteditable", "false");
+    expect(press()).toEqual([1, 2]);
+    document.removeEventListener("selectionchange", count);
+  });
+
   it("a widget not kept tells it as SilverBullet's own widgets do", () => {
     const { field, told } = editor();
     field.focus();

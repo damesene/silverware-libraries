@@ -321,7 +321,8 @@ export function focusedFieldAndSeen(page: Page): Promise<{ readonly top: number;
 
 /**
  * SilverBullet's own Hide keyboard pressed (its keyboard bar's, shown while it takes its editor for focused with a
- * keyboard seen): its editor blurred, so it scrolls to its cursor no more until its editor is focused again. Waits for
+ * keyboard seen): its editor blurred, so it scrolls to its cursor no more until its editor is focused again (after 3.0.1
+ * its Browse mode too: the page's text not editable, the widgets used as ever). Waits for
  * the bar shown first (SilverBullet's scroll to its cursor, as the bar came, done by the time the bar goes)
  */
 export async function hostKeyboardHidden(page: Page): Promise<void> {
@@ -332,6 +333,22 @@ export async function hostKeyboardHidden(page: Page): Promise<void> {
   await expect(page.locator("#sb-main .cm-content")).not.toBeFocused();
 }
 
+/**
+ * The Space Lua as saved running in the page (the settings in Library/Config with it): SilverBullet after 3.0.1 starts a
+ * page on the Space Lua it kept from before, and loads what was saved since a moment later. Before it kept none: at once
+ */
+export async function savedLuaRunning(page: Page): Promise<void> {
+  const running = () =>
+    page.evaluate(async () => {
+      type Client = { systemReady?: boolean; toolingPayload?: { etag?: string }; clientSystem?: { loadLuaScriptsInFlight?: unknown } };
+      const { client } = window as unknown as { client?: Client };
+      if (!client?.systemReady || client.clientSystem?.loadLuaScriptsInFlight) return false;
+      const loaded = client.toolingPayload?.etag;
+      return !loaded || (await fetch(new URL(".tooling", document.baseURI), { cache: "no-store" })).headers.get("etag") === loaded;
+    });
+  await expect.poll(running).toBe(true);
+}
+
 /** SilverBullet's editor's scroller scrolled to the page's start or end, as a finger would */
 export async function scrollPage(page: Page, to: "start" | "end"): Promise<void> {
   await page.evaluate((to) => {
@@ -340,11 +357,29 @@ export async function scrollPage(page: Page, to: "start" | "end"): Promise<void>
   }, to);
 }
 
-/** SilverBullet's cursor put by a tap in the page's last line (`text`, a part of it), its editor focused there */
+/**
+ * SilverBullet's cursor put by a tap in the page's last line (`text`, a part of it), its editor focused there (in its
+ * Browse mode, which Hide keyboard before put it in, by a double tap: one tap puts no cursor there)
+ */
 export async function hostCursorAtTheEnd(page: Page, text: string): Promise<void> {
   await scrollPage(page, "end");
-  await page.locator("#sb-main .cm-line", { hasText: text }).tap();
+  const line = page.locator("#sb-main .cm-line", { hasText: text });
+  if (await page.getByRole("button", { name: "Browse without keyboard", pressed: true }).isVisible()) await doubleTap(page, line);
+  else await line.tap();
   await expect(page.locator("#sb-main .cm-content")).toBeFocused();
+}
+
+/** Two quick taps in an element's middle, as Chrome gets them, stamped 100 ms apart whatever time the machine takes */
+async function doubleTap(page: Page, target: Locator): Promise<void> {
+  const box = await boxOf(target);
+  const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000 - 1;
+  for (const at of [start, start + 0.1]) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints, timestamp: at });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: at + 0.03 });
+  }
+  await cdp.detach();
 }
 
 /**

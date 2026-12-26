@@ -1,4 +1,4 @@
-import { addPages, command, expect, onSilverBullet, openManager, openPage, pageName, pageText, panelAction, panelOffers, panelRow, test } from "./helpers.ts";
+import { addPages, command, expect, onSilverBullet, openManager, openPage, pageName, pageText, panelAction, panelOffers, panelRow, savedSettingsRunning, test } from "./helpers.ts";
 
 test("the window shows the tags as a tree and a tag's pages", async ({ page }) => {
   const window = await openManager(page, "todo");
@@ -280,6 +280,7 @@ test("the settings dialog turns the protection off: meta tags then shown apart, 
   await expect(save).toHaveText("Save and reload");
   // Reloaded with it off (the window opened on the page as loaded anew, not the one before)
   await Promise.all([page.waitForEvent("load"), save.click()]);
+  await savedSettingsRunning(page);
   const window = await openManager(page, "todo");
   await window.locator('[data-swg-segment="meta"]').click();
   await expect(window.locator('[data-swg-tag="meta"]')).toBeVisible();
@@ -369,6 +370,7 @@ test("the tags' panel: the page open's tags marked; first only with the setting,
   await settings.locator('[data-swg-setting="silverware.tags.panelPageFirst"] input').check();
   await Promise.all([page.waitForEvent("load"), settings.getByTestId("swg-settings-save").click()]);
   await openPage(page, "Projects/Alpha");
+  await savedSettingsRunning(page);
   await panelRow(page, "active");
   // The page's: #project (a level holding #project/alpha), #active, #done, #todo, before any other tag
   await expect.poll(async () => (await paths()).slice(0, 4).sort().join(" ")).toBe("active done project todo");
@@ -382,6 +384,7 @@ test("How new tags are written, a setting: as - lines where a page has none yet"
   await settings.locator('[data-swg-setting="silverware.tags.newTagsForm"] select').selectOption("block");
   await Promise.all([page.waitForEvent("load"), settings.getByTestId("swg-settings-save").click()]);
   await openPage(page, "Recipes/Soup");
+  await savedSettingsRunning(page);
   await panelAction(page, await panelRow(page, "idea"), "Add to the page open");
   await expect.poll(() => pageText(page, "Recipes/Soup")).toBe("---\ntitle: Soup\ntags:\n  - idea\n---\nCarrots, onions, salt.\n");
 });

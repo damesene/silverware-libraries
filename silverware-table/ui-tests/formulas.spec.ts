@@ -217,6 +217,7 @@ test.describe("Formulas from Space Lua", () => {
 
   test("errors gives a script the page's errors as records; errorsText says when a page has none", async ({ page }) => {
     await setOtherPage(page, "UiTests/Clean", ["| Qty |", "|---|", "| 2 <meta formulas.f='=1+1'> |", ""].join("\n"));
+    // (None at first: SilverBullet calculates a ${…} as the text comes, with the text before it still the editor's)
     const records = [
       "# Records",
       "",
@@ -225,7 +226,7 @@ test.describe("Formulas from Space Lua", () => {
       "| Pear | \\#REF! <meta formulas.f='=nope!A1'> |",
       "| <meta core.table core.name='recs'> |",
       "",
-      'Found: ${(function() local e = silverware.table.errors(editor.getCurrentPage()) return #e .. " " .. e[1].cell .. " in " .. e[1].table end)()}',
+      'Found: ${(function() local e = silverware.table.errors(editor.getCurrentPage()) return #e .. " " .. (e[1] and e[1].cell .. " in " .. e[1].table or "") end)()}',
       "",
       'Clean: ${silverware.table.errorsText("UiTests/Clean")}',
       "",

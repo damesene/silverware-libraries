@@ -22,6 +22,9 @@ function caretIn(line: Element): boolean {
   return from >= at.from && from <= at.to;
 }
 
+// Where `selectByTouch` tapped a page last: the line, and whether at its row's end
+const taps = new WeakMap<Page, { readonly line: string; readonly atEnd: boolean }>();
+
 /**
  * Text selected after a touch in the page, as a phone selects it (a long press, then its handles). The touch is at the
  * start of the first row of the needle's own line: a test selecting twice taps two places where it can, not one place
@@ -33,14 +36,21 @@ function caretIn(line: Element): boolean {
 async function selectByTouch(page: Page, needle: string): Promise<void> {
   await ready(page);
   const first = needle.split("\n")[0]!;
+  // One line tapped again: away from the tap before, two at one place soon after one another being SilverBullet's double
+  // tap after 3.0.1, its Browse mode (the row's end then, out of a selection in its middle: a tap in one keeps it)
+  const last = taps.get(page);
+  const atEnd = last?.line === first && !last.atEnd;
+  taps.set(page, { line: first, atEnd });
   await lineBox(page, first);
   const line = page.locator(".cm-line", { hasText: first }).first();
-  const at = await line.evaluate((line) => {
+  const at = await line.evaluate((line, atEnd) => {
     const range = line.ownerDocument.createRange();
     range.selectNodeContents(line);
-    const row = [...range.getClientRects()].find((box) => box.width > 0 && box.height > 0)!;
-    return { x: row.left + 4, y: row.top + row.height / 2 };
-  });
+    const boxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+    const row = boxes[0]!;
+    const right = Math.max(...boxes.filter((box) => box.top < row.bottom && box.bottom > row.top).map((box) => box.right));
+    return { x: atEnd ? right - 4 : row.left + 4, y: row.top + row.height / 2 };
+  }, atEnd);
   await page.touchscreen.tap(at.x, at.y);
   // The tap's caret taken by the editor first: the browser places it in the page's selection, which the editor reads
   // as that changes, a moment after the tap; selected before, the selection was lost to that caret. (No test comes
@@ -174,7 +184,8 @@ test.describe("The toolbar on a phone", () => {
     await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
     await expect(tree).toBeHidden();
     const again = await lineBox(page, "Select some text");
-    await page.touchscreen.tap(again.x + 4, again.y + again.height / 2);
+    // (Away from the first tap: not a double tap, SilverBullet's Browse mode after 3.0.1)
+    await page.touchscreen.tap(again.x + 60, again.y + 10);
     await expect(docked(page)).toBeVisible();
   });
 
@@ -373,9 +384,10 @@ test.describe("The toolbar on a phone", () => {
     const items = bar(page).getByTestId("swb-dock-items").last();
     await items.evaluate((e) => (e.scrollLeft = 20));
     await expect.poll(() => items.evaluate((e) => e.scrollLeft)).toBe(20);
-    // A tap elsewhere in the text (the paragraph's start, in view): the caret moved, the toolbar shown anew for it
+    // A tap elsewhere in the text (near the paragraph's start, in view): the caret moved, the toolbar shown anew for it
+    // (Away from the tap before it: two at one place are SilverBullet's double tap after 3.0.1, its Browse mode)
     const line = await lineBox(page, "in this page");
-    await page.touchscreen.tap(line.x + 4, line.y + 10);
+    await page.touchscreen.tap(line.x + 60, line.y + 10);
     await expect(bar(page)).toBeVisible();
     await page.waitForTimeout(300);
     // (As far as it goes now: what the line holds may be a little narrower for the text tapped)

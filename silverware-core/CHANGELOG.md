@@ -1,5 +1,9 @@
 # Silverware Core: changelog
 
+## 1.0.1 (2026-12-26)
+
+- Fix: a table's cell, a grid's cell or a database's field edited by touch on SilverBullet versions newer than 3.0.1 with the keyboard hidden (its *Browse without keyboard*) stays drawn and keeps what you type, instead of showing its markdown and losing the text.
+
 ## 1.0.0 (2026-12-12)
 
 First release.

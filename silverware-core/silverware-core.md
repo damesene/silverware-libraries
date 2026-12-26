@@ -1,7 +1,7 @@
 ---
 name: Library/damesene/silverware-core
 tags: meta/library
-version: 1.0.0
+version: 1.0.1
 description: "Silverware Core: what the Silverware plugins share in a window. Installed with them; nothing on its own."
 files:
 - silverware-core.js

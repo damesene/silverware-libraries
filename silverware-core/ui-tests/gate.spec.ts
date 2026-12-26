@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { apiFunctionsOf, keyOf, NEEDS } from "../../scripts/coregate.mjs";
 import { LIBRARIES } from "../../scripts/plugins.mjs";
-import { expect, notifications, recordNotifications, test } from "./helpers.ts";
+import { CORE_VERSION, expect, notifications, recordNotifications, test } from "./helpers.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
@@ -64,7 +64,7 @@ test("with the core, every plugin starts through its gate", async ({ page, space
   await space.open({ Page: PAGE }, "Page");
   for (const command of COMMANDS) await expect.poll(() => commandsDefined(page).then((names) => names.includes(command))).toBe(true);
   // (Formulas: called by the core's own function, whatever it answers to an empty table; not the gates' message, below)
-  await shows(page, ["Core: 1.0.0", "Formulas: ", ...PLUGINS.flatMap(({ key, stub }) => [`${key} gate: started`, ...(stub ? [`${key} stub: `] : [])])]);
+  await shows(page, [`Core: ${CORE_VERSION}`, "Formulas: ", ...PLUGINS.flatMap(({ key, stub }) => [`${key} gate: started`, ...(stub ? [`${key} stub: `] : [])])]);
   // (A function called with nothing ran or refused by its own check, not the gate's: every line drawn above)
   await expect(page.locator("#sb-editor")).not.toContainText("Silverware Core");
   // (Silverware Table drew its table)
@@ -104,7 +104,7 @@ for (const [version, why] of [
 // each defines as it starts awaited: Assets' settings command, Layout's slash command /grid; and the error in the page,
 // `pageErrors`)
 test("with the toolbar alone refused, the plugins taking its actions start without it", async ({ page, space, libraryFiles }) => {
-  const problem = "Silverware Toolbar needs Silverware Core 1.1 or later (installed 1.0.0): run Library: Update All, then reload the page";
+  const problem = `Silverware Toolbar needs Silverware Core 1.1 or later (installed ${CORE_VERSION}): run Library: Update All, then reload the page`;
   await libraryFiles("silverware-toolbar-api.md", (text) => {
     const needing = text!.replace("(major == 1 and minor < 0)", "(major == 1 and minor < 1)").replaceAll("Silverware Core 1.0 or later", "Silverware Core 1.1 or later");
     expect(needing, "the toolbar's gate as scripts/coregate.mjs writes it").toContain("(major == 1 and minor < 1)");
